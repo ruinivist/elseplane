@@ -8,6 +8,7 @@
 **/ios/Flutter/.last_build_id
 build/
 coverage/
+web/workers/
 
 # Flutter platform build outputs
 android/app/debug/

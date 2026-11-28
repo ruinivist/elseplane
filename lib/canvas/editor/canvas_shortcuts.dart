@@ -24,6 +24,7 @@ class CanvasShortcuts {
     required this.foreignMenuOpen,
     required this.nativeClipboard,
     required this.openLibrary,
+    required this.openFind,
     required this.arrange,
     required this.copy,
     required this.paste,
@@ -45,6 +46,7 @@ class CanvasShortcuts {
   final bool Function() foreignMenuOpen;
   final bool Function() nativeClipboard;
   final Future<void> Function() openLibrary;
+  final bool Function() openFind;
   final void Function({required bool forward, required bool toEnd}) arrange;
   final void Function({required bool cut}) copy;
   final VoidCallback paste;
@@ -67,6 +69,18 @@ class CanvasShortcuts {
         !keepsEditorOpen(context)) {
       input.session.editField(null);
     }
+  }
+
+  bool find(KeyEvent event) {
+    if (!SingleActivator(
+      LogicalKeyboardKey.keyF,
+      meta: macOS(),
+      control: !macOS(),
+    ).accepts(event, HardwareKeyboard.instance)) {
+      return false;
+    }
+    if (blocked() || !enabled() || !currentRoute() || menuOpen() || foreignMenuOpen()) return false;
+    return event is! KeyDownEvent || openFind();
   }
 
   bool handle(KeyEvent event) {

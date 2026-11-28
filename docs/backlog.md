@@ -47,6 +47,10 @@ confirmed behavior.
   browser.
   [Audit details](research/ui-consistency-audit.md#6-canvas-title-and-settings-navigation-recreate-partial-button-states).
 
+- **Deferred — Unicode case folding in Find:** Searching for `SHIP` misses
+  `ſhip` (with a long s). Find uses lowercasing, not full Unicode case folding.
+  No fix planned for the current release.
+
 ## Improvements
 
 - **App-wide button styling:** Define shared primary and secondary button

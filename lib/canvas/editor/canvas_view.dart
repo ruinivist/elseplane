@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_background.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
+import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/canvas/editor/canvas_shortcuts.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
@@ -33,6 +34,7 @@ import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/editor/tools/arrow_tool.dart';
 import 'package:elseplane/canvas/editor/tools/pen_tool.dart';
 import 'package:elseplane/canvas/editor/tools/shape_tool.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/zoom_control.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
@@ -66,6 +68,7 @@ class CanvasView extends StatefulWidget {
     required this.attachmentStore,
     required this.chromeBuilder,
     required this.onOpenLibrary,
+    this.onOpenFind,
     this.onError,
     this.canvasDirectory = '',
     this.onAttachmentInvalidatorChanged,
@@ -79,6 +82,8 @@ class CanvasView extends StatefulWidget {
   final AttachmentStore attachmentStore;
   final Widget Function(BuildContext, CanvasInput, ValueChanged<EditorContext>) chromeBuilder;
   final Future<void> Function(CanvasInput) onOpenLibrary;
+  final Future<CanvasFindChoice?> Function(CanvasSearchClient, List<CanvasFindRow> Function(CanvasSearchResults))?
+  onOpenFind;
   final ValueChanged<String>? onError;
   final String canvasDirectory;
   final void Function(void Function(Set<String>)?)? onAttachmentInvalidatorChanged;
@@ -105,6 +110,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   AttachmentStore get _attachmentStore => widget.attachmentStore;
   final _elements = <CanvasElementData>[];
   CanvasDocument? _projectedDocument;
+  late CanvasSearchClient _search;
+  bool _findOpen = false;
+  int _findJump = 0;
   final MenuController _contextMenuController = MenuController();
   final GlobalKey _contextMenuKey = GlobalKey();
   final Object _contextMenuTapRegionGroup = Object();
@@ -179,6 +187,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   void _attachSession() {
+    final search = _search = CanvasSearchClient(_session);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && identical(search, _search)) search.start();
+    });
     _input = CanvasInput(
       session: _session,
       viewport: this,
@@ -261,6 +273,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       },
       nativeClipboard: () => _clipboardEvents != null,
       openLibrary: () => widget.onOpenLibrary(_input),
+      openFind: _openFind,
       arrange: ({required forward, required toEnd}) {
         final targets = _arrangeTargets;
         if (!_contextMenuController.isOpen) {
@@ -306,6 +319,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       selectAll: _selectAll,
     );
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+    FocusManager.instance.addEarlyKeyEventHandler(_handleFindKey);
     FocusManager.instance.addListener(_shortcuts.focusChanged);
     _clipboardEvents = widget.readClipboard == null && widget.writeClipboardText == null
         ? ClipboardEvents.instance
@@ -394,11 +408,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   void _detachSession(EditorSession session) {
+    _findJump++;
+    _search.dispose();
     _registeredInvalidatorCallback?.call(null);
     _registeredInvalidatorCallback = null;
     session.removeListener(_sessionChanged);
     FocusManager.instance.removeListener(_shortcuts.focusChanged);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
+    FocusManager.instance.removeEarlyKeyEventHandler(_handleFindKey);
     _closeContextMenu();
     _clipboardEvents
       ?..unregisterCopyEventListener(_handleWebCopy)
@@ -1546,7 +1563,130 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
 
   // ---------- Keyboard commands ----------
 
-  bool _handleKeyEvent(KeyEvent event) => _shortcuts.handle(event);
+  bool _handleKeyEvent(KeyEvent event) => _shortcuts.find(event) || _shortcuts.handle(event);
+
+  KeyEventResult _handleFindKey(KeyEvent event) =>
+      _shortcuts.find(event) ? KeyEventResult.handled : KeyEventResult.ignored;
+
+  bool _openFind() {
+    final open = widget.onOpenFind;
+    if (open == null || _canvasInputBlocked) return false;
+    if (_findOpen) return true;
+    final search = _search;
+    _findOpen = true;
+    scheduleMicrotask(() {
+      if (!mounted || !identical(search, _search) || _canvasInputBlocked) {
+        _findOpen = false;
+        return;
+      }
+      unawaited(_find(open));
+    });
+    return true;
+  }
+
+  Future<void> _find(
+    Future<CanvasFindChoice?> Function(CanvasSearchClient, List<CanvasFindRow> Function(CanvasSearchResults)) open,
+  ) async {
+    final session = _session;
+    final search = _search;
+    final jump = ++_findJump;
+    _canvasController.stopAnimation();
+    final origin = screenToCanvas(_canvasController.canvasSize.center(Offset.zero));
+    final wasEditing = _editingElement;
+    _input.endInteraction();
+    CanvasFindChoice? choice;
+    try {
+      // Let re_editor close its web input connection before Find requests focus.
+      if (wasEditing) await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !identical(search, _search) || !_documentLoaded || ModalRoute.of(context)?.isCurrent == false) {
+        return;
+      }
+      choice = await open(search, (results) => _rankFind(session, origin, results));
+    } finally {
+      _findOpen = false;
+      search.setQuery('');
+    }
+    if (choice == null) return;
+    final row = choice.row;
+    final id = row.element.id;
+    bool canJump() =>
+        mounted &&
+        jump == _findJump &&
+        identical(session, _session) &&
+        session.isLive &&
+        ModalRoute.of(context)?.isCurrent != false &&
+        identical(session.elementLifetime(id), row.lifetime) &&
+        _canvasController.hasChild(id);
+
+    if (!canJump()) return;
+    if (!sameCanvasSearchText(row.element, session.element(id)) && !await search.matchesLive(id, choice.query)) return;
+    if (!mounted || !canJump()) return;
+    final zoom = scale;
+    final viewport = _canvasController.canvasSize;
+    final middle = viewport.center(Offset.zero) / zoom;
+    final offset = _findCenter(row.element) - middle;
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (reducedMotion) {
+      _canvasController.scrollBy((offset - _canvasController.offset) * zoom);
+    } else {
+      await _canvasController.animateToOffsetAndScale(offset: offset, scale: zoom);
+    }
+    if (!canJump()) return;
+    final landed = session.element(id);
+    if (landed is! TextElementData || landed.height != null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!canJump() ||
+        viewport != _canvasController.canvasSize ||
+        scale != zoom ||
+        (_canvasController.offset - offset).distanceSquared > 0.000001) {
+      return;
+    }
+    final correction = _findCenter(session.element(id)!) - middle - offset;
+    if (correction.distanceSquared < 0.000001) return;
+    if (reducedMotion) {
+      _canvasController.scrollBy(correction * zoom);
+    } else {
+      await _canvasController.animateToOffsetAndScale(offset: offset + correction, scale: zoom);
+    }
+  }
+
+  Offset _findCenter(CanvasElementData element) {
+    if (!_canvasController.hasChild(element.id)) return _bounds(element).center;
+    final layout = _canvasController.getInfo(element.id);
+    return layout.gsPosition + (layout.childSize ?? _bounds(element).size).center(Offset.zero);
+  }
+
+  List<CanvasFindRow> _rankFind(EditorSession session, Offset origin, CanvasSearchResults results) {
+    if (!mounted || !identical(session, _session) || !session.isLive) return const [];
+    final ranked = <({CanvasFindRow row, double distance, int order})>[];
+    final elements = results.document.elements;
+    for (var i = 0; i < elements.length; i++) {
+      final element = elements[i];
+      final hit = results.hits[element.id];
+      final lifetime = session.elementLifetime(element.id);
+      if (hit == null || lifetime == null) continue;
+      ranked.add((
+        row: (
+          element: element,
+          lifetime: lifetime,
+          type: switch (element) {
+            TextElementData() => 'Markdown',
+            CodeElementData() => 'Code',
+            _ => 'Shape',
+          },
+          title: hit[1],
+          excerpt: hit[2],
+        ),
+        distance: (_findCenter(element) - origin).distanceSquared,
+        order: i,
+      ));
+    }
+    ranked.sort((a, b) {
+      final nearby = a.distance.compareTo(b.distance);
+      return nearby == 0 ? a.order.compareTo(b.order) : nearby;
+    });
+    return [for (final item in ranked) item.row];
+  }
 
   // ---------- History ----------
 
@@ -1745,6 +1885,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
             onExit: _handleCanvasPointerExit,
             child: Listener(
               behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) => _findJump++,
+              onPointerPanZoomStart: (_) => _findJump++,
+              onPointerSignal: (_) => _findJump++,
               onPointerHover: _handleCanvasPointerHover,
               child: LazyCanvas(
                 controller: _canvasController,

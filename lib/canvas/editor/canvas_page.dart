@@ -7,6 +7,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
+import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
@@ -15,6 +16,7 @@ import 'package:elseplane/canvas/editor/elements/pen/pen_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
@@ -96,6 +98,7 @@ class _CanvasPageState extends State<CanvasPage> {
   bool get _documentLoaded => widget.session?.isLive == true && !widget.blocked;
   bool _filePickerOpen = false;
   bool _settingsOpen = false;
+  bool _findOpen = false;
   bool _penColorPickerExpanded = false;
   bool _shapeOutlineColorPickerExpanded = false;
   bool _shapeFillColorPickerExpanded = false;
@@ -207,6 +210,23 @@ class _CanvasPageState extends State<CanvasPage> {
     }
   }
 
+  Future<CanvasFindChoice?> _showFind(
+    CanvasSearchClient search,
+    List<CanvasFindRow> Function(CanvasSearchResults) rank,
+  ) async {
+    if (!_documentLoaded || _findOpen || _filePickerOpen || _settingsOpen) return null;
+    setState(() => _findOpen = true);
+    try {
+      return await showScaleDialog<CanvasFindChoice>(
+        context: context,
+        barrierColor: Colors.transparent,
+        builder: (_) => CanvasFindDialog(search: search, rank: rank),
+      );
+    } finally {
+      if (mounted) setState(() => _findOpen = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
@@ -218,11 +238,12 @@ class _CanvasPageState extends State<CanvasPage> {
         attachmentStore: widget.attachmentStore,
         canvasDirectory: widget.canvasDirectory,
         onAttachmentInvalidatorChanged: widget.onAttachmentInvalidatorChanged,
-        blocked: widget.blocked || _filePickerOpen || _settingsOpen,
+        blocked: widget.blocked || _filePickerOpen || _settingsOpen || _findOpen,
         libraryOpen: _filePickerOpen,
         readClipboard: widget.readClipboard,
         writeClipboardText: widget.writeClipboardText,
         onOpenLibrary: _showFilePicker,
+        onOpenFind: _showFind,
         chromeBuilder: _buildChrome,
       ),
     );

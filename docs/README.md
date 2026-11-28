@@ -27,6 +27,13 @@ then read the authority relevant to the work. Do not create a separate
   The [implementation plan](plans/notifications.md) covers the pilot and rollout.
 - [Surface animations](specs/surface-animations.md) defines shared Glass and
   Solid motion for dialogs and the floating media URL editor.
+- **Implemented on web:** [Find in canvas](specs/find-in-canvas.md) defines
+  current-canvas search and jump behavior. The
+  [implementation plan](plans/find-in-canvas.md) covers the session index,
+  keyboard handling, and viewport navigation.
+- [ADR 0011: use Squadron for background
+  workers](adr/0011-use-squadron-for-background-workers.md) defines the implemented
+  shared build setup and feature ownership. Find is the first adopter.
 - **Deferred:** [canvas input delegation ADR 0004](adr/0004-delegate-canvas-input-behavior.md)
   and its [migration plan](plans/input-delegation.md). They remain proposals;
   accepted architecture and behavior remain authoritative until the ADR is

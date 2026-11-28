@@ -23,7 +23,7 @@
   `CHROME_EXECUTABLE=/usr/bin/chromium flutter test --platform chrome <test-file>`.
   Run the full Chrome suite when focused tests can't cover the likely impact
   or when explicitly requested, not as a routine pre-commit step. For code
-  changes, use `flutter analyze` and `flutter build web`. Styling and
+  changes, use `flutter analyze` and `make build`. Styling and
   refactoring changes that don't affect behavior can skip tests;
   documentation-only changes need link and diff checks.
 - Tests must assert desired positive and negative behavior (where relevant, as
@@ -40,7 +40,7 @@
   browser testing to one worker at a time with exclusive browser control. The
   lead owns scope, coordination, cleanup, and final assessment.
 - For release-mode visual checks that do not need sign-in, run
-  `flutter build web`, serve `build/web` with a local HTTP server bound to
+  `make build`, serve `build/web` with a local HTTP server bound to
   `127.0.0.1`, and open it in an isolated `agent-browser` session.
 - Before interacting or recording, wait for `#startup-loader` to disappear and
   verify the canvas controls are visible. The browser's page-load event can

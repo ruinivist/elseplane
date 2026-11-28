@@ -57,18 +57,23 @@ and `make build` remain unchanged.
 | `make run` | Run the app in Chrome with the current Git SHA. |
 | `make run-release` | Run a release build in Chrome with the current Git SHA. |
 | `make build` | Build the web app with the current Git SHA. |
+| `make workers` | Generate Squadron bindings and compile the worker assets for JavaScript and WebAssembly. |
 | `make deploy` | Build, then run `wrangler deploy`. |
 | `make fmt` | Format Dart files under `lib/`, excluding generated files. |
 | `make preview` | Start Flutter's widget preview tool. |
 
 The five `make debug-*` commands are listed in the quick start above.
 
+`make run`, `make run-release`, and `make build` prepare worker assets before starting Flutter. For a direct JavaScript build, run `make workers` before `flutter build web`; Flutter does not generate these assets, and Find is unavailable without them. After changing a worker service, restart the run so the browser loads the rebuilt worker. Add the service entry point to `WORKER_SERVICES` in `Makefile` when adding an approved worker; see [ADR 0011](../adr/0011-use-squadron-for-background-workers.md).
+
+To check the Find worker on its own, run `make workers`, then build `tool/canvas_search_worker_smoke.dart` with `flutter build web --target=tool/canvas_search_worker_smoke.dart`. Repeat with `--wasm` for WebAssembly. Serve each output over loopback HTTP. In Chromium, look for `FIND_WORKER_OK` in Console and a successful worker script request in Network. On a separate served copy with `workers/` absent, expect a failed asset request and `FIND_WORKER_UNAVAILABLE`, not a successful search.
+
 Direct checks used for web development:
 
 ```sh
 flutter analyze
 CHROME_EXECUTABLE=/usr/bin/chromium flutter test --platform chrome '<test-file>'
-flutter build web
+make build
 ```
 
 Follow the [project testing guidance](../../AGENTS.md#project-guidance): run

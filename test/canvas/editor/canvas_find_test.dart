@@ -1,0 +1,382 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_search_client.dart';
+import 'package:elseplane/canvas/editor/canvas_search_service.dart';
+import 'package:elseplane/canvas/editor/canvas_view.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
+import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/surface_dialog.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:squadron/squadron.dart' show Channel, TaskTerminatedException;
+
+import '../test_helpers.dart';
+
+void main() {
+  testWidgets('outside dismissal in a short Solid dialog does not press the underlying control', (tester) async {
+    tester.view.physicalSize = const Size(600, 240);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final session = _session([]);
+    final worker = _Worker();
+    final search = CanvasSearchClient(session, worker: worker)..start();
+    addTearDown(search.dispose);
+    var presses = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: starlessLightThemeData.copyWith(
+          extensions: [starlessLightThemeData.extension<BTheme>()!.copyWith(surfaceStyle: SurfaceStyle.solid)],
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Align(
+              alignment: Alignment.topLeft,
+              child: TextButton(
+                onPressed: () {
+                  presses++;
+                  unawaited(
+                    showScaleDialog<CanvasFindChoice>(
+                      context: context,
+                      barrierColor: Colors.transparent,
+                      builder: (_) => CanvasFindDialog(search: search, rank: (_) => []),
+                    ),
+                  );
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField).hitTestable(), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(CanvasFindDialog), findsNothing);
+    expect(presses, 1);
+  });
+
+  testWidgets('Find owns arrow keys and Escape, and composition does not choose a result', (tester) async {
+    final session = _session([_shape('shape', const Offset(10, 10))]);
+    final startup = Completer<Channel>();
+    final worker = _Worker(startup: startup.future);
+    final search = CanvasSearchClient(session, worker: worker)..start();
+    addTearDown(search.dispose);
+    CanvasFindChoice? choice;
+    final rows = [
+      for (var i = 0; i < 14; i++)
+        (element: _shape('$i', Offset.zero), lifetime: Object(), type: 'Shape', title: '', excerpt: 'Label $i'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: starlessLightThemeData,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              choice = await showScaleDialog<CanvasFindChoice>(
+                context: context,
+                barrierColor: Colors.transparent,
+                builder: (_) => CanvasFindDialog(search: search, rank: (result) => result.hits.isEmpty ? [] : rows),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'missing');
+    await tester.pump();
+    expect(find.text('Preparing search…'), findsOneWidget);
+    startup.complete(_Channel());
+    await tester.pumpAndSettle();
+    expect(find.text('Preparing search…'), findsNothing);
+    expect(find.text('No matches'), findsNothing);
+    worker.pending.complete({});
+    await tester.pumpAndSettle();
+    expect(find.text('No matches'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(choice, isNull);
+    search.setQuery('');
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'label');
+    await tester.pump();
+    worker.pending.complete({
+      'shape': ['shapeLabel', '', 'Label 0'],
+    });
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    expect(find.text('Label 0'), findsOneWidget);
+    for (var i = 0; i < 15; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+    }
+    expect(find.text('Label 13').hitTestable(), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'label ');
+    await tester.pump();
+    expect(find.text('Label 13').hitTestable(), findsOneWidget);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    final value = field.controller!.value;
+    tester.testTextInput.updateEditingValue(value.copyWith(composing: const TextRange(start: 0, end: 2)));
+    await tester.pump();
+    expect(field.focusNode!.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byType(CanvasFindDialog), findsOneWidget);
+    tester.testTextInput.updateEditingValue(value);
+    await tester.pump();
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(field.controller!.value.composing.isCollapsed, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(choice?.row.excerpt, 'Label 13');
+  });
+
+  testWidgets('keeps pending rows visible but inactive and removes results when the canvas retires', (tester) async {
+    final session = _session([_shape('shape', Offset.zero)]);
+    final worker = _Worker();
+    final search = CanvasSearchClient(session, worker: worker)..start();
+    final lifetime = Object();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: starlessLightThemeData,
+        home: Scaffold(
+          body: CanvasFindDialog(
+            search: search,
+            rank: (result) => [
+              (
+                element: session.element('shape')!,
+                lifetime: lifetime,
+                type: 'Shape',
+                title: '',
+                excerpt: result.hits['shape']!.last,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'old');
+    await tester.pump();
+    worker.pending.complete({
+      'shape': ['shapeLabel', '', 'old'],
+    });
+    await tester.pumpAndSettle();
+    final row = find.byKey(ObjectKey(lifetime));
+    final oldButton = tester.widget<TextButton>(row);
+    await tester.enterText(find.byType(TextField), 'new');
+    await tester.pump();
+    expect(find.text('Preparing search…'), findsNothing);
+    expect(find.text('No matches'), findsNothing);
+    expect(find.text('old').hitTestable(), findsOneWidget);
+    expect(tester.widget<TextButton>(row).onPressed, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    oldButton.onPressed!();
+    await tester.pump();
+    expect(find.byType(CanvasFindDialog), findsOneWidget);
+    worker.pending.complete({
+      'shape': ['shapeLabel', '', 'new'],
+    });
+    await tester.pumpAndSettle();
+    oldButton.onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.byType(CanvasFindDialog), findsOneWidget);
+    expect(find.text('new'), findsWidgets);
+    expect(tester.widget<TextButton>(row).onPressed, isNotNull);
+
+    session.endLifetime();
+    search.dispose();
+    await tester.pumpAndSettle();
+    expect(find.byKey(ObjectKey(lifetime)), findsNothing);
+    expect(find.text('Canvas changed. Reopen Find to search the current canvas.'), findsOneWidget);
+  });
+
+  testWidgets('Control+F ranks offscreen hits and centers a rotated block without changing zoom or selection', (
+    tester,
+  ) async {
+    final code = CodeElementData(
+      id: 'far',
+      position: const Offset(14000, 15000),
+      size: const Size(480, 320),
+      rotation: 0.5,
+      title: 'Needle',
+      source: '',
+      language: CodeLanguage.plainText,
+      showLineNumbers: false,
+    );
+    final session = _session([code, _shape('near', const Offset(40, 40))])..setSelection(['near']);
+    final document = session.document;
+    List<String>? ids;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
+        home: Scaffold(
+          body: CanvasView(
+            session: session,
+            attachmentStore: TestAttachmentStore(),
+            chromeBuilder: (_, _, _) => const SizedBox.shrink(),
+            onOpenLibrary: (_) async {},
+            onOpenFind: (_, rank) async {
+              final rows = rank((
+                document: document,
+                hits: {
+                  'far': ['codeTitle', 'Needle', 'Needle'],
+                  'near': ['shapeLabel', '', 'Needle'],
+                },
+              ));
+              ids = rows.map((row) => row.element.id).toList();
+              return (row: rows.last, query: 'Needle');
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller..updateScalebyDelta(-0.9);
+    await tester.pump();
+    final zoom = grid.scale;
+    await _find(tester);
+    await tester.pumpAndSettle();
+    expect(ids, ['near', 'far']);
+    final layout = grid.getInfo('far');
+    final center = layout.gsPosition + layout.childSize!.center(Offset.zero);
+    expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - center).distance, lessThan(0.01));
+    expect(grid.scale, zoom);
+    expect(session.selectedIds, {'near'});
+    expect(session.activeId, isNull);
+    expect(session.document, same(document));
+  });
+
+  for (final reuseId in [false, true]) {
+    testWidgets('Find handles a never-rendered Markdown target (reused ID: $reuseId)', (tester) async {
+      const id = 'far';
+      final note = TextElementData(
+        id: id,
+        position: const Offset(14000, 15000),
+        width: 220,
+        height: null,
+        markdown: 'Needle\n\n${'One paragraph.\n\n' * 5}',
+        style: const TextNodeStyle(fontFamily: 'JetBrains Mono', background: BlockBackgroundKind.transparent),
+      );
+      final session = _session([note]);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: CanvasView(
+              session: session,
+              attachmentStore: TestAttachmentStore(),
+              chromeBuilder: (_, _, _) => const SizedBox.shrink(),
+              onOpenLibrary: (_) async {},
+              onOpenFind: (_, rank) async {
+                final row = rank((
+                  document: session.document,
+                  hits: {
+                    id: ['markdown', '', 'Needle'],
+                  },
+                )).single;
+                if (reuseId) {
+                  session
+                    ..remove([id])
+                    ..insert([note]);
+                }
+                return (row: row, query: 'Needle');
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+      final before = grid.offset;
+      final declared = grid.getInfo(id).childSize!.height;
+      await _find(tester);
+      await tester.pumpAndSettle();
+      if (reuseId) {
+        expect(grid.offset, before);
+      } else {
+        final layout = grid.getInfo(id);
+        expect(layout.childSize!.height, greaterThan(declared));
+        final center = layout.gsPosition + layout.childSize!.center(Offset.zero);
+        expect((grid.offset + grid.canvasSize.center(Offset.zero) / grid.scale - center).distance, lessThan(0.01));
+      }
+      expect(grid.scale, 1);
+    });
+  }
+}
+
+Future<void> _find(WidgetTester tester) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+}
+
+EditorSession _session(List<CanvasElementData> elements) {
+  final session = EditorSession(
+    CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements),
+    initialColor: Colors.black,
+  );
+  addTearDown(session.dispose);
+  return session;
+}
+
+ShapeElementData _shape(String id, Offset position) => ShapeElementData(
+  id: id,
+  position: position,
+  size: const Size(100, 100),
+  kind: ShapeKind.rectangle,
+  strokeColor: Colors.black,
+  fillColor: null,
+  strokeWidth: 2,
+  text: 'Needle',
+);
+
+class _Channel extends Fake implements Channel;
+
+final class _Worker extends CanvasSearchServiceWorker {
+  _Worker({this.startup});
+
+  final Future<Channel>? startup;
+  late Completer<Map<String, List<String>>> pending;
+
+  @override
+  Future<Channel> start() => startup ?? Future.value(_Channel());
+
+  @override
+  Future<void> update({
+    required List<String> removed,
+    required Map<String, String> markdown,
+    required Map<String, String> codeTitles,
+    required Map<String, String> codeSources,
+    required Map<String, String> shapeLabels,
+  }) async {}
+
+  @override
+  Future<String> search(String phrase) async {
+    final hits = await (pending = Completer()).future;
+    return jsonEncode([
+      for (final entry in hits.entries) ...[entry.key, ...entry.value],
+    ]);
+  }
+
+  @override
+  void terminate([TaskTerminatedException? ex]) {}
+}

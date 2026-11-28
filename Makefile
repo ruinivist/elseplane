@@ -1,4 +1,4 @@
-.PHONY: build deploy fmt preview run run-release debug-start debug-status debug-reload debug-restart debug-stop
+.PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop
 
 GIT_SHA := $(shell git rev-parse HEAD)
 GITHUB_MEDIATOR_URL ?=
@@ -11,15 +11,27 @@ WEB_LAUNCH_URL ?= http://localhost:3000
 RUN_GITHUB_MEDIATOR_URL ?= $(GITHUB_MEDIATOR_URL)
 RUN_GITHUB_APP_SLUG ?= $(GITHUB_APP_SLUG)
 FLUTTER_RUN_ARGS ?=
+WORKER_SERVICES := lib/canvas/editor/canvas_search_service
 export TASK
 
 fmt:
 	find lib -type f -name '*.dart' ! -name '*.g.dart' ! -name '*.freezed.dart' -exec dart format {} +
 
-run:
+workers:
+	dart run build_runner build
+	mkdir -p web/workers
+	set -e; for service in $(WORKER_SERVICES); do \
+		entry=$$service.web.g.dart; \
+		output=web/workers/$${entry##*/}; \
+		dart compile js -O2 --no-source-maps "$$entry" -o "$$output.js"; \
+		dart compile wasm --no-source-maps "$$entry" -o "$$output.wasm"; \
+		rm -f "$$output.js.deps" "$$output.js.map" "$$output.wasm.map"; \
+	done
+
+run: workers
 	flutter run -d chrome --web-hostname=127.0.0.1 --web-port=3000 --web-launch-url=$(WEB_LAUNCH_URL) --dart-define=GIT_SHA=$(GIT_SHA) --dart-define=GITHUB_MEDIATOR_URL=$(RUN_GITHUB_MEDIATOR_URL) --dart-define=GITHUB_APP_SLUG=$(RUN_GITHUB_APP_SLUG) $(FLUTTER_RUN_ARGS)
 
-run-release:
+run-release: workers
 	flutter run --release -d chrome --web-hostname=127.0.0.1 --web-port=3000 --web-launch-url=$(WEB_LAUNCH_URL) --dart-define=GIT_SHA=$(GIT_SHA) --dart-define=GITHUB_MEDIATOR_URL=$(RUN_GITHUB_MEDIATOR_URL) --dart-define=GITHUB_APP_SLUG=$(RUN_GITHUB_APP_SLUG)
 
 debug-start:
@@ -40,7 +52,7 @@ debug-stop:
 preview:
 	flutter widget-preview start
 
-build:
+build: workers
 	flutter build web --wasm --dart-define=GIT_SHA=$(GIT_SHA) --dart-define=GITHUB_MEDIATOR_URL=$(GITHUB_MEDIATOR_URL) --dart-define=GITHUB_APP_SLUG=$(GITHUB_APP_SLUG)
 
 deploy: build

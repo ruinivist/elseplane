@@ -55,6 +55,8 @@ empty scaffolding.
 
 ## Allowed dependencies
 
+Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that must run off the UI thread. Build tooling is shared; services and their runtime lifetimes belong to the calling feature. Workers do not own document writes or durability.
+
 | Owner | May depend on | Boundary |
 | --- | --- | --- |
 | `app` | All feature entry points | Constructs dependencies and connects lifetimes. |

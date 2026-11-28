@@ -192,8 +192,10 @@ class EditorSession extends ChangeNotifier {
     _activeId = null;
     _editing = null;
     _tool = snapshot.tool;
-    if (changed) _selectedIds.clear();
-    _setDocument(snapshot.document);
+    if (changed) {
+      _selectedIds.clear();
+      _setDocument(snapshot.document);
+    }
     notifyListeners();
     if (changed) _documentChanges.notifyListeners();
   }

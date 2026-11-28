@@ -97,6 +97,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "8.13.0"
+  cancelation_token:
+    dependency: transitive
+    description:
+      name: cancelation_token
+      sha256: "957cca92fea13aeed3a4e2c8b200fc1e3ff7e9bbce5c8995dba2f27b7ceaa6ff"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.2.0"
   characters:
     dependency: transitive
     description:
@@ -527,6 +535,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.1"
+  logger:
+    dependency: transitive
+    description:
+      name: logger
+      sha256: "2a0dc097e7b01d942475bdd552356db2d0f768b05540bd4b2b53f1840f2239a7"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.8.0"
   logging:
     dependency: transitive
     description:
@@ -894,6 +910,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.10.2"
+  squadron:
+    dependency: "direct main"
+    description:
+      name: squadron
+      sha256: "2c2ba8e412b9ad47df2a1e74c5d9525bc7958219798e3a7799de0358c0ef5a9b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "7.4.5"
+  squadron_builder:
+    dependency: "direct dev"
+    description:
+      name: squadron_builder
+      sha256: "08debc30b15702c339728f59730061e4ef7e057cf5d2909f1c6b5919a0c2251b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "9.3.2"
   stack_trace:
     dependency: transitive
     description:
@@ -1038,6 +1070,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.6"
+  using:
+    dependency: transitive
+    description:
+      name: using
+      sha256: "60cc4569f782c5d73637a16aac933aea59fa5d31ed019fd50128f209e25730d3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.5"
   uuid:
     dependency: "direct main"
     description:
