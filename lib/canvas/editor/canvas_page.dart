@@ -18,6 +18,7 @@ import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
+import 'package:elseplane/canvas/editor/widgets/element_index_field.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
@@ -308,6 +309,8 @@ class _CanvasPageState extends State<CanvasPage> {
     final activeCodeBlock = _activeCodeBlock;
     final activeShape = _activeShape;
     final activeArrow = _activeArrow;
+    ElementIndexField indexField(String id) =>
+        ElementIndexField(key: ObjectKey(_session.elementLifetime(id)), input: input, id: id);
     return activeTextBlock != null
         ? TextToolSettings(
             key: ValueKey('text-settings-${activeTextBlock.id}'),
@@ -316,22 +319,27 @@ class _CanvasPageState extends State<CanvasPage> {
             onError: widget.onError,
             onChangeBoundary: _finishHistoryOperation,
             onPointerDown: input.cancelQuickText,
+            indexField: indexField(activeTextBlock.id),
             colorPickerExpanded: _textColorPickerExpanded,
             onColorPickerExpandedChanged: (expanded) => setState(
               () => _textColorPickerExpanded = expanded,
             ),
           )
         : activeCodeBlock != null
-        ? CodeToolSettings(
-            key: ValueKey(
-              'code-settings-${activeCodeBlock.id}',
+        ? Listener(
+            key: ValueKey('code-settings-${activeCodeBlock.id}'),
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (_) => input.cancelQuickText(),
+            child: CodeToolSettings(
+              session: _session,
+              id: activeCodeBlock.id,
+              onChangeBoundary: _finishHistoryOperation,
+              indexField: indexField(activeCodeBlock.id),
             ),
-            session: _session,
-            id: activeCodeBlock.id,
-            onChangeBoundary: _finishHistoryOperation,
           )
         : activeShape != null
         ? Listener(
+            key: ObjectKey(_session.elementLifetime(activeShape.id)),
             behavior: HitTestBehavior.translucent,
             onPointerDown: (_) => input.cancelQuickText(),
             child: ShapeToolSettings(
@@ -343,6 +351,7 @@ class _CanvasPageState extends State<CanvasPage> {
               outlineColorPickerExpanded: _shapeOutlineColorPickerExpanded,
               fillColorPickerExpanded: _shapeFillColorPickerExpanded,
               onDrawingPointerDown: () => _endShapeTextEditing(activeShape),
+              indexField: indexField(activeShape.id),
               labelOptions: ShapeLabelSettings(
                 key: ValueKey(activeShape.id),
                 session: _session,

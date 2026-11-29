@@ -49,6 +49,132 @@ EditorSession _session(List<CanvasElementData> elements) {
 // ---------- Operations and history ----------
 
 void main() {
+  test('index labels accept text, code and unlabeled shapes without editing their contents', () {
+    final session = _session([
+      TextElementData(
+        id: 'text',
+        position: Offset.zero,
+        width: 200,
+        height: null,
+        markdown: 'Body',
+        style: const TextNodeStyle(fontFamily: 'Inter'),
+      ),
+      CodeElementData(
+        id: 'code',
+        position: Offset.zero,
+        size: const Size(300, 300),
+        language: CodeLanguage.dart,
+        source: 'Source',
+        title: 'Title',
+        showLineNumbers: true,
+      ),
+      _shape('shape'),
+      MediaElementData(id: 'media', position: Offset.zero, width: 200, url: ''),
+    ]);
+    final elements = session.document.elements;
+    session
+      ..setActive('shape')
+      ..setSelection(['text', 'shape'])
+      ..setElementIndexLabel('text', '  Start here  ')
+      ..setElementIndexLabel('shape', 'Diagram')
+      ..setElementIndexLabel('code', 'Example');
+    expect(session.document.index.map((node) => node.elementId), ['text', 'shape', 'code']);
+    expect(session.elementIndexLabel('text'), 'Start here');
+    expect(session.document.elements, same(elements));
+    expect(session.selectedIds, {'text', 'shape'});
+    expect(session.activeId, 'shape');
+
+    session.undo();
+    final undone = session.document;
+    session
+      ..setElementIndexLabel('text', ' Start here ')
+      ..setElementIndexLabel('code', ' ')
+      ..setElementIndexLabel('media', 'Media')
+      ..setElementIndexLabel('missing', 'Missing');
+    expect(session.document, same(undone));
+    session.redo();
+    expect(session.elementIndexLabel('code'), 'Example');
+    final index = session.document.index;
+    session.setMarkdown('text', 'Changed');
+    expect(session.document.elements.last.id, 'text');
+    expect(session.document.index, same(index));
+  });
+
+  test('index moves preserve subtrees, reject cycles and no-ops, and leave redo intact', () {
+    final session = _session([
+      for (final id in ['a', 'b', 'c', 'd']) _shape(id),
+    ]);
+    for (final id in ['a', 'b', 'c', 'd']) {
+      session.setElementIndexLabel(id, id);
+    }
+    final elements = session.document.elements;
+    session.moveIndexNode('c', 'b', CanvasIndexDropPosition.inside);
+    final subtree = session.document.index[1];
+    session.moveIndexNode('b', 'd', CanvasIndexDropPosition.after);
+    expect(session.document.index.map((node) => node.elementId), ['a', 'd', 'b']);
+    expect(session.document.index.last, same(subtree));
+    expect(session.canMoveIndexNode('d', 'c', CanvasIndexDropPosition.before), isTrue);
+    session.moveIndexNode('d', 'c', CanvasIndexDropPosition.before);
+    expect(session.document.index.last.children.map((node) => node.elementId), ['d', 'c']);
+    expect(session.document.elements, same(elements));
+    final moved = session.document;
+    session.undo();
+    final restored = session.document;
+    for (final (source, target, position) in [
+      ('b', 'c', CanvasIndexDropPosition.inside),
+      ('b', 'c', CanvasIndexDropPosition.before),
+      ('b', 'b', CanvasIndexDropPosition.after),
+      ('d', 'b', CanvasIndexDropPosition.before),
+      ('c', 'b', CanvasIndexDropPosition.inside),
+      ('missing', 'a', CanvasIndexDropPosition.after),
+      ('a', 'missing', CanvasIndexDropPosition.after),
+    ]) {
+      expect(session.canMoveIndexNode(source, target, position), isFalse);
+      session.moveIndexNode(source, target, position);
+    }
+    expect(session.document, same(restored));
+    session.redo();
+    expect(session.document, same(moved));
+    session.setElementIndexLabel('d', 'Renamed');
+    expect(session.document.index.last.children.map((node) => node.label), ['Renamed', 'c']);
+  });
+
+  test('clearing and batch deletion splice surviving descendants in place, atomically with arrow detachment', () {
+    final session = _session([
+      for (final id in ['left', 'a', 'b', 'c', 'right']) _shape(id),
+      _attachedArrow,
+    ]);
+    for (final id in ['left', 'a', 'b', 'c', 'right']) {
+      session.setElementIndexLabel(id, id);
+    }
+    session
+      ..moveIndexNode('c', 'b', CanvasIndexDropPosition.inside)
+      ..moveIndexNode('b', 'a', CanvasIndexDropPosition.inside);
+    final original = session.document;
+    session.setElementIndexLabel('b', ' ');
+    expect(session.document.index[1].children.single, same(original.index[1].children.single.children.single));
+    expect(session.element('b'), isNotNull);
+    session.undo();
+    expect(session.document, same(original));
+
+    final publications = <CanvasDocument>[];
+    session.documentChanges.addListener(() => publications.add(session.document));
+    session
+      ..remove(['b', 'a'])
+      ..finishOperation();
+    final removed = session.document;
+    expect(publications, [removed]);
+    expect(removed.index.map((node) => node.elementId), ['left', 'c', 'right']);
+    expect(removed.elements.map((element) => element.id), ['left', 'c', 'right', 'arrow']);
+    final arrow = session.element('arrow')! as ArrowElementData;
+    expect(arrow.startAttachment, isNull);
+    expect(arrow.endAttachment, isNull);
+    session.undo();
+    expect(session.document, same(original));
+    session.redo();
+    expect(session.document, same(removed));
+  });
+
   test('tool and active ID listeners ignore geometry and follow editor transitions', () {
     final session = _session([_shape('a')]);
     final tools = <CanvasTool>[];

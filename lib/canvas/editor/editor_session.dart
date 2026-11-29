@@ -206,6 +206,93 @@ class EditorSession extends ChangeNotifier {
 
   // ---------- Document operations ----------
 
+  String? elementIndexLabel(String id) => _findIndexNode(document.index, id)?.label;
+
+  void setElementIndexLabel(String id, String value) {
+    if (!_live || !isCanvasIndexTarget(element(id))) return;
+    final label = value.trim();
+    final current = _findIndexNode(document.index, id);
+    if ((current?.label ?? '') == label) return;
+    final List<CanvasIndexNode> index;
+    if (label.isEmpty) {
+      index = _pruneIndex(document.index, {id});
+    } else if (current == null) {
+      index = [...document.index, CanvasIndexNode(elementId: id, label: label)];
+    } else {
+      index = _rewriteIndex(
+        document.index,
+        (node) => [
+          if (node.elementId == id) CanvasIndexNode(elementId: id, label: label, children: node.children) else node,
+        ],
+      );
+    }
+    _commitIndex(index);
+  }
+
+  bool canMoveIndexNode(String sourceId, String targetId, CanvasIndexDropPosition position) =>
+      _movedIndex(sourceId, targetId, position) != null;
+
+  void moveIndexNode(String sourceId, String targetId, CanvasIndexDropPosition position) {
+    if (_movedIndex(sourceId, targetId, position) case final index?) _commitIndex(index);
+  }
+
+  List<CanvasIndexNode>? _movedIndex(String sourceId, String targetId, CanvasIndexDropPosition position) {
+    if (!_live || sourceId == targetId) return null;
+    final root = document.index;
+    final source = _findIndexNode(root, sourceId);
+    if (source == null || _findIndexNode(source.children, targetId) != null || _findIndexNode(root, targetId) == null) {
+      return null;
+    }
+    final withoutSource = _rewriteIndex(root, (node) => node.elementId == sourceId ? [] : [node]);
+    final next = _rewriteIndex(withoutSource, (node) {
+      if (node.elementId != targetId) return [node];
+      return switch (position) {
+        CanvasIndexDropPosition.before => [source, node],
+        CanvasIndexDropPosition.inside => [
+          CanvasIndexNode(elementId: node.elementId, label: node.label, children: [...node.children, source]),
+        ],
+        CanvasIndexDropPosition.after => [node, source],
+      };
+    });
+    return listEquals(root, next) ? null : next;
+  }
+
+  void _commitIndex(List<CanvasIndexNode> index) {
+    finishOperation();
+    _publish(document.copyWith(index: index));
+    finishOperation();
+  }
+
+  static CanvasIndexNode? _findIndexNode(List<CanvasIndexNode> nodes, String id) {
+    for (final node in nodes) {
+      if (node.elementId == id) return node;
+      if (_findIndexNode(node.children, id) case final found?) return found;
+    }
+    return null;
+  }
+
+  static List<CanvasIndexNode> _pruneIndex(List<CanvasIndexNode> nodes, Set<String> removed) =>
+      _rewriteIndex(nodes, (node) => removed.contains(node.elementId) ? node.children : [node]);
+
+  static List<CanvasIndexNode> _rewriteIndex(
+    List<CanvasIndexNode> nodes,
+    Iterable<CanvasIndexNode> Function(CanvasIndexNode) replace,
+  ) {
+    if (nodes.isEmpty) return nodes;
+    final next = <CanvasIndexNode>[];
+    for (final node in nodes) {
+      final children = _rewriteIndex(node.children, replace);
+      next.addAll(
+        replace(
+          identical(children, node.children)
+              ? node
+              : CanvasIndexNode(elementId: node.elementId, label: node.label, children: children),
+        ),
+      );
+    }
+    return listEquals(nodes, next) ? nodes : next;
+  }
+
   void insert(List<CanvasElementData> values, {bool returnToSelect = false}) {
     if (!_live || values.isEmpty) return;
     final next = document.copyWith(elements: [...document.elements, ...values]);
@@ -230,7 +317,7 @@ class EditorSession extends ChangeNotifier {
     _selectedIds.removeAll(removed);
     if (removed.contains(_activeId)) _activeId = null;
     if (removed.contains(_editing?.id)) _editing = null;
-    _publish(document.copyWith(elements: elements));
+    _publish(document.copyWith(elements: elements, index: _pruneIndex(document.index, removed)));
   }
 
   ArrowElementData _detachRemovedTargets(
@@ -449,17 +536,20 @@ class EditorSession extends ChangeNotifier {
   }
 
   void _setDocument(CanvasDocument next) {
-    _lifetimes = {
-      for (final value in next.elements)
-        value.id: _byId[value.id]?.runtimeType == value.runtimeType ? _lifetimes[value.id]! : Object(),
-    };
-    _byId = {for (final value in next.elements) value.id: value};
+    if (!identical(next.elements, document.elements)) {
+      _lifetimes = {
+        for (final value in next.elements)
+          value.id: _byId[value.id]?.runtimeType == value.runtimeType ? _lifetimes[value.id]! : Object(),
+      };
+      _byId = {for (final value in next.elements) value.id: value};
+    }
     _document = next;
   }
 
   static void _validateDocument(CanvasDocument document) {
     try {
       validateElementRelationships(document.elements);
+      document.validateIndex();
     } on FormatException catch (error) {
       throw ArgumentError(error.message);
     }

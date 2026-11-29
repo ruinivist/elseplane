@@ -68,6 +68,60 @@ void main() {
     expect(restored.file('b').document!.toJson(), newerSibling.toJson());
   });
 
+  test('an index-only edit is written and reopens with its hierarchy', () async {
+    final name = _newDatabaseName(databaseNames);
+    final store = IndexedDbLibraryStore(databaseName: name);
+    final library = _library();
+    final file = library.file('a');
+    final document = file.document!.copyWith(
+      elements: [
+        for (final id in ['parent', 'child'])
+          TextElementData(
+            id: id,
+            position: Offset.zero,
+            width: 200,
+            height: null,
+            markdown: id,
+            style: const TextNodeStyle(fontFamily: 'Inter'),
+          ),
+      ],
+    );
+    final previous = library.replace(file.copyWith(document: document));
+    await store.save(previous, previous: null);
+    final indexed = document.copyWith(
+      index: [
+        CanvasIndexNode(
+          elementId: 'parent',
+          label: 'Parent',
+          children: [CanvasIndexNode(elementId: 'child', label: 'Child')],
+        ),
+      ],
+    );
+    await store.save(previous.replace(file.copyWith(document: indexed)), previous: previous);
+    final restored = (await store.load())!;
+    expect(restored.file('a').document, indexed);
+    expect(restored.file('b').document, previous.file('b').document);
+  });
+
+  test('one v8 canvas fails the library load without changing any record', () async {
+    final name = _newDatabaseName(databaseNames);
+    final store = IndexedDbLibraryStore(databaseName: name);
+    final library = _library();
+    await store.save(library, previous: null);
+    final incompatible = jsonEncode(
+      library.file('b').document!.toJson()
+        ..['version'] = 8
+        ..remove('index'),
+    );
+    await _writeRecords(name, documents: {'b': incompatible});
+    final metadata = await _readRecord(name, 'metadata', 'library');
+    final current = await _readRecord(name, 'documents', 'a');
+    await expectLater(store.load(), throwsFormatException);
+    expect(await _readRecord(name, 'metadata', 'library'), metadata);
+    expect(await _readRecord(name, 'documents', 'a'), current);
+    expect(await _readRecord(name, 'documents', 'b'), incompatible);
+  });
+
   test('stale structural and document writes cannot create or revive records', () async {
     final name = _newDatabaseName(databaseNames);
     final store = IndexedDbLibraryStore(databaseName: name);

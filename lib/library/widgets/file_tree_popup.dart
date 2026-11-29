@@ -4,7 +4,7 @@
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/surface.dart';
-import 'package:flutter/gestures.dart';
+import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -15,7 +15,17 @@ import 'package:scroll_animator/scroll_animator.dart';
 
 enum FileTreeNodeType { folder, file }
 
-enum FileTreeDropPosition { before, inside, after }
+enum FileTreeDropPosition {
+  before,
+  inside,
+  after;
+
+  static FileTreeDropPosition _fromRow(TreeDropPosition position) => switch (position) {
+    TreeDropPosition.before => before,
+    TreeDropPosition.inside => inside,
+    TreeDropPosition.after => after,
+  };
+}
 
 @immutable
 class FileTreeNode {
@@ -308,11 +318,13 @@ class _FileTreePopupState extends State<FileTreePopup> {
       children: [
         Padding(
           padding: EdgeInsets.only(left: depth * _indent, bottom: 2),
-          child: _DropRow(
-            node: node,
+          child: TreeDropRow(
+            id: node.id,
+            label: node.name,
             enabled: widget.enabled && widget.editingId == null,
-            canMove: widget.canMove,
-            onMove: widget.onMove,
+            acceptsChildren: isFolder,
+            canMove: (sourceId, position) => widget.canMove(sourceId, node.id, FileTreeDropPosition._fromRow(position)),
+            onMove: (sourceId, position) => widget.onMove(sourceId, node.id, FileTreeDropPosition._fromRow(position)),
             child: Semantics(
               button: true,
               selected: isSelected,
@@ -426,93 +438,4 @@ class _FileTreePopupState extends State<FileTreePopup> {
     icon: Icon(icon),
     style: BSizes.compactIconButtonStyle,
   );
-}
-
-class _DropRow extends StatefulWidget {
-  const _DropRow({
-    required this.node,
-    required this.enabled,
-    required this.canMove,
-    required this.onMove,
-    required this.child,
-  });
-
-  final FileTreeNode node;
-  final bool enabled;
-  final bool Function(String, String, FileTreeDropPosition) canMove;
-  final void Function(String, String, FileTreeDropPosition) onMove;
-  final Widget child;
-
-  @override
-  State<_DropRow> createState() => _DropRowState();
-}
-
-class _DropRowState extends State<_DropRow> {
-  FileTreeDropPosition? _hover;
-
-  FileTreeDropPosition _position(Offset globalPosition) {
-    final box = context.findRenderObject()! as RenderBox;
-    final y = box.globalToLocal(globalPosition).dy;
-    if (y < 8) return FileTreeDropPosition.before;
-    if (y > 22) return FileTreeDropPosition.after;
-    return widget.node.type == FileTreeNodeType.folder
-        ? FileTreeDropPosition.inside
-        : y < 15
-        ? FileTreeDropPosition.before
-        : FileTreeDropPosition.after;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = BTheme.of(context);
-    final row = widget.enabled
-        ? Draggable<String>(
-            data: widget.node.id,
-            allowedButtonsFilter: (buttons) => buttons == kPrimaryButton,
-            dragAnchorStrategy: pointerDragAnchorStrategy,
-            feedback: Material(
-              color: theme.colors.surfaceRaised,
-              borderRadius: theme.geo.radiusSmall,
-              elevation: 4,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Text(widget.node.name, style: theme.typo.body),
-              ),
-            ),
-            childWhenDragging: Opacity(opacity: 0.4, child: widget.child),
-            child: widget.child,
-          )
-        : widget.child;
-
-    return DragTarget<String>(
-      onWillAcceptWithDetails: (details) => widget.enabled && details.data != widget.node.id,
-      onMove: (details) {
-        final position = _position(details.offset);
-        final valid = widget.canMove(details.data, widget.node.id, position);
-        if (_hover != (valid ? position : null)) setState(() => _hover = valid ? position : null);
-      },
-      onLeave: (_) {
-        if (_hover != null) setState(() => _hover = null);
-      },
-      onAcceptWithDetails: (details) {
-        final position = _position(details.offset);
-        widget.onMove(details.data, widget.node.id, position);
-        setState(() => _hover = null);
-      },
-      builder: (context, _, _) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: _hover == FileTreeDropPosition.inside ? theme.colors.accentSoft : null,
-          border: Border(
-            top: _hover == FileTreeDropPosition.before
-                ? BorderSide(color: theme.colors.accent, width: 2)
-                : BorderSide.none,
-            bottom: _hover == FileTreeDropPosition.after
-                ? BorderSide(color: theme.colors.accent, width: 2)
-                : BorderSide.none,
-          ),
-        ),
-        child: row,
-      ),
-    );
-  }
 }

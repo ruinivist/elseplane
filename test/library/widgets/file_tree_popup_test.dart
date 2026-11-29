@@ -230,7 +230,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('routes before, folder, and after drops without selecting', (tester) async {
+  testWidgets('routes before and after drops without selecting; only folders accept inside', (tester) async {
     const nodes = [
       FileTreeNode(id: 'first', name: 'First', type: FileTreeNodeType.file),
       FileTreeNode(id: 'folder', name: 'Folder', type: FileTreeNodeType.folder),
@@ -280,10 +280,15 @@ void main() {
     await dragTo(tester.getTopLeft(folder) + const Offset(30, 3));
     await dragTo(tester.getCenter(folder));
     await dragTo(tester.getBottomLeft(folder) + const Offset(30, -3));
+    final fileCenter = tester.getCenter(find.byKey(const ValueKey('file-tree-node-last')));
+    await dragTo(fileCenter - const Offset(0, 1));
+    await dragTo(fileCenter + const Offset(0, 1));
     expect(moves, [
       ('first', 'folder', FileTreeDropPosition.before),
       ('first', 'folder', FileTreeDropPosition.inside),
       ('first', 'folder', FileTreeDropPosition.after),
+      ('first', 'last', FileTreeDropPosition.before),
+      ('first', 'last', FileTreeDropPosition.after),
     ]);
     expect(selections, 0);
   });

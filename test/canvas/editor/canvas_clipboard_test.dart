@@ -41,6 +41,54 @@ void main() {
     );
   });
 
+  for (final cut in [false, true]) {
+    test('${cut ? 'cut' : 'copy'} and paste do not transfer canvas index entries', () async {
+      final session = testSession(_menuDocument)
+        ..setElementIndexLabel('a', 'Parent')
+        ..setElementIndexLabel('b', 'Child')
+        ..moveIndexNode('b', 'a', CanvasIndexDropPosition.inside);
+      final original = session.document;
+      String? payload;
+      final clipboard = CanvasClipboard(
+        session: session,
+        attachments: TestAttachmentStore(),
+        enabled: () => true,
+        menuOpen: () => false,
+        editing: () => false,
+        pointerPosition: () => null,
+        scale: () => 1,
+        screenToCanvas: (position) => position,
+        viewportSize: () => const Size(800, 600),
+        boundsOf: (value) => (value as ShapeElementData).position & value.size,
+        mediaWidth: 100,
+        clearEditing: () {},
+        onError: fail,
+        writeClipboardText: (text) async => payload = text,
+        readClipboard: () async => (text: payload, image: null),
+      );
+      await clipboard.copy(null, targets: ['a'], cut: cut);
+      expect(payload, encodeCanvasClipboard([original.elements.first], sourceDirectory: ''));
+      final afterCopy = session.document;
+      if (cut) {
+        expect(session.element('a'), isNull);
+        expect(afterCopy.index.single, same(original.index.single.children.single));
+      } else {
+        expect(afterCopy, same(original));
+      }
+      await clipboard.paste(null, position: const Offset(400, 300));
+      final pastedId = session.selectedIds.single;
+      expect(pastedId, isNot('a'));
+      expect(session.elementIndexLabel(pastedId), isNull);
+      expect(session.document.index, same(afterCopy.index));
+      session.undo();
+      expect(session.document, same(afterCopy));
+      if (cut) {
+        session.undo();
+        expect(session.document, same(original));
+      }
+    });
+  }
+
   for (final targetCount in [0, 1, 2]) {
     test('copy captures effective arrow points and remaps $targetCount copied targets', () async {
       final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]));

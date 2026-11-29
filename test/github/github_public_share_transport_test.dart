@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/github/github_public_share_client.dart';
 import 'package:elseplane/github/github_share_link.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,7 +84,8 @@ void main() {
     addTearDown(client.dispose);
     final document = client.loadDocument(_link);
     expect(httpClient.requests.single.request.url, _link.rawUri(_link.canvasPath));
-    httpClient.requests.single.reply(200, [utf8.encode('{"version":8,"background":"plain","elements":[]}')]);
+    final current = CanvasDocument(background: CanvasBackgroundKind.plain, elements: []);
+    httpClient.requests.single.reply(200, [utf8.encode(jsonEncode(current.toJson()))]);
     expect((await document).elements, isEmpty);
 
     final paths = List.generate(12, _path);

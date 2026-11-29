@@ -30,7 +30,8 @@ void main() {
     expect(transfer.attachments[_imagePath], hasLength(68880));
     final sourceDocument = jsonDecode(utf8.decode(await archive.read(_documentPath))) as Map<String, dynamic>;
     final sourceElements = sourceDocument['elements'] as List<dynamic>;
-    expect(sourceDocument['version'], 8);
+    expect(sourceDocument['version'], 9);
+    expect(sourceDocument['index'], isEmpty);
     expect(document.background.name, 'dotGrid');
     expect((sourceElements.first as Map<String, dynamic>)['markdown'], contains('# A place for ideas'));
     expect(

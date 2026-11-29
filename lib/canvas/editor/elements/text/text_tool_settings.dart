@@ -23,6 +23,7 @@ class TextToolSettings extends StatelessWidget {
     required this.onColorPickerExpandedChanged,
     this.onPointerDown,
     this.onError,
+    this.indexField,
     this.loadFont = loadTextFont,
     super.key,
   });
@@ -34,6 +35,7 @@ class TextToolSettings extends StatelessWidget {
   final ValueChanged<bool> onColorPickerExpandedChanged;
   final VoidCallback? onPointerDown;
   final ValueChanged<String>? onError;
+  final Widget? indexField;
   final Future<void> Function(String) loadFont;
 
   void _closeEditor() {
@@ -123,6 +125,7 @@ class TextToolSettings extends StatelessWidget {
                 ],
                 onChanged: (background) => _chooseStyle((style) => style.copyWith(background: background)),
               ),
+              ?indexField,
             ],
           ),
         );

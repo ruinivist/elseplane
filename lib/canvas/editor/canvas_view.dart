@@ -35,6 +35,7 @@ import 'package:elseplane/canvas/editor/tools/arrow_tool.dart';
 import 'package:elseplane/canvas/editor/tools/pen_tool.dart';
 import 'package:elseplane/canvas/editor/tools/shape_tool.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_index_panel.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/zoom_control.dart';
@@ -122,7 +123,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   CanvasDocument? _projectedDocument;
   late CanvasSearchClient _search;
   bool _findOpen = false;
-  int _findJump = 0;
+  int _jumpGeneration = 0;
+  ({String id, int generation})? _activeJump;
   final MenuController _contextMenuController = MenuController();
   final GlobalKey _contextMenuKey = GlobalKey();
   final Object _contextMenuTapRegionGroup = Object();
@@ -141,6 +143,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   late final void Function(Set<String>) _attachmentInvalidator = _invalidateAttachments;
   void Function(void Function(Set<String>)?)? _registeredInvalidatorCallback;
   final _declaredSizes = <String, Size>{};
+  final _laidOutTextIds = <String>{};
   final _arrowGeometries = <String, ArrowGeometry>{};
   final ValueNotifier<int> _arrowLayout = ValueNotifier(0);
   bool _arrowLayoutSyncPending = false;
@@ -421,7 +424,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   void _detachSession(EditorSession session) {
-    _findJump++;
+    _interruptJump();
     _search.dispose();
     _registeredInvalidatorCallback?.call(null);
     _registeredInvalidatorCallback = null;
@@ -483,10 +486,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
 
   void _sessionChanged() {
     final document = _session.document;
-    final documentChanged = !identical(_projectedDocument, document);
-    if (documentChanged) {
-      final previous = _projectedDocument;
-      _projectedDocument = document;
+    final previous = _projectedDocument;
+    _projectedDocument = document;
+    final elementsChanged = !identical(previous?.elements, document.elements);
+    if (elementsChanged) {
       final values = {for (final value in document.elements) value.id: value};
       _detachModels(_elements.where((value) => values[value.id]?.runtimeType != value.runtimeType).toList());
       final oldIds = _elements.map((a) => a.id).toSet();
@@ -501,16 +504,16 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
         }
       }
       _canvasController.setChildOrder(document.elements.map((a) => a.id).toList());
-      if (previous?.background != document.background) {
-        _canvasController.background = document.background.build(BTheme.of(context).colors);
-      }
+    }
+    if (previous?.background != document.background) {
+      _canvasController.background = document.background.build(BTheme.of(context).colors);
     }
     final discardDraft = _arrowEndpointDraft != null && _arrowEndpointDraft!.id != _session.activeId;
     if (discardDraft) {
       _arrowEndpointDraft = null;
     }
-    final arrowsChanged = (documentChanged || discardDraft) && _syncArrowGeometries();
-    if (documentChanged || arrowsChanged) {
+    final arrowsChanged = (elementsChanged || discardDraft) && _syncArrowGeometries();
+    if (elementsChanged || arrowsChanged) {
       _updateBackdropFootprints();
     } else if (_backdropActiveId != _session.activeId) {
       _refreshGlassBackdrops();
@@ -615,6 +618,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   void _clearElementEditing({bool commitMediaDraft = true}) {
+    _input.applyOptionsDraft?.call();
     if (commitMediaDraft) {
       for (final resource in _resources.values.whereType<MediaResources>()) {
         if (resource.focusNode.hasFocus) resource.commitUrl();
@@ -979,16 +983,27 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     final resource = _createResources(value);
     if (resource != null) _resources[value.id] = resource;
     final renderState = _renderStates[value.id] = ValueNotifier(null);
+    final lifetime = _session.elementLifetime(value.id);
     _declaredSizes[value.id] = _bounds(value).size;
     _canvasController.addChild(
       _bounds(value).topLeft,
       Stack(
-        key: ObjectKey(_session.elementLifetime(value.id)),
+        key: ObjectKey(lifetime),
         clipBehavior: Clip.none,
         children: [
           ValueListenableBuilder(
             valueListenable: renderState,
-            builder: (context, state, _) => state == null ? const SizedBox.shrink() : _buildElement(state),
+            builder: (context, state, _) {
+              if (state == null) return const SizedBox.shrink();
+              final content = _buildElement(state);
+              if (state.data is! TextElementData) return content;
+              return LayoutBuilder(
+                builder: (context, _) {
+                  if (identical(_session.elementLifetime(value.id), lifetime)) _laidOutTextIds.add(value.id);
+                  return content;
+                },
+              );
+            },
           ),
           Positioned.fill(
             child: ValueListenableBuilder(
@@ -1583,6 +1598,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   void _detachModels(List<CanvasElementData> values) {
     if (values.isEmpty) return;
     final ids = values.map((a) => a.id).toSet();
+    if (ids.contains(_activeJump?.id)) _interruptJump();
     if (_contextMenuTargetIds.any(ids.contains)) _closeContextMenu();
     if (ids.contains(_controlsAnchorId.value)) _controlsAnchorId.value = null;
     final retired = <ChangeNotifier>[];
@@ -1600,6 +1616,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       _targets.remove(id);
       _selectionKeys.remove(id);
       _declaredSizes.remove(id);
+      _laidOutTextIds.remove(id);
       _arrowGeometries.remove(id);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1644,7 +1661,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   ) async {
     final session = _session;
     final search = _search;
-    final jump = ++_findJump;
+    final jump = ++_jumpGeneration;
     _canvasController.stopAnimation();
     final origin = screenToCanvas(_canvasController.canvasSize.center(Offset.zero));
     final wasEditing = _editingElement;
@@ -1664,48 +1681,76 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     if (choice == null) return;
     final row = choice.row;
     final id = row.element.id;
-    bool canJump() =>
-        mounted &&
-        jump == _findJump &&
-        identical(session, _session) &&
-        session.isLive &&
-        ModalRoute.of(context)?.isCurrent != false &&
-        identical(session.elementLifetime(id), row.lifetime) &&
-        _canvasController.hasChild(id);
-
-    if (!canJump()) return;
+    if (!_canJump(session, id, row.lifetime, jump)) return;
     if (!sameCanvasSearchText(row.element, session.element(id)) && !await search.matchesLive(id, choice.query)) return;
-    if (!mounted || !canJump()) return;
+    await _jumpToElement(session, id, row.lifetime, jump);
+  }
+
+  void _jumpFromIndex(String id, Object lifetime) {
+    if (_canvasInputBlocked ||
+        _findOpen ||
+        !identical(_session.elementLifetime(id), lifetime) ||
+        _session.elementIndexLabel(id) == null) {
+      return;
+    }
+    unawaited(_jumpToElement(_session, id, lifetime, ++_jumpGeneration));
+  }
+
+  void _interruptJump() {
+    final wasActive = _activeJump?.generation == _jumpGeneration;
+    _activeJump = null;
+    _jumpGeneration++;
+    if (wasActive) _canvasController.stopAnimation();
+  }
+
+  bool _canJump(EditorSession session, String id, Object lifetime, int jump) =>
+      mounted &&
+      jump == _jumpGeneration &&
+      identical(session, _session) &&
+      session.isLive &&
+      ModalRoute.of(context)?.isCurrent != false &&
+      identical(session.elementLifetime(id), lifetime) &&
+      _canvasController.hasChild(id);
+
+  Future<void> _jumpToElement(EditorSession session, String id, Object lifetime, int jump) async {
+    if (!_canJump(session, id, lifetime, jump)) return;
+    final activeJump = _activeJump = (id: id, generation: jump);
+    final target = session.element(id)!;
+    final needsLayout = target is TextElementData && target.height == null && !_laidOutTextIds.contains(id);
     final zoom = scale;
     final viewport = _canvasController.canvasSize;
     final middle = viewport.center(Offset.zero) / zoom;
-    final offset = _findCenter(row.element) - middle;
+    final offset = _elementCanvasCenter(target) - middle;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    if (reducedMotion) {
-      _canvasController.scrollBy((offset - _canvasController.offset) * zoom);
-    } else {
-      await _canvasController.animateToOffsetAndScale(offset: offset, scale: zoom);
+    Future<void> centerAt(Offset destination) async {
+      if (reducedMotion) {
+        _canvasController.scrollBy((destination - _canvasController.offset) * zoom);
+      } else {
+        await _canvasController.animateToOffsetAndScale(offset: destination, scale: zoom);
+      }
     }
-    if (!canJump()) return;
-    final landed = session.element(id);
-    if (landed is! TextElementData || landed.height != null) return;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!canJump() ||
-        viewport != _canvasController.canvasSize ||
-        scale != zoom ||
-        (_canvasController.offset - offset).distanceSquared > 0.000001) {
-      return;
-    }
-    final correction = _findCenter(session.element(id)!) - middle - offset;
-    if (correction.distanceSquared < 0.000001) return;
-    if (reducedMotion) {
-      _canvasController.scrollBy(correction * zoom);
-    } else {
-      await _canvasController.animateToOffsetAndScale(offset: offset + correction, scale: zoom);
+
+    try {
+      await centerAt(offset);
+      if (!needsLayout || !_canJump(session, id, lifetime, jump)) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!_canJump(session, id, lifetime, jump) ||
+          !_laidOutTextIds.contains(id) ||
+          viewport != _canvasController.canvasSize ||
+          scale != zoom ||
+          (_canvasController.offset - offset).distanceSquared > 0.000001) {
+        return;
+      }
+      final landed = session.element(id);
+      if (landed is! TextElementData || landed.height != null) return;
+      final destination = _elementCanvasCenter(landed) - middle;
+      if ((destination - offset).distanceSquared > 0.000001) await centerAt(destination);
+    } finally {
+      if (_activeJump == activeJump) _activeJump = null;
     }
   }
 
-  Offset _findCenter(CanvasElementData element) {
+  Offset _elementCanvasCenter(CanvasElementData element) {
     if (!_canvasController.hasChild(element.id)) return _bounds(element).center;
     final layout = _canvasController.getInfo(element.id);
     return layout.gsPosition + (layout.childSize ?? _bounds(element).size).center(Offset.zero);
@@ -1732,7 +1777,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
           title: hit[1],
           excerpt: hit[2],
         ),
-        distance: (_findCenter(element) - origin).distanceSquared,
+        distance: (_elementCanvasCenter(element) - origin).distanceSquared,
         order: i,
       ));
     }
@@ -1945,9 +1990,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
             onExit: _handleCanvasPointerExit,
             child: Listener(
               behavior: HitTestBehavior.opaque,
-              onPointerDown: (_) => _findJump++,
-              onPointerPanZoomStart: (_) => _findJump++,
-              onPointerSignal: (_) => _findJump++,
+              onPointerDown: (_) => _interruptJump(),
+              onPointerPanZoomStart: (_) => _interruptJump(),
+              onPointerSignal: (_) => _interruptJump(),
               onPointerHover: _handleCanvasPointerHover,
               child: LazyCanvas(
                 controller: _canvasController,
@@ -1984,6 +2029,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
               child: ZoomControl(controller: _canvasController),
             ),
           ),
+        ),
+        CanvasIndexPanel(
+          key: ObjectKey(_session),
+          session: _session,
+          blocked: _canvasInputBlocked,
+          onJump: _jumpFromIndex,
         ),
         Positioned.fill(child: widget.chromeBuilder(context, _input, _resumeEditorFocus)),
       ],

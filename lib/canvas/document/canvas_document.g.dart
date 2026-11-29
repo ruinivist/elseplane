@@ -10,7 +10,8 @@ CanvasDocument _$CanvasDocumentFromJson(Map<String, dynamic> json) =>
     $checkedCreate('CanvasDocument', json, ($checkedConvert) {
       $checkKeys(
         json,
-        allowedKeys: const ['version', 'background', 'elements'],
+        allowedKeys: const ['version', 'background', 'elements', 'index'],
+        requiredKeys: const ['index'],
       );
       final val = CanvasDocument._json(
         schemaVersion: $checkedConvert('version', (v) => _jsonInt(v)),
@@ -22,6 +23,10 @@ CanvasDocument _$CanvasDocumentFromJson(Map<String, dynamic> json) =>
           'elements',
           (v) => (v as List<dynamic>).map(CanvasElementData.fromJson).toList(),
         ),
+        index: $checkedConvert(
+          'index',
+          (v) => (v as List<dynamic>).map(CanvasIndexNode.fromJson).toList(),
+        ),
       );
       return val;
     }, fieldKeyMap: const {'schemaVersion': 'version'});
@@ -31,12 +36,40 @@ Map<String, dynamic> _$CanvasDocumentToJson(CanvasDocument instance) =>
       'version': instance.schemaVersion,
       'background': _$CanvasBackgroundKindEnumMap[instance.background]!,
       'elements': instance.elements.map((e) => e.toJson()).toList(),
+      'index': instance.index.map((e) => e.toJson()).toList(),
     };
 
 const _$CanvasBackgroundKindEnumMap = {
   CanvasBackgroundKind.dotGrid: 'dotGrid',
   CanvasBackgroundKind.plain: 'plain',
 };
+
+CanvasIndexNode _$CanvasIndexNodeFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('CanvasIndexNode', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        allowedKeys: const ['elementId', 'label', 'children'],
+        disallowNullValues: const ['children'],
+      );
+      final val = CanvasIndexNode._json(
+        elementId: $checkedConvert('elementId', (v) => v as String),
+        label: $checkedConvert('label', (v) => v as String),
+        children: $checkedConvert(
+          'children',
+          (v) =>
+              (v as List<dynamic>?)?.map(CanvasIndexNode.fromJson).toList() ??
+              const [],
+        ),
+      );
+      return val;
+    });
+
+Map<String, dynamic> _$CanvasIndexNodeToJson(CanvasIndexNode instance) =>
+    <String, dynamic>{
+      'elementId': instance.elementId,
+      'label': instance.label,
+      'children': instance.children.map((e) => e.toJson()).toList(),
+    };
 
 ShapeElementData _$ShapeElementDataFromJson(
   Map<String, dynamic> json,

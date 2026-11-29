@@ -11,6 +11,78 @@ import 'package:flutter_test/flutter_test.dart';
 // ---------- Tests ----------
 
 void main() {
+  test('v9 index round-trips empty and nested immutable snapshots', () {
+    final empty = CanvasDocument.fromJson(_document(elements: [_encodedText(), _encodedCode()]));
+    expect(empty.toJson()['index'], isEmpty);
+    final children = [CanvasIndexNode(elementId: 'code-1', label: 'Code')];
+    final root = [CanvasIndexNode(elementId: 'text-1', label: 'Text', children: children)];
+    final indexed = empty.copyWith(index: root);
+    children.clear();
+    root.clear();
+    expect(indexed.index, hasLength(1));
+    expect(indexed.index.single.children, hasLength(1));
+    expect(indexed.index.clear, throwsUnsupportedError);
+    expect(() => indexed.index.single.children.clear(), throwsUnsupportedError);
+    expect(indexed, isNot(empty));
+    expect(indexed.toJson()['index'], [
+      {
+        'elementId': 'text-1',
+        'label': 'Text',
+        'children': [
+          {'elementId': 'code-1', 'label': 'Code'},
+        ],
+      },
+    ]);
+    final decoded = CanvasDocument.fromJson(jsonDecode(jsonEncode(indexed.toJson())));
+    expect(decoded, indexed);
+    expect(decoded.hashCode, indexed.hashCode);
+    expect(indexed.copyWith(background: CanvasBackgroundKind.plain).index, same(indexed.index));
+  });
+
+  test('rejects invalid v9 indexes and v8 documents', () {
+    final json = _document(elements: [_encodedText(), _encodedMedia(), _encodedPen(), _encodedArrow()]);
+    const entry = {'elementId': 'text-1', 'label': 'Text'};
+    for (final invalid in [
+      null,
+      <String, Object?>{},
+      [null],
+      [<String, Object?>{}],
+      [
+        {...entry, 'label': 9},
+      ],
+      [
+        {...entry, 'label': ' '},
+      ],
+      [
+        {...entry, 'label': ' Text '},
+      ],
+      [
+        {...entry, 'extra': true},
+      ],
+      [
+        {...entry, 'children': null},
+      ],
+      [
+        {...entry, 'children': <String, Object?>{}},
+      ],
+      [
+        {
+          ...entry,
+          'children': [entry],
+        },
+      ],
+      [entry, entry],
+      for (final id in ['missing', '_unused', _encodedMedia()['id'], _encodedPen()['id'], _encodedArrow()['id']])
+        [
+          {...entry, 'elementId': id},
+        ],
+    ]) {
+      expect(() => CanvasDocument.fromJson({...json, 'index': invalid}), throwsFormatException, reason: '$invalid');
+    }
+    expect(() => CanvasDocument.fromJson({...json}..remove('index')), throwsFormatException);
+    expect(() => CanvasDocument.fromJson({...json, 'version': 8}..remove('index')), throwsFormatException);
+  });
+
   test('Auto defaults, copies, and strict serialization cover every element type', () {
     final fixtures = [
       _encodedText(),
@@ -803,6 +875,7 @@ Map<String, Object?> _document({
     'version': version,
     'background': 'dotGrid',
     'elements': elements ?? [_encodedText()],
+    'index': [],
   };
 }
 
