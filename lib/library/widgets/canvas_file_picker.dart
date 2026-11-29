@@ -18,9 +18,10 @@ import 'package:uuid/uuid.dart';
 // ---------- Picker ----------
 
 class CanvasFilePicker extends StatefulWidget {
-  const CanvasFilePicker({required this.controller, super.key});
+  const CanvasFilePicker({required this.controller, this.copyLinkFor, super.key});
 
   final LibraryController controller;
+  final VoidCallback? Function(String fileId)? copyLinkFor;
 
   @override
   State<CanvasFilePicker> createState() => _CanvasFilePickerState();
@@ -318,7 +319,12 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
                           icon: LucideIcons.folderPlus,
                           onPressed: () => _createAfterEdit(folder: true, parentId: file.id),
                         ),
-                      ],
+                      ] else
+                        ContextMenuAction(
+                          label: 'Copy link',
+                          icon: LucideIcons.link,
+                          onPressed: widget.copyLinkFor?.call(file.id),
+                        ),
                       ContextMenuAction(
                         label: 'Rename',
                         icon: LucideIcons.pencil,

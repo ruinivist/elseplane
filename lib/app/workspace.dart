@@ -22,6 +22,7 @@ import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
@@ -215,16 +216,42 @@ class _WorkspaceState extends State<Workspace> {
     try {
       await _library.flush();
       if (!mounted) return;
+      final github = _github;
       final selectedId = await showScaleDialog<String>(
         context: context,
         barrierColor: Colors.transparent,
-        builder: (_) => CanvasFilePicker(controller: _library),
+        builder: (_) {
+          if (github == null) return CanvasFilePicker(controller: _library);
+          return ListenableBuilder(
+            listenable: github,
+            builder: (_, _) => CanvasFilePicker(controller: _library, copyLinkFor: _copyLinkFor),
+          );
+        },
       );
       if (mounted && selectedId != null && selectedId != _fileId) _replaceEditor();
     } on Object {
       _showError('Could not open canvas. Your current canvas is still open.');
     } finally {
       if (mounted) setState(() => _blocked = false);
+    }
+  }
+
+  VoidCallback? _copyLinkFor(String fileId) =>
+      _github?.shareUriFor(fileId) == null ? null : () => unawaited(_copyLink(fileId));
+
+  Future<void> _copyLink(String fileId) async {
+    final uri = _github?.shareUriFor(fileId);
+    if (uri == null) return;
+    try {
+      final text = uri.toString();
+      final write = widget.writeClipboardText;
+      if (write == null) {
+        await Clipboard.setData(ClipboardData(text: text));
+      } else {
+        await write(text);
+      }
+    } on Object {
+      _showError('Could not copy canvas link.');
     }
   }
 

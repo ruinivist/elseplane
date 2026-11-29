@@ -8,7 +8,7 @@ part 'canvas_search_service.worker.g.dart';
 
 enum CanvasSearchField { markdown, codeTitle, codeSource, shapeLabel }
 
-@SquadronService(baseUrl: '~/workers', pool: false)
+@SquadronService(baseUrl: '/workers', pool: false)
 base class CanvasSearchService {
   final _blocks = <String, Map<CanvasSearchField, _SearchText>>{};
 

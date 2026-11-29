@@ -5,6 +5,10 @@ import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 
+Uri currentGitHubBrowserLocation() => Uri.parse(web.window.location.href);
+
+void leaveGitHubShareRoute() => web.window.history.replaceState(null, '', '/');
+
 GitHubApi createBrowserGitHubApi(Uri mediatorUrl) {
   final mediatorClient = BrowserClient()..withCredentials = true;
   return GitHubApi(mediatorUrl: mediatorUrl, mediatorClient: mediatorClient, githubClient: http.Client());
@@ -29,7 +33,7 @@ void navigateGitHubAuthorization(Uri uri) {
 }
 
 bool consumeGitHubCompletion() {
-  final current = Uri.parse(web.window.location.href);
+  final current = currentGitHubBrowserLocation();
   final parameters = <String, dynamic>{
     for (final entry in current.queryParametersAll.entries) entry.key: entry.value,
   };

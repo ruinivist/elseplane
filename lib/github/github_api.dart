@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/github/github_share_link.dart' show isValidGitHubBranch, isValidGitHubRepositoryName;
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:http/http.dart' as http;
@@ -108,6 +109,7 @@ final class GitHubRepository {
     required this.canPush,
     required this.archived,
     required this.disabled,
+    this.visibility,
   });
 
   final int installationId;
@@ -115,6 +117,7 @@ final class GitHubRepository {
   final String owner;
   final String name;
   final bool isPrivate;
+  final String? visibility;
   final String defaultBranch;
   final bool canPull;
   final bool canPush;
@@ -634,7 +637,7 @@ final class GitHubApi {
         accountId is! int ||
         accountId <= 0 ||
         accountLogin is! String ||
-        !_validRepositoryName(accountLogin) ||
+        !isValidGitHubRepositoryName(accountLogin) ||
         contents is! String ||
         (contents != 'read' && contents != 'write') ||
         managementUrl is! String) {
@@ -661,6 +664,7 @@ final class GitHubApi {
     final owner = raw['owner'];
     final ownerLogin = owner is Map ? owner['login'] : null;
     final isPrivate = raw['private'];
+    final visibility = raw['visibility'];
     final defaultBranch = raw['default_branch'];
     final permissions = raw['permissions'];
     final canPull = permissions is Map ? permissions['pull'] : null;
@@ -671,13 +675,13 @@ final class GitHubApi {
         id is! int ||
         id <= 0 ||
         ownerLogin is! String ||
-        !_validRepositoryName(ownerLogin) ||
+        !isValidGitHubRepositoryName(ownerLogin) ||
         name is! String ||
-        !_validRepositoryName(name) ||
+        !isValidGitHubRepositoryName(name) ||
         fullName != '$ownerLogin/$name' ||
         isPrivate is! bool ||
         defaultBranch is! String ||
-        !_validBranch(defaultBranch) ||
+        !isValidGitHubBranch(defaultBranch) ||
         canPull is! bool ||
         canPush is! bool ||
         archived is! bool ||
@@ -690,6 +694,7 @@ final class GitHubApi {
       owner: ownerLogin,
       name: name,
       isPrivate: isPrivate,
+      visibility: visibility is String ? visibility : null,
       defaultBranch: defaultBranch,
       canPull: canPull,
       canPush: canPush,
@@ -801,6 +806,7 @@ final class GitHubApi {
       left.owner == right.owner &&
       left.name == right.name &&
       left.isPrivate == right.isPrivate &&
+      left.visibility == right.visibility &&
       left.defaultBranch == right.defaultBranch &&
       left.canPull == right.canPull &&
       left.canPush == right.canPush &&
@@ -894,9 +900,9 @@ final class GitHubApi {
   void _validateRepositorySelection(GitHubRepository repository) {
     if (repository.installationId <= 0 ||
         repository.id <= 0 ||
-        !_validRepositoryName(repository.owner) ||
-        !_validRepositoryName(repository.name) ||
-        !_validBranch(repository.defaultBranch)) {
+        !isValidGitHubRepositoryName(repository.owner) ||
+        !isValidGitHubRepositoryName(repository.name) ||
+        !isValidGitHubBranch(repository.defaultBranch)) {
       _invalid('Invalid GitHub repository selection');
     }
   }
@@ -962,7 +968,7 @@ final class GitHubApi {
       final branch = values.single;
       if (branch is! Map) _invalid('Invalid GitHub branches response');
       final name = branch['name'];
-      if (name is! String || !_validBranch(name)) _invalid('Invalid GitHub branches response');
+      if (name is! String || !isValidGitHubBranch(name)) _invalid('Invalid GitHub branches response');
       _conflict('The repository default branch is unavailable. Refresh and choose the repository again.');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) _throwResponse(response);
@@ -1418,30 +1424,12 @@ final class GitHubApi {
                 !segment.contains(RegExp(r'[\x00-\x1f\x7f-\x9f]')),
           );
 
-  bool _validRepositoryName(String name) => RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(name) && name != '.' && name != '..';
-
-  bool _validBranch(String branch) =>
-      branch.isNotEmpty &&
-      !branch.startsWith('/') &&
-      !branch.endsWith('/') &&
-      !branch.contains('@{') &&
-      branch
-          .split('/')
-          .every(
-            (segment) =>
-                segment.isNotEmpty &&
-                segment != '.' &&
-                segment != '..' &&
-                !segment.endsWith('.lock') &&
-                !segment.contains(RegExp(r'[\x00-\x20\x7f~^:?*\\\[]')),
-          );
-
   void _validateDestination(GitHubDestination destination) {
     if (destination.accountId <= 0 ||
         destination.repositoryId <= 0 ||
-        !_validRepositoryName(destination.owner) ||
-        !_validRepositoryName(destination.repository) ||
-        !_validBranch(destination.branch)) {
+        !isValidGitHubRepositoryName(destination.owner) ||
+        !isValidGitHubRepositoryName(destination.repository) ||
+        !isValidGitHubBranch(destination.branch)) {
       _invalid('Invalid GitHub repository destination');
     }
   }

@@ -39,9 +39,9 @@ class CanvasPage extends StatefulWidget {
     required this.attachmentStore,
     required this.libraryPath,
     required this.onOpenLibrary,
-    required this.onImport,
     required this.onExportCanvas,
-    required this.onExportLibrary,
+    this.onImport,
+    this.onExportLibrary,
     this.onError,
     this.canvasDirectory = '',
     this.onAttachmentInvalidatorChanged,
@@ -66,9 +66,9 @@ class CanvasPage extends StatefulWidget {
   final AttachmentStore attachmentStore;
   final List<String> libraryPath;
   final Future<void> Function() onOpenLibrary;
-  final Future<bool> Function() onImport;
+  final Future<bool> Function()? onImport;
   final Future<bool> Function() onExportCanvas;
-  final Future<bool> Function() onExportLibrary;
+  final Future<bool> Function()? onExportLibrary;
   final ValueChanged<String>? onError;
   final String canvasDirectory;
   final void Function(void Function(Set<String>)?)? onAttachmentInvalidatorChanged;

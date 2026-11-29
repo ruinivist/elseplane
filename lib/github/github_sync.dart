@@ -9,6 +9,7 @@ import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_browser.dart';
 import 'package:elseplane/github/github_commit_dialog.dart';
 import 'package:elseplane/github/github_controller.dart';
+import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
@@ -137,6 +138,26 @@ class GitHubSync extends ChangeNotifier {
   }
 
   bool get canCommitCurrent => uncommitted && !_checkingAttachments && canCommit;
+
+  Uri? shareUriFor(String fileId) {
+    if (_disposed) return null;
+    final saved = destination;
+    final repo = _readableRepository;
+    if (saved == null || repo == null || repo.isPrivate || repo.visibility != 'public') return null;
+    final file = library.library.files.where((file) => file.id == fileId).firstOrNull;
+    final baseline = file?.githubBaseline;
+    if (file == null || file.isFolder || baseline == null || !baseline.isFor(saved)) return null;
+    try {
+      return GitHubShareLink(
+        owner: saved.owner,
+        repository: saved.repository,
+        branch: saved.branch,
+        canvasPath: baseline.path,
+      ).uri;
+    } on FormatException {
+      return null;
+    }
+  }
 
   bool rejectDuringCommit() {
     if (!_commitInProgress) return false;

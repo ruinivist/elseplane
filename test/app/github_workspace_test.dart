@@ -12,6 +12,7 @@ import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
+import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -39,6 +40,86 @@ const _destination = GitHubDestination(
 );
 
 void main() {
+  for (final (visibility, private, branch, connected) in [
+    ('public', false, 'main', true),
+    ('private', true, 'main', true),
+    ('internal', false, 'main', true),
+    (null, false, 'main', true),
+    ('public', false, 'next', true),
+    ('public', false, 'main', false),
+  ]) {
+    testWidgets('author Copy link: $visibility, branch $branch, connected $connected', (tester) async {
+      final document = _document('saved');
+      final store = TestLibraryStore(document)
+        ..library = CanvasLibrary(
+          files: [
+            CanvasFile(id: 'local', name: 'Unpublished', document: document),
+            CanvasFile(
+              id: 'published',
+              name: 'Renamed locally',
+              document: document,
+              githubBaseline: GitHubBaseline.capture(_destination, 'Guides/Published.canvas.json', document, {}),
+            ),
+          ],
+          currentId: 'local',
+          githubDestination: _destination,
+        );
+      final requests = <String>[];
+      final copied = <String>[];
+      final api = connected
+          ? _commitApi(
+              requests: requests,
+              repositories: [
+                {
+                  ..._repositoryJson(defaultBranch: branch),
+                  'private': private,
+                  'visibility': ?visibility,
+                },
+              ],
+              github: (_) async => _json({'error': 'not found'}, status: 404),
+            )
+          : _api();
+      await _pumpWorkspace(tester, store, api, navigate: (_) {}, writeClipboardText: (text) async => copied.add(text));
+      if (connected) {
+        await _openSync(tester);
+        await _waitForRepositoryPicker(tester);
+        await _closeSync(tester);
+      }
+      final requestsBeforeCopy = List.of(requests);
+      await _tapVisible(tester, find.byType(CanvasTitle));
+      await tester.pumpAndSettle();
+
+      final copyLink = find.widgetWithText(MenuItemButton, 'Copy link');
+      Future<void> openMenu(String id) async {
+        await tester.tap(
+          find.byKey(ValueKey('file-tree-node-$id')),
+          kind: PointerDeviceKind.mouse,
+          buttons: kSecondaryMouseButton,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await openMenu('local');
+      expect(tester.widget<MenuItemButton>(copyLink).onPressed, isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      await openMenu('published');
+      final eligible = connected && visibility == 'public' && branch == 'main';
+      expect(tester.widget<MenuItemButton>(copyLink).onPressed, eligible ? isNotNull : isNull);
+      if (eligible) {
+        await tester.tap(copyLink);
+        await tester.pumpAndSettle();
+        expect(copied, ['https://elseplane.ruiny.de/s/gh/owner/repo/Guides/Published.canvas.json?branch=main']);
+        expect(find.byType(CanvasFilePicker), findsOneWidget);
+      } else {
+        expect(copied, isEmpty);
+      }
+      expect(store.library.currentId, 'local');
+      expect(requests, requestsBeforeCopy);
+    });
+  }
+
   testWidgets('hides GitHub actions when no API is configured', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_document('saved')));
 
@@ -1567,6 +1648,7 @@ Future<void> _pumpWorkspace(
   ThemeData? theme,
   TestAttachmentStore? attachments,
   TestProjectFiles? projectFiles,
+  Future<void> Function(String)? writeClipboardText,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -1575,6 +1657,7 @@ Future<void> _pumpWorkspace(
         libraryStore: store,
         attachmentStore: attachments ?? TestAttachmentStore(),
         projectFiles: projectFiles ?? TestProjectFiles(),
+        writeClipboardText: writeClipboardText,
         githubApi: api,
         githubAppSlug: 'test-app',
         navigateGitHubAuthorization: navigate,
