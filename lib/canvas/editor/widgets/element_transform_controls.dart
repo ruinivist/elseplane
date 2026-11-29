@@ -3,6 +3,7 @@
 
 import 'dart:math' as math;
 
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/gestures.dart';
@@ -49,6 +50,7 @@ class ElementTransformControls extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             IconDrag(
+              createGestures: canvasDragGestures,
               key: ValueKey('$elementName-block-handle'),
               semanticLabel: 'Move $elementName block',
               onDragStart: (_) {
@@ -59,6 +61,7 @@ class ElementTransformControls extends StatelessWidget {
             ),
             if (onRotate case final onRotate?)
               IconDrag(
+                createGestures: canvasDragGestures,
                 key: ValueKey('$elementName-block-rotate-control'),
                 semanticLabel: 'Rotate $elementName block',
                 onDragStart: (position) {

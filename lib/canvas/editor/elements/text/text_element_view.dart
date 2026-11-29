@@ -6,11 +6,11 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Creation defaults ----------
@@ -96,10 +96,10 @@ class TextElementView extends StatelessWidget {
                   thumbVisibility: true,
                   child: configuredBody,
                 );
-          final resizeGestureFactory = immediateDragGestureFactory(
+          final resizeGestures = canvasDragGestures(
+            context,
             (_) => CallbackDrag((delta) => onResize(context.size!, delta), onEnd: onChangeEnd),
           );
-          const resizeRecognizer = ImmediateMultiDragGestureRecognizer;
           final surfaceBody = SizedBox(
             width: data.width,
             height: data.height,
@@ -125,7 +125,7 @@ class TextElementView extends StatelessWidget {
                                   key: const ValueKey('text-block-resize-handle'),
                                   semanticLabel: 'Resize text block',
                                   onPointerDown: onControlPointerDown,
-                                  gestures: {resizeRecognizer: resizeGestureFactory},
+                                  gestures: resizeGestures,
                                 ),
                               )
                             : const SizedBox(

@@ -7,9 +7,9 @@ import 'dart:convert';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:re_editor/re_editor.dart';
@@ -111,15 +111,8 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
               unawaited(_openLink(href));
             },
           );
-    return GestureDetector(
+    return CanvasBodyGesture(
       key: const ValueKey('text-markdown-preview-surface'),
-      behavior: HitTestBehavior.opaque,
-      dragStartBehavior: DragStartBehavior.down,
-      supportedDevices: const {
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.invertedStylus,
-      },
       onTap: widget.onEdit,
       onPanStart: (details) => _dragPosition = details.globalPosition,
       onPanUpdate: (details) {

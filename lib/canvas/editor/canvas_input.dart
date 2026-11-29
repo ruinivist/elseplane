@@ -217,6 +217,17 @@ class CanvasInput extends ChangeNotifier {
 
   CanvasInputTarget target(String id) => CanvasInputTarget._(this, id);
 
+  CanvasInputTarget elementEntry(String id) => CanvasInputTarget._(this, id, stable: true);
+
+  /// Captures the accepted object press for a recognizer tracking [pointer].
+  /// A binding remains tied to that press even after a replacement gesture.
+  CanvasInputTarget? bindObjectPress(String id, int pointer) {
+    final gesture = _gesture;
+    if (gesture is! _ObjectGesture || gesture.pointer != pointer || gesture.id != id) return null;
+    final binding = target(id).._sequence = gesture;
+    return binding.current ? binding : null;
+  }
+
   void _sessionChanged() {
     final document = session.document;
     if (!identical(document, _observedDocument)) {
@@ -606,23 +617,34 @@ class CanvasInput extends ChangeNotifier {
 
 // ---------- Element and control bindings ----------
 
-/// Captures a target lifetime and gesture generation for element callbacks.
-/// Retained by the view so canceled recognizers cannot mutate later interactions.
+/// Identifies a live element for input. A recognizer's bound target also
+/// captures the specific press, so it cannot mutate a later interaction.
 class CanvasInputTarget {
-  CanvasInputTarget._(this.input, this.id)
+  CanvasInputTarget._(this.input, this.id, {bool stable = false})
     : _lifetime = input.session.elementLifetime(id),
-      _contextGeneration = input._generation;
+      _contextGeneration = stable ? null : input._generation;
   final CanvasInput input;
   final String id;
   final Object? _lifetime;
   _Gesture? _sequence;
-  final int _contextGeneration;
+  final int? _contextGeneration;
   bool get attached =>
       _lifetime != null &&
       !input._disposed &&
-      _contextGeneration == input._generation &&
+      (_contextGeneration == null || _contextGeneration == input._generation) &&
       identical(_lifetime, input.session.elementLifetime(id));
   bool get current => attached && !input.blocked && _sequence != null && identical(_sequence, input._gesture);
+
+  CanvasInputTarget? bindPress(int pointer) => attached ? input.bindObjectPress(id, pointer) : null;
+  Object? get pressIdentity => current ? _sequence : null;
+
+  void activateWithoutPress({bool edit = false, VoidCallback? afterActivate}) {
+    if (attached) input.target(id).activate(edit: edit, afterActivate: afterActivate);
+  }
+
+  void interactWithoutPress() {
+    if (attached) input.target(id).interact();
+  }
 
   void pointerDown(PointerDownEvent event, {bool control = false}) {
     if (!attached || !_supportsCanvasEditing(event.kind)) return;

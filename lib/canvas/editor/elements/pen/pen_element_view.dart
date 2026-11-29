@@ -3,9 +3,9 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Rendering ----------
@@ -50,13 +50,8 @@ class _PenElementViewState extends State<PenElementView> {
           container: true,
           label: 'Drawing stroke',
           selected: widget.selected,
-          child: GestureDetector(
-            dragStartBehavior: DragStartBehavior.down,
-            supportedDevices: const {
-              PointerDeviceKind.mouse,
-              PointerDeviceKind.stylus,
-              PointerDeviceKind.invertedStylus,
-            },
+          child: CanvasBodyGesture(
+            behavior: HitTestBehavior.deferToChild,
             onTap: widget.onTap,
             onPanStart: (details) => _dragPosition = details.globalPosition,
             onPanUpdate: (details) {

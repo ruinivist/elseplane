@@ -4,11 +4,12 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/tools/arrow_tool.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Rendering ----------
@@ -72,9 +73,9 @@ class ArrowEditor extends StatelessWidget {
   final Offset canvasOffset;
   final double canvasScale;
   final VoidCallback onChangeStart;
-  final void Function(int point, Offset position, Offset globalPointer) onPointChanged;
-  final VoidCallback onChangeEnd;
-  final VoidCallback onCancel;
+  final void Function(CanvasInputTarget press, int point, Offset position, Offset globalPointer) onPointChanged;
+  final ValueChanged<CanvasInputTarget> onChangeEnd;
+  final ValueChanged<CanvasInputTarget> onCancel;
 
   Offset _toScreen(Offset point) => (point - canvasOffset) * canvasScale;
 
@@ -119,7 +120,7 @@ class ArrowEditor extends StatelessWidget {
               position: canvasPoints[point],
               canvasScale: canvasScale,
               onChangeStart: onChangeStart,
-              onChanged: (position, pointer) => onPointChanged(point, position, pointer),
+              onChanged: (press, position, pointer) => onPointChanged(press, point, position, pointer),
               onChangeEnd: onChangeEnd,
               onCancel: onCancel,
             ),
@@ -150,9 +151,9 @@ class _ArrowPointHandle extends StatefulWidget {
   final Offset position;
   final double canvasScale;
   final VoidCallback onChangeStart;
-  final void Function(Offset position, Offset globalPointer) onChanged;
-  final VoidCallback onChangeEnd;
-  final VoidCallback onCancel;
+  final void Function(CanvasInputTarget press, Offset position, Offset globalPointer) onChanged;
+  final ValueChanged<CanvasInputTarget> onChangeEnd;
+  final ValueChanged<CanvasInputTarget> onCancel;
 
   @override
   State<_ArrowPointHandle> createState() => _ArrowPointHandleState();
@@ -160,6 +161,7 @@ class _ArrowPointHandle extends StatefulWidget {
 
 class _ArrowPointHandleState extends State<_ArrowPointHandle> {
   Offset? _requestedPosition;
+  CanvasInputTarget? _press;
 
   @override
   Widget build(BuildContext context) {
@@ -169,14 +171,8 @@ class _ArrowPointHandleState extends State<_ArrowPointHandle> {
       child: Semantics(
         button: true,
         label: 'Move arrow ${widget.label} point',
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          supportedDevices: const {
-            PointerDeviceKind.mouse,
-            PointerDeviceKind.stylus,
-            PointerDeviceKind.invertedStylus,
-          },
+        child: CanvasBodyGesture(
+          onPress: (press) => _press = press,
           onPanStart: (_) {
             _requestedPosition = widget.position;
             widget.onChangeStart();
@@ -184,15 +180,19 @@ class _ArrowPointHandleState extends State<_ArrowPointHandle> {
           onPanUpdate: (details) {
             final position = _requestedPosition! + details.delta / widget.canvasScale;
             _requestedPosition = position;
-            widget.onChanged(position, details.globalPosition);
+            if (_press case final press?) widget.onChanged(press, position, details.globalPosition);
           },
           onPanEnd: (_) {
             _requestedPosition = null;
-            widget.onChangeEnd();
+            final press = _press;
+            _press = null;
+            if (press != null) widget.onChangeEnd(press);
           },
           onPanCancel: () {
             _requestedPosition = null;
-            widget.onCancel();
+            final press = _press;
+            _press = null;
+            if (press != null) widget.onCancel(press);
           },
           child: SizedBox.square(
             dimension: _ArrowPointHandle.size,

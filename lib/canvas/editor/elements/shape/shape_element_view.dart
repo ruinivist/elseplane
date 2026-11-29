@@ -6,12 +6,12 @@ import 'dart:async';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,13 +123,8 @@ class _ShapeElementViewState extends State<ShapeElementView> {
             container: true,
             label: data.kind.label,
             selected: widget.selected,
-            child: GestureDetector(
-              dragStartBehavior: DragStartBehavior.down,
-              supportedDevices: const {
-                PointerDeviceKind.mouse,
-                PointerDeviceKind.stylus,
-                PointerDeviceKind.invertedStylus,
-              },
+            child: CanvasBodyGesture(
+              behavior: HitTestBehavior.deferToChild,
               onTap: widget.onActivate,
               onPanStart: (details) => _dragPosition = details.globalPosition,
               onPanUpdate: (details) {
@@ -219,11 +214,10 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                         key: const ValueKey('shape-resize-handle'),
                         semanticLabel: 'Resize shape',
                         onPointerDown: widget.onControlPointerDown,
-                        gestures: {
-                          ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(
-                            (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
-                          ),
-                        },
+                        gestures: canvasDragGestures(
+                          context,
+                          (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
+                        ),
                       ),
                     ),
                 ],

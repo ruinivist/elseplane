@@ -11,12 +11,12 @@ import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -402,14 +402,8 @@ class _MediaBodyState extends State<_MediaBody> {
       size: model.canvasSize,
       child: Listener(
         onPointerDown: (_) => _tapSource = model.isLink ? model.data.url : null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          dragStartBehavior: DragStartBehavior.down,
-          supportedDevices: const {
-            PointerDeviceKind.mouse,
-            PointerDeviceKind.stylus,
-            PointerDeviceKind.invertedStylus,
-          },
+        child: CanvasBodyGesture(
+          excludeSemanticTap: model.isLink,
           onTap: _activateBody,
           onTapCancel: () => _tapSource = null,
           onPanStart: (details) => _dragPosition = details.globalPosition,
@@ -462,11 +456,10 @@ class _MediaBodyState extends State<_MediaBody> {
                             semanticLabel: 'Resize media',
                             onPointerDown: widget.onControlPointerDown,
                             showCornerSurface: true,
-                            gestures: {
-                              ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(
-                                (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
-                              ),
-                            },
+                            gestures: canvasDragGestures(
+                              context,
+                              (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
+                            ),
                           )
                         : const SizedBox(key: ValueKey('media-resize-handle-hidden')),
                   ),
@@ -492,6 +485,7 @@ class _MediaBodyState extends State<_MediaBody> {
         },
         child: Semantics(
           container: true,
+          explicitChildNodes: true,
           button: true,
           selected: widget.selected,
           label: 'Link card: $title',
@@ -649,11 +643,10 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                   child: RawGestureDetector(
                     key: const ValueKey('media-panel-drag-strip'),
                     behavior: HitTestBehavior.opaque,
-                    gestures: {
-                      ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(
-                        (_) => CallbackDrag(widget.onMove!, onEnd: widget.onChangeEnd),
-                      ),
-                    },
+                    gestures: canvasDragGestures(
+                      context,
+                      (_) => CallbackDrag(widget.onMove!, onEnd: widget.onChangeEnd),
+                    ),
                   ),
                 ),
               ),
@@ -662,14 +655,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
       ),
     );
     if (widget.active || widget.onMove == null) return panel;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      dragStartBehavior: DragStartBehavior.down,
-      supportedDevices: const {
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.invertedStylus,
-      },
+    return CanvasBodyGesture(
       onTap: _edit,
       onPanStart: (details) => _dragPosition = details.globalPosition,
       onPanUpdate: (details) {

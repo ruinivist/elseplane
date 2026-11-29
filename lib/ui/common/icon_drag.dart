@@ -45,12 +45,14 @@ class IconDrag extends StatelessWidget {
     required this.icon,
     required this.semanticLabel,
     required this.onDragStart,
+    this.createGestures,
     super.key,
   });
 
   final Widget icon;
   final String semanticLabel;
   final GestureMultiDragStartCallback onDragStart;
+  final Map<Type, GestureRecognizerFactory> Function(BuildContext, GestureMultiDragStartCallback)? createGestures;
 
   // ---------- Rendering ----------
 
@@ -63,9 +65,11 @@ class IconDrag extends StatelessWidget {
         label: semanticLabel,
         child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
-          gestures: {
-            ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(onDragStart),
-          },
+          gestures:
+              createGestures?.call(context, onDragStart) ??
+              {
+                ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(onDragStart),
+              },
           child: SizedBox.square(
             dimension: BSizes.defaultIconButtonSize.width,
             child: Center(

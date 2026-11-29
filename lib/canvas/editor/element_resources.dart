@@ -14,6 +14,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
     : _data = data,
       _restoration = session.restorationGeneration,
       _targetLifetime = session.elementLifetime(data.id) {
+    _interaction = _currentInteraction;
     session.addListener(_synchronize);
   }
 
@@ -21,6 +22,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
   T _data;
   final Object? _targetLifetime;
   int _restoration;
+  late (bool, bool, EditorField?) _interaction;
   bool _disposed = false;
   bool _detached = false;
   bool get disposed => _disposed;
@@ -35,6 +37,11 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
       session.isLive &&
       identical(_targetLifetime, session.elementLifetime(data.id));
 
+  (bool, bool, EditorField?) get _currentInteraction {
+    final editing = session.editing;
+    return (selected, active, editing?.id == data.id ? editing?.field : null);
+  }
+
   void _synchronize() {
     if (!attached) {
       detach();
@@ -43,9 +50,12 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
     final next = session.element(data.id);
     if (next is! T || next.runtimeType != data.runtimeType) return;
     final previous = _data;
-    _data = next;
+    final interaction = _currentInteraction;
     final restored = _restoration != session.restorationGeneration;
+    if (next == previous && !restored && interaction == _interaction) return;
+    _data = next;
     _restoration = session.restorationGeneration;
+    _interaction = interaction;
     synchronizeData(previous, restored: restored);
     notifyListeners();
   }

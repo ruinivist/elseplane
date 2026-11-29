@@ -93,6 +93,8 @@ class EditorSession extends ChangeNotifier {
   late Map<String, Object> _lifetimes;
   late final EditorHistory _history;
   final _documentChanges = ChangeNotifier();
+  final _toolChanges = ValueNotifier<CanvasTool>(CanvasTool.select);
+  final _activeIdChanges = ValueNotifier<String?>(null);
   final _selectedIds = <String>{};
   String? _activeId;
   EditorContext? _editing;
@@ -103,6 +105,8 @@ class EditorSession extends ChangeNotifier {
   DrawingDefaults get defaults => _defaults;
   CanvasDocument get document => _document;
   Listenable get documentChanges => _documentChanges;
+  ValueListenable<CanvasTool> get toolListenable => _toolChanges;
+  ValueListenable<String?> get activeIdListenable => _activeIdChanges;
   Set<String> get selectedIds => Set.unmodifiable(_selectedIds);
   bool isSelected(String id) => _selectedIds.contains(id);
   String? get activeId => _activeId;
@@ -143,7 +147,7 @@ class EditorSession extends ChangeNotifier {
       _editing = null;
     }
     _activeId = id;
-    notifyListeners();
+    _notifyInteraction();
   }
 
   void editField(EditorContext? value) {
@@ -175,7 +179,7 @@ class EditorSession extends ChangeNotifier {
     _editing = null;
     _activeId = null;
     _tool = value;
-    notifyListeners();
+    _notifyInteraction();
   }
 
   void finishOperation() {
@@ -196,7 +200,7 @@ class EditorSession extends ChangeNotifier {
       _selectedIds.clear();
       _setDocument(snapshot.document);
     }
-    notifyListeners();
+    _notifyInteraction();
     if (changed) _documentChanges.notifyListeners();
   }
 
@@ -434,8 +438,14 @@ class EditorSession extends ChangeNotifier {
   void _publish(CanvasDocument next) {
     if (!_live || next == document) return;
     _setDocument(next);
-    notifyListeners();
+    _notifyInteraction();
     _documentChanges.notifyListeners();
+  }
+
+  void _notifyInteraction() {
+    _toolChanges.value = _tool;
+    _activeIdChanges.value = _activeId;
+    notifyListeners();
   }
 
   void _setDocument(CanvasDocument next) {
@@ -468,6 +478,8 @@ class EditorSession extends ChangeNotifier {
   void dispose() {
     endLifetime();
     _documentChanges.dispose();
+    _toolChanges.dispose();
+    _activeIdChanges.dispose();
     super.dispose();
   }
 }

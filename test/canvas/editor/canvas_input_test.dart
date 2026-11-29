@@ -538,6 +538,28 @@ void main() {
     expect((session.element('a')! as ShapeElementData).position, const Offset(10, 0));
   });
 
+  test('press bindings reject old updates and completion during a replacement gesture', () {
+    final first = TestPointer(1, PointerDeviceKind.mouse);
+    final second = TestPointer(2, PointerDeviceKind.mouse);
+    final position = (session.element('a')! as ShapeElementData).position;
+    input.target('a').pointerDown(first.down(const Offset(30, 30)));
+    final retired = input.bindObjectPress('a', first.pointer)!..move(const Offset(10, 0));
+    input.pointerCancel(first.cancel());
+
+    input.target('a').pointerDown(second.down(const Offset(30, 30)));
+    final current = input.bindObjectPress('a', second.pointer)!;
+    expect(input.bindObjectPress('a', first.pointer), isNull);
+    retired
+      ..move(const Offset(100, 0))
+      ..finish();
+    current.move(const Offset(20, 0));
+    input.pointerUp(second.up());
+    current.finish();
+    expect((session.element('a')! as ShapeElementData).position, position + const Offset(30, 0));
+    session.undo();
+    expect((session.element('a')! as ShapeElementData).position, position + const Offset(10, 0));
+  });
+
   for (final releaseFirst in [false, true]) {
     test('click promotions finish after callbacks with raw release first $releaseFirst', () {
       final pointer = TestPointer(1, PointerDeviceKind.mouse);

@@ -4,9 +4,11 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
@@ -58,6 +60,7 @@ class CodeElementView extends StatefulWidget {
 
 class _CodeElementViewState extends State<CodeElementView> {
   int? _previewPointer;
+  CanvasInputTarget? _previewPress;
   Offset? _previewPointerStart;
   Offset? _previewPointerPosition;
   double _previewDragSlop = 0;
@@ -89,7 +92,7 @@ class _CodeElementViewState extends State<CodeElementView> {
 
   void _handlePreviewPointerMove(PointerMoveEvent event) {
     if (event.pointer != _previewPointer) return;
-    if (widget.canHandlePointer?.call(event) == false) {
+    if (widget.canHandlePointer?.call(event) == false || !_hasPreviewPress(event.pointer)) {
       _clearPreviewPointer();
       return;
     }
@@ -120,8 +123,9 @@ class _CodeElementViewState extends State<CodeElementView> {
     if (event.pointer != _previewPointer) return;
     final dragging = _previewDragging;
     final editing = _previewEditing;
+    final accepted = _hasPreviewPress(event.pointer);
     _clearPreviewPointer();
-    if (widget.canHandlePointer?.call(event) == false) return;
+    if (widget.canHandlePointer?.call(event) == false || !accepted) return;
     if (editing) {
       if (!dragging) widget.onInteract?.call();
       return;
@@ -148,10 +152,17 @@ class _CodeElementViewState extends State<CodeElementView> {
 
   void _clearPreviewPointer() {
     _previewPointer = null;
+    _previewPress = null;
     _previewPointerStart = null;
     _previewPointerPosition = null;
     _previewDragging = false;
     _previewEditing = false;
+  }
+
+  bool _hasPreviewPress(int pointer) {
+    final scope = CanvasPressScope.read(context);
+    if (scope == null) return true;
+    return (_previewPress ??= scope.entry.bindPress(pointer))?.current == true;
   }
 
   Widget _previewInteraction(Widget editor, {Key? key}) {
@@ -288,25 +299,11 @@ class _CodeElementViewState extends State<CodeElementView> {
                   key: const ValueKey('code-block-resize-handle'),
                   semanticLabel: 'Resize code block',
                   onPointerDown: widget.onControlPointerDown,
-                  gestures: {
-                    ScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-                      () => ScaleGestureRecognizer(
-                        supportedDevices: const {
-                          PointerDeviceKind.mouse,
-                          PointerDeviceKind.stylus,
-                          PointerDeviceKind.invertedStylus,
-                        },
-                        allowedButtonsFilter: (buttons) => buttons == kPrimaryButton,
-                      ),
-                      (recognizer) {
-                        recognizer
-                          ..onUpdate = (details) {
-                            widget.onResize(details.focalPointDelta);
-                          }
-                          ..onEnd = (_) => widget.onChangeBoundary();
-                      },
-                    ),
-                  },
+                  gestures: canvasScaleGestures(
+                    context,
+                    (details) => widget.onResize(details.focalPointDelta),
+                    (_) => widget.onChangeBoundary(),
+                  ),
                 ),
               ),
           ],

@@ -49,6 +49,31 @@ EditorSession _session(List<CanvasElementData> elements) {
 // ---------- Operations and history ----------
 
 void main() {
+  test('tool and active ID listeners ignore geometry and follow editor transitions', () {
+    final session = _session([_shape('a')]);
+    final tools = <CanvasTool>[];
+    final activeIds = <String?>[];
+    session.toolListenable.addListener(() => tools.add(session.toolListenable.value));
+    session.activeIdListenable.addListener(() => activeIds.add(session.activeIdListenable.value));
+
+    session
+      ..setActive('a')
+      ..setSelection(['a'])
+      ..move(['a'], const Offset(10, 0));
+    expect(activeIds, ['a']);
+    expect(tools, isEmpty);
+
+    session
+      ..chooseTool(CanvasTool.shape)
+      ..insert([_shape('b')], returnToSelect: true)
+      ..setActive('b')
+      ..undo()
+      ..setActive('a')
+      ..remove(['a']);
+    expect(tools, [CanvasTool.shape, CanvasTool.select, CanvasTool.shape]);
+    expect(activeIds, ['a', null, 'b', null, 'a', null]);
+  });
+
   test('insertion validates relationships against the prospective document', () {
     final session = _session([_shape('a')]);
     final original = session.document;

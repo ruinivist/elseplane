@@ -7,6 +7,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
@@ -89,9 +90,16 @@ void main() {
     final tip = find.byKey(const ValueKey('arrow-end-handle'));
     await tester.pump();
     final before = model.session.document;
-    final canceled = await tester.startGesture(tester.getCenter(tip), kind: PointerDeviceKind.mouse);
+    const canceledPointer = 71;
+    final canceled = await tester.startGesture(
+      tester.getCenter(tip),
+      pointer: canceledPointer,
+      kind: PointerDeviceKind.mouse,
+    );
     await canceled.moveTo(const Offset(546, 308));
     await tester.pump();
+    final oldPress = CanvasPressScope.read(tester.element(tip))!.entry.bindPress(canceledPointer)!;
+    final oldCancel = tester.widget<ArrowEditor>(find.byType(ArrowEditor)).onCancel;
     expect(view().geometry.end, const Offset(540, 310));
     expect(tester.widget<ArrowEditor>(find.byType(ArrowEditor)).snapPoint, const Offset(540, 310));
     expect(model.session.document, same(before));
@@ -103,6 +111,11 @@ void main() {
 
     final released = await tester.startGesture(tester.getCenter(tip), kind: PointerDeviceKind.mouse);
     await released.moveTo(const Offset(546, 308));
+    await tester.pump();
+    oldCancel(oldPress);
+    await tester.pump();
+    expect(view().geometry.end, const Offset(540, 310));
+    expect(tester.widget<ArrowEditor>(find.byType(ArrowEditor)).snapPoint, const Offset(540, 310));
     await released.up();
     await tester.pumpAndSettle();
     expect(model.data.endAttachment, const ArrowAttachment(targetId: 'new', side: ArrowAnchorSide.left));
