@@ -21,8 +21,7 @@ class TextToolSettings extends StatelessWidget {
     required this.onChangeBoundary,
     required this.colorPickerExpanded,
     required this.onColorPickerExpandedChanged,
-    this.onLegacyPointerDown,
-    this.onSizeChosen,
+    this.onPointerDown,
     this.onError,
     this.loadFont = loadTextFont,
     super.key,
@@ -33,27 +32,28 @@ class TextToolSettings extends StatelessWidget {
   final VoidCallback onChangeBoundary;
   final bool colorPickerExpanded;
   final ValueChanged<bool> onColorPickerExpandedChanged;
-  final VoidCallback? onLegacyPointerDown;
-  final VoidCallback? onSizeChosen;
+  final VoidCallback? onPointerDown;
   final ValueChanged<String>? onError;
   final Future<void> Function(String) loadFont;
 
-  void _editStyle(TextNodeStyle Function(TextNodeStyle) edit, {bool keepEditing = false}) {
+  void _closeEditor() {
+    if (session.editing == (id: id, field: EditorField.markdown)) session.editField(null);
+  }
+
+  void _chooseStyle(TextNodeStyle Function(TextNodeStyle) edit) {
+    _closeEditor();
+    _editStyle(edit);
+  }
+
+  void _editStyle(TextNodeStyle Function(TextNodeStyle) edit) {
     final data = session.element(id);
     if (!session.isLive || session.activeId != id || data is! TextElementData) return;
-    if (!keepEditing && session.editing == (id: id, field: EditorField.markdown)) session.editField(null);
     final next = edit(data.style);
     if (next == data.style) return;
     onChangeBoundary();
     session.setTextStyle(id, next);
     onChangeBoundary();
   }
-
-  Widget _legacyGroup(List<Widget> children) => Listener(
-    behavior: HitTestBehavior.translucent,
-    onPointerDown: (_) => onLegacyPointerDown?.call(),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -64,12 +64,17 @@ class TextToolSettings extends StatelessWidget {
         final current = session.element(id);
         if (current is! TextElementData) return const SizedBox.shrink();
         final style = current.style;
-        return Column(
+        return Listener(
           key: const ValueKey('text-settings-panel'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _legacyGroup([
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) {
+            onPointerDown?.call();
+            _closeEditor();
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Text('Font', style: theme.typo.label),
               const SizedBox(height: 6),
               CanvasFontSelect(
@@ -78,43 +83,32 @@ class TextToolSettings extends StatelessWidget {
                 selectKey: const ValueKey('text-font-select'),
                 loadFont: loadFont,
                 readFamily: (value) => value is TextElementData ? value.style.fontFamily : null,
-                onChosen: onLegacyPointerDown,
+                onChosen: _closeEditor,
                 onError: onError,
-                onLoaded: (family) => _editStyle((style) => style.copyWith(fontFamily: family), keepEditing: true),
+                onLoaded: (family) => _editStyle((style) => style.copyWith(fontFamily: family)),
               ),
-            ]),
-            const SizedBox(height: 10),
-            TextFieldTapRegion(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Font size', style: theme.typo.label),
-                  const SizedBox(height: 6),
-                  CanvasFontSizeSelect(
-                    key: const ValueKey('text-font-size-select'),
-                    value: style.fontSize ?? defaultTextFontSize,
-                    onChanged: (size) {
-                      _editStyle(
-                        (style) =>
-                            (style.fontSize ?? defaultTextFontSize) == size ? style : style.copyWith(fontSize: size),
-                        keepEditing: true,
-                      );
-                      onSizeChosen?.call();
-                    },
-                  ),
-                ],
+              const SizedBox(height: 10),
+              Text('Font size', style: theme.typo.label),
+              const SizedBox(height: 6),
+              CanvasFontSizeSelect(
+                key: const ValueKey('text-font-size-select'),
+                value: style.fontSize ?? defaultTextFontSize,
+                onChanged: (size) => _chooseStyle(
+                  (style) => (style.fontSize ?? defaultTextFontSize) == size ? style : style.copyWith(fontSize: size),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            _legacyGroup([
+              const SizedBox(height: 10),
               Text('Color', style: theme.typo.label),
               const SizedBox(height: 6),
               ColorControl(
                 color: style.color ?? theme.colors.textPrimary,
                 expanded: colorPickerExpanded,
                 enableAlpha: false,
-                onExpandedChanged: onColorPickerExpandedChanged,
-                onChanged: (color) => _editStyle((style) => style.copyWith(color: color)),
+                onExpandedChanged: (expanded) {
+                  _closeEditor();
+                  onColorPickerExpandedChanged(expanded);
+                },
+                onChanged: (color) => _chooseStyle((style) => style.copyWith(color: color)),
               ),
               const SizedBox(height: 10),
               Text('Background', style: theme.typo.label),
@@ -127,10 +121,10 @@ class TextToolSettings extends StatelessWidget {
                   SelectOption(value: BlockBackgroundKind.card, label: 'Card'),
                   SelectOption(value: BlockBackgroundKind.glass, label: 'Glass'),
                 ],
-                onChanged: (background) => _editStyle((style) => style.copyWith(background: background)),
+                onChanged: (background) => _chooseStyle((style) => style.copyWith(background: background)),
               ),
-            ]),
-          ],
+            ],
+          ),
         );
       },
     );

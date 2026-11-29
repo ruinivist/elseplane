@@ -147,9 +147,6 @@ class _CanvasPageState extends State<CanvasPage> {
   double get _penStreamline => _session.defaults.streamline;
 
   void _finishHistoryOperation() => _session.finishOperation();
-  void _clearTextEditing() {
-    if (_session.editing?.field == EditorField.markdown) _session.editField(null);
-  }
 
   void _editElement(CanvasElementData value, VoidCallback edit) {
     if (_session.element(value.id) == null) return;
@@ -312,23 +309,16 @@ class _CanvasPageState extends State<CanvasPage> {
     final activeShape = _activeShape;
     final activeArrow = _activeArrow;
     return activeTextBlock != null
-        ? Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => input.cancelQuickText(),
-            child: TextToolSettings(
-              key: ValueKey(
-                'text-settings-${activeTextBlock.id}',
-              ),
-              session: _session,
-              id: activeTextBlock.id,
-              onError: widget.onError,
-              onChangeBoundary: _finishHistoryOperation,
-              onLegacyPointerDown: _clearTextEditing,
-              onSizeChosen: () => resumeEditorFocus((id: activeTextBlock.id, field: EditorField.markdown)),
-              colorPickerExpanded: _textColorPickerExpanded,
-              onColorPickerExpandedChanged: (expanded) => setState(
-                () => _textColorPickerExpanded = expanded,
-              ),
+        ? TextToolSettings(
+            key: ValueKey('text-settings-${activeTextBlock.id}'),
+            session: _session,
+            id: activeTextBlock.id,
+            onError: widget.onError,
+            onChangeBoundary: _finishHistoryOperation,
+            onPointerDown: input.cancelQuickText,
+            colorPickerExpanded: _textColorPickerExpanded,
+            onColorPickerExpandedChanged: (expanded) => setState(
+              () => _textColorPickerExpanded = expanded,
             ),
           )
         : activeCodeBlock != null

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
@@ -119,20 +120,25 @@ void main() {
     model.dispose();
   });
 
-  testWidgets('successful load commits once and preserves concurrent content and styling', (tester) async {
+  testWidgets('font choice closes editing, but loading preserves reopened editing', (tester) async {
     final model = _model();
+    final editing = (id: model.data.id, field: EditorField.markdown);
+    model.session.editField(editing);
     final load = Completer<void>();
     var boundaries = 0;
     await _pumpSettings(tester, model, (_) => load.future, boundary: () => boundaries++);
     _choose(tester, 'ABeeZee');
     await tester.pump();
+    expect(model.editing, isFalse);
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNull);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(model.style.fontFamily, defaultFontFamily);
+    model.session.editField(editing);
     model.controller.text = 'changed while loading';
     model.setStyle(model.style.copyWith(color: const Color(0xffABCDEF), background: BlockBackgroundKind.glass));
     load.complete();
     await tester.pumpAndSettle();
+    expect(model.editing, isTrue);
     expect(model.style.fontFamily, 'ABeeZee');
     expect(model.style.color, const Color(0xffABCDEF));
     expect(model.style.background, BlockBackgroundKind.glass);
