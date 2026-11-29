@@ -123,6 +123,11 @@ confirmed behavior.
   prioritized, test the main workflows, including notification announcements,
   and fix the gaps found. This does not block the notification pilot.
 
+- **Deferred — evaluate Riverpod for state management:** Revisit if hand-wired
+  subscriptions or async lifetime handling remain costly across multiple
+  features. Compare the current approach with a Riverpod pilot in one bounded
+  feature before considering an app-wide migration.
+
 ## Verification
 
 - **Nested-layout browser acceptance remains open.** Manually clear this app's
