@@ -20,6 +20,9 @@ then read the authority relevant to the work. Do not create a separate
   superseded by ADR 0005.
 - [GitHub sync UX](specs/github-sync-ux.md) covers Sync settings and
   the canvas title's uncommitted-changes marker and commit action.
+- **Proposed:** [ADR 0012: use raw GitHub URLs for public shareable canvas links](adr/0012-github-raw-shareable-links.md),
+  with a [draft specification](specs/github-shareable-links.md) and
+  [implementation plan](plans/github-shareable-links.md).
 - [Arrow attachments](specs/arrow-attachments.md) defines how
   arrows connect to blocks. The [implementation plan](plans/arrow-attachments.md)
   covers geometry, editor changes, and verification.
