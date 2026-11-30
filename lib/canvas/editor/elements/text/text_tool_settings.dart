@@ -7,6 +7,7 @@ import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
+import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,7 +24,6 @@ class TextToolSettings extends StatelessWidget {
     required this.onColorPickerExpandedChanged,
     this.onPointerDown,
     this.onError,
-    this.indexField,
     this.loadFont = loadTextFont,
     super.key,
   });
@@ -35,7 +35,6 @@ class TextToolSettings extends StatelessWidget {
   final ValueChanged<bool> onColorPickerExpandedChanged;
   final VoidCallback? onPointerDown;
   final ValueChanged<String>? onError;
-  final Widget? indexField;
   final Future<void> Function(String) loadFont;
 
   void _closeEditor() {
@@ -125,7 +124,16 @@ class TextToolSettings extends StatelessWidget {
                 ],
                 onChanged: (background) => _chooseStyle((style) => style.copyWith(background: background)),
               ),
-              ?indexField,
+              const SizedBox(height: 10),
+              LabeledSwitch(
+                label: 'Show in outline',
+                value: session.isElementInOutline(id),
+                onChanged: (included) {
+                  if (!session.isLive || session.activeId != id || session.element(id) is! TextElementData) return;
+                  _closeEditor();
+                  session.setElementInOutline(id, included: included);
+                },
+              ),
             ],
           ),
         );

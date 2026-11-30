@@ -6,6 +6,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -15,7 +16,27 @@ void main() {
 
   test('encodes captured current and whole-library scopes with full parent keys', () async {
     final a = _document(imageReference, 'a');
-    final b = _document(imageReference, 'b');
+    final b = CanvasDocument(
+      background: CanvasBackgroundKind.plain,
+      elements: [
+        MediaElementData(id: 'b', position: Offset.zero, width: 300, url: imageReference),
+        for (final id in ['parent', 'child'])
+          TextElementData(
+            id: id,
+            position: Offset.zero,
+            width: 200,
+            height: null,
+            markdown: id,
+            style: const TextNodeStyle(fontFamily: 'Inter'),
+          ),
+      ],
+      outline: [
+        CanvasOutlineNode(
+          elementId: 'parent',
+          children: [CanvasOutlineNode(elementId: 'child')],
+        ),
+      ],
+    );
     final library = CanvasLibrary(
       currentId: 'b',
       files: [
@@ -35,6 +56,10 @@ void main() {
     expect(current.files.keys, {'B/Map.canvas.json', imageB});
     expect(current.directories, {'B'});
     expect(jsonDecode(utf8.decode(current.files['B/Map.canvas.json']!)), b.toJson());
+    final reimported = await decodeTransfer(ZipTransferSource(encodeTransferZip(current)));
+    expect(reimported.skippedCanvases, isEmpty);
+    expect(reimported.canvases['B/Map.canvas.json'], b);
+    expect(reimported.attachments[imageB], [2]);
 
     final whole = await encodeTransfer(library, store, TransferScope.wholeLibrary);
     expect(whole.files.keys, {'A/Map.canvas.json', imageA, 'B/Map.canvas.json', imageB});
@@ -136,7 +161,7 @@ void main() {
             'background': 'unknown',
             'elements': <Object?>[],
           }),
-          'Old.canvas.json': _json({'version': CanvasDocument.version - 1}),
+          'Unsupported.canvas.json': _json({'version': CanvasDocument.version + 1}),
         },
       ),
     );

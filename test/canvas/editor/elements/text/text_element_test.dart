@@ -217,6 +217,29 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('show in outline closes editing and undoes membership without undoing typing', (tester) async {
+    await _addTextBlock(tester, const Offset(120, 200));
+    await tester.pumpAndSettle();
+    final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+    final source = find.byKey(const ValueKey('text-markdown-editor'));
+    await tester.enterText(source, '# Heading\nBody');
+    await tester.pump();
+    expect(model.editing, isTrue);
+
+    final toggle = find.text('Show in outline');
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(source, findsNothing);
+    expect(model.active, isTrue);
+    expect(model.session.isElementInOutline(model.data.id), isTrue);
+
+    model.session.undo();
+    await tester.pumpAndSettle();
+    expect(model.session.isElementInOutline(model.data.id), isFalse);
+    expect(model.node.markdown, '# Heading\nBody');
+  });
+
   testWidgets('text editor forwards arrow keys to native editing', (tester) async {
     await _addTextBlock(tester, const Offset(120, 200));
     await tester.pumpAndSettle();

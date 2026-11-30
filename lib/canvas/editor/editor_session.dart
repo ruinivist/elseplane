@@ -15,6 +15,8 @@ export 'editor_history.dart' show CanvasTool;
 
 enum EditorField { markdown, source, title, mediaUrl, shapeText }
 
+enum CanvasOutlineDropPosition { before, inside, after }
+
 typedef EditorContext = ({String id, EditorField field});
 
 typedef DrawingDefaults = ({
@@ -206,87 +208,80 @@ class EditorSession extends ChangeNotifier {
 
   // ---------- Document operations ----------
 
-  String? elementIndexLabel(String id) => _findIndexNode(document.index, id)?.label;
+  bool isElementInOutline(String id) => _findOutlineNode(document.outline, id) != null;
 
-  void setElementIndexLabel(String id, String value) {
-    if (!_live || !isCanvasIndexTarget(element(id))) return;
-    final label = value.trim();
-    final current = _findIndexNode(document.index, id);
-    if ((current?.label ?? '') == label) return;
-    final List<CanvasIndexNode> index;
-    if (label.isEmpty) {
-      index = _pruneIndex(document.index, {id});
-    } else if (current == null) {
-      index = [...document.index, CanvasIndexNode(elementId: id, label: label)];
-    } else {
-      index = _rewriteIndex(
-        document.index,
-        (node) => [
-          if (node.elementId == id) CanvasIndexNode(elementId: id, label: label, children: node.children) else node,
-        ],
-      );
-    }
-    _commitIndex(index);
+  void setElementInOutline(String id, {required bool included}) {
+    if (!_live || element(id) is! TextElementData || included == isElementInOutline(id)) return;
+    _commitOutline(
+      included ? [...document.outline, CanvasOutlineNode(elementId: id)] : _pruneOutline(document.outline, {id}),
+    );
   }
 
-  bool canMoveIndexNode(String sourceId, String targetId, CanvasIndexDropPosition position) =>
-      _movedIndex(sourceId, targetId, position) != null;
+  bool canMoveOutlineNode(String sourceId, String targetId, CanvasOutlineDropPosition position) =>
+      _movedOutline(sourceId, targetId, position) != null;
 
-  void moveIndexNode(String sourceId, String targetId, CanvasIndexDropPosition position) {
-    if (_movedIndex(sourceId, targetId, position) case final index?) _commitIndex(index);
+  bool moveOutlineNode(String sourceId, String targetId, CanvasOutlineDropPosition position) {
+    final outline = _movedOutline(sourceId, targetId, position);
+    if (outline == null) return false;
+    _commitOutline(outline);
+    return true;
   }
 
-  List<CanvasIndexNode>? _movedIndex(String sourceId, String targetId, CanvasIndexDropPosition position) {
+  List<CanvasOutlineNode>? _movedOutline(String sourceId, String targetId, CanvasOutlineDropPosition position) {
     if (!_live || sourceId == targetId) return null;
-    final root = document.index;
-    final source = _findIndexNode(root, sourceId);
-    if (source == null || _findIndexNode(source.children, targetId) != null || _findIndexNode(root, targetId) == null) {
+    final root = document.outline;
+    final source = _findOutlineNode(root, sourceId);
+    if (source == null ||
+        _findOutlineNode(source.children, targetId) != null ||
+        _findOutlineNode(root, targetId) == null) {
       return null;
     }
-    final withoutSource = _rewriteIndex(root, (node) => node.elementId == sourceId ? [] : [node]);
-    final next = _rewriteIndex(withoutSource, (node) {
+    final withoutSource = _rewriteOutline(root, (node) => node.elementId == sourceId ? [] : [node]);
+    final next = _rewriteOutline(withoutSource, (node) {
       if (node.elementId != targetId) return [node];
       return switch (position) {
-        CanvasIndexDropPosition.before => [source, node],
-        CanvasIndexDropPosition.inside => [
-          CanvasIndexNode(elementId: node.elementId, label: node.label, children: [...node.children, source]),
+        CanvasOutlineDropPosition.before => [source, node],
+        CanvasOutlineDropPosition.inside => [
+          CanvasOutlineNode(elementId: node.elementId, children: [...node.children, source]),
         ],
-        CanvasIndexDropPosition.after => [node, source],
+        CanvasOutlineDropPosition.after => [node, source],
       };
     });
-    return listEquals(root, next) ? null : next;
+
+    bool fits(List<CanvasOutlineNode> nodes, int depth) =>
+        nodes.isEmpty || depth <= canvasOutlineMaxDepth && nodes.every((node) => fits(node.children, depth + 1));
+
+    return listEquals(root, next) || !fits(next, 1) ? null : next;
   }
 
-  void _commitIndex(List<CanvasIndexNode> index) {
+  void _commitOutline(List<CanvasOutlineNode> outline) {
     finishOperation();
-    _publish(document.copyWith(index: index));
+    _publish(document.copyWith(outline: outline));
     finishOperation();
   }
 
-  static CanvasIndexNode? _findIndexNode(List<CanvasIndexNode> nodes, String id) {
+  static CanvasOutlineNode? _findOutlineNode(List<CanvasOutlineNode> nodes, String id) {
     for (final node in nodes) {
       if (node.elementId == id) return node;
-      if (_findIndexNode(node.children, id) case final found?) return found;
+      if (_findOutlineNode(node.children, id) case final found?) return found;
     }
     return null;
   }
 
-  static List<CanvasIndexNode> _pruneIndex(List<CanvasIndexNode> nodes, Set<String> removed) =>
-      _rewriteIndex(nodes, (node) => removed.contains(node.elementId) ? node.children : [node]);
+  static List<CanvasOutlineNode> _pruneOutline(List<CanvasOutlineNode> nodes, Set<String> removed) =>
+      _rewriteOutline(nodes, (node) => removed.contains(node.elementId) ? node.children : [node]);
 
-  static List<CanvasIndexNode> _rewriteIndex(
-    List<CanvasIndexNode> nodes,
-    Iterable<CanvasIndexNode> Function(CanvasIndexNode) replace,
+  static List<CanvasOutlineNode> _rewriteOutline(
+    List<CanvasOutlineNode> nodes,
+    Iterable<CanvasOutlineNode> Function(CanvasOutlineNode) replace,
   ) {
     if (nodes.isEmpty) return nodes;
-    final next = <CanvasIndexNode>[];
+    final next = <CanvasOutlineNode>[];
     for (final node in nodes) {
-      final children = _rewriteIndex(node.children, replace);
+      final children = _rewriteOutline(node.children, replace);
       next.addAll(
         replace(
-          identical(children, node.children)
-              ? node
-              : CanvasIndexNode(elementId: node.elementId, label: node.label, children: children),
+          identical(children, node.children) ? node : CanvasOutlineNode(elementId: node.elementId, children: children),
         ),
       );
     }
@@ -317,7 +312,7 @@ class EditorSession extends ChangeNotifier {
     _selectedIds.removeAll(removed);
     if (removed.contains(_activeId)) _activeId = null;
     if (removed.contains(_editing?.id)) _editing = null;
-    _publish(document.copyWith(elements: elements, index: _pruneIndex(document.index, removed)));
+    _publish(document.copyWith(elements: elements, outline: _pruneOutline(document.outline, removed)));
   }
 
   ArrowElementData _detachRemovedTargets(
@@ -549,7 +544,7 @@ class EditorSession extends ChangeNotifier {
   static void _validateDocument(CanvasDocument document) {
     try {
       validateElementRelationships(document.elements);
-      document.validateIndex();
+      document.validateOutline();
     } on FormatException catch (error) {
       throw ArgumentError(error.message);
     }

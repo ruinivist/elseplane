@@ -11,50 +11,77 @@ import 'package:flutter_test/flutter_test.dart';
 // ---------- Tests ----------
 
 void main() {
-  test('v9 index round-trips empty and nested immutable snapshots', () {
-    final empty = CanvasDocument.fromJson(_document(elements: [_encodedText(), _encodedCode()]));
-    expect(empty.toJson()['index'], isEmpty);
-    final children = [CanvasIndexNode(elementId: 'code-1', label: 'Code')];
-    final root = [CanvasIndexNode(elementId: 'text-1', label: 'Text', children: children)];
-    final indexed = empty.copyWith(index: root);
+  test('v10 outline round-trips absent, empty, and nested immutable snapshots', () {
+    final json = _document(
+      elements: [
+        for (final id in ['a', 'b', 'c']) _encodedText(id: id),
+      ],
+    );
+    final empty = CanvasDocument.fromJson(json);
+    expect(empty.outline, isEmpty);
+    expect(empty.toJson().containsKey('outline'), isFalse);
+    expect(CanvasDocument.fromJson({...json, 'outline': <Object?>[]}), empty);
+    final leaf = CanvasOutlineNode(elementId: 'c');
+    final children = [
+      CanvasOutlineNode(elementId: 'b', children: [leaf]),
+    ];
+    final root = [CanvasOutlineNode(elementId: 'a', children: children)];
+    final outlined = empty.copyWith(outline: root);
     children.clear();
     root.clear();
-    expect(indexed.index, hasLength(1));
-    expect(indexed.index.single.children, hasLength(1));
-    expect(indexed.index.clear, throwsUnsupportedError);
-    expect(() => indexed.index.single.children.clear(), throwsUnsupportedError);
-    expect(indexed, isNot(empty));
-    expect(indexed.toJson()['index'], [
+    expect(outlined.outline, hasLength(1));
+    expect(outlined.outline.single.children.single.children.single, same(leaf));
+    expect(outlined.outline.clear, throwsUnsupportedError);
+    expect(() => outlined.outline.single.children.clear(), throwsUnsupportedError);
+    expect(outlined, isNot(empty));
+    expect(outlined.toJson()['outline'], [
       {
-        'elementId': 'text-1',
-        'label': 'Text',
+        'elementId': 'a',
         'children': [
-          {'elementId': 'code-1', 'label': 'Code'},
+          {
+            'elementId': 'b',
+            'children': [
+              {'elementId': 'c'},
+            ],
+          },
         ],
       },
     ]);
-    final decoded = CanvasDocument.fromJson(jsonDecode(jsonEncode(indexed.toJson())));
-    expect(decoded, indexed);
-    expect(decoded.hashCode, indexed.hashCode);
-    expect(indexed.copyWith(background: CanvasBackgroundKind.plain).index, same(indexed.index));
+    final decoded = CanvasDocument.fromJson(jsonDecode(jsonEncode(outlined.toJson())));
+    expect(decoded, outlined);
+    expect(decoded.hashCode, outlined.hashCode);
+    expect(outlined.copyWith(background: CanvasBackgroundKind.plain).outline, same(outlined.outline));
+    expect(
+      CanvasDocument.fromJson({
+        ...json,
+        'outline': [
+          _outlineEntry('a', [
+            _outlineEntry('b', [_outlineEntry('c', [])]),
+          ]),
+        ],
+      }),
+      outlined,
+    );
   });
 
-  test('rejects invalid v9 indexes and v8 documents', () {
-    final json = _document(elements: [_encodedText(), _encodedMedia(), _encodedPen(), _encodedArrow()]);
-    const entry = {'elementId': 'text-1', 'label': 'Text'};
+  test('rejects malformed outline lists, invalid targets, duplicates, and excess depth', () {
+    final json = _document(
+      elements: [
+        for (final id in ['a', 'b', 'c', 'd']) _encodedText(id: id),
+        _encodedCode(),
+        _encodedMedia(),
+        _encodedPen(),
+        _encodedArrow(),
+      ],
+    );
+    const entry = {'elementId': 'a'};
     for (final invalid in [
       null,
       <String, Object?>{},
       [null],
       [<String, Object?>{}],
       [
-        {...entry, 'label': 9},
-      ],
-      [
-        {...entry, 'label': ' '},
-      ],
-      [
-        {...entry, 'label': ' Text '},
+        {'elementId': 9},
       ],
       [
         {...entry, 'extra': true},
@@ -72,15 +99,26 @@ void main() {
         },
       ],
       [entry, entry],
-      for (final id in ['missing', '_unused', _encodedMedia()['id'], _encodedPen()['id'], _encodedArrow()['id']])
+      [
+        _outlineEntry('a', [
+          _outlineEntry('b', [
+            _outlineEntry('c', [_outlineEntry('d')]),
+          ]),
+        ]),
+      ],
+      for (final id in [
+        'missing',
+        _encodedCode()['id'],
+        _encodedMedia()['id'],
+        _encodedPen()['id'],
+        _encodedArrow()['id'],
+      ])
         [
           {...entry, 'elementId': id},
         ],
     ]) {
-      expect(() => CanvasDocument.fromJson({...json, 'index': invalid}), throwsFormatException, reason: '$invalid');
+      expect(() => CanvasDocument.fromJson({...json, 'outline': invalid}), throwsFormatException, reason: '$invalid');
     }
-    expect(() => CanvasDocument.fromJson({...json}..remove('index')), throwsFormatException);
-    expect(() => CanvasDocument.fromJson({...json, 'version': 8}..remove('index')), throwsFormatException);
   });
 
   test('Auto defaults, copies, and strict serialization cover every element type', () {
@@ -875,9 +913,13 @@ Map<String, Object?> _document({
     'version': version,
     'background': 'dotGrid',
     'elements': elements ?? [_encodedText()],
-    'index': [],
   };
 }
+
+Map<String, Object?> _outlineEntry(String id, [List<Object?>? children]) => {
+  'elementId': id,
+  'children': ?children,
+};
 
 Map<String, Object?> _encodedText({
   String id = 'text-1',

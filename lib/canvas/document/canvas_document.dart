@@ -29,10 +29,11 @@ const shapeMinimumSize = Size.square(32);
 const penStreamlineMinimum = 0.0;
 const penStreamlineMaximum = 1.0;
 const penStreamlineDefault = 0.5;
+const canvasOutlineMaxDepth = 3;
 
 // ---------- Document value ----------
 
-/// Holds the background, ordered elements, and navigation index of a canvas.
+/// Holds the background, ordered elements, and outline of a canvas.
 /// Used as the shared document value across editing, storage, and transfer.
 @_strictJson
 final class CanvasDocument {
@@ -41,38 +42,31 @@ final class CanvasDocument {
   CanvasDocument({
     required CanvasBackgroundKind background,
     required List<CanvasElementData> elements,
-    List<CanvasIndexNode> index = const [],
-  }) : this._json(schemaVersion: version, background: background, elements: elements, index: index);
+    List<CanvasOutlineNode> outline = const [],
+  }) : this._json(schemaVersion: version, background: background, elements: elements, outline: outline);
 
   CanvasDocument._json({
     required int schemaVersion,
     required CanvasBackgroundKind background,
     required List<CanvasElementData> elements,
-    required List<CanvasIndexNode> index,
-  }) : this._(schemaVersion, background, List.unmodifiable(elements), List.unmodifiable(index));
+    required List<CanvasOutlineNode> outline,
+  }) : this._(schemaVersion, background, List.unmodifiable(elements), List.unmodifiable(outline));
 
-  CanvasDocument._(this.schemaVersion, this.background, this.elements, this.index);
+  CanvasDocument._(this.schemaVersion, this.background, this.elements, this.outline);
 
   factory CanvasDocument.fromJson(Object? json) {
-    final CanvasDocument document;
-    try {
-      document = _decode(json, 'document', _$CanvasDocumentFromJson);
-      // Treat a tree too deep for the codec as an invalid imported document.
-      // ignore: avoid_catching_errors
-    } on StackOverflowError {
-      throw const FormatException('Canvas index is too deeply nested');
-    }
+    final document = _decode(json, 'document', _$CanvasDocumentFromJson);
     if (document.schemaVersion != version) {
       throw const FormatException('document.version must be $version');
     }
     validateElementRelationships(document.elements);
-    document.validateIndex();
+    document.validateOutline();
     return document;
   }
 
   // ---------- Constants ----------
 
-  static const version = 9;
+  static const version = 10;
 
   // ---------- State ----------
 
@@ -80,8 +74,8 @@ final class CanvasDocument {
   final int schemaVersion;
   final CanvasBackgroundKind background;
   final List<CanvasElementData> elements;
-  @JsonKey(required: true)
-  final List<CanvasIndexNode> index;
+  @JsonKey(disallowNullValue: true, defaultValue: [], fromJson: _outlineFromJson)
+  final List<CanvasOutlineNode> outline;
 
   @override
   bool operator ==(Object other) =>
@@ -89,85 +83,97 @@ final class CanvasDocument {
       other is CanvasDocument &&
           background == other.background &&
           _valuesEqual(elements, other.elements) &&
-          _valuesEqual(index, other.index);
+          _valuesEqual(outline, other.outline);
 
   @override
-  int get hashCode => Object.hash(background, Object.hashAll(elements), Object.hashAll(index));
+  int get hashCode => Object.hash(background, Object.hashAll(elements), Object.hashAll(outline));
 
   // ---------- Serialization ----------
 
-  Map<String, Object?> toJson() => _$CanvasDocumentToJson(this);
+  Map<String, Object?> toJson() {
+    final json = _$CanvasDocumentToJson(this);
+    if (outline.isEmpty) json.remove('outline');
+    return json;
+  }
 
   // ---------- Copying ----------
 
   CanvasDocument copyWith({
     CanvasBackgroundKind? background,
     List<CanvasElementData>? elements,
-    List<CanvasIndexNode>? index,
+    List<CanvasOutlineNode>? outline,
   }) => CanvasDocument._(
     schemaVersion,
     background ?? this.background,
     elements == null ? this.elements : List.unmodifiable(elements),
-    index == null || identical(index, this.index) ? this.index : List.unmodifiable(index),
+    outline == null || identical(outline, this.outline) ? this.outline : List.unmodifiable(outline),
   );
 
-  void validateIndex() {
-    if (index.isEmpty) return;
+  void validateOutline() {
+    if (outline.isEmpty) return;
     final remaining = {
       for (final element in elements)
-        if (isCanvasIndexTarget(element)) element.id,
+        if (element is TextElementData) element.id,
     };
-    final pending = [...index];
-    while (pending.isNotEmpty) {
-      final node = pending.removeLast();
-      if (!remaining.remove(node.elementId)) {
-        throw FormatException('Invalid or repeated canvas index target: ${node.elementId}');
+    void validate(List<CanvasOutlineNode> nodes, int depth) {
+      for (final node in nodes) {
+        if (depth > canvasOutlineMaxDepth) {
+          throw const FormatException('Canvas outline is too deeply nested');
+        }
+        if (!remaining.remove(node.elementId)) {
+          throw FormatException('Invalid or repeated canvas outline target: ${node.elementId}');
+        }
+        validate(node.children, depth + 1);
       }
-      if (node.label.isEmpty || node.label != node.label.trim()) {
-        throw const FormatException('Canvas index labels must be nonblank and trimmed');
-      }
-      pending.addAll(node.children);
     }
+
+    validate(outline, 1);
   }
 }
 
-enum CanvasIndexDropPosition { before, inside, after }
-
-@_strictJson
-final class CanvasIndexNode {
-  CanvasIndexNode({required this.elementId, required this.label, List<CanvasIndexNode> children = const []})
+final class CanvasOutlineNode {
+  CanvasOutlineNode({required this.elementId, List<CanvasOutlineNode> children = const []})
     : children = children.isEmpty ? const [] : List.unmodifiable(children);
 
-  CanvasIndexNode._json({required String elementId, required String label, List<CanvasIndexNode> children = const []})
-    : this(elementId: elementId, label: label, children: children);
-
-  factory CanvasIndexNode.fromJson(Object? json) => _$CanvasIndexNodeFromJson(_jsonMap(json, 'index node'));
-
   final String elementId;
-  final String label;
-  @JsonKey(disallowNullValue: true)
-  final List<CanvasIndexNode> children;
+  final List<CanvasOutlineNode> children;
 
-  Map<String, Object?> toJson() {
-    final json = _$CanvasIndexNodeToJson(this);
-    if (children.isEmpty) json.remove('children');
-    return json;
-  }
+  Map<String, Object?> toJson() => {
+    'elementId': elementId,
+    if (children.isNotEmpty) 'children': children.map((node) => node.toJson()).toList(),
+  };
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is CanvasIndexNode &&
-          elementId == other.elementId &&
-          label == other.label &&
-          _valuesEqual(children, other.children);
+      other is CanvasOutlineNode && elementId == other.elementId && _valuesEqual(children, other.children);
 
   @override
-  int get hashCode => Object.hash(elementId, label, Object.hashAll(children));
+  int get hashCode => Object.hash(elementId, Object.hashAll(children));
 }
 
-bool isCanvasIndexTarget(CanvasElementData? value) =>
-    value is TextElementData || value is CodeElementData || value is ShapeElementData;
+List<CanvasOutlineNode> _outlineFromJson(Object? json, [int depth = 1]) {
+  if (json is! List) throw const FormatException('Canvas outline must be a list');
+  if (json.isEmpty) return const [];
+  if (depth > canvasOutlineMaxDepth) {
+    throw const FormatException('Canvas outline is too deeply nested');
+  }
+  return [
+    for (final value in json) _outlineNodeFromJson(value, depth),
+  ];
+}
+
+CanvasOutlineNode _outlineNodeFromJson(Object? value, int depth) {
+  final node = _jsonMap(value, 'outline node');
+  final id = node['elementId'];
+  if (id is! String || node.keys.any((key) => key != 'elementId' && key != 'children')) {
+    throw const FormatException('Canvas outline nodes require elementId and allow only optional children');
+  }
+  return CanvasOutlineNode(
+    elementId: id,
+    children: node.containsKey('children') ? _outlineFromJson(node['children'], depth + 1) : const [],
+  );
+}
 
 bool isArrowAttachmentTarget(CanvasElementData value) => switch (value) {
   ShapeElementData() || TextElementData() || CodeElementData() || MediaElementData() => true,

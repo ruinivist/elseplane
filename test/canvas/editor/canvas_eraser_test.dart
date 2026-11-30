@@ -36,6 +36,12 @@ void main() {
 
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
+      outline: [
+        CanvasOutlineNode(
+          elementId: 'text-overlap',
+          children: [CanvasOutlineNode(elementId: 'text-safe')],
+        ),
+      ],
       elements: [
         TextElementData(
           id: 'text-overlap',
@@ -78,6 +84,14 @@ void main() {
             color: Color(0xff201C1A),
           ),
         ),
+        TextElementData(
+          id: 'text-safe',
+          position: const Offset(500, 450),
+          width: 160,
+          height: 100,
+          markdown: 'surviving child',
+          style: const TextNodeStyle(fontFamily: 'Source Serif 4'),
+        ),
         stroke('pen-safe', const Offset(100, 450)),
       ],
     );
@@ -95,7 +109,7 @@ void main() {
     await erase.up();
     await tester.pump();
 
-    expect(find.byType(TextElementView), findsNothing);
+    expect(tester.widget<TextElementView>(find.byType(TextElementView)).data.id, 'text-safe');
     expect(find.byType(CodeElementView), findsNothing);
     expect(find.byType(ArrowElementView), findsNothing);
     expect(find.byType(PenElementView), findsOneWidget);
@@ -121,6 +135,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 320));
     await tester.pump();
     final saved = store.persisted!;
-    expect(saved.elements.map((element) => element.id), ['pen-safe']);
+    expect(saved.elements.map((element) => element.id), ['text-safe', 'pen-safe']);
+    expect(saved.outline, [CanvasOutlineNode(elementId: 'text-safe')]);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump(const Duration(milliseconds: 320));
+    await tester.pump();
+    expect(store.persisted, document);
   });
 }

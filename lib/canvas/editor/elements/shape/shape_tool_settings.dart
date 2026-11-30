@@ -28,7 +28,6 @@ class ShapeToolSettings extends StatelessWidget {
     required this.onFillColorPickerExpandedChanged,
     this.onDrawingPointerDown,
     this.labelOptions,
-    this.indexField,
     super.key,
   });
 
@@ -46,7 +45,6 @@ class ShapeToolSettings extends StatelessWidget {
   final ValueChanged<bool> onFillColorPickerExpandedChanged;
   final VoidCallback? onDrawingPointerDown;
   final Widget? labelOptions;
-  final Widget? indexField;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -59,7 +57,6 @@ class ShapeToolSettings extends StatelessWidget {
         child: _drawingOptions(context),
       ),
       ?labelOptions,
-      ?indexField,
     ],
   );
 

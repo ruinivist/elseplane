@@ -18,7 +18,6 @@ import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
-import 'package:elseplane/canvas/editor/widgets/element_index_field.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
@@ -228,7 +227,7 @@ class _CanvasPageState extends State<CanvasPage> {
   @override
   Widget build(BuildContext context) {
     final session = widget.session;
-    if (session == null) return Scaffold(body: _buildChrome(context, null, null));
+    if (session == null) return Scaffold(body: _buildChrome(context, null, null, null));
     return Scaffold(
       body: CanvasView(
         session: session,
@@ -247,7 +246,12 @@ class _CanvasPageState extends State<CanvasPage> {
     );
   }
 
-  Widget _buildChrome(BuildContext context, CanvasInput? input, ValueChanged<EditorContext>? resumeEditorFocus) {
+  Widget _buildChrome(
+    BuildContext context,
+    CanvasInput? input,
+    ValueChanged<EditorContext>? resumeEditorFocus,
+    Widget? outline,
+  ) {
     final action = widget.onTitleAction;
     return CanvasChrome(
       title: CanvasTitle(
@@ -277,6 +281,7 @@ class _CanvasPageState extends State<CanvasPage> {
           ? null
           : _buildToolOptions(input, resumeEditorFocus),
       notification: widget.notification,
+      outline: outline,
     );
   }
 
@@ -309,8 +314,6 @@ class _CanvasPageState extends State<CanvasPage> {
     final activeCodeBlock = _activeCodeBlock;
     final activeShape = _activeShape;
     final activeArrow = _activeArrow;
-    ElementIndexField indexField(String id) =>
-        ElementIndexField(key: ObjectKey(_session.elementLifetime(id)), input: input, id: id);
     return activeTextBlock != null
         ? TextToolSettings(
             key: ValueKey('text-settings-${activeTextBlock.id}'),
@@ -319,7 +322,6 @@ class _CanvasPageState extends State<CanvasPage> {
             onError: widget.onError,
             onChangeBoundary: _finishHistoryOperation,
             onPointerDown: input.cancelQuickText,
-            indexField: indexField(activeTextBlock.id),
             colorPickerExpanded: _textColorPickerExpanded,
             onColorPickerExpandedChanged: (expanded) => setState(
               () => _textColorPickerExpanded = expanded,
@@ -334,7 +336,6 @@ class _CanvasPageState extends State<CanvasPage> {
               session: _session,
               id: activeCodeBlock.id,
               onChangeBoundary: _finishHistoryOperation,
-              indexField: indexField(activeCodeBlock.id),
             ),
           )
         : activeShape != null
@@ -351,7 +352,6 @@ class _CanvasPageState extends State<CanvasPage> {
               outlineColorPickerExpanded: _shapeOutlineColorPickerExpanded,
               fillColorPickerExpanded: _shapeFillColorPickerExpanded,
               onDrawingPointerDown: () => _endShapeTextEditing(activeShape),
-              indexField: indexField(activeShape.id),
               labelOptions: ShapeLabelSettings(
                 key: ValueKey(activeShape.id),
                 session: _session,

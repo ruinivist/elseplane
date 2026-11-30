@@ -84,9 +84,22 @@ void main() {
     addTearDown(client.dispose);
     final document = client.loadDocument(_link);
     expect(httpClient.requests.single.request.url, _link.rawUri(_link.canvasPath));
-    final current = CanvasDocument(background: CanvasBackgroundKind.plain, elements: []);
+    final current = CanvasDocument(
+      background: CanvasBackgroundKind.plain,
+      elements: [
+        TextElementData(
+          id: 'title',
+          position: Offset.zero,
+          width: 200,
+          height: null,
+          markdown: '# Title',
+          style: const TextNodeStyle(fontFamily: 'Inter'),
+        ),
+      ],
+      outline: [CanvasOutlineNode(elementId: 'title')],
+    );
     httpClient.requests.single.reply(200, [utf8.encode(jsonEncode(current.toJson()))]);
-    expect((await document).elements, isEmpty);
+    expect(await document, current);
 
     final paths = List.generate(12, _path);
     final results = <String, Uint8List?>{};
@@ -115,6 +128,24 @@ void main() {
       expect(item.request.headers, isEmpty);
       expect(item.request.followRedirects, isFalse);
     }
+  });
+
+  test('rejects an unsupported shared canvas schema', () async {
+    final httpClient = _TestClient();
+    final client = GitHubPublicShareClient(httpClient);
+    addTearDown(client.dispose);
+    final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: []);
+    final attempt = client.loadDocument(_link);
+    httpClient.requests.single.reply(200, [
+      utf8.encode(jsonEncode(document.toJson()..['version'] = CanvasDocument.version + 1)),
+    ]);
+    await expectLater(
+      attempt,
+      throwsA(
+        _failure.having((error) => error.message, 'message', 'The shared canvas document is invalid or unsupported.'),
+      ),
+    );
+    expect(httpClient.requests, hasLength(1));
   });
 
   test('rejects byte limits and releases bytes reserved by failed attachment bodies', () async {

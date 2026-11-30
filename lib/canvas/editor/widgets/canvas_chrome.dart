@@ -18,6 +18,7 @@ class CanvasChrome extends StatelessWidget {
     required this.settingsButton,
     required this.toolOptions,
     this.notification,
+    this.outline,
     super.key,
   });
 
@@ -26,6 +27,7 @@ class CanvasChrome extends StatelessWidget {
   final Widget settingsButton;
   final Widget? toolOptions;
   final Widget? notification;
+  final Widget? outline;
 
   // ---------- Rendering ----------
 
@@ -64,6 +66,7 @@ class CanvasChrome extends StatelessWidget {
             id: _Control.notification,
             child: notification ?? const SizedBox.shrink(),
           ),
+          if (outline case final panel?) LayoutId(id: _Control.outline, child: panel),
         ],
       ),
     ),
@@ -72,7 +75,7 @@ class CanvasChrome extends StatelessWidget {
 
 // ---------- Layout ----------
 
-enum _Control { toolbar, title, settings, options, notification }
+enum _Control { toolbar, title, settings, options, notification, outline }
 
 /// Places controls using their natural sizes, including Flutter density.
 /// Keeps title and settings clear of the toolbar and its wrapped rows.
@@ -141,6 +144,15 @@ class _ChromeLayout extends MultiChildLayoutDelegate {
       ),
     );
     positionChild(_Control.options, Offset(size.width - options.width, optionsTop));
+
+    if (hasChild(_Control.outline)) {
+      final topChromeBottom = notification.height > 0
+          ? notificationTop + notification.height
+          : math.max(titleTop + title.height, toolbar.height);
+      final maxHeight = math.max<double>(0, size.height - topChromeBottom - gap);
+      final outline = layoutChild(_Control.outline, BoxConstraints(maxWidth: size.width, maxHeight: maxHeight));
+      positionChild(_Control.outline, Offset(0, size.height - outline.height));
+    }
   }
 
   @override

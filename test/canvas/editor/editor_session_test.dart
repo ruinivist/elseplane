@@ -22,6 +22,15 @@ ShapeElementData _shape(String id, {bool auto = false}) => ShapeElementData(
   autoArrange: auto,
 );
 
+TextElementData _text(String id) => TextElementData(
+  id: id,
+  position: Offset.zero,
+  width: 200,
+  height: null,
+  markdown: 'Body',
+  style: const TextNodeStyle(fontFamily: 'Inter'),
+);
+
 CanvasDocument _document(List<CanvasElementData> elements) =>
     CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements);
 
@@ -49,110 +58,153 @@ EditorSession _session(List<CanvasElementData> elements) {
 // ---------- Operations and history ----------
 
 void main() {
-  test('index labels accept text, code and unlabeled shapes without editing their contents', () {
+  test('outline membership accepts only Text and is undoable separately from typing', () {
     final session = _session([
-      TextElementData(
-        id: 'text',
-        position: Offset.zero,
-        width: 200,
-        height: null,
-        markdown: 'Body',
-        style: const TextNodeStyle(fontFamily: 'Inter'),
-      ),
-      CodeElementData(
-        id: 'code',
-        position: Offset.zero,
-        size: const Size(300, 300),
-        language: CodeLanguage.dart,
-        source: 'Source',
-        title: 'Title',
-        showLineNumbers: true,
-      ),
+      _text('text'),
       _shape('shape'),
-      MediaElementData(id: 'media', position: Offset.zero, width: 200, url: ''),
     ]);
-    final elements = session.document.elements;
-    session
-      ..setActive('shape')
-      ..setSelection(['text', 'shape'])
-      ..setElementIndexLabel('text', '  Start here  ')
-      ..setElementIndexLabel('shape', 'Diagram')
-      ..setElementIndexLabel('code', 'Example');
-    expect(session.document.index.map((node) => node.elementId), ['text', 'shape', 'code']);
-    expect(session.elementIndexLabel('text'), 'Start here');
+    final elements =
+        (session
+              ..setActive('text')
+              ..setSelection(['text', 'shape'])
+              ..editField((id: 'text', field: EditorField.markdown))
+              ..setMarkdown('text', 'Changed'))
+            .document
+            .elements;
+    session.setElementInOutline('text', included: true);
+    expect(session.document.outline.map((node) => node.elementId), ['text']);
+    expect(session.isElementInOutline('text'), isTrue);
     expect(session.document.elements, same(elements));
     expect(session.selectedIds, {'text', 'shape'});
-    expect(session.activeId, 'shape');
+    expect(session.activeId, 'text');
 
     session.undo();
     final undone = session.document;
+    expect(session.isElementInOutline('text'), isFalse);
+    expect(session.document.elements.whereType<TextElementData>().single.markdown, 'Changed');
     session
-      ..setElementIndexLabel('text', ' Start here ')
-      ..setElementIndexLabel('code', ' ')
-      ..setElementIndexLabel('media', 'Media')
-      ..setElementIndexLabel('missing', 'Missing');
+      ..setElementInOutline('text', included: false)
+      ..setElementInOutline('shape', included: true)
+      ..setElementInOutline('missing', included: true);
     expect(session.document, same(undone));
-    session.redo();
-    expect(session.elementIndexLabel('code'), 'Example');
-    final index = session.document.index;
-    session.setMarkdown('text', 'Changed');
-    expect(session.document.elements.last.id, 'text');
-    expect(session.document.index, same(index));
+    session.undo();
+    expect(session.document.elements.whereType<TextElementData>().single.markdown, 'Body');
+    session
+      ..redo()
+      ..redo();
+    expect(session.isElementInOutline('text'), isTrue);
+    final outline = session.document.outline;
+    session.setMarkdown('text', 'Changed again');
+    expect(session.document.outline, same(outline));
   });
 
-  test('index moves preserve subtrees, reject cycles and no-ops, and leave redo intact', () {
+  test('outline moves preserve subtrees and reject cycles, no-ops, and depth overflow without clearing redo', () {
     final session = _session([
-      for (final id in ['a', 'b', 'c', 'd']) _shape(id),
+      for (final id in ['a', 'b', 'c', 'd']) _text(id),
     ]);
     for (final id in ['a', 'b', 'c', 'd']) {
-      session.setElementIndexLabel(id, id);
+      session.setElementInOutline(id, included: true);
     }
+    const editing = (id: 'a', field: EditorField.markdown);
+    session
+      ..setActive('a')
+      ..setSelection(['a', 'b'])
+      ..editField(editing);
     final elements = session.document.elements;
-    session.moveIndexNode('c', 'b', CanvasIndexDropPosition.inside);
-    final subtree = session.document.index[1];
-    session.moveIndexNode('b', 'd', CanvasIndexDropPosition.after);
-    expect(session.document.index.map((node) => node.elementId), ['a', 'd', 'b']);
-    expect(session.document.index.last, same(subtree));
-    expect(session.canMoveIndexNode('d', 'c', CanvasIndexDropPosition.before), isTrue);
-    session.moveIndexNode('d', 'c', CanvasIndexDropPosition.before);
-    expect(session.document.index.last.children.map((node) => node.elementId), ['d', 'c']);
+    expect(session.moveOutlineNode('c', 'b', CanvasOutlineDropPosition.inside), isTrue);
+    final subtree = session.document.outline[1];
+    expect(session.moveOutlineNode('b', 'd', CanvasOutlineDropPosition.after), isTrue);
+    expect(session.document.outline.map((node) => node.elementId), ['a', 'd', 'b']);
+    expect(session.document.outline.last, same(subtree));
+    expect(session.canMoveOutlineNode('d', 'c', CanvasOutlineDropPosition.before), isTrue);
+    expect(session.moveOutlineNode('d', 'c', CanvasOutlineDropPosition.before), isTrue);
+    expect(session.document.outline.last.children.map((node) => node.elementId), ['d', 'c']);
     expect(session.document.elements, same(elements));
+    expect(session.activeId, 'a');
+    expect(session.selectedIds, {'a', 'b'});
+    expect(session.editing, editing);
     final moved = session.document;
     session.undo();
     final restored = session.document;
     for (final (source, target, position) in [
-      ('b', 'c', CanvasIndexDropPosition.inside),
-      ('b', 'c', CanvasIndexDropPosition.before),
-      ('b', 'b', CanvasIndexDropPosition.after),
-      ('d', 'b', CanvasIndexDropPosition.before),
-      ('c', 'b', CanvasIndexDropPosition.inside),
-      ('missing', 'a', CanvasIndexDropPosition.after),
-      ('a', 'missing', CanvasIndexDropPosition.after),
+      ('b', 'c', CanvasOutlineDropPosition.inside),
+      ('b', 'c', CanvasOutlineDropPosition.before),
+      ('b', 'b', CanvasOutlineDropPosition.after),
+      ('d', 'b', CanvasOutlineDropPosition.before),
+      ('c', 'b', CanvasOutlineDropPosition.inside),
+      ('missing', 'a', CanvasOutlineDropPosition.after),
+      ('a', 'missing', CanvasOutlineDropPosition.after),
     ]) {
-      expect(session.canMoveIndexNode(source, target, position), isFalse);
-      session.moveIndexNode(source, target, position);
+      expect(session.canMoveOutlineNode(source, target, position), isFalse);
+      expect(session.moveOutlineNode(source, target, position), isFalse);
     }
+    session.setElementInOutline('b', included: true);
     expect(session.document, same(restored));
     session.redo();
     expect(session.document, same(moved));
-    session.setElementIndexLabel('d', 'Renamed');
-    expect(session.document.index.last.children.map((node) => node.label), ['Renamed', 'c']);
+    expect(session.moveOutlineNode('c', 'd', CanvasOutlineDropPosition.inside), isTrue);
+    final nested = session.document;
+    expect(nested.outline.last.children.single.children.single.elementId, 'c');
+    expect(session.moveOutlineNode('a', 'b', CanvasOutlineDropPosition.after), isTrue);
+    final reordered = session.document;
+    session.undo();
+    expect(session.canMoveOutlineNode('b', 'a', CanvasOutlineDropPosition.inside), isFalse);
+    expect(session.moveOutlineNode('b', 'a', CanvasOutlineDropPosition.inside), isFalse);
+    expect(session.document, same(nested));
+    session.redo();
+    expect(session.document, same(reordered));
+    session
+      ..endLifetime()
+      ..setElementInOutline('a', included: false);
+    expect(session.canMoveOutlineNode('a', 'b', CanvasOutlineDropPosition.before), isFalse);
+    expect(session.moveOutlineNode('a', 'b', CanvasOutlineDropPosition.before), isFalse);
+    expect(session.document, same(reordered));
+  });
+
+  test('rejects invalid programmatic outlines at session entry', () {
+    final leaf = CanvasOutlineNode(elementId: 'd');
+    final deep = CanvasOutlineNode(
+      elementId: 'a',
+      children: [
+        CanvasOutlineNode(
+          elementId: 'b',
+          children: [
+            CanvasOutlineNode(elementId: 'c', children: [leaf]),
+          ],
+        ),
+      ],
+    );
+    final document = _document([
+      for (final id in ['a', 'b', 'c', 'd']) _text(id),
+      _shape('shape'),
+    ]);
+    for (final outline in [
+      [deep],
+      [leaf, leaf],
+      [CanvasOutlineNode(elementId: 'shape')],
+      [CanvasOutlineNode(elementId: 'missing')],
+    ]) {
+      expect(
+        () => EditorSession(document.copyWith(outline: outline), initialColor: const Color(0xff000000)),
+        throwsArgumentError,
+      );
+    }
   });
 
   test('clearing and batch deletion splice surviving descendants in place, atomically with arrow detachment', () {
     final session = _session([
-      for (final id in ['left', 'a', 'b', 'c', 'right']) _shape(id),
+      for (final id in ['left', 'a', 'b', 'c', 'right']) _text(id),
       _attachedArrow,
     ]);
     for (final id in ['left', 'a', 'b', 'c', 'right']) {
-      session.setElementIndexLabel(id, id);
+      session.setElementInOutline(id, included: true);
     }
     session
-      ..moveIndexNode('c', 'b', CanvasIndexDropPosition.inside)
-      ..moveIndexNode('b', 'a', CanvasIndexDropPosition.inside);
+      ..moveOutlineNode('c', 'b', CanvasOutlineDropPosition.inside)
+      ..moveOutlineNode('b', 'a', CanvasOutlineDropPosition.inside);
     final original = session.document;
-    session.setElementIndexLabel('b', ' ');
-    expect(session.document.index[1].children.single, same(original.index[1].children.single.children.single));
+    session.setElementInOutline('b', included: false);
+    expect(session.document.outline[1].children.single, same(original.outline[1].children.single.children.single));
     expect(session.element('b'), isNotNull);
     session.undo();
     expect(session.document, same(original));
@@ -164,7 +216,7 @@ void main() {
       ..finishOperation();
     final removed = session.document;
     expect(publications, [removed]);
-    expect(removed.index.map((node) => node.elementId), ['left', 'c', 'right']);
+    expect(removed.outline.map((node) => node.elementId), ['left', 'c', 'right']);
     expect(removed.elements.map((element) => element.id), ['left', 'c', 'right', 'arrow']);
     final arrow = session.element('arrow')! as ArrowElementData;
     expect(arrow.startAttachment, isNull);

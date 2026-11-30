@@ -228,7 +228,7 @@ void main() {
           body: CanvasView(
             session: session,
             attachmentStore: TestAttachmentStore(),
-            chromeBuilder: (_, _, _) => const SizedBox.shrink(),
+            chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
             onOpenLibrary: (_) async {},
             onOpenFind: (_, rank) async {
               final rows = rank((
@@ -284,7 +284,7 @@ void main() {
             body: CanvasView(
               session: session,
               attachmentStore: TestAttachmentStore(),
-              chromeBuilder: (_, _, _) => const SizedBox.shrink(),
+              chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
               onOpenLibrary: (_) async {},
               onOpenFind: (_, rank) async {
                 final row = rank((

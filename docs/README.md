@@ -34,6 +34,9 @@ then read the authority relevant to the work. Do not create a separate
   current-canvas search and jump behavior. The
   [implementation plan](plans/find-in-canvas.md) covers the session index,
   keyboard handling, and viewport navigation.
+- [Canvas Outline](specs/canvas-outline.md) defines the hand-ordered table of
+  contents for Text blocks. The [implementation plan](plans/canvas-outline.md)
+  covers implementation, verification, and rollout of the v10 format.
 - [ADR 0011: use Squadron for background
   workers](adr/0011-use-squadron-for-background-workers.md) defines the implemented
   shared build setup and feature ownership. Find is the first adopter.

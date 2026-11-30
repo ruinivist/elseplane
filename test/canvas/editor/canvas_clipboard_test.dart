@@ -42,11 +42,28 @@ void main() {
   });
 
   for (final cut in [false, true]) {
-    test('${cut ? 'cut' : 'copy'} and paste do not transfer canvas index entries', () async {
-      final session = testSession(_menuDocument)
-        ..setElementIndexLabel('a', 'Parent')
-        ..setElementIndexLabel('b', 'Child')
-        ..moveIndexNode('b', 'a', CanvasIndexDropPosition.inside);
+    test('${cut ? 'cut' : 'copy'} and paste do not transfer outline membership', () async {
+      final document = CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [
+          for (final (id, markdown) in [('a', 'Parent'), ('b', 'Child')])
+            TextElementData(
+              id: id,
+              position: Offset.zero,
+              width: 200,
+              height: 100,
+              markdown: markdown,
+              style: const TextNodeStyle(fontFamily: 'Inter'),
+            ),
+        ],
+        outline: [
+          CanvasOutlineNode(
+            elementId: 'a',
+            children: [CanvasOutlineNode(elementId: 'b')],
+          ),
+        ],
+      );
+      final session = testSession(document);
       final original = session.document;
       String? payload;
       final clipboard = CanvasClipboard(
@@ -59,7 +76,7 @@ void main() {
         scale: () => 1,
         screenToCanvas: (position) => position,
         viewportSize: () => const Size(800, 600),
-        boundsOf: (value) => (value as ShapeElementData).position & value.size,
+        boundsOf: (value) => (value as TextElementData).position & Size(value.width, value.height!),
         mediaWidth: 100,
         clearEditing: () {},
         onError: fail,
@@ -71,15 +88,16 @@ void main() {
       final afterCopy = session.document;
       if (cut) {
         expect(session.element('a'), isNull);
-        expect(afterCopy.index.single, same(original.index.single.children.single));
+        expect(afterCopy.outline.single, same(original.outline.single.children.single));
       } else {
         expect(afterCopy, same(original));
       }
       await clipboard.paste(null, position: const Offset(400, 300));
       final pastedId = session.selectedIds.single;
       expect(pastedId, isNot('a'));
-      expect(session.elementIndexLabel(pastedId), isNull);
-      expect(session.document.index, same(afterCopy.index));
+      expect(session.element(pastedId), isA<TextElementData>());
+      expect(session.isElementInOutline(pastedId), isFalse);
+      expect(session.document.outline, same(afterCopy.outline));
       session.undo();
       expect(session.document, same(afterCopy));
       if (cut) {

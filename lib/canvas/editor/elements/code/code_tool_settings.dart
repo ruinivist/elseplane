@@ -13,7 +13,6 @@ class CodeToolSettings extends StatelessWidget {
     required this.session,
     required this.id,
     required this.onChangeBoundary,
-    this.indexField,
     super.key,
   });
 
@@ -21,7 +20,6 @@ class CodeToolSettings extends StatelessWidget {
   final String id;
   CodeElementData get data => session.element(id)! as CodeElementData;
   final VoidCallback onChangeBoundary;
-  final Widget? indexField;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +55,6 @@ class CodeToolSettings extends StatelessWidget {
                 onChangeBoundary();
               },
             ),
-            ?indexField,
           ],
         );
       },

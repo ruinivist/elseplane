@@ -13,12 +13,14 @@ class SurfaceIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.focusNode,
     super.key,
   });
 
   final Widget icon;
   final String tooltip;
   final VoidCallback? onPressed;
+  final FocusNode? focusNode;
 
   // ---------- Rendering ----------
 
@@ -27,6 +29,7 @@ class SurfaceIconButton extends StatelessWidget {
     child: IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
+      focusNode: focusNode,
       icon: icon,
     ),
   );

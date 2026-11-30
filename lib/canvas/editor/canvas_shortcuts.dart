@@ -101,7 +101,6 @@ class CanvasShortcuts {
       if (event is KeyDownEvent) unawaited(openLibrary());
       return true;
     }
-    if (!menuOpen() && input.applyOptionsDraft != null) return false;
     final command = mac
         ? keyboard.isMetaPressed && !keyboard.isControlPressed
         : keyboard.isControlPressed && !keyboard.isMetaPressed;

@@ -163,7 +163,6 @@ class CanvasInput extends ChangeNotifier {
   final void Function(String? id, Offset globalPosition) onOpenMenu;
   final void Function({bool commitMediaDraft}) onEndEditing;
   final VoidCallback onEndShapeEditing;
-  VoidCallback? applyOptionsDraft;
   final void Function(String id, {bool edit}) onFocusElement;
   final ValueChanged<Offset> onPlace;
   final ValueChanged<Offset> onQuickText;

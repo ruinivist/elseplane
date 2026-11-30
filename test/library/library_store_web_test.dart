@@ -68,7 +68,7 @@ void main() {
     expect(restored.file('b').document!.toJson(), newerSibling.toJson());
   });
 
-  test('an index-only edit is written and reopens with its hierarchy', () async {
+  test('an outline-only edit is written and reopens with its hierarchy', () async {
     final name = _newDatabaseName(databaseNames);
     final store = IndexedDbLibraryStore(databaseName: name);
     final library = _library();
@@ -88,30 +88,27 @@ void main() {
     );
     final previous = library.replace(file.copyWith(document: document));
     await store.save(previous, previous: null);
-    final indexed = document.copyWith(
-      index: [
-        CanvasIndexNode(
+    final outlined = document.copyWith(
+      outline: [
+        CanvasOutlineNode(
           elementId: 'parent',
-          label: 'Parent',
-          children: [CanvasIndexNode(elementId: 'child', label: 'Child')],
+          children: [CanvasOutlineNode(elementId: 'child')],
         ),
       ],
     );
-    await store.save(previous.replace(file.copyWith(document: indexed)), previous: previous);
+    await store.save(previous.replace(file.copyWith(document: outlined)), previous: previous);
     final restored = (await store.load())!;
-    expect(restored.file('a').document, indexed);
+    expect(restored.file('a').document, outlined);
     expect(restored.file('b').document, previous.file('b').document);
   });
 
-  test('one v8 canvas fails the library load without changing any record', () async {
+  test('one unsupported canvas schema fails the library load without changing any record', () async {
     final name = _newDatabaseName(databaseNames);
     final store = IndexedDbLibraryStore(databaseName: name);
     final library = _library();
     await store.save(library, previous: null);
     final incompatible = jsonEncode(
-      library.file('b').document!.toJson()
-        ..['version'] = 8
-        ..remove('index'),
+      library.file('b').document!.toJson()..['version'] = CanvasDocument.version - 1,
     );
     await _writeRecords(name, documents: {'b': incompatible});
     final metadata = await _readRecord(name, 'metadata', 'library');

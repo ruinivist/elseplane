@@ -29,12 +29,14 @@ values and grant no mutation rights.
 
 - **EditorSession:** sole writer of the open document. Own selected IDs, active
   ID, editing state, tool choice, drawing defaults, and history. Expose named
-  operations such as move, resize, arrange, update content, and remove.
+  operations such as move, resize, arrange, update content, change outline
+  membership or hierarchy, and remove.
   Selection and activation are stored once. Geometry algorithms, gesture
   mechanics, rendering, and durability remain with their owners.
 - **Document:** immutable elements and collections, stable IDs, saved
-  background, and back-to-front order. Persisted changes go through editor
-  operations.
+  background, back-to-front order, and the outline tree. Outline nodes refer
+  to Text elements by ID and store no labels. Persisted changes go through
+  editor operations; removing a block updates its outline in the same snapshot.
 - **CanvasView:** owns the grid controller and element resources keyed by ID and
   type, outside lazily culled widgets. Controllers, focus nodes, scroll
   positions, image streams, and geometry caches are resources. Elements receive

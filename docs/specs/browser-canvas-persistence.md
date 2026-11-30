@@ -13,7 +13,11 @@ This specification covers local browser saves. [ADR 0007](../adr/0007-store-canv
 - Library changes that add, replace, or remove documents publish together with their library metadata after the local save succeeds. A failed save does not publish a partial library change. This guarantee does not cover attachment files: the existing attachment and transfer failure rules still apply.
 - On reload, restore canvas IDs and contents, folder hierarchy and order, the last-opened canvas, and saved GitHub tracking. Start a new library if IndexedDB has no saved library. Do not read or migrate the former `localStorage` library.
 - Show the existing load failure if the IndexedDB library cannot be read. Do not open or save a blank replacement.
-- Portable canvas JSON, pen samples, attachment references, exports, and GitHub transfers stay unchanged. Browser storage is not a backup; clearing site data can remove both documents and images. Live editing of the same library in multiple tabs is not supported.
+- Local saves and portable transfers use the same current canvas document
+  schema. Schema changes do not change the browser storage layout or the
+  transfer containers. Browser storage is not a backup; clearing site data
+  can remove both documents and images. Live editing of the same library in
+  multiple tabs is not supported.
 
 ## Acceptance criteria
 

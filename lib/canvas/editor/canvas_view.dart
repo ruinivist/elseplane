@@ -35,7 +35,7 @@ import 'package:elseplane/canvas/editor/tools/arrow_tool.dart';
 import 'package:elseplane/canvas/editor/tools/pen_tool.dart';
 import 'package:elseplane/canvas/editor/tools/shape_tool.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
-import 'package:elseplane/canvas/editor/widgets/canvas_index_panel.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/zoom_control.dart';
@@ -91,7 +91,7 @@ class CanvasView extends StatefulWidget {
   });
   final EditorSession session;
   final AttachmentStore attachmentStore;
-  final Widget Function(BuildContext, CanvasInput, ValueChanged<EditorContext>) chromeBuilder;
+  final Widget Function(BuildContext, CanvasInput, ValueChanged<EditorContext>, Widget?) chromeBuilder;
   final Future<void> Function(CanvasInput) onOpenLibrary;
   final Future<CanvasFindChoice?> Function(CanvasSearchClient, List<CanvasFindRow> Function(CanvasSearchResults))?
   onOpenFind;
@@ -129,6 +129,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   final GlobalKey _contextMenuKey = GlobalKey();
   final Object _contextMenuTapRegionGroup = Object();
   final _contextMenuFocusNode = FocusNode(debugLabel: 'Canvas context menu');
+  final _canvasFocus = FocusNode(debugLabel: 'Canvas', skipTraversal: true);
   List<String> _contextMenuTargetIds = const [];
   List<CanvasElementData> get _contextMenuTargets => [
     for (final id in _contextMenuTargetIds) ?_session.element(id),
@@ -172,6 +173,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   ValueNotifier<Offset?> get _canvasPointerPosition => _input.pointerPosition;
   bool get _spaceHeld => _input.spaceHeld;
   bool get _canvasInputBlocked => _input.blocked;
+  bool _outlineBlocked() =>
+      !mounted || _canvasInputBlocked || _filePickerOpen || _findOpen || ModalRoute.of(context)?.isCurrent == false;
   bool get _documentLoaded => _session.isLive && !widget.blocked;
   bool get _filePickerOpen => widget.libraryOpen;
 
@@ -324,6 +327,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       },
       closeMenu: _closeContextMenu,
       escape: () {
+        if (CanvasOutlinePanel.hasPanelFocus) return;
         if (_editingElement || _activeElement != null) {
           _clearElementEditing();
         } else {
@@ -476,6 +480,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   void dispose() {
     _detachSession(_session);
     _contextMenuFocusNode.dispose();
+    _canvasFocus.dispose();
     _controlsAnchorId.dispose();
     _arrowLayout.dispose();
     _canvasController.removeListener(_closeContextMenuOnNavigation);
@@ -618,7 +623,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   void _clearElementEditing({bool commitMediaDraft = true}) {
-    _input.applyOptionsDraft?.call();
     if (commitMediaDraft) {
       for (final resource in _resources.values.whereType<MediaResources>()) {
         if (resource.focusNode.hasFocus) resource.commitUrl();
@@ -1686,11 +1690,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     await _jumpToElement(session, id, row.lifetime, jump);
   }
 
-  void _jumpFromIndex(String id, Object lifetime) {
-    if (_canvasInputBlocked ||
-        _findOpen ||
-        !identical(_session.elementLifetime(id), lifetime) ||
-        _session.elementIndexLabel(id) == null) {
+  void _jumpFromOutline(String id, Object lifetime) {
+    if (_outlineBlocked() || !identical(_session.elementLifetime(id), lifetime) || !_session.isElementInOutline(id)) {
       return;
     }
     unawaited(_jumpToElement(_session, id, lifetime, ++_jumpGeneration));
@@ -1983,25 +1984,28 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        IgnorePointer(
-          ignoring: !_documentLoaded || _filePickerOpen,
-          child: MouseRegion(
-            cursor: !_spaceHeld && (_penEnabled || _eraserEnabled) ? SystemMouseCursors.none : MouseCursor.defer,
-            onExit: _handleCanvasPointerExit,
-            child: Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: (_) => _interruptJump(),
-              onPointerPanZoomStart: (_) => _interruptJump(),
-              onPointerSignal: (_) => _interruptJump(),
-              onPointerHover: _handleCanvasPointerHover,
-              child: LazyCanvas(
-                controller: _canvasController,
-                foregroundChildId: _activeElement?.id,
-                viewportBuilder: _buildCanvasViewport,
-                mousePanButtons:
-                    (_session.tool == CanvasTool.select ? 0 : kSecondaryMouseButton) |
-                    kMiddleMouseButton |
-                    (_spaceHeld ? kPrimaryMouseButton : 0),
+        Focus(
+          focusNode: _canvasFocus,
+          child: IgnorePointer(
+            ignoring: !_documentLoaded || _filePickerOpen,
+            child: MouseRegion(
+              cursor: !_spaceHeld && (_penEnabled || _eraserEnabled) ? SystemMouseCursors.none : MouseCursor.defer,
+              onExit: _handleCanvasPointerExit,
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => _interruptJump(),
+                onPointerPanZoomStart: (_) => _interruptJump(),
+                onPointerSignal: (_) => _interruptJump(),
+                onPointerHover: _handleCanvasPointerHover,
+                child: LazyCanvas(
+                  controller: _canvasController,
+                  foregroundChildId: _activeElement?.id,
+                  viewportBuilder: _buildCanvasViewport,
+                  mousePanButtons:
+                      (_session.tool == CanvasTool.select ? 0 : kSecondaryMouseButton) |
+                      kMiddleMouseButton |
+                      (_spaceHeld ? kPrimaryMouseButton : 0),
+                ),
               ),
             ),
           ),
@@ -2030,13 +2034,21 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
             ),
           ),
         ),
-        CanvasIndexPanel(
-          key: ObjectKey(_session),
-          session: _session,
-          blocked: _canvasInputBlocked,
-          onJump: _jumpFromIndex,
+        Positioned.fill(
+          child: widget.chromeBuilder(
+            context,
+            _input,
+            _resumeEditorFocus,
+            CanvasOutlinePanel(
+              key: ObjectKey(_session),
+              session: _session,
+              isBlocked: _outlineBlocked,
+              onJump: _jumpFromOutline,
+              onFocusCanvas: _canvasFocus.requestFocus,
+              tapRegionGroupId: _activeElement is MediaElementData ? _resources[_session.activeId] : null,
+            ),
+          ),
         ),
-        Positioned.fill(child: widget.chromeBuilder(context, _input, _resumeEditorFocus)),
       ],
     );
   }
