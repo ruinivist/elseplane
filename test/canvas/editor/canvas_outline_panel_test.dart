@@ -23,7 +23,15 @@ void main() {
       ('# Issue #42', 'Issue #42'),
       ('# ###\nNext line', 'Untitled'),
       ('Topic ###', 'Topic ###'),
-      (' \r\n\t\r   ### **Topic**\t### ', '**Topic**'),
+      (' \r\n\t\r   ### **Topic**\t### ', 'Topic'),
+      ('# _Features?_', 'Features?'),
+      ('_Features?_', 'Features?'),
+      ('Intro with _emphasis_\n\n# Later heading', 'Intro with emphasis'),
+      ('- _Features?_\n# Later heading', '- Features?'),
+      ('---\n# Later heading', '---'),
+      (r'# build_id \_draft\_ _unfinished', 'build_id _draft_ _unfinished'),
+      ('# `build_id` [Guide](guide.md)', 'build_id Guide'),
+      ('# **![Diagram](diagram.png)**', 'Diagram'),
       ('####### Too many hashes ###', '####### Too many hashes ###'),
       ('    # Indented ###', '# Indented ###'),
       ('\r\n \r', 'Untitled'),
@@ -91,11 +99,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(_buttonFocus(tester, dismiss).hasPrimaryFocus, isTrue);
 
-    session.setMarkdown('a', '## Live heading ###');
+    session.setMarkdown('a', '## _Live heading_ ###');
     await tester.pump();
     expect(_row('Live heading'), findsOneWidget);
     expect(_row('First'), findsNothing);
     expect(_row('Second'), findsOneWidget);
+
+    const intro = 'An introductory line long enough to overflow the outline panel width';
+    session.setMarkdown('a', '$intro\n\n# Later heading');
+    await tester.pump();
+    final label = tester.widget<Text>(_row(intro));
+    expect(label.maxLines, 1);
+    expect(label.overflow, TextOverflow.ellipsis);
+    expect(_row('Later heading'), findsNothing);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();

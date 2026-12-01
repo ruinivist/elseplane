@@ -12,8 +12,8 @@ Outline is a hand-ordered table of contents for one canvas. Users can include Te
 
 - Active Text blocks have a **Show in outline** switch in their tool options. Turning it on appends the block to the root list. Turning it off removes its entry and promotes surviving descendants in place.
 - Changing the switch closes Markdown editing without deactivating the block, like the other Text options. Finish the typing undo group first so one Undo reverses the switch without undoing the text. Membership does not change the block’s content, styling, geometry, or stacking order.
-- Derive the label from the first nonblank Markdown line (LF, CRLF, or CR). Before trimming, check for a simple ATX heading: up to three leading spaces, then one to six opening hashes followed by a space, tab, or end of line. Only for a heading, strip the opening hashes and any trailing run of hashes preceded by whitespace. Trim the resulting label and leave inline Markdown as written. If the result is empty, or there is no nonblank line, use `Untitled`. Do not scan later lines for a replacement.
-- For example, `# C#` becomes `C#`, `# Issue #42` becomes `Issue #42`, `# ###` becomes `Untitled`, and plain `Topic ###` stays `Topic ###`.
+- Derive the label from the first nonblank Markdown line (LF, CRLF, or CR). Parse that line on its own. If Markdown recognizes it as an ATX heading, use the heading text. Otherwise, use the line as inline Markdown. Use the trimmed plain text, including image alt text. If the result is empty, or there is no nonblank line, use `Untitled`.
+- For example, `# _Features?_` becomes `Features?`, `# C#` becomes `C#`, `# Issue #42` becomes `Issue #42`, `# ###` becomes `Untitled`, and plain `Topic ###` stays `Topic ###`.
 - Editing a block updates its label live without moving its row. Long labels use one line with a trailing ellipsis in the panel and drag preview.
 
 ### Order and nest entries

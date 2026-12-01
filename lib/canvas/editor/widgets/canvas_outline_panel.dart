@@ -9,6 +9,7 @@ import 'package:elseplane/ui/common/surface.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
 import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'package:scroll_animator/scroll_animator.dart';
 
@@ -267,18 +268,25 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
   }
 }
 
-final _heading = RegExp(r'^ {0,3}#{1,6}(?=[ \t]|$)');
-final _headingTail = RegExp(r'\s+#+\s*$');
+final _labelMarkdown = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored, encodeHtml: false);
 
 String canvasOutlineLabel(String markdown) {
   for (final line in LineSplitter.split(markdown)) {
     if (line.trim().isEmpty) continue;
-    final heading = _heading.matchAsPrefix(line);
-    final label = (heading == null ? line : line.substring(heading.end).replaceFirst(_headingTail, '')).trim();
+    final label = switch (_labelMarkdown.parse(line)) {
+      [final heading && md.Element(tag: 'h1' || 'h2' || 'h3' || 'h4' || 'h5' || 'h6')] => _labelText(heading),
+      _ => _labelMarkdown.parseInline(line.trim()).map(_labelText).join(),
+    }.trim();
     return label.isEmpty ? 'Untitled' : label;
   }
   return 'Untitled';
 }
+
+String _labelText(md.Node node) => switch (node) {
+  md.Element(tag: 'img', attributes: {'alt': final alt}) => alt,
+  md.Element(children: final children?) => children.map(_labelText).join(),
+  _ => node.textContent,
+};
 
 CanvasOutlineDropPosition _outlinePosition(TreeDropPosition position) => switch (position) {
   TreeDropPosition.before => CanvasOutlineDropPosition.before,
