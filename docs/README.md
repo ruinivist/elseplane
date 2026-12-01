@@ -94,7 +94,8 @@ then read the authority relevant to the work. Do not create a separate
   [Canvas pan performance](research/canvas-pan-performance.md) records the
   low-zoom benchmarks and remaining rendering suspects.
   [Web renderer selection](research/web-renderer-selection.md) records browser
-  startup results and the Sync flash check with Dot grid enabled.
+  startup results, the Firefox raster worker and panning regression check,
+  and the Sync flash check with Dot grid enabled.
   [Button styling](research/button-styling.md) records the Settings, explorer,
   and GitHub visual comparisons and the selected changes.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
