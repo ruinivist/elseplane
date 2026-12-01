@@ -1,0 +1,31 @@
+name: deploy canvaskit comparison
+
+on:
+  push:
+    branches: [codex/canvaskit-comparison]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canvaskit-comparison
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - run: make build GIT_SHA=6592ee0c25e076a1550e59f8d97ca2341eca7f44 GITHUB_MEDIATOR_URL= GITHUB_APP_SLUG=
+      - uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: 4.104.0
+          command: deploy --config wrangler.comparison.jsonc

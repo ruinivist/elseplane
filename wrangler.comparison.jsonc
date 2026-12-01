@@ -1,0 +1,13 @@
+{
+  "name": "elseplane-canvaskit",
+  "routes": [
+    { "pattern": "canvaskit.elseplane.ruiny.de", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "compatibility_date": "2026-08-25",
+  "assets": {
+    "directory": "./build/web",
+    "not_found_handling": "single-page-application"
+  }
+}
