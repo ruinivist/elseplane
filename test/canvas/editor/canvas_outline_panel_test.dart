@@ -89,6 +89,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('root labels align with the title and only descendants indent', (tester) async {
+    _setViewport(tester);
+    await _show(tester, _session(withThird: true));
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+
+    final titleX = tester.getTopLeft(_row('Outline')).dx;
+    expect(tester.getTopLeft(_row('First')).dx, titleX);
+    expect(tester.getTopLeft(_row('Third')).dx, titleX);
+    expect(tester.getTopLeft(_row('Second')).dx, greaterThan(titleX));
+    final jump = find.ancestor(of: _row('Third'), matching: find.byType(InkWell)).first;
+    expect(tester.getTopLeft(jump).dx, lessThan(titleX));
+    expect(tester.getTopLeft(find.byTooltip('Collapse First')).dx, greaterThan(tester.getTopRight(_row('First')).dx));
+  });
+
   testWidgets('keyboard activation hands off focus; Escape preserves the panel and selection', (tester) async {
     _setViewport(tester);
     final session = _session()..setSelection(['a']);

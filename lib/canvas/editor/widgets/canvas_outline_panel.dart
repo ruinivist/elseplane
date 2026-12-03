@@ -41,6 +41,8 @@ class CanvasOutlinePanel extends StatefulWidget {
 class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
   static const _width = 240.0;
   static const _headerHeight = 48.0;
+  static const _leftInset = 14.0;
+  static const _labelPadding = 8.0;
 
   final _collapsed = <String>{};
   final _triggerFocus = FocusNode(debugLabel: 'Open outline');
@@ -156,7 +158,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
                 height: _headerHeight,
                 child: Row(
                   children: [
-                    const SizedBox(width: 14),
+                    const SizedBox(width: _leftInset),
                     Expanded(child: Text('Outline', style: BTheme.of(context).typo.body)),
                     _activationButton(
                       IconButton(
@@ -174,7 +176,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
                 child: AnimatedPrimaryScrollController(
                   child: SingleChildScrollView(
                     primary: true,
-                    padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+                    padding: const EdgeInsets.fromLTRB(_leftInset - _labelPadding, 0, 6, 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: _rows(outline, 0, blocked).toList(),
@@ -216,9 +218,27 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
             height: 30,
             child: Row(
               children: [
-                if (node.children.isEmpty)
-                  const SizedBox(width: 30)
-                else
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    child: InkWell(
+                      borderRadius: BTheme.of(context).geo.radiusSmall,
+                      onTap: blocked
+                          ? null
+                          : () {
+                              if (!widget.isBlocked()) widget.onJump(id, lifetime);
+                            },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: _labelPadding),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (node.children.isNotEmpty)
                   SizedBox.square(
                     dimension: 30,
                     child: Semantics(
@@ -242,22 +262,6 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
                       ),
                     ),
                   ),
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    child: InkWell(
-                      onTap: blocked
-                          ? null
-                          : () {
-                              if (!widget.isBlocked()) widget.onJump(id, lifetime);
-                            },
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
