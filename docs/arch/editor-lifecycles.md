@@ -58,7 +58,8 @@ values and grant no mutation rights.
   hover, and picker expansion stay local to presentation.
 - **CanvasPage:** composes page chrome and dialogs. CanvasView retains the grid
   and element resources. Replacing a session creates fresh input, clipboard,
-  and resource lifetimes while preserving the viewport.
+  and resource lifetimes. Replacing a session for the same canvas preserves the
+  viewport; switching canvases applies the incoming canvas's saved view.
 - **Workspace:** owns the active canvas's parent-directory context and passes it
   to local media, Markdown, clipboard, and upload operations. After a durable
   move, update that context in place; do not replace an otherwise unchanged

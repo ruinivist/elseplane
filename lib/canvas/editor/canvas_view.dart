@@ -11,6 +11,7 @@ import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/canvas/editor/canvas_shortcuts.dart';
+import 'package:elseplane/canvas/editor/canvas_viewport.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
@@ -79,6 +80,9 @@ class CanvasView extends StatefulWidget {
     required this.attachmentStore,
     required this.chromeBuilder,
     required this.onOpenLibrary,
+    this.canvasId,
+    this.initialViewport = defaultCanvasViewport,
+    this.onViewportChanged,
     this.onOpenFind,
     this.onError,
     this.canvasDirectory = '',
@@ -90,6 +94,9 @@ class CanvasView extends StatefulWidget {
     super.key,
   });
   final EditorSession session;
+  final String? canvasId;
+  final CanvasViewport initialViewport;
+  final ValueChanged<CanvasViewport>? onViewportChanged;
   final AttachmentStore attachmentStore;
   final Widget Function(BuildContext, CanvasInput, ValueChanged<EditorContext>, Widget?) chromeBuilder;
   final Future<void> Function(CanvasInput) onOpenLibrary;
@@ -134,8 +141,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   List<CanvasElementData> get _contextMenuTargets => [
     for (final id in _contextMenuTargetIds) ?_session.element(id),
   ];
-  (Offset, double)? _contextMenuView;
-  late (Offset, double) _inputViewport;
+  CanvasViewport? _contextMenuView;
+  late CanvasViewport _inputViewport;
   Offset? _contextMenuPosition;
   bool _arrangeMenuOpen = false;
   final _geometryListeners = <String, VoidCallback>{};
@@ -198,10 +205,28 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   @override
   void initState() {
     super.initState();
-    _inputViewport = (_canvasController.offset, _canvasController.scale);
-    _canvasController.addListener(_closeContextMenuOnNavigation);
+    _restoreViewport();
     _canvasController.addListener(_scheduleArrowLayoutSync);
     _attachSession();
+  }
+
+  CanvasViewport get _viewport => (offset: _canvasController.offset, scale: _canvasController.scale);
+
+  void _restoreViewport() {
+    final target = widget.initialViewport;
+    final controller = _canvasController..stopAnimation();
+    if (target.offset != controller.offset) {
+      // Move through the origin at 1x so a distant old offset cannot round off the new one.
+      if (controller.scale != 1) controller.updateScalebyDelta(1 - controller.scale, focalPoint: Offset.zero);
+      if (controller.offset != Offset.zero) controller.scrollBy(-controller.offset);
+      if (target.offset != Offset.zero) controller.scrollBy(target.offset);
+    }
+    final scale = target.scale.clamp(controller.minScale!, controller.maxScale!);
+    if (scale != controller.scale) {
+      controller.updateScalebyDelta(scale - controller.scale, focalPoint: Offset.zero);
+    }
+    _inputViewport = _viewport;
+    controller.addListener(_viewportChanged);
   }
 
   void _attachSession() {
@@ -372,6 +397,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   @override
   void didUpdateWidget(CanvasView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final canvasChanged = oldWidget.canvasId != widget.canvasId;
+    if (canvasChanged) _canvasController.removeListener(_viewportChanged);
     if (!identical(oldWidget.session, widget.session)) {
       _detachSession(oldWidget.session);
       _attachSession();
@@ -386,6 +413,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
         oldWidget.onAttachmentInvalidatorChanged != widget.onAttachmentInvalidatorChanged) {
       _updateInvalidatorRegistration();
     }
+    if (canvasChanged) _restoreViewport();
   }
 
   void _updateCanvasDirectory(String directory) {
@@ -483,7 +511,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     _canvasFocus.dispose();
     _controlsAnchorId.dispose();
     _arrowLayout.dispose();
-    _canvasController.removeListener(_closeContextMenuOnNavigation);
+    _canvasController.removeListener(_viewportChanged);
     _canvasController.removeListener(_scheduleArrowLayoutSync);
     _canvasController.dispose();
     super.dispose();
@@ -673,7 +701,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     _arrangeMenuOpen = arrangeOnly;
     final box = _contextMenuKey.currentContext!.findRenderObject()! as RenderBox;
     _contextMenuPosition = _screenToCanvas(box.globalToLocal(position));
-    _contextMenuView = (_canvasController.offset, _canvasController.scale);
+    _contextMenuView = _viewport;
     setState(() {});
     // Build the captured targets before opening; editor release callbacks finish first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -708,13 +736,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     _contextMenuClosed();
   }
 
-  void _closeContextMenuOnNavigation() {
-    final viewport = (_canvasController.offset, _canvasController.scale);
-    if (_inputViewport != viewport) _input.cancelQuickText();
+  void _viewportChanged() {
+    final viewport = _viewport;
+    if (_inputViewport == viewport) return;
     _inputViewport = viewport;
-    if (_contextMenuView case final view? when view != (_canvasController.offset, _canvasController.scale)) {
-      _closeContextMenu();
-    }
+    _input.cancelQuickText();
+    if (_contextMenuView case final view? when view != viewport) _closeContextMenu();
+    widget.onViewportChanged?.call(viewport);
   }
 
   bool _canArrange(CanvasArrange action, List<CanvasElementData> targets) {

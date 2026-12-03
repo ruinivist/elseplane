@@ -56,6 +56,7 @@ class LibraryController extends ChangeNotifier {
   Object _documentToken = Object();
 
   CanvasLibrary get library => _library;
+  bool get hasDurableLibrary => _hasDurableLibrary;
   bool get isDirty => _pending.isNotEmpty;
   Object? get saveError => _saveError;
   Object get documentToken => _documentToken;

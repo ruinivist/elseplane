@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/canvas/editor/canvas_view.dart';
+import 'package:elseplane/canvas/editor/canvas_viewport.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
@@ -40,6 +41,9 @@ class CanvasPage extends StatefulWidget {
     required this.libraryPath,
     required this.onOpenLibrary,
     required this.onExportCanvas,
+    this.canvasId,
+    this.initialViewport = defaultCanvasViewport,
+    this.onViewportChanged,
     this.onImport,
     this.onExportLibrary,
     this.onError,
@@ -63,6 +67,9 @@ class CanvasPage extends StatefulWidget {
   });
 
   final EditorSession? session;
+  final String? canvasId;
+  final CanvasViewport initialViewport;
+  final ValueChanged<CanvasViewport>? onViewportChanged;
   final AttachmentStore attachmentStore;
   final List<String> libraryPath;
   final Future<void> Function() onOpenLibrary;
@@ -231,6 +238,9 @@ class _CanvasPageState extends State<CanvasPage> {
     return Scaffold(
       body: CanvasView(
         session: session,
+        canvasId: widget.canvasId,
+        initialViewport: widget.initialViewport,
+        onViewportChanged: widget.onViewportChanged,
         onError: widget.onError,
         attachmentStore: widget.attachmentStore,
         canvasDirectory: widget.canvasDirectory,

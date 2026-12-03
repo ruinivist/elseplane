@@ -47,6 +47,9 @@ defines save and load behavior. Old `localStorage` libraries are not migrated.
   replacement without waiting for pending clipboard or upload work; failed
   flushes preserve the open editor for retry. Pending work has no persistence
   guarantee.
+- Workspace checkpoints each saved canvas's view by local canvas ID in
+  browser-local storage, separately from the library queue. A failed view save
+  never blocks canvas operations. See the [viewport restoration specification](../specs/canvas-viewport-restoration.md).
 
 ## Folder-based transfers
 
