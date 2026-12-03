@@ -1,0 +1,35 @@
+services:
+  elseplane:
+    image: elseplane:local
+    build:
+      context: .
+      args:
+        GIT_SHA: "${GIT_SHA:-}"
+    init: true
+    ports:
+      - "127.0.0.1:8443:8443"
+    environment:
+      GITHUB_APP_SLUG: "${GITHUB_APP_SLUG:?Set the public GitHub App slug}"
+    volumes:
+      - type: bind
+        source: "${ELSEPLANE_CONFIG_DIR:-./self-host}/config.json"
+        target: /etc/token-mediator/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${ELSEPLANE_CONFIG_DIR:-./self-host}/localhost.pem"
+        target: /etc/caddy/tls/localhost.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${ELSEPLANE_CONFIG_DIR:-./self-host}/localhost-key.pem"
+        target: /etc/caddy/tls/localhost-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - sessions:/var/lib/token-mediator
+
+volumes:
+  sessions:

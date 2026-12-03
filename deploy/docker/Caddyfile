@@ -1,0 +1,55 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+	log {
+		format filter {
+			wrap json
+			fields {
+				# Proxy failures still log requests even without access logging.
+				request>uri delete
+				request>headers>Referer delete
+			}
+		}
+	}
+}
+
+https://localhost:8443 {
+	tls /etc/caddy/tls/localhost.pem /etc/caddy/tls/localhost-key.pem
+
+	@mediator path /oauth/github/start /oauth/github/token /oauth/github/callback /session/logout
+	handle @mediator {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	@reserved path /oauth /oauth/* /session /session/*
+	handle @reserved {
+		respond 404
+	}
+
+	handle /github-config.json {
+		header {
+			Content-Type application/json
+			Cache-Control no-store
+		}
+		respond `{"githubAppSlug":"{$GITHUB_APP_SLUG}"}`
+	}
+
+	handle {
+		root * /srv/elseplane
+		header {
+			Cross-Origin-Opener-Policy same-origin
+			Cross-Origin-Embedder-Policy credentialless
+		}
+		@wasm path *.wasm
+		header @wasm Content-Type application/wasm
+		@entry path / /index.html /s/gh /s/gh/* /flutter_bootstrap.js /flutter.js /flutter_service_worker.js /main.dart.js /main.dart.mjs /main.dart.wasm /manifest.json /version.json
+		header @entry Cache-Control no-cache
+		@share path /s/gh /s/gh/*
+		rewrite @share /index.html
+		file_server
+	}
+}

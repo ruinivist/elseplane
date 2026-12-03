@@ -52,6 +52,7 @@ class ElseplaneApp extends StatefulWidget {
     this.libraryStore,
     this.projectFiles,
     this.githubApi,
+    this.githubMediatorUrl,
     this.githubAppSlug,
     this.navigateGitHubAuthorization,
     this.consumeGitHubCompletion,
@@ -67,6 +68,7 @@ class ElseplaneApp extends StatefulWidget {
   final LibraryStore? libraryStore;
   final CanvasProjectFiles? projectFiles;
   final GitHubApi? githubApi;
+  final Uri? githubMediatorUrl;
   final String? githubAppSlug;
   final void Function(Uri)? navigateGitHubAuthorization;
   final bool Function()? consumeGitHubCompletion;
@@ -109,8 +111,8 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
 
   GitHubApi? _createConfiguredGitHubApi() {
     const configuredUrl = String.fromEnvironment('GITHUB_MEDIATOR_URL');
-    if (configuredUrl.isEmpty) return null;
-    final uri = Uri.tryParse(configuredUrl);
+    if (widget.githubMediatorUrl == null && configuredUrl.isEmpty) return null;
+    final uri = widget.githubMediatorUrl ?? Uri.tryParse(configuredUrl);
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||

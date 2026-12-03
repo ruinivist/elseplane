@@ -3,6 +3,8 @@ import 'dart:js_interop_unsafe';
 
 import 'package:elseplane/github/github_browser.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:web/web.dart' as web;
 
 void main() {
@@ -14,6 +16,48 @@ void main() {
 
   tearDown(() {
     web.window.history.replaceState(null, '', originalUrl);
+  });
+
+  group('self-hosted GitHub config', () {
+    test('uses the HTTPS origin and ignores the current route and query', () async {
+      final client = MockClient((request) async {
+        expect(request.url, Uri.parse('https://localhost:8443/github-config.json'));
+        expect(request.followRedirects, isFalse);
+        return http.Response('{"githubAppSlug":"my-elseplane","mediatorUrl":"https://other.example"}', 200);
+      });
+      addTearDown(client.close);
+
+      final config = await loadSelfHostedGitHubConfig(
+        Uri.parse('https://localhost:8443/s/gh/canvas?github=complete#fragment'),
+        client,
+      );
+      expect(config, (mediatorUrl: Uri.parse('https://localhost:8443'), appSlug: 'my-elseplane'));
+    });
+
+    test('rejects HTTP before fetching configuration', () async {
+      final client = MockClient((_) async => fail('must not fetch on HTTP'));
+      addTearDown(client.close);
+      await expectLater(
+        loadSelfHostedGitHubConfig(Uri.parse('http://localhost:8443'), client),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects missing configuration, HTML and invalid slugs', () async {
+      for (final (body, status) in [
+        ('{"githubAppSlug":"valid"}', 404),
+        ('<!doctype html>', 200),
+        ('{"githubAppSlug":42}', 200),
+        ('{"githubAppSlug":"../escape"}', 200),
+      ]) {
+        final client = MockClient((_) async => http.Response(body, status));
+        addTearDown(client.close);
+        await expectLater(
+          loadSelfHostedGitHubConfig(Uri.parse('https://localhost:8443'), client),
+          throwsFormatException,
+        );
+      }
+    });
   });
 
   group('consumeGitHubCompletion', () {

@@ -1,8 +1,9 @@
 .PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop
 
-GIT_SHA := $(shell git rev-parse HEAD)
+GIT_SHA ?= $(shell git rev-parse HEAD)
 GITHUB_MEDIATOR_URL ?=
 GITHUB_APP_SLUG ?=
+GITHUB_SAME_ORIGIN ?= false
 
 # overwrites some of these vars so other checkouts don't need to get the whole mediator setup unless needed
 -include local-mediator/run.mk
@@ -53,7 +54,7 @@ preview:
 	flutter widget-preview start
 
 build: workers
-	flutter build web --wasm --dart-define=GIT_SHA=$(GIT_SHA) --dart-define=GITHUB_MEDIATOR_URL=$(GITHUB_MEDIATOR_URL) --dart-define=GITHUB_APP_SLUG=$(GITHUB_APP_SLUG)
+	flutter build web --wasm --dart-define=GIT_SHA=$(GIT_SHA) --dart-define=GITHUB_MEDIATOR_URL=$(GITHUB_MEDIATOR_URL) --dart-define=GITHUB_APP_SLUG=$(GITHUB_APP_SLUG) --dart-define=GITHUB_SAME_ORIGIN=$(GITHUB_SAME_ORIGIN)
 
 deploy: build
 	wrangler deploy

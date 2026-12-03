@@ -14,6 +14,9 @@ touch navigation and native control/editor interactions are best effort, not a
 full touchscreen editing workflow. Flutter makes the app cross-platform, but
 only web is currently tested.
 
+To run Elseplane and its GitHub token mediator on your own machine, see the
+[Docker setup](docs/Self-hosting.md).
+
 See the [documentation map](docs/README.md) for accepted behavior and
 architecture, development instructions, active work, and historical research.
 Reported work and open hardware verification are collected in the

@@ -1,0 +1,16 @@
+**
+!Makefile
+!pubspec.yaml
+!pubspec.lock
+!analysis_options.yaml
+!assets/
+!assets/**
+!lib/
+!lib/**
+!web/
+!web/**
+web/workers/
+!deploy/
+!deploy/docker/
+!deploy/docker/Caddyfile
+!deploy/docker/entrypoint.sh

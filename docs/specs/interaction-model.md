@@ -239,9 +239,10 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 ### GitHub canvas transfers
 
 - In production, Settings shows [Sync](github-sync-ux.md) when an HTTPS
-  `GITHUB_MEDIATOR_URL` and public `GITHUB_APP_SLUG` are configured. Sync
-  handles OAuth, account, repository, and import actions. Transfers are manual
-  and block conflicting workspace actions while busy.
+  mediator and a public GitHub App slug are configured. The Docker app uses
+  its own HTTPS origin for the mediator. Sync handles OAuth, account, repository,
+  and import actions. Transfers are manual and block conflicting workspace
+  actions while busy.
 - Connecting saves completed canvas edits before navigation. The authorization
   URL must use GitHub's expected HTTPS endpoint. On return, the completion marker
   opens Sync and the account is verified. Discovery covers all accessible

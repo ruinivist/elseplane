@@ -88,7 +88,8 @@ then read the authority relevant to the work. Do not create a separate
   tracks GitHub App authorization, repository selection, and empty-repository
   rejection; live discovery and integration checks remain pending.
 - [Playbooks](playbooks/) contain practical setup and development commands,
-  including the [local GitHub App setup](playbooks/github-setup.md).
+  including [local GitHub App setup](playbooks/github-setup.md) and
+  [Docker self-hosting](Self-hosting.md).
 - [Research](research/) contains time-bound investigations and source evidence;
   findings are not confirmed defects or requirements unless accepted elsewhere.
   [Canvas pan performance](research/canvas-pan-performance.md) records the

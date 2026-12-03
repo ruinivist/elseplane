@@ -86,8 +86,9 @@ confirmed behavior.
   required media workflows.
 - **Language-server integration:** The root TODO requests LSP integration.
   Define language and editing scope first.
-- **Self-hosting:** The root README proposed a self-hosted Docker image and
-  sharing. Define deployment and sharing requirements.
+- **Self-hosting beyond localhost:** Define deployment and sharing
+  requirements for access from another machine. The
+  [Docker playbook](Self-hosting.md) covers localhost.
 - **Extensions:** An old idea requests extensions without a specified use case.
 - **Sticky Arrow shortcut:** An old idea asks for holding `A` to remain in
   Arrow mode instead of one-shot placement. This differs from current behavior;

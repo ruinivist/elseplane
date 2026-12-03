@@ -43,6 +43,7 @@ key.properties
 *.jks
 *.keystore
 /local-mediator/
+/self-host/
 
 # OS and temporary files
 .DS_Store

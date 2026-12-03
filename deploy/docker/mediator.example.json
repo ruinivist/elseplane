@@ -1,0 +1,21 @@
+{
+  "database_path": "/var/lib/token-mediator/sessions.db",
+  "host": "127.0.0.1",
+  "port": 8080,
+  "session_lifetime": "24h",
+  "session_limit": 1000,
+  "rate_limit_per_minute": 60,
+  "rate_limit_max_ips": 10000,
+  "frontend_origin_url": "https://localhost:8443",
+  "frontend_completion_url": "https://localhost:8443/?github=complete",
+  "providers": {
+    "github": {
+      "client_id": "replace_with_github_client_id",
+      "client_secret": "replace_with_github_client_secret",
+      "auth_url": "https://github.com/login/oauth/authorize",
+      "token_url": "https://github.com/login/oauth/access_token",
+      "redirect_url": "https://localhost:8443/oauth/github/callback",
+      "scopes": []
+    }
+  }
+}
