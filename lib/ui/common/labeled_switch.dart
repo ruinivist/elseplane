@@ -53,7 +53,7 @@ class LabeledSwitch extends StatelessWidget {
     final menuStyle = menuItemStyle(theme, destructive: false);
     final style = ButtonStyle(
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      padding: const WidgetStatePropertyAll(EdgeInsetsDirectional.fromSTEB(0, 8, 10, 8)),
+      padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
       minimumSize: menuStyle.minimumSize,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       alignment: Alignment.centerLeft,
