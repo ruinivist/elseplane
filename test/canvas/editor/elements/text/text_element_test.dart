@@ -217,7 +217,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('show in outline closes editing and undoes membership without undoing typing', (tester) async {
+  testWidgets('outline item closes editing and undoes membership without undoing typing', (tester) async {
     await _addTextBlock(tester, const Offset(120, 200));
     await tester.pumpAndSettle();
     final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
@@ -226,7 +226,7 @@ void main() {
     await tester.pump();
     expect(model.editing, isTrue);
 
-    final toggle = find.text('Show in outline');
+    final toggle = find.text('Outline item');
     await tester.ensureVisible(toggle);
     await tester.tap(toggle, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();

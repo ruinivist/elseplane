@@ -50,25 +50,23 @@ class LabeledSwitch extends StatelessWidget {
     final colors = theme.colors;
     void toggle() => onChanged(!value);
 
+    final menuStyle = menuItemStyle(theme, destructive: false);
     final style = ButtonStyle(
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(vertical: 6),
-      ),
-      minimumSize: const WidgetStatePropertyAll(Size.zero),
+      padding: const WidgetStatePropertyAll(EdgeInsetsDirectional.fromSTEB(0, 8, 10, 8)),
+      minimumSize: menuStyle.minimumSize,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       alignment: Alignment.centerLeft,
       side: WidgetStateProperty.resolveWith(
         (states) =>
             states.contains(WidgetState.focused) ? BorderSide(color: colors.focusRing, width: 1.5) : BorderSide.none,
       ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: theme.geo.radiusSmall),
-      ),
+      shape: menuStyle.shape,
     );
     final content = Row(
       children: [
         Expanded(child: Text(label, style: theme.typo.label)),
+        const SizedBox(width: 8),
         SizedBox.fromSize(
           size: _switchSize,
           child: DecoratedBox(
@@ -110,7 +108,7 @@ class LabeledSwitch extends StatelessWidget {
               focusNode: focusNode,
               onPressed: toggle,
               closeOnActivate: closeOnActivate,
-              style: menuItemStyle(theme, destructive: false),
+              style: menuStyle,
               child: content,
             )
           : TextButton(focusNode: focusNode, onPressed: toggle, style: style, child: content),

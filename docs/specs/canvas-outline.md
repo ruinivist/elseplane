@@ -10,7 +10,7 @@ Outline is a hand-ordered table of contents for one canvas. Users can include Te
 
 ### Include and label a Text block
 
-- Active Text blocks have a **Show in outline** switch in their tool options. Turning it on appends the block to the root list. Turning it off removes its entry and promotes surviving descendants in place.
+- Active Text blocks have an **Outline item** switch in their tool options. Turning it on appends the block to the root list. Turning it off removes its entry and promotes surviving descendants in place.
 - Changing the switch closes Markdown editing without deactivating the block, like the other Text options. Finish the typing undo group first so one Undo reverses the switch without undoing the text. Membership does not change the block’s content, styling, geometry, or stacking order.
 - Derive the label from the first nonblank Markdown line (LF, CRLF, or CR). Parse that line on its own. If Markdown recognizes it as an ATX heading, use the heading text. Otherwise, use the line as inline Markdown. Use the trimmed plain text, including image alt text. If the result is empty, or there is no nonblank line, use `Untitled`.
 - For example, `# _Features?_` becomes `Features?`, `# C#` becomes `C#`, `# Issue #42` becomes `Issue #42`, `# ###` becomes `Untitled`, and plain `Topic ###` stays `Topic ###`.
@@ -26,7 +26,8 @@ Outline is a hand-ordered table of contents for one canvas. Users can include Te
 
 ### Open and use the panel
 
-- At viewport widths of at least 900 logical pixels, a muted **Outline** icon appears in the lower left when the canvas has an entry. It opens a non-modal Glass or Solid panel above that corner, about 240 logical pixels wide. The panel fits below the top chrome without overlapping the title or notifications. If there is no room for the header, do not open the panel until it fits.
+- When the canvas has an entry, the viewport is at least 900 logical pixels wide, and the header fits below the top chrome, show the **Outline** panel open by default without moving focus. The non-modal Glass or Solid panel is about 240 logical pixels wide, sits in the lower left, and does not overlap the title or notifications. When any of those conditions are unmet, hide both the panel and its trigger.
+- Closing the panel replaces it with an **Open outline** button while those conditions are met. Keep the panel closed until explicitly reopened, the canvas changes, or the outline becomes empty. The next time an empty outline gets an entry, show it open by default when it fits.
 - Only the rows scroll; keep the header and **Close outline** button visible. Wheel input over the panel does not pan or zoom the canvas, even at the scroll boundaries.
 - Give the panel, **Open outline** and **Close outline** buttons, rows, and branch buttons accessible names. All controls support keyboard focus and activation. Keyboard or assistive activation moves focus into the panel on open and back to the trigger on close. Pointer actions do not take focus from an active editor. If a focused panel disappears with the last entry, return focus to the canvas, without opening an editor.
 - Escape does not close Outline. It does nothing while focus is inside the panel; other surfaces retain their normal Escape handling when they own focus.

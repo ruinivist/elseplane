@@ -48,13 +48,12 @@ void main() {
     final session = _session();
     await _show(tester, session);
     expect(trigger, findsNothing);
+    expect(dismiss, findsNothing);
 
     tester.view.physicalSize = const Size(900, 200);
     await tester.pumpAndSettle();
-    expect(tester.getCenter(trigger).dx, lessThan(100));
-    expect(tester.getCenter(trigger).dy, greaterThan(140));
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
+    expect(trigger, findsNothing);
+    expect(dismiss.hitTestable(), findsOneWidget);
     final collapse = find.byTooltip('Collapse First');
     final expand = find.byTooltip('Expand First');
     expect(_row('Second'), findsOneWidget);
@@ -68,32 +67,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(_row('Second'), findsNothing);
 
-    final next = _session();
-    await _show(tester, next);
+    await _show(tester, session);
+    await tester.tap(dismiss);
+    await tester.pumpAndSettle();
+    expect(trigger, findsOneWidget);
+    session.setMarkdown('a', '# Updated first');
+    await tester.pumpAndSettle();
     expect(trigger, findsOneWidget);
     expect(dismiss, findsNothing);
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
+
+    final next = _session();
+    await _show(tester, next);
+    expect(trigger, findsNothing);
+    expect(dismiss, findsOneWidget);
     expect(_row('Second'), findsOneWidget);
 
+    await tester.tap(dismiss);
+    await tester.pumpAndSettle();
     next
       ..setElementInOutline('a', included: false)
       ..setElementInOutline('b', included: false);
     await tester.pumpAndSettle();
     expect(trigger, findsNothing);
     expect(dismiss, findsNothing);
+    final previousFocus = FocusManager.instance.primaryFocus;
     next.setElementInOutline('a', included: true);
     await tester.pumpAndSettle();
-    expect(trigger, findsOneWidget);
-    expect(dismiss, findsNothing);
+    expect(trigger, findsNothing);
+    expect(dismiss, findsOneWidget);
+    expect(FocusManager.instance.primaryFocus, same(previousFocus));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('root labels align with the title and only descendants indent', (tester) async {
     _setViewport(tester);
     await _show(tester, _session(withThird: true));
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
 
     final titleX = tester.getTopLeft(_row('Outline')).dx;
     expect(tester.getTopLeft(_row('First')).dx, titleX);
@@ -108,11 +116,11 @@ void main() {
     _setViewport(tester);
     final session = _session()..setSelection(['a']);
     await _show(tester, session);
-    _buttonFocus(tester, trigger).requestFocus();
+    final closeFocus = _buttonFocus(tester, dismiss);
+    expect(closeFocus.hasFocus, isFalse);
+    closeFocus.requestFocus();
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(_buttonFocus(tester, dismiss).hasPrimaryFocus, isTrue);
+    expect(closeFocus.hasPrimaryFocus, isTrue);
 
     session.setMarkdown('a', '## _Live heading_ ###');
     await tester.pump();
@@ -160,8 +168,6 @@ void main() {
     final session = _session(withThird: true);
     const notification = SizedBox(key: ValueKey('notification'), width: 200, height: 12);
     await _show(tester, session, notification: notification);
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
     expect(dismiss.hitTestable(), findsOneWidget);
     expect(
       tester.getTopLeft(find.byType(CanvasOutlinePanel)).dy,
@@ -190,14 +196,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(trigger, findsNothing);
     expect(dismiss, findsNothing);
+    tester.view.physicalSize = const Size(1000, 180);
+    await tester.pumpAndSettle();
+    expect(trigger, findsOneWidget);
+    expect(dismiss, findsNothing);
   });
 
   testWidgets('a drop blocked in flight cannot move or expand its target; an accepted inside drop can', (tester) async {
     _setViewport(tester);
     final session = _session(withThird: true);
     await _show(tester, session);
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Collapse First'));
     await tester.pumpAndSettle();
     final before = session.document;
@@ -272,6 +280,8 @@ void main() {
       )..setActive(id);
       if (!media) session.editField((id: id, field: EditorField.markdown));
       await _show(tester, session);
+      await tester.tap(dismiss, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
       final editor = find.byKey(ValueKey(media ? 'media-url-field' : 'text-markdown-editor'));
       final field = tester.widget<TextField>(editor);
       field.focusNode!.requestFocus();
@@ -303,7 +313,6 @@ void main() {
       ..setSelection(['editor']);
     await _show(tester, session);
     final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller..updateScalebyDelta(-0.25);
-    await tester.tap(trigger, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     final oldOffset = grid.offset;
     final wheelPosition = tester.getCenter(_row('First'));
@@ -351,8 +360,6 @@ void main() {
     await tester.pump();
     expect(focus.hasFocus, isTrue);
 
-    await tester.tap(trigger, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
     await tester.tap(_row('Second'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isTrue);
@@ -386,8 +393,6 @@ void main() {
     final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
     final initial = grid.getInfo('note');
     final center = initial.gsPosition + initial.childSize!.center(Offset.zero);
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
     await tester.tap(_row('Short note'));
     await tester.pump();
     session.setMarkdown('note', 'Short note\n\n${'One paragraph.\n\n' * 6}');
@@ -408,8 +413,6 @@ void main() {
       await _show(tester, session);
       final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
       final origin = grid.offset;
-      await tester.tap(trigger);
-      await tester.pumpAndSettle();
       await tester.tap(_row('Second'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 60));

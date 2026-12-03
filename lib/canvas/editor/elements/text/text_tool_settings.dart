@@ -126,7 +126,7 @@ class TextToolSettings extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               LabeledSwitch(
-                label: 'Show in outline',
+                label: 'Outline item',
                 value: session.isElementInOutline(id),
                 onChanged: (included) {
                   if (!session.isLive || session.activeId != id || session.element(id) is! TextElementData) return;

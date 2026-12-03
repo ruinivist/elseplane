@@ -47,7 +47,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
   final _collapsed = <String>{};
   final _triggerFocus = FocusNode(debugLabel: 'Open outline');
   final _closeFocus = FocusNode(debugLabel: 'Close outline');
-  var _open = false;
+  var _open = true;
   int? _activationPointer;
 
   @override
@@ -83,7 +83,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
     if (_collapsed.isNotEmpty) collectBranches(outline);
     setState(() {
       _collapsed.retainAll(branches);
-      if (outline.isEmpty) _open = false;
+      if (outline.isEmpty) _open = true;
     });
   }
 

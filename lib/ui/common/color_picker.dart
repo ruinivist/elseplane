@@ -13,7 +13,8 @@ const _pickerRadius = BorderRadius.all(Radius.circular(8));
 const _trackRadius = BorderRadius.all(Radius.circular(5));
 const _trackHeight = 10.0;
 const _handleRadius = 7.0;
-const _fieldHeight = 30.0;
+const _swatchSize = 20.0;
+const _swatchRingInset = 2.0;
 
 // ---------- Color control ----------
 
@@ -55,21 +56,28 @@ class ColorControl extends StatelessWidget {
                     constraints: BoxConstraints.tight(BSizes.colorButtonSize),
                     onPressed: () => onChanged(swatch.color),
                     style: IconButton.styleFrom(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(_swatchRingInset),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: const CircleBorder(),
-                      side: BorderSide(
-                        color: color == swatch.color ? colors.focusRing : Colors.transparent,
-                        width: 2,
-                      ),
                     ),
                     icon: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: swatch.color,
                         shape: BoxShape.circle,
-                        border: Border.all(color: colors.borderSubtle),
+                        border: color == swatch.color ? Border.all(color: colors.focusRing, width: 2) : null,
                       ),
-                      child: const SizedBox.square(dimension: 20),
+                      child: SizedBox.square(
+                        dimension: BSizes.colorButtonSize.width - 2 * _swatchRingInset,
+                        child: Center(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: swatch.color,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: colors.borderSubtle),
+                            ),
+                            child: const SizedBox.square(dimension: _swatchSize),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -82,10 +90,19 @@ class ColorControl extends StatelessWidget {
               style: IconButton.styleFrom(
                 padding: const EdgeInsets.all(6),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: const CircleBorder(),
               ),
               onPressed: () => onExpandedChanged(!expanded),
-              icon: Icon(
-                expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+              icon: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceRaised,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.borderSubtle),
+                ),
+                child: SizedBox.square(
+                  dimension: _swatchSize,
+                  child: Center(child: Icon(expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down)),
+                ),
               ),
             ),
           ],
@@ -193,6 +210,7 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const SizedBox(height: 6),
           AspectRatio(
             aspectRatio: 1,
             child: _SaturationValuePicker(
@@ -226,33 +244,30 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
           Row(
             children: [
               SizedBox.square(
-                dimension: 20,
-                child: CustomPaint(
-                  painter: _PreviewPainter(
-                    _color,
-                    colors.surfacePressed,
-                    colors.borderSubtle,
+                dimension: _swatchSize,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(_color, Colors.white),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.borderSubtle),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: SizedBox(
-                  height: _fieldHeight,
-                  child: TextField(
-                    controller: _hexController,
-                    focusNode: _hexFocusNode,
-                    maxLength: widget.enableAlpha ? 9 : 7,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    textAlign: TextAlign.center,
-                    textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[#0-9a-fA-F]'))],
-                    style: theme.typo.body.copyWith(fontSize: 11),
-                    decoration: _inputDecoration(theme),
-                    onChanged: _setHex,
-                    onSubmitted: (_) => _normalizeHex(),
-                  ),
+                child: TextField(
+                  controller: _hexController,
+                  focusNode: _hexFocusNode,
+                  maxLength: widget.enableAlpha ? 9 : 7,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textAlign: TextAlign.center,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[#0-9a-fA-F]'))],
+                  style: theme.typo.body.copyWith(fontSize: 11),
+                  decoration: _inputDecoration(theme),
+                  onChanged: _setHex,
+                  onSubmitted: (_) => _normalizeHex(),
                 ),
               ),
             ],
@@ -606,37 +621,6 @@ class _AlphaPainter extends CustomPainter {
       oldDelegate.checker != checker ||
       oldDelegate.handle != handle ||
       oldDelegate.handleBorder != handleBorder;
-}
-
-class _PreviewPainter extends CustomPainter {
-  const _PreviewPainter(this.color, this.checker, this.border);
-
-  final Color color;
-  final Color checker;
-  final Color border;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas
-      ..save()
-      ..clipPath(Path()..addOval(rect))
-      ..drawRect(rect, Paint()..color = Colors.white);
-    _paintCheckerboard(canvas, rect, checker, 6);
-    canvas
-      ..drawOval(rect, Paint()..color = color)
-      ..restore()
-      ..drawOval(
-        rect.deflate(0.5),
-        Paint()
-          ..color = border
-          ..style = PaintingStyle.stroke,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_PreviewPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.checker != checker || oldDelegate.border != border;
 }
 
 void _paintCheckerboard(Canvas canvas, Rect rect, Color checker, double square) {
