@@ -74,8 +74,13 @@ void main() {
     expect(results, [null]);
     expect(_fieldText(tester, field), '');
 
-    final message = '  Release: Save MixedCase Canvas\n${List.filled(80, 'x').join()}  ';
-    await tester.enterText(field, message);
+    final suffix = List.filled(160, 'x').join();
+    final message = '  Release: Save MixedCase Canvas $suffix  ';
+    await tester.enterText(field, '  Release: Save\r\n MixedCase\u2028 Canvas $suffix  ');
+    await tester.pumpAndSettle();
+    final editable = find.descendant(of: field, matching: find.byType(EditableText));
+    expect(tester.state<EditableTextState>(editable).renderEditable.offset.pixels, greaterThan(0));
+    expect(_fieldText(tester, field), message);
     await tester.tap(find.text('Commit'));
     await tester.pumpAndSettle();
     expect(results, [null, message]);

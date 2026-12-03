@@ -3,6 +3,7 @@
 
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Commit dialog ----------
@@ -43,13 +44,10 @@ Future<String?> showGitHubCommitDialog(
                       Text('$repository · $branch'),
                       Text('To: $newPath'),
                       const SizedBox(height: 16),
-                      const Text('Completed canvas edits are saved before this commit.'),
-                      const SizedBox(height: 12),
                       TextFormField(
                         key: const ValueKey('github-commit-message'),
                         autofocus: true,
-                        keyboardType: TextInputType.multiline,
-                        maxLines: 3,
+                        inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[\r\v\f\u0085\u2028\u2029]'))],
                         decoration: const InputDecoration(labelText: 'Commit message'),
                         validator: (value) =>
                             isValidGitHubCommitMessage(value ?? '') ? null : 'A commit message is required.',
