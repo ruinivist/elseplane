@@ -3,6 +3,18 @@
   "background": "dotGrid",
   "elements": [
     {
+      "id": "f42d98b1-94af-482f-a9ba-c9bddf0c5a4e",
+      "type": "media",
+      "autoArrange": false,
+      "position": {
+        "x": 1181.365978371653,
+        "y": -338.1371255744738
+      },
+      "width": 480,
+      "url": "https://github.com/ruinivist/elseplane",
+      "rotation": 0
+    },
+    {
       "id": "6dbfe0a2-ad39-4c94-892b-33ae3c650f22",
       "type": "text",
       "autoArrange": false,
@@ -11,10 +23,10 @@
         "y": -389.69062018073504
       },
       "size": {
-        "width": 738.1003005921996,
-        "height": 221.29002338845748
+        "width": 754.1003005921996,
+        "height": 249.29002338845748
       },
-      "markdown": "### Some technical details\n\nThe app itself is entirely in flutter.\n\nFor github oauth, I run a very [small token mediator](https://github.com/ruinivist/go-token-mediator) => so basically to exchange actual token with the app here. Post that all the heavy lifting of fetch and commit is via the app.\n\nPoint being, it won't cost me ( or would cost you ) much ( $5 vps ) resources to run this at any point.",
+      "markdown": "### Some technical details\n\nThe app itself is entirely in flutter.\n\nFor github oauth, I run a very [small token mediator](https://github.com/ruinivist/go-token-mediator) => so basically to exchange actual token with the app here. Post that all the heavy lifting of fetch and commit is via the app.\n\nPoint being, it won't cost me ( or would cost [you](https://github.com/ruinivist/elseplane/blob/main/docs/Self-hosting.md) ) much ( $5 vps ) resources to run this at any point.",
       "style": {
         "fontFamily": "JetBrains Mono",
         "color": "#B8B8B8",
@@ -2662,18 +2674,6 @@
       "streamline": 0.5
     },
     {
-      "id": "f42d98b1-94af-482f-a9ba-c9bddf0c5a4e",
-      "type": "media",
-      "autoArrange": true,
-      "position": {
-        "x": 1181.365978371653,
-        "y": -338.1371255744738
-      },
-      "width": 480,
-      "url": "https://github.com/ruinivist/elseplane",
-      "rotation": 0
-    },
-    {
       "id": "01e3360b-9c0d-43dd-ab0e-5963df219285",
       "type": "pen",
       "autoArrange": true,
@@ -5138,18 +5138,6 @@
       "strokeWidth": 2
     },
     {
-      "id": "018a542f-dd37-4308-ad72-2d6d18b612e1",
-      "type": "media",
-      "autoArrange": true,
-      "position": {
-        "x": 1024.6531911382851,
-        "y": -5.11306095774058
-      },
-      "width": 200.80163313683886,
-      "url": "attachments/98dad453-3723-4bb2-be26-66192e2e42b7.gif",
-      "rotation": 0
-    },
-    {
       "id": "3d135833-3d7b-46fc-9c7e-0c21aab549a9",
       "type": "arrow",
       "autoArrange": true,
@@ -5860,25 +5848,6 @@
       "streamline": 0.5
     },
     {
-      "id": "3e0a65d9-258b-4ce1-854f-cf7cab79f01c",
-      "type": "code",
-      "autoArrange": true,
-      "position": {
-        "x": 887.865655859665,
-        "y": 300.53390054555575
-      },
-      "size": {
-        "width": 507.5209578672757,
-        "height": 240
-      },
-      "language": "cpp",
-      "source": "\n\n#include <iostream>\n\nint main() {\n    std::cout << \"Pretty neat right?\" << std::endl;\n    return 0;\n}",
-      "title": "Hello.cpp",
-      "showLineNumbers": true,
-      "background": "glass",
-      "rotation": 0
-    },
-    {
       "id": "fc91e422-8cbd-44a1-8692-de9d1f88e6b9",
       "type": "text",
       "autoArrange": true,
@@ -5922,27 +5891,6 @@
       "strokeWidth": 2
     },
     {
-      "id": "2b922863-5afb-4d62-bde9-2ede56c4d233",
-      "type": "text",
-      "autoArrange": true,
-      "position": {
-        "x": 1527.523155947885,
-        "y": -21.053540517049353
-      },
-      "size": {
-        "width": 642.9971628662613,
-        "height": 356.5489235172262
-      },
-      "markdown": "Essentials\n\n- All edits are saved in browser ( unless you clear history! )\n- Settings ( top right ) has a github account connector for commiting directly via app\n- top left if you click over title, you'll get an \"explorer\" window to select and create your own versions\n  - that same title if you hover, you get a commit button",
-      "style": {
-        "fontFamily": "Karla",
-        "fontSize": 18,
-        "color": "#B8B8B8",
-        "background": "transparent"
-      },
-      "rotation": 0
-    },
-    {
       "id": "7d7f44e2-56c5-4207-ab13-e4a8926b2512",
       "type": "media",
       "autoArrange": true,
@@ -5952,27 +5900,6 @@
       },
       "width": 480,
       "url": "attachments/bf81833e-20d3-4f3b-b577-b46d3518ebd0.png",
-      "rotation": 0
-    },
-    {
-      "id": "0d0eb1d8-6447-4246-a47e-19ed7006ea3a",
-      "type": "text",
-      "autoArrange": true,
-      "position": {
-        "x": 153.0602190280662,
-        "y": -542.1878040044188
-      },
-      "size": {
-        "width": 422.598550379669,
-        "height": 130.7831036313632
-      },
-      "markdown": "It's my ( hopefully ) minimal infinite canvas with first class support for _markdown_ and `code`",
-      "style": {
-        "fontFamily": "JetBrains Mono",
-        "fontSize": 16,
-        "color": "#B8B8B8",
-        "background": "transparent"
-      },
       "rotation": 0
     },
     {
@@ -6425,20 +6352,42 @@
       "rotation": 0
     },
     {
-      "id": "5504efeb-6331-4c46-af9b-3ca3e6c82011",
+      "id": "2b922863-5afb-4d62-bde9-2ede56c4d233",
       "type": "text",
       "autoArrange": true,
       "position": {
-        "x": 2349.511170314287,
-        "y": 273.0718734969028
+        "x": 1527.523155947885,
+        "y": -21.053540517049353
       },
       "size": {
-        "width": 693.3811386659512,
-        "height": 323.96152577381633
+        "width": 642.9971628662613,
+        "height": 356.5489235172262
       },
-      "markdown": "## So what's next?\n\n- docker image to self host\n- performance improvements as much a I can\n- pen works but isn't quite there yet\n- some other improvements are planned too, naturally I use this app myself so fixes/improvements within the current feature set are very much intended\n- **more platforms?** yes! flutter was chosen specifically for that. Linux would atleast be there + more if interest.\n- will you add X?\n  - make an issue! if it's something that fits I will",
+      "markdown": "Essentials to start\n\n- All edits are saved in browser ( unless you clear history! )\n- Settings ( top right ) has a github account connector for commiting directly via app\n- top left if you click over title, you'll get an \"explorer\" window to select and create your own versions\n  - that same title if you hover, you get a commit button",
+      "style": {
+        "fontFamily": "Karla",
+        "fontSize": 18,
+        "color": "#B8B8B8",
+        "background": "transparent"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "0d0eb1d8-6447-4246-a47e-19ed7006ea3a",
+      "type": "text",
+      "autoArrange": true,
+      "position": {
+        "x": 146.68010118973697,
+        "y": -561.3281575194054
+      },
+      "size": {
+        "width": 449.0304671384615,
+        "height": 172.70959228324097
+      },
+      "markdown": "It's my small infinite canvas with first class support for _markdown_ and `code`, and a git commit approach to sync - those three are what you would want to try it for!",
       "style": {
         "fontFamily": "JetBrains Mono",
+        "fontSize": 16,
         "color": "#B8B8B8",
         "background": "transparent"
       },
@@ -6465,24 +6414,119 @@
       "rotation": 0
     },
     {
+      "id": "5504efeb-6331-4c46-af9b-3ca3e6c82011",
+      "type": "text",
+      "autoArrange": true,
+      "position": {
+        "x": 2349.511170314287,
+        "y": 273.0718734969028
+      },
+      "size": {
+        "width": 709.3811386659512,
+        "height": 369.96152577381633
+      },
+      "markdown": "## So what's next?\n\n- docker image to self host\n- performance improvements as much a I can\n- pen works but isn't quite there yet\n- some other improvements are planned too, naturally I use this app myself so fixes/improvements within the current feature set are very much intended\n- **more platforms?** yes! flutter was chosen specifically for that. Linux would atleast be there + more if interest.\n- will you add X?\n  - make an issue! if it's something that fits I will",
+      "style": {
+        "fontFamily": "JetBrains Mono",
+        "color": "#B8B8B8",
+        "background": "transparent"
+      },
+      "rotation": 0
+    },
+    {
+      "id": "018a542f-dd37-4308-ad72-2d6d18b612e1",
+      "type": "media",
+      "autoArrange": true,
+      "position": {
+        "x": 1024.6531911382851,
+        "y": -5.11306095774058
+      },
+      "width": 200.80163313683886,
+      "url": "attachments/98dad453-3723-4bb2-be26-66192e2e42b7.gif",
+      "rotation": 0
+    },
+    {
       "id": "14580e0a-b0a7-42a6-bf2f-6d72ae32becb",
       "type": "text",
       "autoArrange": true,
       "position": {
-        "x": 172.86181964073833,
-        "y": -415.77727608819754
+        "x": 151.8359201805067,
+        "y": -381.16825014035624
       },
       "size": {
-        "width": 420,
-        "height": 220
+        "width": 438,
+        "height": 252
       },
-      "markdown": "_Features?_\n\n- first class support for markdown and code highlighting\n- \"sync\" or save is just commits to github\n- most of what you would expect from a such an app",
+      "markdown": "_Features_\n\n- first class support for markdown and code highlighting\n- \"sync\" or save is just commits to github\n- a good minimal click UX ( hopefully )\n- most of what you would expect from a such an app",
       "style": {
         "fontFamily": "JetBrains Mono",
         "color": "#B8B8B8",
         "background": "glass"
       },
       "rotation": 0
+    },
+    {
+      "id": "3e0a65d9-258b-4ce1-854f-cf7cab79f01c",
+      "type": "code",
+      "autoArrange": true,
+      "position": {
+        "x": 885.865655859665,
+        "y": 299.53390054555575
+      },
+      "size": {
+        "width": 507.5209578672757,
+        "height": 240
+      },
+      "language": "cpp",
+      "source": "\n\n#include <iostream>\n\nint main() {\n    std::cout << \"Pretty neat right?\" << std::endl;\n    return 0;\n}",
+      "title": "Hello.cpp",
+      "showLineNumbers": true,
+      "background": "glass",
+      "rotation": 0
+    },
+    {
+      "id": "626e8bfe-7696-4921-9e6a-d67e4b3d6e8a",
+      "type": "text",
+      "autoArrange": true,
+      "position": {
+        "x": 1585.8764441943772,
+        "y": 534.3904523267594
+      },
+      "size": {
+        "width": 694.4280578030658,
+        "height": 555.3346735383528
+      },
+      "markdown": "## Keybinds and controls\n\nI've tried to keep the controls as intuitive as possible so you can most of the time \"guess\" and it should just work.\n\n### With the mouse\n\n- Double-click empty canvas to start writing a Markdown block\n- Right click drag and middle mouse buttons are always pan\n- For most tools, left click \"activates\" it and allows further left click actions.\n- Right click for context menu\n\n\n### Keyboard\nUse Cmd on Mac and Ctrl everywhere else. I’ll use Ctrl below.\n\n- T for text, C for code, M for media, S for shape, P for pen, E for eraser, A for arrow.\n- Ctrl+P opens the canvas picker. Ctrl+F searches the current canvas.\n- Ctrl+] brings a block forward and Ctrl+[ sends it back a layer. Hold Shift too to send it all the way.\n- The use copy, paste, select all, ctrl for multi select work ofc",
+      "style": {
+        "fontFamily": "JetBrains Mono",
+        "color": "#B8B8B8",
+        "background": "glass"
+      },
+      "rotation": 0
+    }
+  ],
+  "outline": [
+    {
+      "elementId": "14580e0a-b0a7-42a6-bf2f-6d72ae32becb"
+    },
+    {
+      "elementId": "2b922863-5afb-4d62-bde9-2ede56c4d233",
+      "children": [
+        {
+          "elementId": "626e8bfe-7696-4921-9e6a-d67e4b3d6e8a"
+        }
+      ]
+    },
+    {
+      "elementId": "7d37fa8e-f72d-4673-926e-53ee85bd69ee",
+      "children": [
+        {
+          "elementId": "6dbfe0a2-ad39-4c94-892b-33ae3c650f22"
+        }
+      ]
+    },
+    {
+      "elementId": "5504efeb-6331-4c46-af9b-3ca3e6c82011"
     }
   ]
 }
