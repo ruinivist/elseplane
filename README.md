@@ -9,10 +9,6 @@ It's my small infinite canvas with
 - a Git commit approach to sync
 - self-hostable
 
-Those two are what you'd want to try it for.
-
-You can put notes, highlighted code, sketches, and images next to each other.
-
 [This README exists as a canvas too!](https://elseplane.ruiny.de/s/gh/ruinivist/elseplane/docs/examples/what-is-all-this-about/what-is-all-this-about.canvas.json?branch=main)
 
 ![Elseplane canvas](docs/artifacts/elseplane-screenshot.png)
