@@ -33,7 +33,25 @@ const canvasOutlineMaxDepth = 3;
 
 // ---------- Document value ----------
 
-/// Holds the background, ordered elements, and outline of a canvas.
+typedef CanvasViewport = ({Offset offset, double scale});
+
+const CanvasViewport defaultCanvasViewport = (offset: Offset.zero, scale: 1);
+const canvasMinScale = 0.1;
+const canvasMaxScale = 2.0;
+
+// Keep positions within the range where the grid can step through cells on web.
+bool isValidCanvasViewport(CanvasViewport viewport) =>
+    viewport.offset.dx.abs() <= 1e15 &&
+    viewport.offset.dy.abs() <= 1e15 &&
+    viewport.scale.isFinite &&
+    viewport.scale > 0;
+
+CanvasViewport _canonicalViewport(CanvasViewport viewport) {
+  if (!isValidCanvasViewport(viewport)) throw const FormatException('Invalid canvas viewport');
+  return (offset: viewport.offset, scale: viewport.scale.clamp(canvasMinScale, canvasMaxScale));
+}
+
+/// Holds the background, ordered elements, outline, and saved view of a canvas.
 /// Used as the shared document value across editing, storage, and transfer.
 @_strictJson
 final class CanvasDocument {
@@ -43,16 +61,25 @@ final class CanvasDocument {
     required CanvasBackgroundKind background,
     required List<CanvasElementData> elements,
     List<CanvasOutlineNode> outline = const [],
-  }) : this._json(schemaVersion: version, background: background, elements: elements, outline: outline);
+    CanvasViewport viewport = defaultCanvasViewport,
+  }) : this._json(
+         schemaVersion: version,
+         background: background,
+         elements: elements,
+         outline: outline,
+         viewport: viewport,
+       );
 
   CanvasDocument._json({
     required int schemaVersion,
     required CanvasBackgroundKind background,
     required List<CanvasElementData> elements,
     required List<CanvasOutlineNode> outline,
-  }) : this._(schemaVersion, background, List.unmodifiable(elements), List.unmodifiable(outline));
+    required CanvasViewport viewport,
+  }) : this._(schemaVersion, background, List.unmodifiable(elements), List.unmodifiable(outline), viewport);
 
-  CanvasDocument._(this.schemaVersion, this.background, this.elements, this.outline);
+  CanvasDocument._(this.schemaVersion, this.background, this.elements, this.outline, CanvasViewport viewport)
+    : viewport = _canonicalViewport(viewport);
 
   factory CanvasDocument.fromJson(Object? json) {
     final document = _decode(json, 'document', _$CanvasDocumentFromJson);
@@ -76,17 +103,20 @@ final class CanvasDocument {
   final List<CanvasElementData> elements;
   @JsonKey(disallowNullValue: true, defaultValue: [], fromJson: _outlineFromJson)
   final List<CanvasOutlineNode> outline;
+  @JsonKey(disallowNullValue: true, fromJson: _viewportFromJson, toJson: _viewportToJson)
+  final CanvasViewport viewport;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is CanvasDocument &&
           background == other.background &&
+          viewport == other.viewport &&
           _valuesEqual(elements, other.elements) &&
           _valuesEqual(outline, other.outline);
 
   @override
-  int get hashCode => Object.hash(background, Object.hashAll(elements), Object.hashAll(outline));
+  int get hashCode => Object.hash(background, viewport, Object.hashAll(elements), Object.hashAll(outline));
 
   // ---------- Serialization ----------
 
@@ -102,11 +132,13 @@ final class CanvasDocument {
     CanvasBackgroundKind? background,
     List<CanvasElementData>? elements,
     List<CanvasOutlineNode>? outline,
+    CanvasViewport? viewport,
   }) => CanvasDocument._(
     schemaVersion,
     background ?? this.background,
     elements == null ? this.elements : List.unmodifiable(elements),
     outline == null || identical(outline, this.outline) ? this.outline : List.unmodifiable(outline),
+    viewport ?? this.viewport,
   );
 
   void validateOutline() {

@@ -35,9 +35,8 @@ then read the authority relevant to the work. Do not create a separate
   [implementation plan](plans/find-in-canvas.md) covers the session index,
   keyboard handling, and viewport navigation.
 - [Canvas viewport restoration](specs/canvas-viewport-restoration.md)
-  remembers each canvas's pan and zoom on this browser. The
-  [implementation plan](plans/canvas-viewport-restoration.md) covers local
-  storage and save timing.
+  stores pan and zoom in the canvas document for browser saves, ZIP exports,
+  and GitHub commits.
 - [Canvas Outline](specs/canvas-outline.md) defines the hand-ordered table of
   contents for Text blocks. The [implementation plan](plans/canvas-outline.md)
   covers implementation, verification, and rollout of the v10 format.

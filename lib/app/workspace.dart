@@ -2,13 +2,12 @@
 // Used by the root app to compose injected storage, editor snapshots, and settings actions.
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:js_interop';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
-import 'package:elseplane/canvas/editor/canvas_viewport.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_browser.dart';
@@ -74,7 +73,7 @@ class _WorkspaceState extends State<Workspace> {
   late final web.MediaQueryList _touchOnly = web.window.matchMedia('(any-hover: none) and (any-pointer: coarse)');
   late final JSFunction _touchOnlyChanged = ((web.Event _) => setState(() {})).toJS;
   late final JSFunction _visibilityChanged = ((web.Event _) {
-    if (web.document.hidden) _flushViewport();
+    if (web.document.hidden) _autosaveViewport();
   }).toJS;
   late final _library = LibraryController(
     store: widget.libraryStore,
@@ -104,10 +103,7 @@ class _WorkspaceState extends State<Workspace> {
   EditorSession? _editor;
   VoidCallback? _documentListener;
   String? _fileId;
-  CanvasViewport _initialViewport = defaultCanvasViewport;
-  CanvasViewport _savedViewport = defaultCanvasViewport;
   CanvasViewport? _pendingViewport;
-  ValueChanged<CanvasViewport>? _onViewportChanged;
   Timer? _viewportSaveTimer;
   Object? _reportedSaveError;
   var _blocked = false;
@@ -145,6 +141,7 @@ class _WorkspaceState extends State<Workspace> {
       _blocked = true;
     });
     FocusManager.instance.primaryFocus?.unfocus();
+    _flushViewport();
     return true;
   }
 
@@ -187,75 +184,44 @@ class _WorkspaceState extends State<Workspace> {
   // ignore: use_setters_to_change_properties
   void _registerAttachmentInvalidator(void Function(Set<String>)? invalidator) => _attachmentInvalidator = invalidator;
 
-  String _viewportKey(String fileId) => 'elseplane.viewport.$fileId';
+  bool get _hasPendingViewport {
+    final view = _pendingViewport;
+    return view != null && view != _editor?.document.viewport && isValidCanvasViewport(view);
+  }
 
-  // Keep restored positions within the range where the grid can step through cells on web.
-  static bool _validViewportCoordinate(num value) => value.abs() <= 1e15;
-
-  CanvasViewport _readViewport(String fileId) {
-    if (!_library.hasDurableLibrary) return defaultCanvasViewport;
-    try {
-      final value = web.window.localStorage.getItem(_viewportKey(fileId));
-      if (value == null) return defaultCanvasViewport;
-      if (jsonDecode(value) case {'x': final num x, 'y': final num y, 'scale': final num scale}
-          when _validViewportCoordinate(x) && _validViewportCoordinate(y) && scale.isFinite && scale > 0) {
-        return (offset: Offset(x.toDouble(), y.toDouble()), scale: scale.toDouble());
-      }
-    } on Object {
-      // View storage is best effort.
-    }
-    return defaultCanvasViewport;
+  void _viewportChanged(CanvasViewport view) {
+    final wasPending = _hasPendingViewport;
+    _pendingViewport = view;
+    if (_github?.destination != null && wasPending != _hasPendingViewport) setState(() {});
+    _scheduleViewportSave();
   }
 
   void _scheduleViewportSave() {
     _viewportSaveTimer?.cancel();
-    _viewportSaveTimer = Timer(const Duration(milliseconds: 300), _flushViewport);
+    _viewportSaveTimer = Timer(const Duration(milliseconds: 300), _autosaveViewport);
   }
 
-  void _flushViewport() {
+  void _autosaveViewport() {
+    if (_flushViewport()) unawaited(_library.autosave());
+  }
+
+  bool _flushViewport({bool allowTemporary = false}) {
     _viewportSaveTimer?.cancel();
     _viewportSaveTimer = null;
-    final fileId = _fileId;
     final view = _pendingViewport;
-    if (fileId == null || view == null || !_library.hasDurableLibrary) return;
+    if (view == null || (!allowTemporary && !_library.hasDurableLibrary && !_library.isDirty)) return false;
     _pendingViewport = null;
-    if (view == _savedViewport ||
-        !_validViewportCoordinate(view.offset.dx) ||
-        !_validViewportCoordinate(view.offset.dy) ||
-        !_library.library.files.any((file) => file.id == fileId)) {
-      return;
-    }
-    try {
-      web.window.localStorage.setItem(
-        _viewportKey(fileId),
-        jsonEncode({'x': view.offset.dx, 'y': view.offset.dy, 'scale': view.scale}),
-      );
-      _savedViewport = view;
-    } on Object {
-      // View storage is best effort.
-    }
-  }
-
-  void _openViewport(String fileId) {
-    _flushViewport();
-    _pendingViewport = null;
-    _fileId = fileId;
-    _initialViewport = _savedViewport = _readViewport(fileId);
-    late final ValueChanged<CanvasViewport> onChanged;
-    onChanged = (view) {
-      if (!identical(_onViewportChanged, onChanged)) return;
-      _pendingViewport = view;
-      _scheduleViewportSave();
-    };
-    _onViewportChanged = onChanged;
+    return _fileId == _library.library.currentId && (_editor?.setViewport(view) ?? false);
   }
 
   void _replaceEditor() => setState(() {
+    _viewportSaveTimer?.cancel();
+    _viewportSaveTimer = null;
+    _pendingViewport = null;
     final previous = _editor;
     if (_documentListener != null) previous?.documentChanges.removeListener(_documentListener!);
     previous?.endLifetime();
-    final fileId = _library.library.currentId;
-    if (fileId != _fileId) _openViewport(fileId);
+    final fileId = _fileId = _library.library.currentId;
     final token = _library.documentToken;
     final editor = _editor = EditorSession(
       _library.library.current.document!,
@@ -277,7 +243,6 @@ class _WorkspaceState extends State<Workspace> {
     _touchOnly.removeEventListener('change', _touchOnlyChanged);
     web.document.removeEventListener('visibilitychange', _visibilityChanged);
     _viewportSaveTimer?.cancel();
-    _onViewportChanged = null;
     if (_documentListener != null) _editor?.documentChanges.removeListener(_documentListener!);
     _editor?.dispose();
     _github?.dispose();
@@ -295,6 +260,7 @@ class _WorkspaceState extends State<Workspace> {
     if (_editor == null || _transferActive || _blocked) return;
     setState(() => _blocked = true);
     try {
+      _flushViewport();
       await _library.flush();
       if (!mounted) return;
       final github = _github;
@@ -338,6 +304,12 @@ class _WorkspaceState extends State<Workspace> {
 
   // ---------- Settings transfers ----------
 
+  void _commitCanvas(BuildContext context) {
+    final github = _github!;
+    if (!github.commitInProgress) _flushViewport();
+    unawaited(github.commit(context));
+  }
+
   Future<bool> _exportCanvas() => _runExport(() => _library.exportCanvas(_fileId!));
 
   Future<bool> _exportLibrary() => _runExport(_library.exportLibrary);
@@ -346,6 +318,7 @@ class _WorkspaceState extends State<Workspace> {
     if (_github?.rejectDuringCommit() == true) return false;
     if (_fileId == null || !_beginTransfer()) return false;
     try {
+      _flushViewport(allowTemporary: true);
       await _library.flush();
       return await save();
     } finally {
@@ -526,11 +499,10 @@ class _WorkspaceState extends State<Workspace> {
     final fileId = _fileId;
     final fileExists = fileId != null && _library.library.files.any((file) => file.id == fileId);
     final github = _github;
+    final viewportDirty = _hasPendingViewport && github?.destination != null;
     return CanvasPage(
       session: _editor,
-      canvasId: fileId,
-      initialViewport: _initialViewport,
-      onViewportChanged: _onViewportChanged,
+      onViewportChanged: _viewportChanged,
       blocked: _blocked,
       libraryPath: fileId == null
           ? const ['Untitled']
@@ -550,13 +522,16 @@ class _WorkspaceState extends State<Workspace> {
       onThemeModeChanged: widget.onThemeModeChanged,
       syncSettings: github == null ? null : GitHubSyncSettings(sync: github),
       openSyncOnLaunch: _returnToSync,
-      titleIndicator: github?.uncommitted == true ? '*' : null,
+      titleIndicator: github?.uncommitted == true || viewportDirty ? '*' : null,
       titleIndicatorLabel: 'Uncommitted changes',
       titleActionLabel: 'Commit',
       showTitleActionWithoutHover: widget.showTitleActionWithoutHover ?? _touchOnly.matches,
       onTitleAction:
-          github != null && _editor != null && (github.commitInProgress || (github.canCommitCurrent && !github.busy))
-          ? github.commit
+          github != null &&
+              _editor != null &&
+              (github.commitInProgress ||
+                  (!github.busy && (github.canCommitCurrent || (viewportDirty && github.canCommit))))
+          ? _commitCanvas
           : null,
       notification: _notificationHost,
     );

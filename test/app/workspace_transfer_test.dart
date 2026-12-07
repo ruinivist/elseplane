@@ -37,6 +37,10 @@ void main() {
     );
     await _openCanvasSettings(tester);
 
+    _canvasController(tester)
+      ..scrollBy(const Offset(60, 20))
+      ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
+    expect(store.persisted, isNull);
     await tester.tap(find.byKey(const ValueKey('canvas-export-button')));
     await pumpUntil(tester, () => files.saved != null);
     final transfer = await decodeTransfer(ZipTransferSource(files.saved!));
@@ -44,6 +48,7 @@ void main() {
     expect(files.savedName, 'canvas.elseplane.zip');
     expect(files.savedMime, 'application/zip');
     expect(transfer.canvases.keys, ['Current.canvas.json']);
+    expect(transfer.canvases.values.single.viewport, (offset: const Offset(60, 20), scale: 1.5));
     expect(transfer.attachments.keys, [_path0]);
     expect(
       find.descendant(of: find.byType(SettingsDialog), matching: find.text('Canvas exported')),
@@ -53,11 +58,17 @@ void main() {
 
   testWidgets('exports the whole library including completed edits and empty folders', (tester) async {
     final current = _document('Before');
+    const otherView = (offset: Offset(12, -48), scale: 2.0);
     final library = _library(
       current,
       extras: [
         const CanvasFile(id: 'folder', name: 'Projects'),
-        CanvasFile(id: 'other', name: 'Other', parentId: 'folder', document: _document('Other')),
+        CanvasFile(
+          id: 'other',
+          name: 'Other',
+          parentId: 'folder',
+          document: _document('Other').copyWith(viewport: otherView),
+        ),
         const CanvasFile(id: 'empty', name: 'Empty', parentId: 'folder'),
       ],
     );
@@ -76,6 +87,7 @@ void main() {
     expect(files.savedName, 'library.elseplane.zip');
     expect(files.savedMime, 'application/zip');
     expect(transfer.canvases.keys, containsAll(['Current.canvas.json', 'Projects/Other.canvas.json']));
+    expect(transfer.canvases['Projects/Other.canvas.json']!.viewport, otherView);
     expect(transfer.directories, containsAll(['Projects', 'Projects/Empty']));
     expect(
       transfer.canvases['Current.canvas.json']!.elements.whereType<TextElementData>().single.markdown,
@@ -197,21 +209,23 @@ void main() {
     await _closeReport(tester);
   });
 
-  testWidgets('durably overwriting the active canvas retains its ID and replaces only its editor', (tester) async {
+  testWidgets('durably overwriting the active canvas retains its ID and restores the imported view', (tester) async {
     final store = _FakeLibraryStore(_library(_imageDocument('Current')));
     final attachments = _FakeAttachmentStore({_path0: onePixelPngBytes});
+    const importedView = (offset: Offset(-24, 36), scale: 1.5);
     final files = _FakeProjectFiles()
-      ..opened = _transferZip({'Current.canvas.json': _imageDocument('Replacement')}, attachments: {_path0: _newBytes});
+      ..opened = _transferZip(
+        {'Current.canvas.json': _imageDocument('Replacement').copyWith(viewport: importedView)},
+        attachments: {_path0: _newBytes},
+      );
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
     final page = tester.widget<CanvasPage>(find.byType(CanvasPage));
     final oldSession = page.session!;
     final currentId = store.library.currentId;
-    final controller = _canvasController(tester)
+    _canvasController(tester)
       ..scrollBy(const Offset(90, 60))
       ..updateScalebyDelta(0.25);
     await tester.pump();
-    final offset = controller.offset;
-    final scale = controller.scale;
     await _openCanvasSettings(tester);
 
     await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
@@ -227,8 +241,8 @@ void main() {
     );
     expect(identical(updatedPage.session, oldSession), isFalse);
     expect(oldSession.isLive, isFalse);
-    expect(_canvasController(tester).offset, offset);
-    expect(_canvasController(tester).scale, scale);
+    expect(_canvasController(tester).offset, importedView.offset);
+    expect(_canvasController(tester).scale, importedView.scale);
     expect(attachments.files[_path0], orderedEquals(_newBytes));
     expect(find.text('Imported 1 canvas.'), findsOneWidget);
     await _closeReport(tester);

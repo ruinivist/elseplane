@@ -258,7 +258,8 @@ void main() {
     expect(grid.scale, zoom);
     expect(session.selectedIds, {'near'});
     expect(session.activeId, isNull);
-    expect(session.document, same(document));
+    expect(session.document.viewport, (offset: grid.offset, scale: zoom));
+    expect(session.document.copyWith(viewport: document.viewport), document);
   });
 
   for (final reuseId in [false, true]) {

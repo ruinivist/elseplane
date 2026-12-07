@@ -38,6 +38,23 @@ int _jsonInt(Object? value) {
   return value;
 }
 
+CanvasViewport _viewportFromJson(Object? value) {
+  if (value == null) return defaultCanvasViewport;
+  final json = _jsonMap(value, 'viewport');
+  const keys = ['x', 'y', 'scale'];
+  $checkKeys(json, allowedKeys: keys, requiredKeys: keys);
+  return (
+    offset: Offset((json['x'] as num).toDouble(), (json['y'] as num).toDouble()),
+    scale: (json['scale'] as num).toDouble(),
+  );
+}
+
+Map<String, double> _viewportToJson(CanvasViewport viewport) => {
+  'x': viewport.offset.dx,
+  'y': viewport.offset.dy,
+  'scale': viewport.scale,
+};
+
 ({double width, double? height}) _textSizeFromJson(
   Map<String, dynamic> json,
 ) {

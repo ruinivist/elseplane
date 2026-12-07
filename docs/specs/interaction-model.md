@@ -15,7 +15,7 @@ local browser saves.
 The [Find in canvas spec](find-in-canvas.md) governs current-canvas text
 search and viewport jumps.
 The [viewport restoration spec](canvas-viewport-restoration.md) governs
-remembering a canvas's pan and zoom in this browser.
+saving and restoring a canvas's pan and zoom across browser saves and transfers.
 
 ## Acceptance criteria
 

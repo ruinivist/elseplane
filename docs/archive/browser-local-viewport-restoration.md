@@ -1,6 +1,6 @@
 # Restore canvas view on reopen
 
-Status: active
+Status: superseded by [document-based viewport restoration](../specs/canvas-viewport-restoration.md).
 
 ## Scope
 

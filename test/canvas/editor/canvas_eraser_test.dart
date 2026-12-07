@@ -132,17 +132,19 @@ void main() {
     expect(canvas.controller.offset, isNot(Offset.zero));
     expect(find.byType(PenElementView), findsOneWidget);
 
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 320));
     await tester.pump();
     final saved = store.persisted!;
     expect(saved.elements.map((element) => element.id), ['text-safe', 'pen-safe']);
     expect(saved.outline, [CanvasOutlineNode(elementId: 'text-safe')]);
+    expect(saved.viewport, (offset: canvas.controller.offset, scale: canvas.controller.scale));
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump(const Duration(milliseconds: 320));
     await tester.pump();
-    expect(store.persisted, document);
+    expect(store.persisted, document.copyWith(viewport: saved.viewport));
   });
 }

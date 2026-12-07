@@ -29,7 +29,7 @@ Find helps you return to a block when you remember its text but not its location
 - When results appear for a new query, highlight the first result. Up and Down move the highlight one row without wrapping and scroll it into view. When results update for the same query, retain the highlighted block if it still matches; otherwise highlight the first available row.
 - Enter or a click on a result chooses the block and closes Find. Enter with no results does nothing. While an input method editor is composing text, it gets Enter, Escape, and navigation keys before the results do.
 - Animate the viewport so the chosen block is centered at landing, **at exactly the current zoom**. Do not move the camera again if the block changes size later, for example when an image loads. With reduced motion, center without animation. Typing and highlighting do not move the viewport. After a jump begins, ordinary pan or zoom can interrupt it.
-- A jump does not activate, select, edit, or promote the target. Search leaves the canvas selection and tool intact. Aside from normal completion of an interaction already in progress, Find does not edit the document, save it, or create an undo step.
+- A jump does not activate, select, edit, or promote the target. Search leaves the canvas selection and tool intact. Aside from normal completion of an interaction already in progress, Find does not edit canvas content or create an undo step. A jump saves only the view, following [viewport restoration](canvas-viewport-restoration.md).
 - If the chosen block is no longer present, no longer matches, or belongs to a replaced session, ignore the jump. Never jump to a different block that reuses the same ID.
 
 ## Acceptance criteria

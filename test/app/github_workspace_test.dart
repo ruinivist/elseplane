@@ -1113,6 +1113,9 @@ void main() {
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' edited');
     await tester.pump();
 
+    tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
+      ..scrollBy(const Offset(60, 20))
+      ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
     await _tapVisible(tester, _commitAction);
     await _pumpUntilBusySafe(
       tester,
@@ -1138,6 +1141,7 @@ void main() {
     final uploadedElement = (uploaded['elements']! as List<Object?>).single! as Map<String, Object?>;
     final treeEntry = (treeBody['tree']! as List<Object?>).single! as Map<String, Object?>;
     expect(uploadedElement['markdown'], 'Maths edited');
+    expect(uploaded['viewport'], {'x': 60, 'y': 20, 'scale': 1.5});
     expect(treeEntry['path'], 'Maths.canvas.json');
     expect(treeBody['base_tree'], _tree);
     expect(commitBody['parents'], [_head]);
@@ -1163,12 +1167,24 @@ void main() {
     await _waitForEnabledButton(tester, _importButton);
     await _closeSync(tester);
     expect(_marker, findsNothing);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' later');
+    tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller.scrollBy(const Offset(15, 0));
     await tester.pump();
     expect(_marker, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(_marker, findsOneWidget);
-    expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'Maths edited later');
+    expect(store.library.current.document?.viewport, (offset: const Offset(60, 20), scale: 1.5));
+    await _tapVisible(tester, _commitAction);
+    await _pumpUntilBusySafe(
+      tester,
+      () => find.byKey(const ValueKey('github-commit-message')).evaluate().isNotEmpty,
+      'pan-only commit confirmation',
+    );
+    await _enterCommitMessage(tester);
+    await tester.tap(_submitCommit);
+    await _pumpUntilBusySafe(tester, () => blobBodies.length == 2 && _marker.evaluate().isEmpty, 'pan-only commit');
+    final uploadedView =
+        jsonDecode(utf8.decode(base64Decode(blobBodies.last['content']! as String))) as Map<String, Object?>;
+    expect(uploadedView['viewport'], {'x': 70, 'y': 20, 'scale': 1.5});
+    expect(store.library.current.document?.viewport, (offset: const Offset(70, 20), scale: 1.5));
+    expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'Maths edited');
   });
 
   testWidgets('a commit preserves edits made after its capture', (tester) async {

@@ -19,7 +19,7 @@ class CanvasSearchClient extends ChangeNotifier {
 
   final EditorSession _session;
   final CanvasSearchServiceWorker _worker;
-  CanvasDocument? _acknowledged;
+  List<CanvasElementData>? _acknowledged;
   Map<String, CanvasElementData> _indexedElements = const {};
   Map<String, List<String>>? _hits;
   String _query = '';
@@ -32,7 +32,7 @@ class CanvasSearchClient extends ChangeNotifier {
 
   bool get unavailable => _unavailable;
   bool get retired => _disposed || !_session.isLive;
-  bool get ready => _live && identical(_acknowledged, _session.document);
+  bool get ready => _live && identical(_acknowledged, _session.document.elements);
   bool get _live => !_disposed && !_unavailable && _session.isLive;
 
   /// A null result is pending or unavailable, never a completed empty search.
@@ -73,7 +73,7 @@ class CanvasSearchClient extends ChangeNotifier {
   }
 
   void _documentChanged() {
-    if (!_live) return;
+    if (!_live || ready) return;
     notifyListeners();
     _schedule();
   }
@@ -97,17 +97,17 @@ class CanvasSearchClient extends ChangeNotifier {
         _connected = true;
       }
       while (_live) {
-        final document = _session.document;
-        if (!identical(document, _acknowledged)) {
-          await _reconcile(document);
-          if (!_live || !identical(document, _session.document)) continue;
+        final elements = _session.document.elements;
+        if (!identical(elements, _acknowledged)) {
+          await _reconcile(elements);
+          if (!_live || !identical(elements, _session.document.elements)) continue;
           notifyListeners();
           continue;
         }
         final query = _query;
         if (query.isEmpty || _hits != null) return;
         final hits = await _call(() => _worker.search(query));
-        if (!_live || query != _query || !identical(document, _session.document)) continue;
+        if (!_live || query != _query || !identical(elements, _session.document.elements)) continue;
         _hits = decodeCanvasSearchHits(hits);
         notifyListeners();
       }
@@ -128,7 +128,7 @@ class CanvasSearchClient extends ChangeNotifier {
     }
   }
 
-  Future<void> _reconcile(CanvasDocument document) async {
+  Future<void> _reconcile(List<CanvasElementData> elements) async {
     final next = <String, CanvasElementData>{};
     final markdown = <String, String>{};
     final codeTitles = <String, String>{};
@@ -136,7 +136,7 @@ class CanvasSearchClient extends ChangeNotifier {
     final shapeLabels = <String, String>{};
     final removed = <String>[];
 
-    for (final element in document.elements) {
+    for (final element in elements) {
       if (element is! TextElementData && element is! CodeElementData && element is! ShapeElementData) continue;
       final id = element.id;
       next[id] = element;
@@ -176,7 +176,7 @@ class CanvasSearchClient extends ChangeNotifier {
       if (!_live) return;
     }
     _indexedElements = next;
-    _acknowledged = document;
+    _acknowledged = elements;
   }
 
   void _fail() {

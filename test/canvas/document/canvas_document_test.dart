@@ -11,6 +11,47 @@ import 'package:flutter_test/flutter_test.dart';
 // ---------- Tests ----------
 
 void main() {
+  test('viewport is canonical JSON and older v10 documents default to the origin', () {
+    final original = CanvasDocument.fromJson(_document());
+    expect(original.viewport, defaultCanvasViewport);
+    expect(original.toJson()['viewport'], {'x': 0, 'y': 0, 'scale': 1});
+    const viewport = (offset: Offset(-31.25, 20), scale: 1.5);
+    final changed = original.copyWith(viewport: viewport);
+    expect(changed, isNot(original));
+    expect(changed.toJson()['viewport'], {'x': -31.25, 'y': 20, 'scale': 1.5});
+    expect(CanvasDocument.fromJson(jsonDecode(jsonEncode(changed.toJson()))), changed);
+  });
+
+  test('rejects malformed or unsafe viewport values at the document boundary', () {
+    for (final value in [
+      null,
+      [1, 2, 3],
+      {'x': 1, 'y': 2},
+      {'x': '1', 'y': 2, 'scale': 3},
+      {'x': 1, 'y': 2, 'scale': 3, 'extra': 4},
+      {'x': 1e30, 'y': 2, 'scale': 3},
+      {'x': 1, 'y': double.nan, 'scale': 3},
+      {'x': 1, 'y': 2, 'scale': 0},
+      {'x': 1, 'y': 2, 'scale': double.infinity},
+    ]) {
+      expect(() => CanvasDocument.fromJson({..._document(), 'viewport': value}), throwsFormatException);
+    }
+  });
+
+  test('normalizes supported zoom on read and rejects invalid programmatic views', () {
+    final document = CanvasDocument.fromJson({
+      ..._document(),
+      'viewport': {'x': 6, 'y': 8, 'scale': 10},
+    });
+    expect(document.toJson()['viewport'], {'x': 6, 'y': 8, 'scale': canvasMaxScale});
+    const invalid = (offset: Offset.zero, scale: 0.0);
+    expect(() => document.copyWith(viewport: invalid), throwsFormatException);
+    expect(
+      () => CanvasDocument(background: CanvasBackgroundKind.plain, elements: [], viewport: invalid),
+      throwsFormatException,
+    );
+  });
+
   test('v10 outline round-trips absent, empty, and nested immutable snapshots', () {
     final json = _document(
       elements: [

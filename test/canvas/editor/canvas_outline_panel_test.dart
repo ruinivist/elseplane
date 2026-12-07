@@ -343,7 +343,8 @@ void main() {
     expect(session.activeId, 'editor');
     expect(session.editing, (id: 'editor', field: EditorField.shapeText));
     expect(session.selectedIds, {'editor'});
-    expect(session.document, same(document));
+    expect(session.document.viewport, (offset: grid.offset, scale: zoom));
+    expect(session.document.copyWith(viewport: document.viewport), document);
   });
 
   testWidgets('a pointer jump keeps the focused shape editor usable', (tester) async {
@@ -420,12 +421,14 @@ void main() {
       expect(interrupted, isNot(origin));
       expect(interrupted.dx, lessThan(4500));
       if (replace) {
-        await _show(tester, _session());
+        const incoming = (offset: Offset(30, -20), scale: 1.5);
+        await _show(tester, _session()..setViewport(incoming));
+        expect((offset: grid.offset, scale: grid.scale), incoming);
       } else {
         session.remove(['b']);
         await tester.pumpAndSettle();
+        expect(grid.offset, interrupted);
       }
-      expect(grid.offset, interrupted);
     });
   }
 }

@@ -148,6 +148,31 @@ void main() {
     expect(worker.queries, ['label']);
   });
 
+  test('viewport changes keep Find ready and do not repeat a running query', () async {
+    final session = _session('label');
+    final worker = _Worker()..startup.complete(_Channel());
+    final client = CanvasSearchClient(session, worker: worker)
+      ..start()
+      ..setQuery('label');
+    addTearDown(client.dispose);
+    await _flush();
+    worker.updated.single.complete();
+    await _flush();
+    expect(worker.queries, ['label']);
+
+    session.setViewport((offset: const Offset(4, 8), scale: 1.5));
+    expect(client.ready, isTrue);
+    worker.searched.single.complete({
+      'shape': ['shapeLabel', '', 'label'],
+    });
+    await _flush();
+    session.setViewport(defaultCanvasViewport);
+    expect(client.results?.hits['shape']?.last, 'label');
+    expect(client.results?.document, same(session.document));
+    expect(worker.queries, ['label']);
+    expect(worker.updates, hasLength(1));
+  });
+
   test('retires a replaced session even when its worker opens late', () async {
     final previous = _session('old');
     final worker = _Worker();

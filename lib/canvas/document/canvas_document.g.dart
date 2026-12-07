@@ -10,8 +10,14 @@ CanvasDocument _$CanvasDocumentFromJson(Map<String, dynamic> json) =>
     $checkedCreate('CanvasDocument', json, ($checkedConvert) {
       $checkKeys(
         json,
-        allowedKeys: const ['version', 'background', 'elements', 'outline'],
-        disallowNullValues: const ['outline'],
+        allowedKeys: const [
+          'version',
+          'background',
+          'elements',
+          'outline',
+          'viewport',
+        ],
+        disallowNullValues: const ['outline', 'viewport'],
       );
       final val = CanvasDocument._json(
         schemaVersion: $checkedConvert('version', (v) => _jsonInt(v)),
@@ -27,6 +33,7 @@ CanvasDocument _$CanvasDocumentFromJson(Map<String, dynamic> json) =>
           'outline',
           (v) => v == null ? [] : _outlineFromJson(v),
         ),
+        viewport: $checkedConvert('viewport', (v) => _viewportFromJson(v)),
       );
       return val;
     }, fieldKeyMap: const {'schemaVersion': 'version'});
@@ -37,6 +44,7 @@ Map<String, dynamic> _$CanvasDocumentToJson(CanvasDocument instance) =>
       'background': _$CanvasBackgroundKindEnumMap[instance.background]!,
       'elements': instance.elements.map((e) => e.toJson()).toList(),
       'outline': instance.outline.map((e) => e.toJson()).toList(),
+      'viewport': _viewportToJson(instance.viewport),
     };
 
 const _$CanvasBackgroundKindEnumMap = {

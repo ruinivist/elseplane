@@ -86,14 +86,16 @@ class LibraryController extends ChangeNotifier {
     _pending[fileId] = (revision: ++_revision, document: document);
     _changeRevision++;
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 300), () {
-      unawaited(
-        flush().catchError((Object error) {
-          _saveError = error;
-          _notify();
-        }),
-      );
-    });
+    _saveTimer = Timer(const Duration(milliseconds: 300), () => unawaited(autosave()));
+  }
+
+  Future<void> autosave() async {
+    try {
+      await flush();
+    } on Object catch (error) {
+      _saveError = error;
+      _notify();
+    }
   }
 
   Future<void> flush() async {

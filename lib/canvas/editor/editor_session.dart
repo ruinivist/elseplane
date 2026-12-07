@@ -116,7 +116,12 @@ class EditorSession extends ChangeNotifier {
   CanvasTool get tool => _tool;
   bool get isLive => _live;
   int get restorationGeneration => _restorationGeneration;
-  EditorSnapshot get _snapshot => (document: document, tool: tool);
+  EditorSnapshot get _snapshot => (
+    document: document.viewport == defaultCanvasViewport
+        ? document
+        : document.copyWith(viewport: defaultCanvasViewport),
+    tool: tool,
+  );
 
   CanvasElementData? element(String id) => _byId[id];
   Object? elementLifetime(String id) => _lifetimes[id];
@@ -193,20 +198,30 @@ class EditorSession extends ChangeNotifier {
 
   void _restore(EditorSnapshot? snapshot) {
     if (!_live || snapshot == null) return;
-    final changed = document != snapshot.document;
+    final restored = snapshot.document.viewport == document.viewport
+        ? snapshot.document
+        : snapshot.document.copyWith(viewport: document.viewport);
+    final changed = document != restored;
     _restorationGeneration++;
     _activeId = null;
     _editing = null;
     _tool = snapshot.tool;
     if (changed) {
       _selectedIds.clear();
-      _setDocument(snapshot.document);
+      _setDocument(restored);
     }
     _notifyInteraction();
     if (changed) _documentChanges.notifyListeners();
   }
 
   // ---------- Document operations ----------
+
+  bool setViewport(CanvasViewport viewport) {
+    if (!_live || viewport == document.viewport || !isValidCanvasViewport(viewport)) return false;
+    _document = document.copyWith(viewport: viewport);
+    _documentChanges.notifyListeners();
+    return true;
+  }
 
   bool isElementInOutline(String id) => _findOutlineNode(document.outline, id) != null;
 

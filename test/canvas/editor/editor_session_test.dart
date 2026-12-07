@@ -58,6 +58,23 @@ EditorSession _session(List<CanvasElementData> elements) {
 // ---------- Operations and history ----------
 
 void main() {
+  test('viewport checkpoints preserve redo and are not restored by history', () {
+    final session = _session([_text('text')]);
+    const first = (offset: Offset(12, -18), scale: 1.5);
+    const second = (offset: Offset(8, 4), scale: 2.0);
+    session
+      ..setMarkdown('text', 'Changed')
+      ..setViewport(first)
+      ..undo();
+    expect((session.element('text')! as TextElementData).markdown, 'Body');
+    expect(session.document.viewport, first);
+    session
+      ..setViewport(second)
+      ..redo();
+    expect((session.element('text')! as TextElementData).markdown, 'Changed');
+    expect(session.document.viewport, second);
+  });
+
   test('outline membership accepts only Text and is undoable separately from typing', () {
     final session = _session([
       _text('text'),

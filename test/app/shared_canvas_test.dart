@@ -12,6 +12,7 @@ import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:web/web.dart' as web;
 
@@ -45,6 +46,9 @@ void main() {
     );
     await pumpUntil(tester, () => find.byType(CanvasPage).evaluate().isNotEmpty && imageRequests == 1);
     final page = tester.widget<CanvasPage>(find.byType(CanvasPage));
+    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    expect(grid.offset, const Offset(30, -20));
+    expect(grid.scale, 1.5);
     expect('${web.window.location.pathname}${web.window.location.search}', _route);
     expect(page.titleIndicator, isNull);
     expect(page.titleIndicatorLabel, isNull);
@@ -64,10 +68,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(imageRequests, 2);
 
+    grid.scrollBy(const Offset(15, 0));
     expect(await page.onExportCanvas(), isTrue);
     final exported = await decodeTransfer(ZipTransferSource(files.saved!));
     final canvas = exported.canvases['Guides/Demo.canvas.json']!;
     expect(canvas.background, CanvasBackgroundKind.dotGrid);
+    expect(canvas.viewport, (offset: const Offset(40, -20), scale: 1.5));
     expect((canvas.elements.single as TextElementData).markdown, contains(_image));
     expect(exported.attachments, {'Guides/$_extraImage': onePixelPngBytes});
     expect(store.loads, 0);
@@ -123,6 +129,7 @@ http.Response _documentResponse() => http.Response(
   jsonEncode(
     CanvasDocument(
       background: CanvasBackgroundKind.plain,
+      viewport: (offset: const Offset(30, -20), scale: 1.5),
       elements: [
         TextElementData(
           id: 'text',

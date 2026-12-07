@@ -11,7 +11,6 @@ import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/canvas/editor/canvas_shortcuts.dart';
-import 'package:elseplane/canvas/editor/canvas_viewport.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
@@ -80,8 +79,6 @@ class CanvasView extends StatefulWidget {
     required this.attachmentStore,
     required this.chromeBuilder,
     required this.onOpenLibrary,
-    this.canvasId,
-    this.initialViewport = defaultCanvasViewport,
     this.onViewportChanged,
     this.onOpenFind,
     this.onError,
@@ -94,8 +91,6 @@ class CanvasView extends StatefulWidget {
     super.key,
   });
   final EditorSession session;
-  final String? canvasId;
-  final CanvasViewport initialViewport;
   final ValueChanged<CanvasViewport>? onViewportChanged;
   final AttachmentStore attachmentStore;
   final Widget Function(BuildContext, CanvasInput, ValueChanged<EditorContext>, Widget?) chromeBuilder;
@@ -118,8 +113,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   // ---------- Constants ----------
 
   final _canvasController = LazyCanvasController(
-    minScale: 0.1,
-    maxScale: 2,
+    minScale: canvasMinScale,
+    maxScale: canvasMaxScale,
     buildExtentMultiplier: 3.4,
     useIdsFromArgs: true,
   );
@@ -213,7 +208,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   CanvasViewport get _viewport => (offset: _canvasController.offset, scale: _canvasController.scale);
 
   void _restoreViewport() {
-    final target = widget.initialViewport;
+    final target = _session.document.viewport;
     final controller = _canvasController..stopAnimation();
     if (target.offset != controller.offset) {
       // Move through the origin at 1x so a distant old offset cannot round off the new one.
@@ -221,9 +216,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       if (controller.offset != Offset.zero) controller.scrollBy(-controller.offset);
       if (target.offset != Offset.zero) controller.scrollBy(target.offset);
     }
-    final scale = target.scale.clamp(controller.minScale!, controller.maxScale!);
-    if (scale != controller.scale) {
-      controller.updateScalebyDelta(scale - controller.scale, focalPoint: Offset.zero);
+    if (target.scale != controller.scale) {
+      controller.updateScalebyDelta(target.scale - controller.scale, focalPoint: Offset.zero);
     }
     _inputViewport = _viewport;
     controller.addListener(_viewportChanged);
@@ -397,13 +391,15 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   @override
   void didUpdateWidget(CanvasView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final canvasChanged = oldWidget.canvasId != widget.canvasId;
-    if (canvasChanged) _canvasController.removeListener(_viewportChanged);
-    if (!identical(oldWidget.session, widget.session)) {
+    final sessionChanged = !identical(oldWidget.session, widget.session);
+    if (sessionChanged) {
+      _canvasController.removeListener(_viewportChanged);
       _detachSession(oldWidget.session);
+      _restoreViewport();
       _attachSession();
       _sessionChanged();
     } else if (!oldWidget.blocked && widget.blocked) {
+      _canvasController.stopAnimation();
       _input.interrupt();
     }
     if (identical(oldWidget.session, widget.session) && oldWidget.canvasDirectory != widget.canvasDirectory) {
@@ -413,7 +409,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
         oldWidget.onAttachmentInvalidatorChanged != widget.onAttachmentInvalidatorChanged) {
       _updateInvalidatorRegistration();
     }
-    if (canvasChanged) _restoreViewport();
   }
 
   void _updateCanvasDirectory(String directory) {
@@ -742,7 +737,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     _inputViewport = viewport;
     _input.cancelQuickText();
     if (_contextMenuView case final view? when view != viewport) _closeContextMenu();
-    widget.onViewportChanged?.call(viewport);
+    (widget.onViewportChanged ?? _session.setViewport)(viewport);
   }
 
   bool _canArrange(CanvasArrange action, List<CanvasElementData> targets) {
