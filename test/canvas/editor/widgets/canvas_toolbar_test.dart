@@ -10,22 +10,32 @@ import '../../test_helpers.dart';
 void main() {
   setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
 
-  testWidgets('toolbar displays tool icons', (
+  testWidgets('toolbar displays tool icons and shortcut tooltips', (
     tester,
   ) async {
     await tester.pumpWidget(testElseplaneApp());
     await tester.pump();
     await tester.pump();
 
-    const tools = ['text', 'code', 'shape', 'draw', 'erase', 'arrow'];
-    for (final tool in tools) {
+    const tools = {
+      'text': 'Place text (T)',
+      'code': 'Place code block (C)',
+      'media': 'Place media (M)',
+      'shape': 'Draw rounded rectangle (S)',
+      'draw': 'Draw with pen (P)',
+      'erase': 'Erase elements (E)',
+      'arrow': 'Draw an arrow (A)',
+    };
+    for (final tool in tools.entries) {
+      final button = find.byKey(ValueKey('toolbar-${tool.key}'));
       expect(
         find.descendant(
-          of: find.byKey(ValueKey('toolbar-$tool')),
+          of: button,
           matching: find.byType(Icon),
         ),
         findsOneWidget,
       );
+      expect(find.ancestor(of: button, matching: find.byTooltip(tool.value)), findsOneWidget);
     }
   });
 

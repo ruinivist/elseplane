@@ -34,6 +34,16 @@ class CanvasShortcuts {
     required this.selectAll,
   });
 
+  static const Map<CanvasTool, LogicalKeyboardKey> toolKeys = {
+    CanvasTool.text: LogicalKeyboardKey.keyT,
+    CanvasTool.code: LogicalKeyboardKey.keyC,
+    CanvasTool.media: LogicalKeyboardKey.keyM,
+    CanvasTool.shape: LogicalKeyboardKey.keyS,
+    CanvasTool.pen: LogicalKeyboardKey.keyP,
+    CanvasTool.eraser: LogicalKeyboardKey.keyE,
+    CanvasTool.arrow: LogicalKeyboardKey.keyA,
+  };
+
   final CanvasInput input;
   final EditorContext? Function(FocusNode) fieldForFocus;
   final bool Function(BuildContext) keepsEditorOpen;
@@ -167,18 +177,9 @@ class CanvasShortcuts {
       return true;
     }
     if (plain) {
-      final tool = switch (event.logicalKey) {
-        LogicalKeyboardKey.keyT => CanvasTool.text,
-        LogicalKeyboardKey.keyC => CanvasTool.code,
-        LogicalKeyboardKey.keyM => CanvasTool.media,
-        LogicalKeyboardKey.keyS => CanvasTool.shape,
-        LogicalKeyboardKey.keyP => CanvasTool.pen,
-        LogicalKeyboardKey.keyE => CanvasTool.eraser,
-        LogicalKeyboardKey.keyA => CanvasTool.arrow,
-        _ => null,
-      };
-      if (tool != null) {
-        input.toggleTool(tool);
+      for (final tool in toolKeys.entries) {
+        if (tool.value != event.logicalKey) continue;
+        input.toggleTool(tool.key);
         return true;
       }
     }

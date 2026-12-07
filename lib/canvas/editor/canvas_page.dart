@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
+import 'package:elseplane/canvas/editor/canvas_shortcuts.dart';
 import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/canvas_viewport.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
@@ -308,7 +309,7 @@ class _CanvasPageState extends State<CanvasPage> {
       (CanvasTool.arrow, 'arrow', 'Draw an arrow', LucideIcons.arrowUpRight, 'Arrow'),
     ])
       Tooltip(
-        message: message,
+        message: '$message (${CanvasShortcuts.toolKeys[tool]!.keyLabel})',
         child: ToolbarButton(
           compact: compact,
           key: ValueKey('toolbar-$key'),
