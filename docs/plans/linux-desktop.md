@@ -1,6 +1,7 @@
 # Linux desktop
 
-Status: Milestone 1 in progress.
+Status: Milestone 1 development build ready for hands-on checks. Milestone 2
+has not started.
 
 Deliver a native Linux build that can edit, save and reopen a local workspace
 offline. The [desktop specification](../specs/desktop-support.md) owns the
@@ -153,10 +154,25 @@ Keep `docs/arch/ownership.md`, `docs/arch/persistence.md` and
 - [x] **5. Integrate startup and shutdown.** Linux debug launch, concurrent
   launch rejection, window-manager close and relaunch passed on KDE/XWayland.
   VM tests verified immediate close, SQLite reopen and failed-close retry.
-- [ ] **6. Verify the development build.** Run the first-build checks below,
-  including web regressions. Complete every Milestone 1 check in the
-  [support matrix](../specs/desktop-support.md#platform-support-matrix).
-  Record unverified features separately from known failures.
+- [ ] **6. Verify the development build.** Finish the outstanding native
+  checks below before marking the first milestone complete.
+
+### Verification record
+
+- `flutter analyze`, `flutter build linux --debug` and `make build` passed.
+  Chrome: 94 passed, 4 appearance checks skipped by existing feature flags.
+  VM: 38 passed; the existing document import boundary failure remains.
+- On KDE/XWayland, the debug bundle opened a fresh workspace, refused a
+  competing writer and reopened after a window-manager close. An invalid
+  metadata record remained intact and the failed load released its lock.
+- VM tests exercised text creation, undo/redo, close before debounce, saved
+  viewport restoration, retry, image moves, archive entries and image bytes.
+  The export test substitutes the destination picker.
+- Still verify with the native UI: disconnected startup, pan and zoom,
+  uploading and reopening a real image, saving and canceling a library ZIP,
+  window close button and Alt+F4 after editing. Record save latency and
+  any plugin failures. Keep the [matrix](../specs/desktop-support.md#platform-support-matrix)
+  unverified where native evidence is incomplete.
 
 ### First-build checks
 

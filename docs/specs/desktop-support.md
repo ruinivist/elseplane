@@ -1,7 +1,8 @@
 # Desktop support
 
-Status: accepted target. Linux is the first desktop platform. No desktop build
-has been verified yet.
+Status: accepted target. The Linux development build has passed initial
+[checks](../plans/linux-desktop.md#verification-record). Full Linux support
+has not been verified.
 
 The [interaction model](interaction-model.md) applies to shared editing and
 navigation. This specification defines the Linux differences. Web keeps its
