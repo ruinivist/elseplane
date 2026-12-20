@@ -6,9 +6,9 @@ import 'dart:async';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_browser.dart';
 import 'package:elseplane/github/github_commit_dialog.dart';
 import 'package:elseplane/github/github_controller.dart';
+import 'package:elseplane/github/github_installation.dart';
 import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
@@ -47,9 +47,9 @@ class GitHubSync extends ChangeNotifier {
     required this.prepareImport,
     required this.applyImport,
     required String appSlug,
-    this.navigate = navigateGitHubAuthorization,
-    this.consumeCompletion = consumeGitHubCompletion,
-    this.openLink = openGitHubLink,
+    required this.navigate,
+    required this.consumeCompletion,
+    required this.openLink,
   }) : session = GitHubController(api),
        installUri = gitHubAppInstallationUri(appSlug) {
     session.addListener(_sessionChanged);

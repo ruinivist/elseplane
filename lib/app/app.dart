@@ -1,16 +1,13 @@
 // Composes application dependencies, root UI, and appearance preferences.
 // Created by the Flutter entry point; Workspace connects feature lifetimes.
 
+import 'package:elseplane/app/app_platform.dart' as platform;
 import 'package:elseplane/app/feature_flags.dart';
 import 'package:elseplane/app/shared_canvas.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/attachments/attachment_store_web.dart';
 import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_browser.dart';
-import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/library_store_web.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -88,49 +85,19 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
       : SurfaceStyle.glass;
   late final SharedPreferencesAsync _preferences = widget.preferences ?? SharedPreferencesAsync();
   Future<void> _saveQueue = Future<void>.value();
-  late final LibraryStore _libraryStore = widget.libraryStore ?? IndexedDbLibraryStore();
-  late final AttachmentStore _attachmentStore = widget.attachmentStore ?? PlatformAttachmentStore();
+  late final LibraryStore _libraryStore = widget.libraryStore ?? platform.createLibraryStore();
+  late final AttachmentStore _attachmentStore = widget.attachmentStore ?? platform.createAttachmentStore();
   late final CanvasProjectFiles _projectFiles = widget.projectFiles ?? createCanvasProjectFiles();
-  late Uri? _shareRoute = _initialShareRoute();
-  late final GitHubApi? _githubApi = widget.githubApi ?? _createConfiguredGitHubApi();
-  late final String? _githubAppSlug = _githubApi == null
-      ? null
-      : _requireGitHubAppSlug(
-          widget.githubAppSlug ?? (widget.githubApi == null ? const String.fromEnvironment('GITHUB_APP_SLUG') : null),
-        );
-
-  Uri? _initialShareRoute() {
-    final route = currentGitHubBrowserLocation();
-    return GitHubShareLink.matches(route) ? route : null;
-  }
+  late Uri? _shareRoute = platform.initialShareRoute();
+  late final ({GitHubApi api, String slug})? _github = platform.configureGitHub(
+    widget.githubApi,
+    widget.githubMediatorUrl,
+    widget.githubAppSlug,
+  );
 
   void _openMyLibrary() {
-    leaveGitHubShareRoute();
+    platform.leaveGitHubShareRoute();
     setState(() => _shareRoute = null);
-  }
-
-  GitHubApi? _createConfiguredGitHubApi() {
-    const configuredUrl = String.fromEnvironment('GITHUB_MEDIATOR_URL');
-    if (widget.githubMediatorUrl == null && configuredUrl.isEmpty) return null;
-    final uri = widget.githubMediatorUrl ?? Uri.tryParse(configuredUrl);
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment) {
-      throw const FormatException('GITHUB_MEDIATOR_URL must be an HTTPS service URL.');
-    }
-    _requireGitHubAppSlug(widget.githubAppSlug ?? const String.fromEnvironment('GITHUB_APP_SLUG'));
-    return createBrowserGitHubApi(uri);
-  }
-
-  String _requireGitHubAppSlug(String? slug) {
-    if (slug == null || slug.isEmpty) {
-      throw const FormatException('GITHUB_APP_SLUG must be configured when GitHub is enabled.');
-    }
-    gitHubAppInstallationUri(slug);
-    return slug;
   }
 
   Future<void> _setThemeMode(ThemeMode mode) {
@@ -184,11 +151,11 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
               attachmentStore: _attachmentStore,
               libraryStore: _libraryStore,
               projectFiles: _projectFiles,
-              githubApi: _githubApi,
-              githubAppSlug: _githubAppSlug,
-              navigateGitHubAuthorization: widget.navigateGitHubAuthorization,
-              consumeGitHubCompletion: widget.consumeGitHubCompletion,
-              openGitHubLink: widget.openGitHubLink,
+              githubApi: _github?.api,
+              githubAppSlug: _github?.slug,
+              navigateGitHubAuthorization: widget.navigateGitHubAuthorization ?? platform.navigateGitHubAuthorization,
+              consumeGitHubCompletion: widget.consumeGitHubCompletion ?? platform.consumeGitHubCompletion,
+              openGitHubLink: widget.openGitHubLink ?? platform.openGitHubLink,
               themeMode: _themeMode,
               onThemeModeChanged: FeatureFlags.themeSelection ? _setThemeMode : null,
               onSurfaceStyleChanged: FeatureFlags.surfaceStyleSelection ? _setSurfaceStyle : null,

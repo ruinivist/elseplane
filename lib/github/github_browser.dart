@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'package:elseplane/github/github_api.dart';
+import 'package:elseplane/github/github_installation.dart';
 import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
@@ -24,7 +25,7 @@ Future<({Uri mediatorUrl, String appSlug})> loadSelfHostedGitHubConfig(Uri locat
     throw const FormatException('Self-hosted Sync requires a GitHub App slug.');
   }
   final slug = config['githubAppSlug'] as String;
-  if (!_isGitHubAppSlug(slug)) {
+  if (!isGitHubAppSlug(slug)) {
     throw const FormatException('Invalid self-hosted GitHub App slug.');
   }
   return (mediatorUrl: origin, appSlug: slug);
@@ -36,15 +37,6 @@ GitHubApi createBrowserGitHubApi(Uri mediatorUrl) {
   final mediatorClient = BrowserClient()..withCredentials = true;
   return GitHubApi(mediatorUrl: mediatorUrl, mediatorClient: mediatorClient, githubClient: http.Client());
 }
-
-Uri gitHubAppInstallationUri(String slug) {
-  if (!_isGitHubAppSlug(slug)) {
-    throw ArgumentError.value(slug, 'slug', 'Expected a valid GitHub App slug');
-  }
-  return Uri.https('github.com', '/apps/$slug/installations/new');
-}
-
-bool _isGitHubAppSlug(String slug) => slug.length <= 100 && RegExp(r'^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$').hasMatch(slug);
 
 void navigateGitHubAuthorization(Uri uri) {
   if (uri.scheme != 'https' ||

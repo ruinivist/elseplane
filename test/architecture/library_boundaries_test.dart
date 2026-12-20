@@ -42,20 +42,35 @@ void main() {
     }
   });
 
-  test('shared library and attachment code only import platform contracts', () {
-    for (final root in ['lib/library', 'lib/attachments']) {
-      for (final file in Directory(root).listSync(recursive: true).whereType<File>()) {
-        if (!file.path.endsWith('.dart') || file.path.endsWith('_web.dart')) continue;
-        for (final dependency in _dependencies(file)) {
+  test('only platform implementations import browser or native dependencies', () {
+    for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      final path = file.path;
+      if (!path.endsWith('.dart')) continue;
+      if (path == 'lib/app/app_platform.dart') {
+        expect(
+          file.readAsStringSync().trim(),
+          "export 'app_platform_native.dart' if (dart.library.js_interop) 'app_platform_web.dart';",
+        );
+        continue;
+      }
+      for (final dependency in _dependencies(file)) {
+        final browser =
+            dependency.startsWith('dart:js') ||
+            dependency == 'dart:html' ||
+            dependency.startsWith('package:web/') ||
+            dependency == 'package:http/browser_client.dart' ||
+            dependency.endsWith('_web.dart') ||
+            dependency.endsWith('github_browser.dart');
+        final native =
+            dependency == 'dart:io' || dependency.startsWith('package:sqlite3/') || dependency.endsWith('_native.dart');
+        if (browser) {
           expect(
-            dependency == 'dart:js_interop' ||
-                dependency == 'dart:html' ||
-                dependency.startsWith('package:web/') ||
-                dependency.endsWith('_web.dart'),
-            isFalse,
-            reason: '${file.path}: $dependency',
+            path.endsWith('_web.dart') || path == 'lib/github/github_browser.dart',
+            isTrue,
+            reason: '$path: $dependency',
           );
         }
+        if (native) expect(path.endsWith('_native.dart'), isTrue, reason: '$path: $dependency');
       }
     }
   });

@@ -142,8 +142,10 @@ Keep `docs/arch/ownership.md`, `docs/arch/persistence.md` and
   imports in Workspace, GitHub and both stores. Resolved SQLite 3.9.3,
   promoted `path` and `path_provider` to direct dependencies, checked the
   lockfile and passed `make build` for web.
-- [ ] **2. Separate platforms.** Isolate browser imports and lifecycle hooks.
-  Check configured and unconfigured web startup and the Linux Sync notice.
+- [x] **2. Separate platforms.** Linux debug compilation and the injected
+  native Sync notice test passed. Focused Chrome checks: 94 passed, 4 skipped.
+  The existing `document_boundaries_test.dart` failure predates this work:
+  `attachment_references.dart` imports `attachment_store.dart`.
 - [ ] **3. Persist documents.** Implement the SQLite store and test incremental
   writes, rollback and reopening against a real database.
 - [ ] **4. Persist images.** Implement the native attachment store and test

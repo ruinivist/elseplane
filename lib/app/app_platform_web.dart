@@ -1,0 +1,82 @@
+import 'dart:js_interop';
+
+import 'package:elseplane/attachments/attachment_store_web.dart';
+import 'package:elseplane/github/github_api.dart';
+import 'package:elseplane/github/github_browser.dart';
+import 'package:elseplane/github/github_installation.dart';
+import 'package:elseplane/github/github_share_link.dart';
+import 'package:elseplane/library/library_store_web.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
+import 'package:web/web.dart' as web;
+
+export 'package:elseplane/github/github_browser.dart'
+    show consumeGitHubCompletion, leaveGitHubShareRoute, navigateGitHubAuthorization, openGitHubLink;
+
+IndexedDbLibraryStore createLibraryStore() => IndexedDbLibraryStore();
+PlatformAttachmentStore createAttachmentStore() => PlatformAttachmentStore();
+const Widget? syncNotice = null;
+
+class WorkspaceEvents {
+  WorkspaceEvents(VoidCallback onHide, VoidCallback onPointerChange) {
+    _pointerChanged = ((web.Event _) => onPointerChange()).toJS;
+    _visibilityChanged = ((web.Event _) {
+      if (web.document.hidden) onHide();
+    }).toJS;
+    _touchOnly.addEventListener('change', _pointerChanged);
+    web.document.addEventListener('visibilitychange', _visibilityChanged);
+  }
+  final web.MediaQueryList _touchOnly = web.window.matchMedia('(any-hover: none) and (any-pointer: coarse)');
+  late final JSFunction _pointerChanged;
+  late final JSFunction _visibilityChanged;
+  bool get touchOnly => _touchOnly.matches;
+  void dispose() {
+    _touchOnly.removeEventListener('change', _pointerChanged);
+    web.document.removeEventListener('visibilitychange', _visibilityChanged);
+  }
+}
+
+Future<({Uri mediatorUrl, String appSlug})?> initializePlatform() async {
+  await BrowserContextMenu.disableContextMenu();
+  if (!const bool.fromEnvironment('GITHUB_SAME_ORIGIN')) return null;
+  final client = http.Client();
+  try {
+    return await loadSelfHostedGitHubConfig(currentGitHubBrowserLocation(), client);
+  } on Exception {
+    debugPrint('Self-hosted GitHub Sync configuration could not be loaded.');
+    return null;
+  } finally {
+    client.close();
+  }
+}
+
+Uri? initialShareRoute() {
+  final route = currentGitHubBrowserLocation();
+  return GitHubShareLink.matches(route) ? route : null;
+}
+
+({GitHubApi api, String slug})? configureGitHub(GitHubApi? api, Uri? mediatorUrl, String? slug) {
+  if (api != null) return (api: api, slug: _requireGitHubAppSlug(slug));
+  const configuredUrl = String.fromEnvironment('GITHUB_MEDIATOR_URL');
+  if (mediatorUrl == null && configuredUrl.isEmpty) return null;
+  final uri = mediatorUrl ?? Uri.tryParse(configuredUrl);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    throw const FormatException('GITHUB_MEDIATOR_URL must be an HTTPS service URL.');
+  }
+  final appSlug = _requireGitHubAppSlug(slug ?? const String.fromEnvironment('GITHUB_APP_SLUG'));
+  return (api: createBrowserGitHubApi(uri), slug: appSlug);
+}
+
+String _requireGitHubAppSlug(String? slug) {
+  if (slug == null || slug.isEmpty) {
+    throw const FormatException('GITHUB_APP_SLUG must be configured when GitHub is enabled.');
+  }
+  gitHubAppInstallationUri(slug);
+  return slug;
+}

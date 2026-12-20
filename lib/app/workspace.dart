@@ -2,15 +2,14 @@
 // Used by the root app to compose injected storage, editor snapshots, and settings actions.
 
 import 'dart:async';
-import 'dart:js_interop';
 
+import 'package:elseplane/app/app_platform.dart' as platform;
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_browser.dart';
 import 'package:elseplane/github/github_sync.dart';
 import 'package:elseplane/github/github_sync_settings.dart';
 import 'package:elseplane/library/github_metadata.dart';
@@ -25,7 +24,6 @@ import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:web/web.dart' as web;
 
 // ---------- Workspace ----------
 
@@ -70,11 +68,7 @@ class Workspace extends StatefulWidget {
 class _WorkspaceState extends State<Workspace> {
   // ---------- Lifetime ----------
 
-  late final web.MediaQueryList _touchOnly = web.window.matchMedia('(any-hover: none) and (any-pointer: coarse)');
-  late final JSFunction _touchOnlyChanged = ((web.Event _) => setState(() {})).toJS;
-  late final JSFunction _visibilityChanged = ((web.Event _) {
-    if (web.document.hidden) _autosaveViewport();
-  }).toJS;
+  late final platform.WorkspaceEvents _events;
   late final _library = LibraryController(
     store: widget.libraryStore,
     attachments: widget.attachmentStore,
@@ -96,9 +90,9 @@ class _WorkspaceState extends State<Workspace> {
           resumeCanvasInput: _resumeCanvasInput,
           prepareImport: _prepareGitHubImport,
           applyImport: _applyGitHubImport,
-          navigate: widget.navigateGitHubAuthorization ?? navigateGitHubAuthorization,
-          consumeCompletion: widget.consumeGitHubCompletion ?? consumeGitHubCompletion,
-          openLink: widget.openGitHubLink ?? openGitHubLink,
+          navigate: widget.navigateGitHubAuthorization!,
+          consumeCompletion: widget.consumeGitHubCompletion!,
+          openLink: widget.openGitHubLink!,
         );
   EditorSession? _editor;
   VoidCallback? _documentListener;
@@ -114,8 +108,7 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void initState() {
     super.initState();
-    _touchOnly.addEventListener('change', _touchOnlyChanged);
-    web.document.addEventListener('visibilitychange', _visibilityChanged);
+    _events = platform.WorkspaceEvents(_autosaveViewport, () => setState(() {}));
     _library.addListener(_libraryChanged);
     _github?.addListener(_githubChanged);
     unawaited(_load());
@@ -240,8 +233,7 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   void dispose() {
-    _touchOnly.removeEventListener('change', _touchOnlyChanged);
-    web.document.removeEventListener('visibilitychange', _visibilityChanged);
+    _events.dispose();
     _viewportSaveTimer?.cancel();
     if (_documentListener != null) _editor?.documentChanges.removeListener(_documentListener!);
     _editor?.dispose();
@@ -520,12 +512,12 @@ class _WorkspaceState extends State<Workspace> {
       themeMode: widget.themeMode,
       onSurfaceStyleChanged: widget.onSurfaceStyleChanged,
       onThemeModeChanged: widget.onThemeModeChanged,
-      syncSettings: github == null ? null : GitHubSyncSettings(sync: github),
+      syncSettings: github == null ? platform.syncNotice : GitHubSyncSettings(sync: github),
       openSyncOnLaunch: _returnToSync,
       titleIndicator: github?.uncommitted == true || viewportDirty ? '*' : null,
       titleIndicatorLabel: 'Uncommitted changes',
       titleActionLabel: 'Commit',
-      showTitleActionWithoutHover: widget.showTitleActionWithoutHover ?? _touchOnly.matches,
+      showTitleActionWithoutHover: widget.showTitleActionWithoutHover ?? _events.touchOnly,
       onTitleAction:
           github != null &&
               _editor != null &&
