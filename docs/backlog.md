@@ -51,6 +51,19 @@ confirmed behavior.
   `ſhip` (with a long s). Find uses lowercasing, not full Unicode case folding.
   No fix planned for the current release.
 
+- **Deferred — interrupted first-time SQLite setup on Linux:** A rollback
+  during database creation can leave a zero-byte `library.sqlite3` with
+  schema version 0. Later launches reject it even after storage recovers.
+  Reproduced with an isolated SQLite rollback. When revisiting, test a failed
+  first launch followed by a retry without resetting an existing database.
+
+- **Reported, not planned — Linux library lock released through a file alias:**
+  If Elseplane opens and closes another handle to `library.lock` (for example,
+  by importing a `.zip` symlink to it), Linux can release the process lock.
+  A second instance could then overwrite unsaved or newer work. Ordinary
+  canvas operations do not reopen the lock file. Keep the current lock and
+  accept this risk unless a normal workflow exposes it.
+
 ## Improvements
 
 - **App-wide button styling:** Define shared primary and secondary button
