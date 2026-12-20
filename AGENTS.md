@@ -16,8 +16,9 @@
   to that library. We maintain a `flutter_markdown_plus` fork: use its exposed
   styling API first, and suggest a fork change when rendering mechanics require
   it.
-- Use dependencies available across Flutter platforms. At this stage, build
-  and verify web only.
+- Use dependencies available across Flutter platforms. Build and verify web
+  and Linux. Follow the [Linux plan](docs/plans/linux-desktop.md) for native
+  checks and the hands-on checkpoint before Milestone 2.
 - Test behavior and failure boundaries, not theme-token values. Run focused
   tests that cover the behavior affected by the change. For browser tests, use
   `CHROME_EXECUTABLE=/usr/bin/chromium flutter test --platform chrome <test-file>`.

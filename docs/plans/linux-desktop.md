@@ -1,6 +1,6 @@
 # Linux desktop
 
-Status: active plan. Implementation has not started.
+Status: Milestone 1 in progress.
 
 Deliver a native Linux build that can edit, save and reopen a local workspace
 offline. The [desktop specification](../specs/desktop-support.md) owns the
@@ -137,9 +137,11 @@ Work in order except where noted. Record checks and blockers with each task.
 Keep `docs/arch/ownership.md`, `docs/arch/persistence.md` and
 `docs/specs/interaction-model.md` aligned as implementation lands.
 
-- [ ] **1. Establish the baseline.** Update `AGENTS.md` to authorize Linux
-  alongside web before native checks. Record build diagnostics, resolve
-  dependencies, inspect the lockfile and confirm web still builds.
+- [x] **1. Establish the baseline.** Enabled Linux checks in `AGENTS.md`.
+  Flutter 3.50.1 reached Dart compilation on Linux and failed on browser
+  imports in Workspace, GitHub and both stores. Resolved SQLite 3.9.3,
+  promoted `path` and `path_provider` to direct dependencies, checked the
+  lockfile and passed `make build` for web.
 - [ ] **2. Separate platforms.** Isolate browser imports and lifecycle hooks.
   Check configured and unconfigured web startup and the Linux Sync notice.
 - [ ] **3. Persist documents.** Implement the SQLite store and test incremental

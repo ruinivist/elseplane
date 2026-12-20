@@ -32,6 +32,8 @@ dependencies:
       ref: main
       path: pkgs/markdown
   material_ui: ^1.11.1
+  path: ^1.9.1
+  path_provider: ^2.1.6
   perfect_freehand: ^2.5.2+1
   re_editor: ^0.10.0
   re_highlight: ^0.0.3
@@ -40,6 +42,7 @@ dependencies:
       url: https://github.com/ruinivist/scroll_animator.git
       ref: main
   shared_preferences: ^2.5.5
+  sqlite3: ^3.9.3
   squadron: ^7.4.5
   super_clipboard: ^0.9.1
   url_launcher: ^6.3.3
