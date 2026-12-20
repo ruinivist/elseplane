@@ -129,7 +129,40 @@ confirmed behavior.
   features. Compare the current approach with a Riverpod pilot in one bounded
   feature before considering an app-wide migration.
 
+- **One-way desktop folder mirror:** Publish saved work to a user-selected
+  directory in the unpacked whole-library ZIP layout. Follow
+  [ADR 0013](adr/0013-desktop-sqlite-persistence.md). Define safe replacement,
+  deletion and retry rules that protect unrelated or externally changed files.
+  Never synchronize edits back into the library.
+- **Desktop GitHub integration:** Design native authorization, session storage
+  and callback handling before enabling repository selection, import, commits
+  or shared links. Keep GitHub independent of folder mirroring.
+- **Search across desktop canvases:** Evaluate SQLite FTS5 with representative
+  libraries. Verify runtime support, searchable text extraction, transactional
+  updates and index rebuilding separately from Find in canvas.
+- **Windows and macOS support:** Extend the [desktop matrix](specs/desktop-support.md)
+  after Linux verification. Check native storage, window close, input and
+  plugins on each target before claiming support.
+- **Desktop packaging and distribution:** Choose a Linux distribution format
+  and verify clean installation, runtime libraries and upgrades that preserve
+  local data. A working development build is not an installer.
+
 ## Verification
+
+- **Deferred — Linux shutdown during attachment writes:** The document save
+  queue does not cover image writes or cleanup. Close during a delayed write
+  and relaunch immediately. Verify the two processes cannot modify files at
+  the same time. Also let a paste or upload finish during a failed close and
+  confirm the completed edit survives a successful retry.
+- **Deferred — Linux temporary first-launch canvas:** Pan or zoom the untouched
+  blank canvas, then close and check that no library was saved. Repeat after
+  an edit and confirm both content and view persist. See the
+  [viewport rules](specs/canvas-viewport-restoration.md).
+- **Deferred — Linux export cancellation and local saves:** Export can save
+  the current view before the native destination dialog opens. Pan on the
+  temporary first canvas, start export and cancel. Check whether this creates
+  a durable library and decide whether to change the save order. Distinguish
+  local persistence from writing an archive or reporting export success.
 
 - **Nested-layout browser acceptance remains open.** Manually clear this app's
   browser data, then complete the live acceptance checks in the [active

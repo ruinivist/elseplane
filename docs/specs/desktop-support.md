@@ -1,0 +1,96 @@
+# Desktop support
+
+Status: accepted target. Linux is the first desktop platform. No desktop build
+has been verified yet.
+
+The [interaction model](interaction-model.md) applies to shared editing and
+navigation. This specification defines the Linux differences. Web keeps its
+[browser persistence](browser-canvas-persistence.md) and GitHub behavior.
+See [ADR 0013](../adr/0013-desktop-sqlite-persistence.md) for storage decisions
+and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
+
+## Behavior
+
+### Local workspace
+
+- Open a local library without sign-in, a network connection, a folder picker
+  or Git. On first use, open an untitled canvas. The desktop library is
+  independent of browser data. Use manual export and import to transfer work.
+- Autosave completed edits locally. Editing one canvas must not serialize or
+  rewrite unrelated documents. Renaming, moving or selecting a canvas must not
+  rewrite unchanged document content.
+- Restore stable IDs, folder hierarchy and order, empty folders, canvas
+  contents, local images, the last open canvas and its
+  [saved viewport](canvas-viewport-restoration.md) after restart.
+- Keep image references relative to each canvas. Apply the same
+  [attachment limits and path rules](attachment-paths.md) and
+  [transfer behavior](folder-based-canvas-transfers.md) as on web, including
+  partial image-write failures. Use native dialogs for manual transfers.
+  Canceling a dialog must not publish an import, write an export or report
+  success. It does not undo ordinary local saves made before the dialog.
+
+### Saving and closing
+
+- Publish changes to library metadata and documents together only after the
+  save succeeds. A late save must not clear newer edits. Image files are
+  outside this transaction.
+- Flush completed edits and pending viewport changes before switching canvases
+  or accepting a normal window close. On failure, report the problem, keep the
+  workspace open and retain edits for retry. Losing focus does not end editing.
+  Panning or zooming an otherwise untouched first-launch canvas and closing
+  the window must not create a saved library.
+- Do not promise to finish [pending pastes or uploads](../adr/0001-cancel-unfinished-pastes.md)
+  on close. A forced process exit can lose edits that have not committed.
+- If saved data is unreadable, incompatible or inaccessible, report the
+  failure. Never open or save a blank replacement. A second launch must not
+  allow competing writers to overwrite the first workspace, including while
+  the first process can still write or clean up attachments.
+
+### Unavailable features
+
+Keep Settings → Sync visible. Show “GitHub Sync is not supported on Linux yet.”
+Do not offer sign-in, repository selection, import from GitHub, commit or
+share-link actions. Do not start browser authorization or a mediator session,
+even with web configuration present. Ordinary external links can still open
+in the default browser.
+
+## Platform support matrix
+
+Milestone 1 requires a usable development build for
+[hands-on testing](../plans/linux-desktop.md#hands-on-checkpoint). Milestone 2
+adds the remaining checks before claiming Linux support. **Unverified** means
+not yet demonstrated, not disabled. Mark a row **supported** only after its
+checks pass. **Unsupported** means deliberately excluded. Split rows when
+results differ. Windows and macOS are outside this release.
+
+| Capability | Linux | Milestone | Acceptance check or exclusion |
+| --- | --- | --- | --- |
+| Native startup | Unverified | 1 | Start offline without setup or sign-in. |
+| Library, autosave and recovery | Unverified | 1 | Pass the persistence checks below. |
+| Core editing and navigation | Unverified | 1 | Create and edit text, undo, redo, pan and zoom. |
+| Local images | Unverified | 1 | Upload, move and reopen an image. |
+| Whole-library ZIP export | Unverified | 1 | Save and inspect an archive; cancel a separate export. |
+| GitHub Sync | Unsupported | 1 | Verify the Sync notice and absence of authentication, repository actions, imports and commits. |
+| Preferences and editing tools | Unverified | 2 | Restore appearance; edit Markdown, code, shapes, arrows and ink. |
+| Keyboard, mouse and clipboard | Unverified | 2 | Exercise shortcuts, middle-button pan, object copy/paste and image paste. |
+| External media and links | Unverified | 2 | Load remote media, activate a link and return to editing. |
+| Find in canvas and outline | Unverified | 2 | Search, jump to a result and navigate the outline. |
+| Remaining transfers | Unverified | 2 | Import JSON and ZIP into a fresh profile, export one canvas and cancel dialogs. |
+| Shared canvas links | Unsupported | — | No link creation or native handling of incoming share routes. |
+| User-selected folder mirror | Unsupported | — | No automatic publication, folder watching or reverse synchronization. |
+| Library-wide full-text search | Unsupported | — | No SQLite search index in this release. |
+
+## Persistence acceptance checks
+
+1. Create two canvases in different folders and an empty folder. Edit one
+   canvas, add an image, pan and close immediately. Reopen and check the
+   workspace and image. Verify only the changed document was autosaved.
+2. Rename and move a canvas. Reopen it and check identity, order, contents and
+   image resolution. Export the library and inspect the ZIP contents.
+3. Fail a save during a switch and during close. Check that neither proceeds,
+   retry successfully, then reopen. Interrupt a structural write and verify
+   that no partial library change appears.
+4. Open a corrupt library and attempt a concurrent launch separately. Verify
+   that neither case replaces saved data or admits an unsafe second writer.
+
+Additional edge-case checks are [deferred in the backlog](../backlog.md#verification).
