@@ -1,0 +1,180 @@
+@TestOn('vm')
+library;
+
+import 'dart:io';
+
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/library_store_native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+void main() {
+  late String path;
+
+  setUp(() {
+    final directory = Directory.systemTemp.createTempSync('elseplane-library-');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    path = '${directory.path}/library.sqlite3';
+  });
+
+  SqliteLibraryStore open() {
+    final store = SqliteLibraryStore.open(path);
+    addTearDown(store.close);
+    return store;
+  }
+
+  Database inspect() {
+    final db = sqlite3.open(path);
+    addTearDown(db.close);
+    return db;
+  }
+
+  test('empty database reopens and structural changes survive restart', () async {
+    final empty = SqliteLibraryStore.open(path);
+    try {
+      expect(await empty.load(), isNull);
+    } finally {
+      empty.close();
+    }
+    final initial = _library();
+    final next = CanvasLibrary(
+      currentId: 'c',
+      files: [
+        initial.file('folder'),
+        initial.file('a'),
+        CanvasFile(id: 'c', name: "C's", parentId: 'folder', document: initial.file('b').document),
+      ],
+    );
+    final store = SqliteLibraryStore.open(path);
+    try {
+      expect(await store.load(), isNull);
+      await store.save(initial, previous: null);
+      await store.save(next, previous: initial);
+    } finally {
+      store.close();
+    }
+    final restored = (await open().load())!;
+    expect(restored.currentId, 'c');
+    expect(restored.files.map((file) => file.id), ['folder', 'a', 'c']);
+    expect(restored.file('c').parentId, 'folder');
+    expect(restored.file('c').name, "C's");
+    expect(restored.file('c').document, next.file('c').document);
+  });
+
+  test('edits touch only the changed document; renames touch only metadata', () async {
+    final store = open();
+    final initial = _library();
+    await store.save(initial, previous: null);
+    final db = inspect()
+      ..execute('''
+      CREATE TABLE changes (id TEXT);
+      CREATE TRIGGER changed AFTER UPDATE ON documents BEGIN INSERT INTO changes VALUES (new.id); END;
+      CREATE TRIGGER added AFTER INSERT ON documents BEGIN INSERT INTO changes VALUES (new.id); END;
+      CREATE TRIGGER removed AFTER DELETE ON documents BEGIN INSERT INTO changes VALUES (old.id); END;
+      CREATE TRIGGER renamed AFTER UPDATE ON metadata BEGIN INSERT INTO changes VALUES ('metadata'); END;
+    ''');
+    final edited = initial.replace(CanvasFile(id: 'a', name: 'A', document: initial.file('b').document));
+    await store.save(edited, previous: initial);
+    expect(db.select('SELECT id FROM changes').map((row) => row['id']), ['a']);
+    final renamed = edited.replace(CanvasFile(id: 'a', name: 'New', document: edited.file('a').document));
+    await store.save(renamed, previous: edited);
+    await store.save(renamed, previous: renamed);
+    expect(db.select('SELECT id FROM changes').map((row) => row['id']), ['a', 'metadata']);
+    expect((await store.load())!.file('a').document, edited.file('a').document);
+  });
+
+  test('a late SQL failure rolls back metadata and earlier puts and allows retry', () async {
+    final store = open();
+    final initial = _library();
+    await store.save(initial, previous: null);
+    final db = inspect()
+      ..execute('''
+      CREATE TRIGGER fail BEFORE DELETE ON documents BEGIN SELECT RAISE(ABORT, 'failed delete'); END;
+    ''');
+    final next = CanvasLibrary(
+      currentId: 'a',
+      files: [
+        CanvasFile(id: 'a', name: 'New', document: initial.file('b').document),
+      ],
+    );
+    await expectLater(store.save(next, previous: initial), throwsA(isA<SqliteException>()));
+    final restored = (await store.load())!;
+    expect(restored.file('a').name, 'A');
+    expect(restored.file('a').document, initial.file('a').document);
+    expect(restored.file('b').document, initial.file('b').document);
+    db.execute('DROP TRIGGER fail');
+    await store.save(next, previous: initial);
+    expect((await store.load())!.files.single.name, 'New');
+  });
+
+  test('rejects stale metadata and missing or unexpected document records', () async {
+    final store = open();
+    final initial = _library();
+    await store.save(initial, previous: null);
+    await expectLater(store.save(initial, previous: null), throwsStateError);
+    final moved = initial.move('a', parentId: 'folder');
+    await store.save(moved, previous: initial);
+    await expectLater(store.save(moved, previous: initial), throwsStateError);
+    final db = inspect();
+    final reduced = CanvasLibrary(currentId: 'a', files: [moved.file('folder'), moved.file('a')]);
+    db.execute("DELETE FROM documents WHERE id = 'b'");
+    await expectLater(store.load(), throwsFormatException);
+    await expectLater(store.save(reduced, previous: moved), throwsStateError);
+    final edited = moved.replace(CanvasFile(id: 'b', name: 'B', document: moved.file('a').document));
+    await expectLater(store.save(edited, previous: moved), throwsStateError);
+    db.execute("INSERT INTO documents SELECT 'b', json FROM documents WHERE id = 'a'");
+    await store.save(reduced, previous: moved);
+    db.execute("INSERT INTO documents SELECT 'b', json FROM documents WHERE id = 'a'");
+    await expectLater(store.save(moved, previous: reduced), throwsStateError);
+    await expectLater(store.load(), throwsFormatException);
+  });
+
+  test('orphan documents and malformed metadata never load as empty', () async {
+    final store = open();
+    final db = inspect()..execute("INSERT INTO documents VALUES ('a', '{}')");
+    await expectLater(store.load(), throwsFormatException);
+    await expectLater(store.save(_library(), previous: null), throwsStateError);
+    db.execute("INSERT INTO metadata VALUES (1, 'not json')");
+    await expectLater(store.load(), throwsFormatException);
+    expect(db.select('SELECT json FROM metadata').single['json'], 'not json');
+  });
+
+  for (final version in [0, 2]) {
+    test('does not initialize over existing version $version', () {
+      SqliteLibraryStore.open(path).close();
+      final db = inspect()..userVersion = version;
+      expect(() => SqliteLibraryStore.open(path), throwsFormatException);
+      expect(db.userVersion, version);
+    });
+  }
+
+  test('refuses malformed schema without rebuilding it', () {
+    final db = inspect()..execute('CREATE TABLE metadata (id INTEGER, json TEXT); PRAGMA user_version = 1');
+    expect(() => SqliteLibraryStore.open(path), throwsFormatException);
+    expect(db.select("SELECT name FROM sqlite_schema WHERE type = 'table'").single['name'], 'metadata');
+  });
+
+  test('does not replace a corrupt file', () {
+    final file = File(path)..writeAsStringSync('not a database');
+    expect(() => SqliteLibraryStore.open(path), throwsA(isA<SqliteException>()));
+    expect(file.readAsStringSync(), 'not a database');
+  });
+}
+
+CanvasLibrary _library() => CanvasLibrary(
+  currentId: 'a',
+  files: [
+    CanvasFile(
+      id: 'a',
+      name: 'A',
+      document: CanvasDocument(background: CanvasBackgroundKind.dotGrid, elements: []),
+    ),
+    CanvasFile(
+      id: 'b',
+      name: 'B',
+      document: CanvasDocument(background: CanvasBackgroundKind.plain, elements: []),
+    ),
+    const CanvasFile(id: 'folder', name: 'Folder'),
+  ],
+);

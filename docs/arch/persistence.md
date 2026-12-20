@@ -10,6 +10,10 @@ library operations use the same queue.
 
 ## Attachment storage
 
+The native store resolves the same keys beneath the private `media/` directory.
+It rejects links along the key path and replaces files by renaming a flushed,
+closed temporary sibling. SQLite transactions do not include these files.
+
 `AttachmentStore` owns bytes only. It validates complete root-relative keys and
 does not inspect canvas, library, or editor state or rewrite document
 references. The web implementation stores files under the browser's OPFS origin
@@ -30,6 +34,12 @@ caller behavior and import publication; remaining integration and verification
 are tracked in the [active plan](../plans/folder-based-canvas-transfers.md).
 
 ## Saving
+
+The native store uses one SQLite metadata row and one versioned JSON record
+per canvas ID. Both stores use `LibraryStoreCodec` to validate snapshots and
+calculate incremental writes. SQLite commits each write set in a transaction
+and rejects unsupported or damaged databases instead of resetting them.
+See [ADR 0013](../adr/0013-desktop-sqlite-persistence.md).
 
 The browser store uses IndexedDB: one document record per canvas, separate
 library metadata, and canvas-only autosaves that write only changed documents.

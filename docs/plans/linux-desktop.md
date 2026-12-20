@@ -146,11 +146,10 @@ Keep `docs/arch/ownership.md`, `docs/arch/persistence.md` and
   native Sync notice test passed. Focused Chrome checks: 94 passed, 4 skipped.
   The existing `document_boundaries_test.dart` failure predates this work:
   `attachment_references.dart` imports `attachment_store.dart`.
-- [ ] **3. Persist documents.** Implement the SQLite store and test incremental
-  writes, rollback and reopening against a real database.
-- [ ] **4. Persist images.** Implement the native attachment store and test
-  path containment, limits and safe replacement. Tasks 3 and 4 can run in
-  parallel after task 2; leave app wiring to task 5.
+- [x] **3. Persist documents.** SQLite and shared codec tests passed (18),
+  including incremental writes, rollback and reopening on disk.
+- [x] **4. Persist images.** Native attachment tests passed (10), including
+  traversal, symlinks, permissions, size limits and replacement.
 - [ ] **5. Integrate startup and shutdown.** After both stores pass their
   checks, wire them into startup with exclusive ownership and no in-memory
   fallback. Verify close, retry and immediate relaunch.

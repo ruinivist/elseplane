@@ -35,6 +35,7 @@ lib/
     github_metadata.dart              # Local GitHub destination and baselines
     library_controller.dart           # Library operations and save queue
     library_store.dart                # Storage contract and implementation
+    library_store_native.dart         # SQLite library records
     transfer/                         # Shared tree codec and ZIP transport
     widgets/                          # File picker and file tree
     previews/
@@ -42,6 +43,7 @@ lib/
     attachment_store.dart             # Byte-storage contract
     image_import.dart                 # Validate images and create attachments
     attachment_store_web.dart         # Browser implementation
+    attachment_store_native.dart      # Desktop media files
   settings/                          # Application preferences and settings UI
   theme/                             # Semantic theme, concrete styles, font resources
   ui/
@@ -64,7 +66,7 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | `geometry` | Document values and graphics/math primitives | Computes geometry without application state or I/O. |
 | Editor logic | Document, geometry, narrow I/O contracts, Flutter input/notifier primitives | No widget construction or concrete storage implementations. |
 | Editor presentation | Editor logic, Flutter, theme, shared UI, grid | Requests edits; never writes document fields. Title and Settings receive generic content and callbacks. |
-| `library` | Document, attachments, GitHub destination values, shared transfer contracts | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
+| `library` | Document, attachments, GitHub destination values, shared transfer contracts, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
 | `github` | GitHub/mediator HTTP and browser APIs, library and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
 | `attachments` | Byte/image primitives and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter and theme | Never imports a feature. |
