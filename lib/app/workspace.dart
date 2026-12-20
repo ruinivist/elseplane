@@ -2,6 +2,7 @@
 // Used by the root app to compose injected storage, editor snapshots, and settings actions.
 
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:elseplane/app/app_platform.dart' as platform;
 import 'package:elseplane/attachments/attachment_store.dart';
@@ -108,10 +109,29 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void initState() {
     super.initState();
-    _events = platform.WorkspaceEvents(_autosaveViewport, () => setState(() {}));
+    _events = platform.WorkspaceEvents(_autosaveViewport, () => setState(() {}), _requestExit);
     _library.addListener(_libraryChanged);
     _github?.addListener(_githubChanged);
     unawaited(_load());
+  }
+
+  Future<AppExitResponse> _requestExit() async {
+    if (_editor == null) return AppExitResponse.exit;
+    if (_blocked || _transferActive) return AppExitResponse.cancel;
+    setState(() => _blocked = true);
+    try {
+      _flushViewport();
+      await _library.flush();
+    } on Object {
+      if (mounted) {
+        setState(() => _blocked = false);
+        _showError('Could not save canvas. Try closing again.');
+      }
+      return AppExitResponse.cancel;
+    }
+    _editor?.endLifetime();
+    platform.closeLibrary(widget.libraryStore);
+    return AppExitResponse.exit;
   }
 
   Future<void> _load() async {
@@ -121,6 +141,7 @@ class _WorkspaceState extends State<Workspace> {
       _returnToSync = _github?.restore() ?? false;
       _replaceEditor();
     } on Object {
+      if (_editor == null) platform.closeLibrary(widget.libraryStore, startupFailed: true);
       if (mounted) {
         _notifications.show('Could not load saved canvas', severity: NotificationSeverity.error);
       }

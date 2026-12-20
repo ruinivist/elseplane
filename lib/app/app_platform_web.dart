@@ -1,10 +1,12 @@
 import 'dart:js_interop';
 
+import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachment_store_web.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_browser.dart';
 import 'package:elseplane/github/github_installation.dart';
 import 'package:elseplane/github/github_share_link.dart';
+import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/library_store_web.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -16,10 +18,11 @@ export 'package:elseplane/github/github_browser.dart'
 
 IndexedDbLibraryStore createLibraryStore() => IndexedDbLibraryStore();
 PlatformAttachmentStore createAttachmentStore() => PlatformAttachmentStore();
+void closeLibrary(LibraryStore _, {bool startupFailed = false}) {}
 const Widget? syncNotice = null;
 
 class WorkspaceEvents {
-  WorkspaceEvents(VoidCallback onHide, VoidCallback onPointerChange) {
+  WorkspaceEvents(VoidCallback onHide, VoidCallback onPointerChange, AppExitRequestCallback _) {
     _pointerChanged = ((web.Event _) => onPointerChange()).toJS;
     _visibilityChanged = ((web.Event _) {
       if (web.document.hidden) onHide();
@@ -37,8 +40,19 @@ class WorkspaceEvents {
   }
 }
 
-Future<({Uri mediatorUrl, String appSlug})?> initializePlatform() async {
+Future<({LibraryStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug})>
+initializePlatform() async {
   await BrowserContextMenu.disableContextMenu();
+  final github = await _loadConfig();
+  return (
+    library: createLibraryStore(),
+    attachments: createAttachmentStore(),
+    mediatorUrl: github?.mediatorUrl,
+    appSlug: github?.appSlug,
+  );
+}
+
+Future<({Uri mediatorUrl, String appSlug})?> _loadConfig() async {
   if (!const bool.fromEnvironment('GITHUB_SAME_ORIGIN')) return null;
   final client = http.Client();
   try {

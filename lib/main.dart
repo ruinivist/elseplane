@@ -14,15 +14,38 @@ Future<void> main() async {
     final license = await rootBundle.loadString('assets/fonts/jetbrains-mono/OFL.txt');
     yield LicenseEntryWithLineBreaks(['JetBrains Mono'], license);
   });
+  try {
+    await _start();
+  } on Object catch (error) {
+    if (kIsWeb) rethrow;
+    debugPrint('Could not open the local library: $error');
+    runApp(
+      const ColoredBox(
+        color: Color(0xff202020),
+        child: Center(
+          child: Text(
+            'Could not open the local library. Close any other Elseplane window and check storage access.',
+            textDirection: TextDirection.ltr,
+            style: TextStyle(color: Color(0xffffffff)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _start() async {
   final preferences = SharedPreferencesAsync();
-  final github = await initializePlatform();
+  final setup = await initializePlatform();
   runApp(
     ElseplaneApp(
       initialThemeMode: await loadThemeMode(preferences),
       initialSurfaceStyle: await loadSurfaceStyle(preferences),
       preferences: preferences,
-      githubMediatorUrl: github?.mediatorUrl,
-      githubAppSlug: github?.appSlug,
+      libraryStore: setup.library,
+      attachmentStore: setup.attachments,
+      githubMediatorUrl: setup.mediatorUrl,
+      githubAppSlug: setup.appSlug,
     ),
   );
 }

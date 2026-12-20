@@ -233,14 +233,17 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 - Names are edited inline. Enter or clicking away saves; Escape or an empty name cancels. After the existing whitespace handling, sibling names are compared case-sensitively: `School` and `school` are distinct, while exact duplicate sibling names are rejected. Clicking another canvas saves the edit and opens that canvas. Right-click an item to rename or delete it; deletion requires confirmation.
 - Drag a file or folder above or below a row to place it beside that item. Drop on the center of a folder row to move inside it. A folder moves with its contents; moves that create a folder cycle or duplicate sibling name are rejected.
 - While the picker is open, keyboard input belongs to the picker. Escape, the close button, or clicking outside dismisses it; a pending nonempty name is saved before click-away dismissal, while Escape in a name field cancels only that edit.
-- Files, folders, and the last-opened canvas persist in this browser. Failed saves keep the current canvas open and preserve entered names for retry.
+- Files, folders and the last-opened canvas persist in this browser or in the
+  separate [Linux workspace](desktop-support.md). Failed saves keep the
+  current canvas open and preserve entered names for retry.
 - Settings > Data offers one Import action and exports the current canvas or whole library as ZIP. Current-canvas downloads remain `canvas.elseplane.zip`; whole-library downloads remain `library.elseplane.zip`; both use `application/zip`. Local input is a standalone `.canvas.json` or a ZIP. ZIPs contain one root-relative tree of direct versioned `CanvasDocument` JSON files and sibling `attachments/<uuid>.<ext>` images; references stay relative and external URLs stay external. ZIP is a container, not a document format. Base64 JSON transfers are unsupported. See the accepted [canvas document and media decision](../adr/0002-separate-documents-and-media.md) for the enduring separation rationale and the [folder-based transfer specification](folder-based-canvas-transfers.md) for the tree format.
 - Import validates the complete candidate, paths, entry kinds, archive integrity, and finite budgets before writes. It skips only a canvas with invalid UTF-8, JSON, or document schema; unsafe paths, structural conflicts, read failures, and budget or archive failures reject preparation. Local import is additive: local extras and current selection remain. One confirmation lists all valid same-path canvas collisions and warns that shared images may change; **Overwrite and import** keeps existing file IDs, and **Cancel** causes zero import writes. No collisions means no dialog. Available referenced image bytes write to exact full keys without image decoding; missing bytes preserve references. Image-write or metadata-save failure can leave byte changes while metadata remains unpublished; no rollback is promised. The current canvas is replaced only after an overwritten document is durably saved. Image-only changes refresh affected resources without clearing editor history.
 - Imports and GitHub actions remain manual. Finish the initiating interaction, use the existing transfer interlock, and flush completed edits, but do not wait for pending clipboard or image work. File switching retains its separate save-before-switch behavior and does not gain a pending-work barrier.
 
 ### GitHub canvas transfers
 
-- In production, Settings shows [Sync](github-sync-ux.md) when an HTTPS
+- Linux shows a GitHub Sync unavailable notice instead of GitHub controls.
+  On the production web app, Settings shows [Sync](github-sync-ux.md) when an HTTPS
   mediator and a public GitHub App slug are configured. The Docker app uses
   its own HTTPS origin for the mediator. Sync handles OAuth, account, repository,
   and import actions. Transfers are manual and block conflicting workspace

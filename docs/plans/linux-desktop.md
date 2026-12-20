@@ -150,9 +150,9 @@ Keep `docs/arch/ownership.md`, `docs/arch/persistence.md` and
   including incremental writes, rollback and reopening on disk.
 - [x] **4. Persist images.** Native attachment tests passed (10), including
   traversal, symlinks, permissions, size limits and replacement.
-- [ ] **5. Integrate startup and shutdown.** After both stores pass their
-  checks, wire them into startup with exclusive ownership and no in-memory
-  fallback. Verify close, retry and immediate relaunch.
+- [x] **5. Integrate startup and shutdown.** Linux debug launch, concurrent
+  launch rejection, window-manager close and relaunch passed on KDE/XWayland.
+  VM tests verified immediate close, SQLite reopen and failed-close retry.
 - [ ] **6. Verify the development build.** Run the first-build checks below,
   including web regressions. Complete every Milestone 1 check in the
   [support matrix](../specs/desktop-support.md#platform-support-matrix).

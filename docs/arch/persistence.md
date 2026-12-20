@@ -35,6 +35,13 @@ are tracked in the [active plan](../plans/folder-based-canvas-transfers.md).
 
 ## Saving
 
+Linux startup takes an exclusive file lock in the application support
+directory before opening `library.sqlite3` and `media/`. Keep the lock until
+process exit so attachment cleanup cannot overlap another writer. A normal
+close checkpoints the viewport and waits for the library queue. If a save
+fails, keep the editor live and allow retry. On success end the editor
+lifetime and close SQLite.
+
 The native store uses one SQLite metadata row and one versioned JSON record
 per canvas ID. Both stores use `LibraryStoreCodec` to validate snapshots and
 calculate incremental writes. SQLite commits each write set in a transaction
