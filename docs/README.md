@@ -101,6 +101,9 @@ then read the authority relevant to the work. Do not create a separate
   findings are not confirmed defects or requirements unless accepted elsewhere.
   [Canvas pan performance](research/canvas-pan-performance.md) records the
   low-zoom benchmarks and remaining rendering suspects.
+  [Linux rendering performance](research/linux-rendering-performance.md)
+  records the 165 Hz display test, Flutter's 60 Hz scheduling target and
+  upstream work on frame pacing.
   [Web renderer selection](research/web-renderer-selection.md) records browser
   startup results, the Firefox raster worker and panning regression check,
   and the Sync flash check with Dot grid enabled.

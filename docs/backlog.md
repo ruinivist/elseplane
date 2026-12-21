@@ -162,6 +162,12 @@ confirmed behavior.
 
 ## Verification
 
+- **Linux high-refresh rendering:** Repeat the [165 Hz pan and zoom
+  profile](research/linux-rendering-performance.md) after upgrading Flutter.
+  Compare native Wayland and XWayland. Check whether long frame intervals
+  decrease and whether the engine and display both exceed 60 FPS. Track
+  [upstream scheduling work](https://github.com/flutter/flutter/issues/191245)
+  if the target remains fixed.
 - **Deferred — Linux shutdown during attachment writes:** The document save
   queue does not cover image writes or cleanup. Close during a delayed write
   and relaunch immediately. Verify the two processes cannot modify files at
