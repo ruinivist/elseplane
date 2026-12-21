@@ -25,7 +25,7 @@ If there's something you'd like Elseplane to do, [open an issue](https://github.
 
 ## For devs
 
-You'll need Git, Make, and Flutter with Dart 3.13 or newer in the 3.x series. CI uses Flutter 3.50.1. Install Chrome to run the app in debug mode.
+You'll need Git, Make, and Flutter with Dart 3.13 or newer in the 3.x series. CI uses Flutter 3.50.3. Install Chrome to run the app in debug mode.
 
 ```sh
 git clone https://github.com/ruinivist/elseplane.git

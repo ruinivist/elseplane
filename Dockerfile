@@ -2,8 +2,8 @@ FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS web
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git make unzip xz-utils \
     && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch 3.50.1 https://github.com/flutter/flutter.git /opt/flutter \
-    && test "$(git -C /opt/flutter rev-parse HEAD)" = ae9b586f34a8443573f82ef57c3bf914a908cbf7
+RUN git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git /opt/flutter \
+    && test "$(git -C /opt/flutter rev-parse HEAD)" = 493b58a7f990b9f69491a0116208c713946ece77
 ENV PATH="/opt/flutter/bin:${PATH}" \
     FLUTTER_SUPPRESS_ANALYTICS=true
 RUN flutter precache --web
