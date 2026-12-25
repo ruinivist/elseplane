@@ -31,8 +31,14 @@
   the negative set can otherwise be infinite), never preserve known bugs as
   expected outcomes. Otherwise, future agents may mistake the broken behavior
   for intended behavior and preserve the bug. Deferred bugs belong in the backlog.
+
+## Commit messages
+
 - Use lowercase Conventional Commit subjects (`type: description`), 4–6 words
   total.
+- Leave a blank line after the subject and include a body in every commit.
+  Explain the problem, how the change addresses it and any relevant findings.
+  Aim for 2–3 lines. Use up to 10 lines when more context is needed.
 
 ## Debugging
 
