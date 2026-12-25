@@ -1,4 +1,4 @@
-.PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop
+.PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop test test-vm test-web
 
 GIT_SHA ?= $(shell git rev-parse HEAD)
 GITHUB_MEDIATOR_URL ?=
@@ -17,6 +17,15 @@ export TASK
 
 fmt:
 	find lib -type f -name '*.dart' ! -name '*.g.dart' ! -name '*.freezed.dart' -exec dart format {} +
+
+test: test-vm test-web
+
+# Chrome compiles every selected file before Flutter applies @TestOn.
+test-vm test-web:
+	@set -e; \
+	files=$$(grep -r $(if $(filter test-vm,$@),-l,-L) --include='*_test.dart' "^@TestOn('vm')" test); \
+	test -n "$$files"; \
+	flutter test $(if $(filter test-web,$@),--platform chrome) $$files
 
 workers:
 	dart run build_runner build

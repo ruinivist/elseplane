@@ -15,6 +15,10 @@ concurrency:
 
 jobs:
   test:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [vm, web]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -24,7 +28,7 @@ jobs:
           flutter-version: 3.50.3
           channel: stable
           cache: true
-      - run: flutter test --platform chrome
+      - run: make test-${{ matrix.suite }}
         env:
           CHROME_EXECUTABLE: google-chrome
 

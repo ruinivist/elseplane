@@ -22,6 +22,10 @@
 - Test behavior and failure boundaries, not theme-token values. Run focused
   tests that cover the behavior affected by the change. For browser tests, use
   `CHROME_EXECUTABLE=/usr/bin/chromium flutter test --platform chrome <test-file>`.
+  Use `make test-vm` for files marked with `@TestOn('vm')` on its own line,
+  `CHROME_EXECUTABLE=/usr/bin/chromium make test-web` for the remaining files,
+  or `CHROME_EXECUTABLE=/usr/bin/chromium make test` for both. An unfiltered
+  Chrome run tries to compile native SQLite tests.
   Run the full Chrome suite when focused tests can't cover the likely impact
   or when explicitly requested, not as a routine pre-commit step. For code
   changes, use `flutter analyze` and `make build`. Styling and
