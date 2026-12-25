@@ -120,15 +120,6 @@ void main() {
     });
   }
 
-  testWidgets('hides GitHub actions when no API is configured', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document('saved')));
-
-    await _tapVisible(tester, find.byKey(const ValueKey('settings-button')));
-    await tester.pumpAndSettle();
-    expect(find.text('Sync'), findsNothing);
-    expect(find.byKey(const ValueKey('github-connect')), findsNothing);
-  });
-
   testWidgets('repository selection enables manual import without importing automatically', (tester) async {
     var completionChecks = 0;
     final store = TestLibraryStore(_document('saved'));
@@ -1126,14 +1117,8 @@ void main() {
     expect(find.byKey(const ValueKey('github-repository-select')), findsNothing);
     await _enterCommitMessage(tester);
     await tester.tap(_submitCommit);
-    await _pumpUntilBusySafe(
-      tester,
-      () =>
-          find.textContaining('Canvas committed to GitHub.').evaluate().isNotEmpty ||
-          (find.byTooltip('Dismiss notification').evaluate().isNotEmpty &&
-              find.byType(CircularProgressIndicator).evaluate().isEmpty),
-      'commit result',
-    );
+    // Keep the commit notification's expiry timer on the widget test clock.
+    await tester.pumpAndSettle();
     expect(find.text('Canvas committed to GitHub.'), findsOneWidget);
 
     final uploaded =

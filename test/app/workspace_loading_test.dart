@@ -1,6 +1,5 @@
 // Verifies workspace reopening and unreadable library preservation.
 
-import 'package:elseplane/app/app.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
@@ -13,20 +12,13 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../canvas/test_helpers.dart';
 
 void main() {
-  setUp(() {
-    SharedPreferencesAsyncWeb.registerWith(null);
-  });
-
   testWidgets('all element types restore in document order', (tester) async {
     final store = TestLibraryStore();
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store));
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester, libraryStore: store);
 
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.pump();
@@ -125,9 +117,7 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store));
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester, libraryStore: store);
 
     final restored = (await store.load())!.current.document!;
     expect(restored.elements.map((element) => element.id), ids);
@@ -177,9 +167,7 @@ void main() {
   ) async {
     final store = _UnreadableWorkspaceStore();
 
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store));
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester, libraryStore: store);
 
     expect(find.byType(TextElementView), findsNothing);
     expect(find.text('Could not load saved canvas'), findsOneWidget);

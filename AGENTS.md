@@ -20,12 +20,15 @@
   and Linux. Follow the [Linux plan](docs/plans/linux-desktop.md) for native
   checks and the hands-on checkpoint before Milestone 2.
 - Test behavior and failure boundaries, not theme-token values. Run focused
-  tests that cover the behavior affected by the change. For browser tests, use
+  tests that cover the behavior affected by the change. Run portable tests
+  with `flutter test <test-file>` on the VM. For browser tests, use
   `CHROME_EXECUTABLE=/usr/bin/chromium flutter test --platform chrome <test-file>`.
-  Use `make test-vm` for files marked with `@TestOn('vm')` on its own line,
-  `CHROME_EXECUTABLE=/usr/bin/chromium make test-web` for the remaining files,
-  or `CHROME_EXECUTABLE=/usr/bin/chromium make test` for both. An unfiltered
-  Chrome run tries to compile native SQLite tests.
+  Put cases that require browser APIs or behavior in separate files marked
+  with `@TestOn('browser')` on its own line above `library;`. Only those files
+  run in `CHROME_EXECUTABLE=/usr/bin/chromium make test-web`. All other files
+  run in `make test-vm`, including native storage tests. Use
+  `CHROME_EXECUTABLE=/usr/bin/chromium make test` for both. Select files
+  before compilation so Chrome never imports native SQLite code.
   Run the full Chrome suite when focused tests can't cover the likely impact
   or when explicitly requested, not as a routine pre-commit step. For code
   changes, use `flutter analyze` and `make build`. Styling and

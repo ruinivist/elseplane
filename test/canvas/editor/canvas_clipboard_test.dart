@@ -21,15 +21,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
 // ---------- Tests ----------
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   test('clipboard preserves per-object Auto settings', () {
     final document = _document.withElements(
       (elements) => elements[0] = elements[0].copyWith(autoArrange: false),

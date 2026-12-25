@@ -20,10 +20,10 @@ fmt:
 
 test: test-vm test-web
 
-# Chrome compiles every selected file before Flutter applies @TestOn.
+# Select browser tests before compilation. Everything else runs on the VM.
 test-vm test-web:
 	@set -e; \
-	files=$$(grep -r $(if $(filter test-vm,$@),-l,-L) --include='*_test.dart' "^@TestOn('vm')" test); \
+	files=$$(grep -r $(if $(filter test-web,$@),-l,-L) --include='*_test.dart' "^@TestOn('browser')" test); \
 	test -n "$$files"; \
 	flutter test $(if $(filter test-web,$@),--platform chrome) $$files
 

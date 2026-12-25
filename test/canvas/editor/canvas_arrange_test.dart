@@ -25,15 +25,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
 // ---------- Tests ----------
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   testWidgets('transform controls return after deleting the previous active object', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_editorDocument('code')));
     await tester.pumpAndSettle();
@@ -1954,9 +1951,10 @@ Future<void> _shortcut(
     LogicalKeyboardKey.braceRight => PhysicalKeyboardKey.bracketRight,
     _ => null,
   };
-  await tester.sendKeyDownEvent(key, physicalKey: physicalKey);
-  if (repeat) await tester.sendKeyRepeatEvent(key, physicalKey: physicalKey);
-  await tester.sendKeyUpEvent(key, physicalKey: physicalKey);
+  // Flutter's default Android key map has no logical braces.
+  await tester.sendKeyDownEvent(key, physicalKey: physicalKey, platform: 'web');
+  if (repeat) await tester.sendKeyRepeatEvent(key, physicalKey: physicalKey, platform: 'web');
+  await tester.sendKeyUpEvent(key, physicalKey: physicalKey, platform: 'web');
   if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
   await tester.sendKeyUpEvent(modifier);
   await tester.pump();

@@ -11,13 +11,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   testWidgets('eraser scrubs every overlapping element and saves', (
     tester,
   ) async {

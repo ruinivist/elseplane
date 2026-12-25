@@ -2,7 +2,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:js_interop';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -10,7 +9,6 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -22,18 +20,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
-import 'package:web/web.dart' as web;
 
 import '../../../test_helpers.dart';
-
-const _unusableMediaSource = 'https:///missing-host';
+import 'media_element_fixtures.dart';
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   testWidgets('URL changes publish the value after clearing the previous image', (tester) async {
     const url = 'https://example.com/image.png';
     const link = 'https://example.com/articles/design';
@@ -217,59 +210,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final media in [false, true]) {
-    testWidgets(
-      '${media ? 'media' : 'text'} image paste reports write failure',
-      (tester) async {
-        final attachments = (await tester.runAsync(() async => _FailedWrite()))!;
-        var document = _document();
-        if (media) {
-          document = document.withElements(
-            (elements) => elements.add(
-              MediaElementData(id: 'media', position: const Offset(120, 150), width: 280, url: _unusableMediaSource),
-            ),
-          );
-        } else {
-          document = document.withElements(
-            (elements) => elements.add(
-              TextElementData(
-                id: 'text',
-                position: const Offset(120, 150),
-                width: 280,
-                height: null,
-                markdown: 'original',
-                style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201C1A)),
-              ),
-            ),
-          );
-        }
-        await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
-        final text = media ? null : tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-        final image = media ? tester.widget<MediaElementView>(find.byType(MediaElementView)).resources : null;
-        await tester.tap(
-          find.byKey(ValueKey(media ? 'media-url-panel' : 'text-markdown-preview')),
-          kind: PointerDeviceKind.mouse,
-        );
-        await tester.pump();
-        await tester.runAsync(() async {
-          _dispatchImagePaste(onePixelPngBytes);
-          await attachments.started.future;
-        });
-        await tester.runAsync(() async {
-          attachments.release.completeError(StateError('write failed'));
-          await attachments.finished.future;
-          await Future<void>.delayed(Duration.zero);
-        });
-        await tester.pump();
-        expect(find.text('Could not paste image'), findsOneWidget);
-        expect(media ? image!.data.url : text!.data.markdown, media ? _unusableMediaSource : 'original');
-        await tester.pumpWidget(const SizedBox());
-      },
-    );
-  }
-
   testWidgets('media places as a selectable URL-only node', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestLibraryStore(mediaDocument()));
 
     await tester.tap(find.byKey(const ValueKey('toolbar-media')));
     await tester.pump();
@@ -348,7 +290,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(
+        mediaDocument(
           MediaElementData(
             id: 'media',
             position: position,
@@ -494,7 +436,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(MediaElementData(id: 'media', position: const Offset(120, 150), width: 480, url: url)),
+        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 480, url: url)),
       ),
     );
     final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
@@ -542,7 +484,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(
+        mediaDocument(
           MediaElementData(
             id: 'media',
             position: const Offset(120, 150),
@@ -726,7 +668,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(MediaElementData(id: 'media', position: const Offset(120, 150), width: 480, url: url)),
+        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 480, url: url)),
       ),
     );
     final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
@@ -765,7 +707,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: original)),
+        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: original)),
       ),
     );
     final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
@@ -798,12 +740,12 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  for (final source in ['', _unusableMediaSource, 'attachments/11111111-1111-4111-8111-111111111111.png']) {
+  for (final source in ['', unusableMediaSource, 'attachments/11111111-1111-4111-8111-111111111111.png']) {
     testWidgets('inactive URL-only media with "$source" drags before editing', (tester) async {
       const position = Offset(120, 150);
       await pumpCanvas(
         tester,
-        TestLibraryStore(_document(MediaElementData(id: 'media', position: position, width: 400, url: source))),
+        TestLibraryStore(mediaDocument(MediaElementData(id: 'media', position: position, width: 400, url: source))),
       );
       final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
       final panel = find.byKey(const ValueKey('media-url-panel'));
@@ -841,8 +783,8 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(
-          MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: _unusableMediaSource),
+        mediaDocument(
+          MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: unusableMediaSource),
         ),
       ),
     );
@@ -870,7 +812,7 @@ void main() {
     expect(model.active, isTrue);
     picker.complete(null);
     await tester.pumpAndSettle();
-    expect(model.data.url, _unusableMediaSource);
+    expect(model.data.url, unusableMediaSource);
     expect(model.hasImage, isFalse);
     await tester.pumpWidget(const SizedBox());
   });
@@ -881,8 +823,8 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(
-          MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: _unusableMediaSource),
+        mediaDocument(
+          MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: unusableMediaSource),
         ),
       ),
     );
@@ -901,7 +843,7 @@ void main() {
     );
     await tester.pump();
     expect(model.focusNode.hasFocus, isTrue);
-    expect(model.data.url, _unusableMediaSource);
+    expect(model.data.url, unusableMediaSource);
     expect(model.hasImage, isFalse);
     await click.moveBy(const Offset(80, 0));
     await tester.pump();
@@ -911,7 +853,7 @@ void main() {
     expect(model.controller.selection.isCollapsed, isFalse);
     expect(model.data.position, position);
     expect(model.controller.text, url);
-    expect(model.data.url, _unusableMediaSource);
+    expect(model.data.url, unusableMediaSource);
     expect(model.hasImage, isFalse);
 
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -929,7 +871,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(
+        mediaDocument(
           MediaElementData(
             id: 'media',
             position: const Offset(120, 150),
@@ -987,7 +929,7 @@ void main() {
       await _cacheImage(url);
       await _cacheImage(editedUrl);
       final store = TestLibraryStore(
-        _document(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
+        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
       );
       await pumpCanvas(tester, store);
       final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
@@ -1042,7 +984,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
+        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
       ),
     );
     final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
@@ -1065,7 +1007,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(
-        _document(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
+        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
       ),
     );
     final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
@@ -1091,7 +1033,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(
       tester,
-      TestLibraryStore(_document()),
+      TestLibraryStore(mediaDocument()),
       attachmentStore: attachments,
     );
 
@@ -1123,57 +1065,13 @@ void main() {
     expect(model.active, isTrue);
   });
 
-  testWidgets('focused media editor consumes browser paste', (tester) async {
-    final attachments = TestAttachmentStore();
-    const source = 'foo://x me';
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        _document(
-          MediaElementData(
-            id: 'media',
-            position: const Offset(120, 150),
-            width: 400,
-            url: source,
-          ),
-        ),
-      ),
-      attachmentStore: attachments,
-    );
-
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-    await tester.tap(find.byKey(const ValueKey('media-url-panel')), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    model.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 7);
-
-    await tester.runAsync(() async {
-      _dispatchTextPaste('keep');
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pump();
-    expect(model.controller.text, 'keep me');
-    expect(model.data.url, source);
-
-    await tester.runAsync(() async {
-      _dispatchImagePaste(onePixelPngBytes);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MediaElementView), findsOneWidget);
-    expect(model.data.url, matches(attachmentPathPattern));
-    expect(isImageMediaSource(model.data.url), isTrue);
-    expect(attachments.files[model.data.url], onePixelPngBytes);
-    expect(model.image, isA<MemoryImage>());
-  });
-
   testWidgets('unfocused active media leaves paste to the canvas', (
     tester,
   ) async {
     final attachments = TestAttachmentStore();
     await pumpCanvas(
       tester,
-      TestLibraryStore(_document()),
+      TestLibraryStore(mediaDocument()),
       attachmentStore: attachments,
       readClipboard: () async => (
         text: null,
@@ -1211,7 +1109,7 @@ void main() {
     addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
     await _cacheImage(url);
     final store = TestLibraryStore(
-      _document(
+      mediaDocument(
         MediaElementData(
           id: 'media',
           position: const Offset(120, 150),
@@ -1361,7 +1259,7 @@ void main() {
       await pumpCanvas(
         tester,
         TestLibraryStore(
-          _document(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
+          mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
         ),
         surfaceStyle: style,
       );
@@ -1395,7 +1293,7 @@ void main() {
   }
 
   testWidgets('URL-only media can be deleted from its controls', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestLibraryStore(mediaDocument()));
 
     await tester.tap(find.byKey(const ValueKey('toolbar-media')));
     await tester.pump();
@@ -1430,48 +1328,6 @@ Future<void> _shortcut(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyUpEvent(key);
   await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
   await tester.pump();
-}
-
-void _dispatchTextPaste(String text) => _dispatchPaste(web.DataTransfer()..setData('text/plain', text));
-
-void _dispatchImagePaste(Uint8List bytes) {
-  final data = web.DataTransfer();
-  data.items.add(
-    web.File(
-      <web.BlobPart>[bytes.toJS].toJS,
-      'pasted.png',
-      web.FilePropertyBag(type: 'image/png'),
-    ),
-  );
-  _dispatchPaste(data);
-}
-
-void _dispatchPaste(web.DataTransfer data) => web.window.dispatchEvent(
-  web.ClipboardEvent(
-    'paste',
-    web.ClipboardEventInit(clipboardData: data),
-  ),
-);
-
-CanvasDocument _document([MediaElementData? media]) => CanvasDocument(
-  background: CanvasBackgroundKind.plain,
-  elements: [?media],
-);
-
-class _FailedWrite extends TestAttachmentStore {
-  final started = Completer<void>();
-  final release = Completer<void>();
-  final finished = Completer<void>();
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    started.complete();
-    try {
-      await release.future;
-    } finally {
-      finished.complete();
-    }
-  }
 }
 
 class _FakeUrlLauncher extends UrlLauncherPlatform {

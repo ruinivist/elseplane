@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:elseplane/github/github_api.dart';
+import 'package:elseplane/github/github_installation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -63,6 +64,16 @@ GitHubApi _api({
 );
 
 void main() {
+  test('GitHub App installation URL validates the configured slug', () {
+    expect(
+      gitHubAppInstallationUri('elseplane-app'),
+      Uri.parse('https://github.com/apps/elseplane-app/installations/new'),
+    );
+    for (final slug in ['', 'Elseplane', '../elseplane', 'app/name', 'app?x=1', '-app', 'app-']) {
+      expect(() => gitHubAppInstallationUri(slug), throwsArgumentError, reason: slug);
+    }
+  });
+
   group('OAuth and account', () {
     test('uses mediator POST contract, validates GitHub user and accepts optional expiry', () async {
       final mediatorRequests = <http.Request>[];

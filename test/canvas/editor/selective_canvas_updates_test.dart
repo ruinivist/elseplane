@@ -9,13 +9,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   for (final attached in [false, true]) {
     final scenario = attached ? 'with an attached arrow' : 'without attachments';
     testWidgets('dragging $scenario does not rebuild mounted neighbors', (tester) async {

@@ -15,15 +15,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../../canvas/test_helpers.dart';
 
 // ---------- Tests ----------
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
     for (final releaseModifier in [true, false]) {
       testWidgets('$platform picker dismissal tracks modifier release: $releaseModifier', (tester) async {

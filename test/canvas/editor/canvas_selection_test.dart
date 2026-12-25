@@ -2,7 +2,6 @@
 
 import 'dart:math' as math;
 
-import 'package:elseplane/app/app.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
@@ -14,22 +13,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
 void main() {
-  setUp(() async {
-    SharedPreferencesAsyncWeb.registerWith(null);
-  });
-
   testWidgets('primary+A selects and deletes offscreen mixed children', (
     tester,
   ) async {
     final store = TestLibraryStore();
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store));
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester, libraryStore: store);
 
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.pump();

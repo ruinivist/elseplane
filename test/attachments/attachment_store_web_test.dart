@@ -10,7 +10,43 @@ import 'package:elseplane/attachments/attachment_store_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
+import '../canvas/test_helpers.dart' show onePixelPngBytes;
+
 void main() {
+  test('web attachment bytes survive a new store instance', () async {
+    const path = 'attachments/00000000-0000-4000-8000-000000000000.webp';
+    final bytes = Uint8List.fromList(<int>[4, 5, 6]);
+
+    await PlatformAttachmentStore().write(path, bytes);
+
+    expect(await PlatformAttachmentStore().read(path), bytes);
+  });
+
+  test('web deletion removes only its attachment and tolerates missing files', () async {
+    const path = 'attachments/22222222-2222-4222-8222-222222222222.png';
+    const otherPath = 'attachments/33333333-3333-4333-8333-333333333333.png';
+    final store = PlatformAttachmentStore();
+    await store.write(path, onePixelPngBytes);
+    await store.write(otherPath, onePixelPngBytes);
+
+    await store.delete(path);
+    expect(await store.readIfExists(path), isNull);
+    expect(await store.read(otherPath), onePixelPngBytes);
+    await store.delete(path);
+    await store.delete(otherPath);
+  });
+
+  test('attachment deletion rejects invalid paths', () async {
+    await expectLater(PlatformAttachmentStore().delete('../attachments/image.png'), throwsFormatException);
+  });
+
+  test('optional attachment reads still validate paths', () async {
+    await expectLater(
+      PlatformAttachmentStore().readIfExists('not-an-attachment'),
+      throwsFormatException,
+    );
+  });
+
   test('all operations reject unsafe paths before root lookup', () async {
     var lookups = 0;
     final store = PlatformAttachmentStore(

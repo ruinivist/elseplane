@@ -13,7 +13,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
@@ -243,7 +242,6 @@ void main() {
 
   for (final surface in ['empty', 'shape', 'text', 'code', 'media', 'arrow', 'pen']) {
     testWidgets('mouse quick text over $surface follows target routing', (tester) async {
-      SharedPreferencesAsyncWeb.registerWith(null);
       final elements = <CanvasElementData>[
         if (surface == 'shape') session.document.elements.first,
         if (surface == 'text')
@@ -380,7 +378,6 @@ void main() {
     testWidgets('mixed ${objectFirst ? 'object-empty' : 'empty-object'} clicks do not insert text', (
       tester,
     ) async {
-      SharedPreferencesAsyncWeb.registerWith(null);
       await pumpCanvas(
         tester,
         TestLibraryStore(
@@ -412,7 +409,6 @@ void main() {
   }
 
   testWidgets('focused editors keep double-click selection', (tester) async {
-    SharedPreferencesAsyncWeb.registerWith(null);
     await pumpCanvas(tester, TestLibraryStore());
     await _doubleClick(tester, const Offset(120, 200), PointerDeviceKind.mouse);
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'hello world');
@@ -427,7 +423,6 @@ void main() {
 
   for (final field in ['code', 'title', 'media']) {
     testWidgets('focused $field field keeps double-click gestures', (tester) async {
-      SharedPreferencesAsyncWeb.registerWith(null);
       await pumpCanvas(tester, TestLibraryStore());
       final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session
         ..chooseTool(field == 'media' ? CanvasTool.media : CanvasTool.code);
@@ -452,7 +447,6 @@ void main() {
 
   for (final type in ['text', 'code', 'shape', 'media']) {
     testWidgets('$type resize handle rejects mouse quick text', (tester) async {
-      SharedPreferencesAsyncWeb.registerWith(null);
       const position = Offset(120, 200);
       final element = switch (type) {
         'text' => TextElementData(
@@ -731,7 +725,6 @@ void main() {
   });
 
   testWidgets('finger gestures leave canvas edits to Grid navigation', (tester) async {
-    SharedPreferencesAsyncWeb.registerWith(null);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
       elements: [
@@ -815,7 +808,6 @@ void main() {
   });
 
   testWidgets('mouse and stylus still draw strokes', (tester) async {
-    SharedPreferencesAsyncWeb.registerWith(null);
     await pumpCanvas(tester, TestLibraryStore());
     final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session..chooseTool(CanvasTool.pen);
 
@@ -872,7 +864,6 @@ void main() {
   testWidgets('drawing tools receive drags started over text blocks', (
     tester,
   ) async {
-    SharedPreferencesAsyncWeb.registerWith(null);
     const style = TextNodeStyle(
       fontFamily: 'Source Serif 4',
       color: Color(0xff201C1A),

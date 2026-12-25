@@ -1,3 +1,6 @@
+@TestOn('browser')
+library;
+
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -105,16 +108,6 @@ void main() {
         reason: value,
       );
       expect(web.window.location.href, before, reason: value);
-    }
-  });
-
-  test('GitHub App installation URL validates the configured slug', () {
-    expect(
-      gitHubAppInstallationUri('elseplane-app'),
-      Uri.parse('https://github.com/apps/elseplane-app/installations/new'),
-    );
-    for (final slug in ['', 'Elseplane', '../elseplane', 'app/name', 'app?x=1', '-app', 'app-']) {
-      expect(() => gitHubAppInstallationUri(slug), throwsArgumentError, reason: slug);
     }
   });
 

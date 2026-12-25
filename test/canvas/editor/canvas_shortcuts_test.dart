@@ -1,6 +1,5 @@
 // Verifies tool shortcuts and editing handoff.
 
-
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
@@ -9,13 +8,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   testWidgets('keyboard shortcuts toggle tools and escape disables them', (
     tester,
   ) async {

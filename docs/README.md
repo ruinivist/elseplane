@@ -6,6 +6,8 @@ then read the authority relevant to the work. Do not create a separate
 
 ## Map and authority
 
+- [Test performance](plans/test-performance.md) records the VM and Chrome
+  split, local timings, and the remaining CI measurements.
 - [Architecture](arch/README.md) is the accepted ownership and
   dependency contract. Its detail is split into
   [ownership](arch/ownership.md), [editor lifecycles](arch/editor-lifecycles.md),

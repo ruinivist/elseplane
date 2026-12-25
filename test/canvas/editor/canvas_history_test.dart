@@ -28,7 +28,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts_lite.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../test_helpers.dart';
 
@@ -38,7 +37,6 @@ const _unusableMediaSource = 'https:///missing-host';
 
 void main() {
   setUp(() {
-    SharedPreferencesAsyncWeb.registerWith(null);
     GoogleFontsLite.config.allowRuntimeFetching = false;
   });
   tearDown(() => GoogleFontsLite.config.allowRuntimeFetching = true);

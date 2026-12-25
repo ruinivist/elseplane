@@ -136,7 +136,7 @@ Future<void> pumpElseplaneApp(
 }) async {
   await tester.pumpWidget(
     ElseplaneApp(
-      attachmentStore: attachmentStore,
+      attachmentStore: attachmentStore ?? TestAttachmentStore(),
       libraryStore: libraryStore ?? TestLibraryStore(),
       projectFiles: projectFiles,
     ),
@@ -145,7 +145,8 @@ Future<void> pumpElseplaneApp(
   await tester.pump();
 }
 
-ElseplaneApp testElseplaneApp() => ElseplaneApp(libraryStore: TestLibraryStore());
+ElseplaneApp testElseplaneApp([LibraryStore? store]) =>
+    ElseplaneApp(libraryStore: store ?? TestLibraryStore(), attachmentStore: TestAttachmentStore());
 
 Future<void> placeCodeBlock(WidgetTester tester, Offset position) async {
   await tester.tap(find.byKey(const ValueKey('toolbar-code')));

@@ -133,7 +133,7 @@ void main() {
     expect(isLinkMediaSource(invalidLegacy.url), isFalse);
   });
 
-  test('URL changes update inferred presentation as one undoable media edit', () {
+  testWidgets('URL changes update inferred presentation as one undoable media edit', (tester) async {
     const imageUrl = 'https://example.com/image.png';
     final media = MediaElementData(id: 'media', position: Offset.zero, width: 480, url: imageUrl);
     final resources = testMediaModel(media, TestAttachmentStore());

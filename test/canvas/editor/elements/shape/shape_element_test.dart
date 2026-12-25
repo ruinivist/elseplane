@@ -22,13 +22,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../../../test_helpers.dart';
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   testWidgets('label options appear while editing and preserve the editor, style, and bounds', (tester) async {
     final original = _stylingShape();
     final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [original]));

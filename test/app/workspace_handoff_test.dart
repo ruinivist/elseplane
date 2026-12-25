@@ -21,15 +21,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:re_editor/re_editor.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../canvas/test_helpers.dart';
 
 // ---------- Tests ----------
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   for (final media in [false, true]) {
     for (final failed in [false, true]) {
       testWidgets(

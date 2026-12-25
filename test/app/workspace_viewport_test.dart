@@ -1,6 +1,3 @@
-@TestOn('browser')
-library;
-
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
@@ -9,7 +6,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 
 import '../canvas/test_helpers.dart';
 
@@ -18,8 +14,6 @@ const _b = 'workspace-viewport-test-b';
 const _debounce = Duration(milliseconds: 300);
 
 void main() {
-  setUp(() => SharedPreferencesAsyncWeb.registerWith(null));
-
   testWidgets('restores separate views on switch and on workspace reopen', (tester) async {
     final store = _savedLibrary(
       first: (offset: const Offset(40, -20), scale: 1.5),

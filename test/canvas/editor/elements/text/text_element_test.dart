@@ -2,7 +2,6 @@
 
 import 'dart:math' as math;
 
-import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -26,7 +25,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts_lite.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences_web/shared_preferences_web.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -38,7 +36,6 @@ void main() {
 
   setUp(() {
     GoogleFontsLite.config.allowRuntimeFetching = false;
-    SharedPreferencesAsyncWeb.registerWith(null);
     originalLauncher = UrlLauncherPlatform.instance;
     launcher = _FakeUrlLauncher();
     UrlLauncherPlatform.instance = launcher;
@@ -238,32 +235,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.session.isElementInOutline(model.data.id), isFalse);
     expect(model.node.markdown, '# Heading\nBody');
-  });
-
-  testWidgets('text editor forwards arrow keys to native editing', (tester) async {
-    await _addTextBlock(tester, const Offset(120, 200));
-    await tester.pumpAndSettle();
-    final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    await tester.enterText(
-      find.byKey(const ValueKey('text-markdown-editor')),
-      'first line\nsecond line',
-    );
-    await tester.pump();
-    expect(model.focusNode.hasFocus, isTrue);
-
-    for (final key in [
-      LogicalKeyboardKey.arrowLeft,
-      LogicalKeyboardKey.arrowRight,
-      LogicalKeyboardKey.arrowUp,
-      LogicalKeyboardKey.arrowDown,
-    ]) {
-      expect(await tester.sendKeyEvent(key), isFalse, reason: '$key must reach the browser');
-    }
-
-    expect(model.editing, isTrue);
-    expect(model.node.markdown, 'first line\nsecond line');
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump(const Duration(milliseconds: 100));
   });
 
   testWidgets('text formatting shortcuts wrap selections and retain direction', (tester) async {
@@ -1555,9 +1526,7 @@ x+y
 
   testWidgets('text nodes restore from the saved document', (tester) async {
     final store = TestLibraryStore();
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store));
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester, libraryStore: store);
 
     final first = await _placeTextBlock(tester, const Offset(120, 200));
     const firstSource = '# first\n\n**exact**';
@@ -1627,9 +1596,7 @@ x+y
     expect(canvas.childOrder, [second.node.id, first.node.id]);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store));
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester, libraryStore: store);
 
     final restoredBlocks = tester.widgetList<TextElementView>(find.byType(TextElementView));
     final restoredNodes = restoredBlocks.map((block) => block.resources.node);

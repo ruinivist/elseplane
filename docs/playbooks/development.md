@@ -57,6 +57,9 @@ and `make build` remain unchanged.
 | `make run` | Run the app in Chrome with the current Git SHA. |
 | `make run-release` | Run a release build in Chrome with the current Git SHA. |
 | `make build` | Build the web app with the current Git SHA. |
+| `make test-vm` | Run portable and native tests on the Flutter VM. |
+| `make test-web` | Run files marked `@TestOn('browser')` in Chrome. |
+| `make test` | Run both suites locally. CI runs them in parallel. |
 | `make workers` | Generate Squadron bindings and compile the worker assets for JavaScript and WebAssembly. |
 | `make deploy` | Build, then run `wrangler deploy`. |
 | `make fmt` | Format Dart files under `lib/`, excluding generated files. |
@@ -68,11 +71,14 @@ The five `make debug-*` commands are listed in the quick start above.
 
 To check the Find worker on its own, run `make workers`, then build `tool/canvas_search_worker_smoke.dart` with `flutter build web --target=tool/canvas_search_worker_smoke.dart`. Repeat with `--wasm` for WebAssembly. Serve each output over loopback HTTP. In Chromium, look for `FIND_WORKER_OK` in Console and a successful worker script request in Network. On a separate served copy with `workers/` absent, expect a failed asset request and `FIND_WORKER_UNAVAILABLE`, not a successful search.
 
-Direct checks used for web development:
+Run a focused test on the VM unless its file is marked `@TestOn('browser')`.
+For Chromium, set `CHROME_EXECUTABLE=/usr/bin/chromium` for the browser
+command or Make target.
 
 ```sh
 flutter analyze
-CHROME_EXECUTABLE=/usr/bin/chromium flutter test --platform chrome '<test-file>'
+flutter test test/canvas/document/canvas_document_test.dart
+CHROME_EXECUTABLE=/usr/bin/chromium flutter test --platform chrome test/app/app_web_test.dart
 make build
 ```
 
