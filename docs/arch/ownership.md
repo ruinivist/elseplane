@@ -11,6 +11,7 @@ lib/
     feature_flags.dart
   github/                             # GitHub UI, API, session, and browser boundary
   canvas/
+    attachment_references.dart       # Discover local references in canvas elements
     document/
       canvas_document.dart           # Immutable ordered document
       canvas_element.dart             # Sealed element values and saved enums
@@ -64,9 +65,10 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | `app` | All feature entry points | Constructs dependencies and connects lifetimes. |
 | `document` | Value types and serialization support | No widgets, theme lookup, loading, storage, or browser APIs. |
 | `geometry` | Document values and graphics/math primitives | Computes geometry without application state or I/O. |
-| Editor logic | Document, geometry, narrow I/O contracts, Flutter input/notifier primitives | No widget construction or concrete storage implementations. |
+| Attachment discovery | Document values, Markdown and LaTeX parsers, attachment reference predicate | Reads element content only. No byte I/O, path resolution, or editor dependencies. |
+| Editor logic | Document, geometry, attachment discovery, narrow I/O contracts, Flutter input/notifier primitives | No widget construction or concrete storage implementations. |
 | Editor presentation | Editor logic, Flutter, theme, shared UI, grid | Requests edits; never writes document fields. Title and Settings receive generic content and callbacks. |
-| `library` | Document, attachments, GitHub destination values, shared transfer contracts, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
+| `library` | Document, attachment discovery, attachments, GitHub destination values, shared transfer contracts, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
 | `github` | GitHub/mediator HTTP and browser APIs, library and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
 | `attachments` | Byte/image primitives and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter and theme | Never imports a feature. |

@@ -1,7 +1,7 @@
 // Discovers local attachment references without document or storage mutation.
 // Used by clipboard selections and document transfer flows.
 
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachment_store.dart' show isCanvasAttachmentReference;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:flutter_markdown_plus/latex.dart';
 import 'package:markdown/markdown.dart' as md;

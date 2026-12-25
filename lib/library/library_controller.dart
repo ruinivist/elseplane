@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/canvas/document/attachment_references.dart';
+import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/debug/demo_canvas.dart';

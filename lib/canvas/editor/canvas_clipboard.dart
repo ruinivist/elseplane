@@ -8,7 +8,7 @@ import 'dart:ui';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
-import 'package:elseplane/canvas/document/attachment_references.dart';
+import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';

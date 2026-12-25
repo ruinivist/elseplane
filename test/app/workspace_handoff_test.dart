@@ -3,7 +3,7 @@
 
 import 'dart:async';
 
-import 'package:elseplane/canvas/document/attachment_references.dart';
+import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';

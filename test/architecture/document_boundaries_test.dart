@@ -1,4 +1,4 @@
-// Enforces the dependency boundaries of saved values and pure geometry.
+// Enforces the dependency boundaries of saved values, geometry, and attachment discovery.
 // Runs on the VM because it inspects source directives on disk.
 
 @TestOn('vm')
@@ -11,6 +11,20 @@ import 'package:flutter_test/flutter_test.dart';
 // ---------- Tests ----------
 
 void main() {
+  test('attachment discovery only reads document values, parses content, and checks references', () {
+    final source = File('lib/canvas/attachment_references.dart').readAsStringSync();
+    final directives = RegExp(r'^\s*(?:import|export|part)\s+[^;]+;', multiLine: true);
+    const allowed = {
+      "import 'package:elseplane/attachments/attachment_store.dart' show isCanvasAttachmentReference;",
+      "import 'package:elseplane/canvas/document/canvas_document.dart';",
+      "import 'package:flutter_markdown_plus/latex.dart';",
+      "import 'package:markdown/markdown.dart' as md;",
+    };
+    for (final directive in directives.allMatches(source)) {
+      expect(allowed, contains(directive[0]!.trim()));
+    }
+  });
+
   test('document and geometry have no presentation, storage, or browser dependencies', () {
     final document = Directory('lib/canvas/document').absolute.uri;
     final geometry = Directory('lib/canvas/geometry').absolute.uri;

@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:elseplane/canvas/document/attachment_references.dart';
+import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 

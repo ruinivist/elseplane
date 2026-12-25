@@ -144,7 +144,7 @@ images. Do not invent a default canvas name or use ZIP entry names to guess a
 wrapper directory.
 
 Extract the existing pure attachment discovery into
-`lib/canvas/document/attachment_references.dart`, accepting
+`lib/canvas/attachment_references.dart`, accepting
 `Iterable<CanvasElementData>` so both documents and clipboard selections can
 use it. Preserve the existing media-source handling and Markdown parser
 semantics. It performs no byte I/O, image decoding, reference rewriting, or

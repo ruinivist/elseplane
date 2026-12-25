@@ -31,7 +31,7 @@ not the accepted target or current implementation. Parent-aware caller adoption
 and shared transfer integration are implemented. Current transfer sources
 include the [shared codec](../../lib/library/transfer/canvas_transfer.dart),
 [ZIP adapter](../../lib/library/transfer/canvas_transfer_zip.dart), and
-[attachment discovery](../../lib/canvas/document/attachment_references.dart).
+[attachment discovery](../../lib/canvas/attachment_references.dart).
 
 ## Ownership and dependencies
 
