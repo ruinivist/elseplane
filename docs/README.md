@@ -99,6 +99,8 @@ then read the authority relevant to the work. Do not create a separate
   [Docker self-hosting](Self-hosting.md).
 - [Research](research/) contains time-bound investigations and source evidence;
   findings are not confirmed defects or requirements unless accepted elsewhere.
+  [Extensions](research/extensions.md) explains the focus on optional built-in
+  features and when to revisit third-party plugins.
   [Canvas pan performance](research/canvas-pan-performance.md) records the
   low-zoom benchmarks and remaining rendering suspects.
   [Linux rendering performance](research/linux-rendering-performance.md)
