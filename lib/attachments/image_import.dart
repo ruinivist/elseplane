@@ -5,6 +5,37 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:uuid/uuid.dart';
+
+/// Returns null if the target disappears before the image can be published.
+Future<({String reference, Size size})?> importCanvasImage(
+  Uint8List bytes,
+  String extension,
+  AttachmentStore store, {
+  required String canvasDirectory,
+  required bool Function() isLive,
+}) async {
+  final suffix = extension.toLowerCase();
+  final reference = 'attachments/${const Uuid().v4()}.${suffix == 'jpeg' ? 'jpg' : suffix}';
+  if (!isCanvasAttachmentReference(reference)) throw const FormatException('Unsupported image type');
+  final path = resolveAttachmentPath(canvasDirectory, reference);
+  final size = await readCanvasImageSize(bytes);
+  if (!isLive()) return null;
+  var written = false;
+  try {
+    await store.write(path, bytes);
+    written = isLive();
+    return written ? (reference: reference, size: size) : null;
+  } finally {
+    if (!written) {
+      try {
+        await store.delete(path);
+      } on Object {
+        // Cleanup must not hide the original failure.
+      }
+    }
+  }
+}
 
 // ---------- Image validation ----------
 

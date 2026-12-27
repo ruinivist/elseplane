@@ -27,7 +27,7 @@ final _formatMarker = RegExp(
 
 const canvasClipboardVersion = 4;
 
-const _imageFormats = <FileFormat, String>{
+const canvasImageFormats = <FileFormat, String>{
   Formats.png: 'png',
   Formats.jpeg: 'jpg',
   Formats.gif: 'gif',
@@ -46,15 +46,7 @@ typedef CanvasClipboardSnapshot = ({String? text, ClipboardImage? image});
 Future<CanvasClipboardSnapshot> readCanvasClipboard(
   ClipboardReader reader,
 ) async {
-  ClipboardImage? image;
-  final formats = reader.getFormats(_imageFormats.keys.toList());
-  if (formats.isNotEmpty) {
-    final format = formats.first as FileFormat;
-    final bytes = await _readClipboardFile(reader, format);
-    if (bytes != null) {
-      image = (bytes: bytes, extension: _imageFormats[format]!);
-    }
-  }
+  final image = await readCanvasImage(reader);
   final text = reader.canProvide(Formats.plainText) ? await reader.readValue(Formats.plainText) : null;
   return (text: text, image: image);
 }
@@ -105,11 +97,13 @@ String encodeCanvasClipboard(
 
 // ---------- Private helpers ----------
 
-Future<Uint8List?> _readClipboardFile(
-  ClipboardReader reader,
-  FileFormat format,
-) {
-  final result = Completer<Uint8List?>();
+Future<ClipboardImage?> readCanvasImage(DataReader? reader) async {
+  if (reader == null) return null;
+  final formats = reader.getFormats(canvasImageFormats.keys.toList());
+  if (formats.isEmpty) return null;
+  final format = formats.first as FileFormat;
+  final result = Completer<ClipboardImage?>();
+  // getFile synthesizes files from desktop file:// URIs by default.
   final progress = reader.getFile(
     format,
     (file) async {
@@ -117,7 +111,7 @@ Future<Uint8List?> _readClipboardFile(
         validateAttachmentSize(file.fileSize ?? 0, 'Image exceeds 10 MiB');
         final bytes = await file.readAll();
         validateAttachmentSize(bytes.length, 'Image exceeds 10 MiB');
-        if (!result.isCompleted) result.complete(bytes);
+        if (!result.isCompleted) result.complete((bytes: bytes, extension: canvasImageFormats[format]!));
       } on Object catch (error, stackTrace) {
         if (!result.isCompleted) result.completeError(error, stackTrace);
       }
@@ -126,8 +120,8 @@ Future<Uint8List?> _readClipboardFile(
       if (!result.isCompleted) result.completeError(error);
     },
   );
-  if (progress == null) result.complete(null);
-  return result.future;
+  if (progress == null && !result.isCompleted) result.complete(null);
+  return await result.future;
 }
 
 // ---------- Canvas clipboard workflow ----------
@@ -353,31 +347,76 @@ class CanvasClipboard {
   }
 
   Future<void> _pasteImage(ClipboardImage image, Offset position, String destinationDirectory) async {
-    final extension = image.extension.toLowerCase() == 'jpeg' ? 'jpg' : image.extension.toLowerCase();
-    final reference = 'attachments/${const Uuid().v4()}.$extension';
-    if (!attachmentPathPattern.hasMatch(reference)) throw const FormatException('Unsupported image type');
-    final path = resolveAttachmentPath(destinationDirectory, reference);
-    var published = false;
-    try {
-      final size = await readCanvasImageSize(image.bytes);
-      if (!session.isLive) return;
-      await attachments.write(path, image.bytes);
-      if (!session.isLive) return;
-      _placePastedBlock(
-        _newMediaData(reference),
-        position,
-        imageSize: Size(mediaWidth, mediaWidth * size.height / size.width),
-      );
-      published = true;
-    } finally {
-      if (!published) {
-        try {
-          await attachments.delete(path);
-        } on Object {
-          // Cleanup must not hide the original failure.
+    final imported = await importCanvasImage(
+      image.bytes,
+      image.extension,
+      attachments,
+      canvasDirectory: destinationDirectory,
+      isLive: () => session.isLive,
+    );
+    if (imported == null || !session.isLive) return;
+    _placePastedBlock(
+      _newMediaData(imported.reference),
+      position,
+      imageSize: Size(mediaWidth, mediaWidth / imported.size.aspectRatio),
+    );
+  }
+
+  Future<void> dropImages(
+    Iterable<Future<ClipboardImage?> Function()> readers,
+    Offset position, {
+    required bool Function() attached,
+  }) async {
+    if (!enabled() || menuOpen()) return;
+    final directory = canvasDirectory;
+    final step = const Offset(24, 24) / scale();
+    final placed = <MediaElementData>[];
+    var center = position;
+    bool live() => session.isLive && attached();
+    var failed = false;
+    for (final read in readers) {
+      if (!live()) break;
+      try {
+        final image = await read();
+        if (!live()) break;
+        if (image == null) {
+          failed = true;
+          continue;
         }
+        final imported = await importCanvasImage(
+          image.bytes,
+          image.extension,
+          attachments,
+          canvasDirectory: directory,
+          isLive: live,
+        );
+        if (imported == null) break;
+        final size = Size(mediaWidth, mediaWidth / imported.size.aspectRatio);
+        placed.add(_newMediaData(imported.reference).copyWith(position: center - size.center(Offset.zero)));
+        center += step;
+      } on Object {
+        failed = true;
       }
     }
+    if (!live()) {
+      for (final image in placed) {
+        try {
+          await attachments.delete(resolveAttachmentPath(directory, image.url));
+        } on Object {
+          // Continue cleaning up the rest of the unpublished batch.
+        }
+      }
+      return;
+    }
+    if (placed.isNotEmpty) {
+      session.finishOperation();
+      clearEditing();
+      session
+        ..insert(placed)
+        ..setSelection(placed.map((image) => image.id))
+        ..finishOperation();
+    }
+    if (failed) onError('Some images could not be added');
   }
 
   MediaElementData _newMediaData(String url) => MediaElementData(

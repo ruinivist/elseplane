@@ -21,17 +21,175 @@ import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
+import 'package:flutter/foundation.dart' show Diagnosticable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../test_helpers.dart';
 
 // ---------- Tests ----------
 
 void main() {
+  testWidgets('canvas highlights image drops until leave and rejects non-images or blocked menus', (tester) async {
+    await pumpCanvas(tester, TestLibraryStore(_emptyDocument));
+    DropRegion region() => tester.widget<DropRegion>(find.byType(DropRegion));
+    const point = Offset(300, 200);
+    final hint = find.text('Drop images to add');
+    final textOver = DropOverEvent(
+      session: _DropSession([_DropItem(const {Formats.plainText, Formats.fileUri})]),
+      position: DropPosition(global: point, local: point),
+    );
+    expect(await region().onDropOver(textOver), DropOperation.none);
+    await tester.pump();
+    expect(hint, findsNothing);
+
+    final session = _DropSession([_DropItem(const {Formats.png})]);
+    final over = DropOverEvent(
+      session: session,
+      position: DropPosition(global: point, local: point),
+    );
+    expect(await region().onDropOver(over), DropOperation.copy);
+    await tester.pump();
+    expect(hint, findsOneWidget);
+    region().onDropLeave!(DropEvent(session: session));
+    await tester.pump();
+    expect(hint, findsNothing);
+    await _openMenu(tester, point);
+    expect(await region().onDropOver(over), DropOperation.none);
+    await tester.pump();
+    expect(hint, findsNothing);
+  });
+
+  group('canvas image drops', () {
+    const point = Offset(300, 200);
+    final image = (bytes: onePixelPngBytes, extension: 'png');
+    late EditorSession session;
+    late CanvasClipboard clipboard;
+    late TestAttachmentStore store;
+    late List<String> errors;
+    late double zoom;
+    late bool blocked;
+
+    setUp(() {
+      session = testSession(_emptyDocument);
+      store = TestAttachmentStore();
+      errors = [];
+      zoom = 2;
+      blocked = false;
+      clipboard = CanvasClipboard(
+        session: session,
+        attachments: store,
+        enabled: () => !blocked,
+        menuOpen: () => false,
+        editing: () => true,
+        pointerPosition: () => null,
+        scale: () => zoom,
+        screenToCanvas: (position) => position,
+        viewportSize: () => const Size(800, 600),
+        boundsOf: (_) => Rect.zero,
+        mediaWidth: 200,
+        clearEditing: () => session.setActive(null),
+        onError: errors.add,
+        canvasDirectory: 'Notes',
+      );
+    });
+
+    for (final count in [1, 3]) {
+      test('centers and selects $count images in one undo step at the captured zoom', () async {
+        final pending = clipboard.dropImages(
+          [for (var i = 0; i < count; i++) () async => image],
+          point,
+          attached: () => true,
+        );
+        zoom = 1;
+        clipboard.canvasDirectory = 'Other';
+        await pending;
+        final placed = session.document.elements.cast<MediaElementData>();
+        expect(placed, hasLength(count));
+        for (final (index, element) in placed.indexed) {
+          expect(element.position, const Offset(200, 100) + const Offset(12, 12) * index.toDouble());
+          expect(store.files, contains('Notes/${element.url}'));
+        }
+        expect(session.selectedIds, unorderedEquals(placed.map((element) => element.id)));
+        expect(session.activeId, isNull);
+        expect(errors, isEmpty);
+        session.undo();
+        expect(session.document.elements, isEmpty);
+        expect(store.files, hasLength(count));
+      });
+    }
+
+    test('skips bad items, reports once and keeps valid images together', () async {
+      await clipboard.dropImages(
+        [
+          () async => image,
+          () async => null,
+          () async => throw StateError('unreadable'),
+          () async => (bytes: Uint8List(attachmentMaximumBytes + 1), extension: 'png'),
+          () async => (bytes: Uint8List(1), extension: 'gif'),
+          () async => image,
+        ],
+        point,
+        attached: () => true,
+      );
+      expect(session.document.elements.map((value) => (value as MediaElementData).position), [
+        const Offset(200, 100),
+        const Offset(212, 112),
+      ]);
+      expect(store.files, hasLength(2));
+      expect(errors, hasLength(1));
+      session.undo();
+      expect(session.document.elements, isEmpty);
+    });
+
+    test('session end discards the entire unpublished batch', () async {
+      final started = Completer<void>();
+      final last = Completer<ClipboardImage?>();
+      final pending = clipboard.dropImages(
+        [
+          () async => image,
+          () async => image,
+          () {
+            started.complete();
+            return last.future;
+          },
+        ],
+        point,
+        attached: () => true,
+      );
+      await started.future;
+      expect(store.files, hasLength(2));
+      session.endLifetime();
+      last.complete(image);
+      await pending;
+      expect(store.files, isEmpty);
+      expect(session.document.elements, isEmpty);
+      expect(errors, isEmpty);
+    });
+
+    test('blocked canvas rejects drops before reading', () async {
+      blocked = true;
+      var read = false;
+      await clipboard.dropImages(
+        [
+          () async {
+            read = true;
+            return image;
+          },
+        ],
+        point,
+        attached: () => true,
+      );
+      expect(read, isFalse);
+      expect(session.document.elements, isEmpty);
+      expect(errors, isEmpty);
+    });
+  });
+
   test('clipboard preserves per-object Auto settings', () {
     final document = _document.withElements(
       (elements) => elements[0] = elements[0].copyWith(autoArrange: false),
@@ -1595,4 +1753,20 @@ class _TrackedAttachmentStore extends TestAttachmentStore {
     reads++;
     return super.readIfExists(path);
   }
+}
+
+class _DropSession extends Fake with Diagnosticable implements DropSession {
+  _DropSession(this.items);
+
+  @override
+  final List<DropItem> items;
+}
+
+class _DropItem extends Fake with Diagnosticable implements DropItem {
+  _DropItem(this.formats);
+
+  final Set<DataFormat> formats;
+
+  @override
+  bool canProvide(DataFormat format) => formats.contains(format);
 }

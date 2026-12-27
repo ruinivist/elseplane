@@ -22,7 +22,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:uuid/uuid.dart';
 
 const _imageTypes = XTypeGroup(
   label: 'images',
@@ -713,33 +712,17 @@ extension MediaClipboardEdits on MediaResources {
     required String canvasDirectory,
   }) async {
     try {
-      final normalizedExtension = extension.toLowerCase() == 'jpeg' ? 'jpg' : extension.toLowerCase();
-      if (!const {'png', 'jpg', 'gif', 'webp'}.contains(normalizedExtension)) {
-        throw const FormatException('Unsupported image type');
-      }
-      validateAttachmentSize(bytes.length, 'Image exceeds 10 MiB');
-
-      final reference = 'attachments/${const Uuid().v4()}.$normalizedExtension';
-      final path = resolveAttachmentPath(canvasDirectory, reference);
-      final ratio = (await readCanvasImageSize(bytes)).aspectRatio;
-      if (!attached) return;
-      var written = false;
-      try {
-        await attachmentStore.write(path, bytes);
-        written = true;
-      } finally {
-        if (!written || !attached) {
-          try {
-            await attachmentStore.delete(path);
-          } on Object {
-            // Cleanup must not hide the write failure.
-          }
-        }
-      }
-      if (!attached) return;
-
+      final image = await importCanvasImage(
+        bytes,
+        extension,
+        attachmentStore,
+        canvasDirectory: canvasDirectory,
+        isLive: () => attached,
+      );
+      if (image == null || !attached) return;
+      final reference = image.reference;
       if (canvasDirectory == this.canvasDirectory) {
-        applyDeviceImage(bytes, ratio, reference);
+        applyDeviceImage(bytes, image.size.aspectRatio, reference);
       } else {
         session.setMediaUrl(data.id, reference);
       }

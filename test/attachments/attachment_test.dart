@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
@@ -18,6 +19,61 @@ import '../canvas/test_helpers.dart';
 // ---------- Tests ----------
 
 void main() {
+  test('image import normalizes JPEG and writes under the captured directory', () async {
+    final store = TestAttachmentStore();
+    final image = await importCanvasImage(
+      onePixelPngBytes,
+      'JPEG',
+      store,
+      canvasDirectory: 'Notes',
+      isLive: () => true,
+    );
+    expect(image!.size, const Size(1, 1));
+    expect(image.reference, endsWith('.jpg'));
+    expect(store.files, {'Notes/${image.reference}': onePixelPngBytes});
+  });
+
+  test('image import rejects unsupported, oversized and corrupt images before writing', () async {
+    final store = _TrackingAttachmentStore();
+    for (final (bytes, extension) in [
+      (onePixelPngBytes, 'svg'),
+      (Uint8List(attachmentMaximumBytes + 1), 'png'),
+      (Uint8List(3), 'jpg'),
+    ]) {
+      await expectLater(
+        importCanvasImage(bytes, extension, store, canvasDirectory: '', isLive: () => true),
+        throwsFormatException,
+      );
+    }
+    expect(store.writes, 0);
+  });
+
+  test('image import removes an unpublished write when the target disappears', () async {
+    final store = _TrackingAttachmentStore();
+    final result = await importCanvasImage(
+      onePixelPngBytes,
+      'png',
+      store,
+      canvasDirectory: '',
+      isLive: () => store.writes == 0,
+    );
+    expect(result, isNull);
+    expect(store.writes, 1);
+    expect(store.files, isEmpty);
+  });
+
+  for (final failDelete in [false, true]) {
+    test('image import preserves the write error during cleanup (delete failure $failDelete)', () async {
+      final store = _PartialWriteStore(failDelete);
+      await expectLater(
+        importCanvasImage(onePixelPngBytes, 'png', store, canvasDirectory: '', isLive: () => true),
+        throwsA(same(store.error)),
+      );
+      expect(store.deleted, isTrue);
+      if (!failDelete) expect(store.files, isEmpty);
+    });
+  }
+
   for (final media in [false, true]) {
     for (final failure in [false, true]) {
       for (final dispose in [false, true]) {
@@ -234,5 +290,26 @@ class _TextReader extends ClipboardReader {
   Future<T?> readValue<T extends Object>(ValueFormat<T> format) async {
     started.complete();
     return await value as T;
+  }
+}
+
+class _PartialWriteStore extends TestAttachmentStore {
+  _PartialWriteStore(this.failDelete);
+
+  final bool failDelete;
+  final error = StateError('write failed');
+  bool deleted = false;
+
+  @override
+  Future<void> write(String path, Uint8List bytes) async {
+    await super.write(path, bytes);
+    throw error;
+  }
+
+  @override
+  Future<void> delete(String path) async {
+    deleted = true;
+    if (failDelete) throw StateError('delete failed');
+    await super.delete(path);
   }
 }

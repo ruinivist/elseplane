@@ -57,6 +57,7 @@ import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_clipboard/super_clipboard.dart';
+import 'package:super_drag_and_drop/super_drag_and_drop.dart' show DropOperation, DropRegion, PerformDropEvent;
 import 'package:uuid/uuid.dart';
 
 typedef _ElementRenderState = ({
@@ -126,6 +127,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   CanvasDocument? _projectedDocument;
   late CanvasSearchClient _search;
   bool _findOpen = false;
+  bool _dropHovering = false;
   int _jumpGeneration = 0;
   ({String id, int generation})? _activeJump;
   final MenuController _contextMenuController = MenuController();
@@ -375,6 +377,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (ModalRoute.of(context)?.isCurrent == false) _dropHovering = false;
     final theme = BTheme.of(context);
     final shadow = theme.geo.glassShadow;
     _glassHaloOutset = shadow.offset.distance + shadow.spreadRadius.abs() + 3 * shadow.blurSigma;
@@ -392,6 +395,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   @override
   void didUpdateWidget(CanvasView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!_documentLoaded || _filePickerOpen) _dropHovering = false;
     final sessionChanged = !identical(oldWidget.session, widget.session);
     if (sessionChanged) {
       _canvasController.removeListener(_viewportChanged);
@@ -452,6 +456,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   void _detachSession(EditorSession session) {
+    _dropHovering = false;
     _interruptJump();
     _search.dispose();
     _registeredInvalidatorCallback?.call(null);
@@ -694,6 +699,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     _finishHistoryOperation();
     if (model != null && !_session.isSelected(model.id)) _setSelection({model});
     _contextMenuTargetIds = model == null ? const [] : _selectedInStackingOrder.map((model) => model.id).toList();
+    _dropHovering = false;
     _arrangeMenuOpen = arrangeOnly;
     final box = _contextMenuKey.currentContext!.findRenderObject()! as RenderBox;
     _contextMenuPosition = _screenToCanvas(box.globalToLocal(position));
@@ -1608,6 +1614,26 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     _session.setSelection(_session.document.elements.map((value) => value.id));
   }
 
+  // ---------- Image drops ----------
+
+  bool get _dropBlocked => _outlineBlocked() || _contextMenuController.isOpen;
+
+  void _setDropHover(bool hovering) {
+    if (mounted && hovering != _dropHovering) setState(() => _dropHovering = hovering);
+  }
+
+  Future<void> _performDrop(PerformDropEvent event) async {
+    _setDropHover(false);
+    if (_dropBlocked) return;
+    final session = _session;
+    final position = screenToCanvas(globalToScreen(event.position.global));
+    await _clipboard.dropImages(
+      [for (final item in event.session.items) () => readCanvasImage(item.dataReader)],
+      position,
+      attached: () => mounted && identical(session, _session),
+    );
+  }
+
   // ---------- Clipboard ----------
 
   bool get _editingElement {
@@ -1739,6 +1765,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     if (open == null || _canvasInputBlocked) return false;
     if (_findOpen) return true;
     final search = _search;
+    _setDropHover(false);
     _findOpen = true;
     scheduleMicrotask(() {
       if (!mounted || !identical(search, _search) || _canvasInputBlocked) {
@@ -2072,34 +2099,65 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
 
   @override
   Widget build(BuildContext context) {
+    final colors = BTheme.of(context).colors;
     return Stack(
       children: [
-        Focus(
-          focusNode: _canvasFocus,
-          child: IgnorePointer(
-            ignoring: !_documentLoaded || _filePickerOpen,
-            child: MouseRegion(
-              cursor: !_spaceHeld && (_penEnabled || _eraserEnabled) ? SystemMouseCursors.none : MouseCursor.defer,
-              onExit: _handleCanvasPointerExit,
-              child: Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (_) => _interruptJump(),
-                onPointerPanZoomStart: (_) => _interruptJump(),
-                onPointerSignal: (_) => _interruptJump(),
-                onPointerHover: _handleCanvasPointerHover,
-                child: LazyCanvas(
-                  controller: _canvasController,
-                  foregroundChildId: _activeElement?.id,
-                  viewportBuilder: _buildCanvasViewport,
-                  mousePanButtons:
-                      (_session.tool == CanvasTool.select ? 0 : kSecondaryMouseButton) |
-                      kMiddleMouseButton |
-                      (_spaceHeld ? kPrimaryMouseButton : 0),
+        DropRegion(
+          formats: [...canvasImageFormats.keys, Formats.fileUri],
+          onDropOver: (event) {
+            final hasImage = event.session.items.any((item) => canvasImageFormats.keys.any(item.canProvide));
+            final accept = !_dropBlocked && hasImage;
+            _setDropHover(accept);
+            return accept ? DropOperation.copy : DropOperation.none;
+          },
+          onDropLeave: (_) => _setDropHover(false),
+          onDropEnded: (_) => _setDropHover(false),
+          onPerformDrop: _performDrop,
+          child: Focus(
+            focusNode: _canvasFocus,
+            child: IgnorePointer(
+              ignoring: !_documentLoaded || _filePickerOpen,
+              child: MouseRegion(
+                cursor: !_spaceHeld && (_penEnabled || _eraserEnabled) ? SystemMouseCursors.none : MouseCursor.defer,
+                onExit: _handleCanvasPointerExit,
+                child: Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (_) => _interruptJump(),
+                  onPointerPanZoomStart: (_) => _interruptJump(),
+                  onPointerSignal: (_) => _interruptJump(),
+                  onPointerHover: _handleCanvasPointerHover,
+                  child: LazyCanvas(
+                    controller: _canvasController,
+                    foregroundChildId: _activeElement?.id,
+                    viewportBuilder: _buildCanvasViewport,
+                    mousePanButtons:
+                        (_session.tool == CanvasTool.select ? 0 : kSecondaryMouseButton) |
+                        kMiddleMouseButton |
+                        (_spaceHeld ? kPrimaryMouseButton : 0),
+                  ),
                 ),
               ),
             ),
           ),
         ),
+        if (_dropHovering)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.accent.withValues(alpha: 0.08),
+                  border: Border.all(color: colors.accent, width: 2),
+                ),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(24)),
+                    child: Text('Drop images to add', style: TextStyle(color: colors.textPrimary)),
+                  ),
+                ),
+              ),
+            ),
+          ),
         Positioned(
           left: 0,
           top: 0,

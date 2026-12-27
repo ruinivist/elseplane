@@ -12,7 +12,6 @@ import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_clipboard/super_clipboard.dart';
-import 'package:uuid/uuid.dart';
 
 // ---------- Editor ----------
 
@@ -200,24 +199,15 @@ extension TextClipboardEdits on TextEditorResources {
     required String canvasDirectory,
   }) async {
     try {
-      final reference = 'attachments/${const Uuid().v4()}.$extension';
-      final path = resolveAttachmentPath(canvasDirectory, reference);
-      await validateCanvasAttachment(reference, bytes);
-      if (!attached) return;
-      var written = false;
-      try {
-        await store.write(path, bytes);
-        written = true;
-      } finally {
-        if (!written || !attached) {
-          try {
-            await store.delete(path);
-          } on Object {
-            // Cleanup must not hide the write failure.
-          }
-        }
-      }
-      if (!attached) return;
+      final image = await importCanvasImage(
+        bytes,
+        extension,
+        store,
+        canvasDirectory: canvasDirectory,
+        isLive: () => attached,
+      );
+      if (image == null || !attached) return;
+      final reference = image.reference;
       insertPastedText('![pasted image]($reference)');
     } on Object {
       if (!attached) return;

@@ -154,6 +154,9 @@ confirmed behavior.
 
 ## Verification
 
+- **Linux image drops:** Drag single and mixed batches from a file manager under
+  Wayland and XWayland. Check hover, placement, skipped files and one-step Undo.
+  Repeat with Flatpak or Snap file access restrictions when packaged.
 - **Linux high-refresh rendering:** Repeat the [165 Hz pan and zoom
   profile](research/linux-rendering-performance.md) after upgrading Flutter.
   Compare native Wayland and XWayland. Check whether long frame intervals
