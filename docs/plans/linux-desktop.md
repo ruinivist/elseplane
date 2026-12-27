@@ -1,7 +1,6 @@
 # Linux desktop
 
-Status: Milestone 1 development build ready for hands-on checks. Milestone 2
-has not started.
+Status: Milestone 1 verified by the user. Milestone 2 awaits approval.
 
 Deliver a native Linux build that can edit, save and reopen a local workspace
 offline. The [desktop specification](../specs/desktop-support.md) owns the
@@ -154,8 +153,8 @@ Keep `docs/arch/ownership.md`, `docs/arch/persistence.md` and
 - [x] **5. Integrate startup and shutdown.** Linux debug launch, concurrent
   launch rejection, window-manager close and relaunch passed on KDE/XWayland.
   VM tests verified immediate close, SQLite reopen and failed-close retry.
-- [ ] **6. Verify the development build.** Finish the outstanding native
-  checks below before marking the first milestone complete.
+- [x] **6. Verify the development build.** The user confirmed the remaining
+  native checks on 2026-12-27.
 
 ### Verification record
 
@@ -168,11 +167,9 @@ Keep `docs/arch/ownership.md`, `docs/arch/persistence.md` and
 - VM tests exercised text creation, undo/redo, close before debounce, saved
   viewport restoration, retry, image moves, archive entries and image bytes.
   The export test substitutes the destination picker.
-- Still verify with the native UI: disconnected startup, pan and zoom,
-  uploading and reopening a real image, saving and canceling a library ZIP,
-  window close button and Alt+F4 after editing. Record save latency and
-  any plugin failures. Keep the [matrix](../specs/desktop-support.md#platform-support-matrix)
-  unverified where native evidence is incomplete.
+- The user confirmed offline startup, pan and zoom, image upload and reopen,
+  library ZIP save and cancellation, and closing after edits with the window
+  button and Alt+F4. No save latency measurements were recorded.
 
 ### First-build checks
 
@@ -222,8 +219,9 @@ scrolling, window controls, saving and reopening, and to flag rendering,
 performance or input problems. This is a development build, not a claim of
 full Linux support.
 
-- [ ] The user has tried the build. Record their feedback and incorporate it
-  into the remaining tasks, including any agreed scope changes.
+- [x] The user tried the build and reported [high-refresh frame pacing
+  issues](../research/linux-rendering-performance.md). Retesting remains in
+  the [backlog](../backlog.md#verification).
 - [ ] The user explicitly approves the revised plan and starting Milestone 2.
 
 Do not start or delegate Milestone 2 until both boxes are checked.

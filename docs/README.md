@@ -22,10 +22,14 @@ then read the authority relevant to the work. Do not create a separate
   superseded by ADR 0005.
 - [GitHub sync UX](specs/github-sync-ux.md) covers Sync settings and
   the canvas title's uncommitted-changes marker and commit action.
-- **Accepted target, not yet implemented:** [Desktop support](specs/desktop-support.md)
+- **Linux Milestone 1 verified:** [Desktop support](specs/desktop-support.md)
   defines Linux behavior and tracks feature readiness. [ADR 0013](adr/0013-desktop-sqlite-persistence.md)
   selects SQLite for desktop libraries. The [Linux plan](plans/linux-desktop.md)
   covers implementation and verification.
+- **Accepted target, not implemented:** [Native Git publishing](adr/0014-native-git-publishing.md)
+  keeps SQLite authoritative. The [specification](specs/native-git-publishing.md)
+  covers the optional folder mirror and manual Git publishing. The
+  [plan](plans/native-git-publishing.md) starts with Linux.
 - **Proposed:** [ADR 0012: use raw GitHub URLs for public shareable canvas links](adr/0012-github-raw-shareable-links.md),
   with a [draft specification](specs/github-shareable-links.md) and
   [implementation plan](plans/github-shareable-links.md).

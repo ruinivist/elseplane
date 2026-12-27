@@ -142,14 +142,6 @@ confirmed behavior.
   features. Compare the current approach with a Riverpod pilot in one bounded
   feature before considering an app-wide migration.
 
-- **One-way desktop folder mirror:** Publish saved work to a user-selected
-  directory in the unpacked whole-library ZIP layout. Follow
-  [ADR 0013](adr/0013-desktop-sqlite-persistence.md). Define safe replacement,
-  deletion and retry rules that protect unrelated or externally changed files.
-  Never synchronize edits back into the library.
-- **Desktop GitHub integration:** Design native authorization, session storage
-  and callback handling before enabling repository selection, import, commits
-  or shared links. Keep GitHub independent of folder mirroring.
 - **Search across desktop canvases:** Evaluate SQLite FTS5 with representative
   libraries. Verify runtime support, searchable text extraction, transactional
   updates and index rebuilding separately from Find in canvas.

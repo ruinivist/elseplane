@@ -1,8 +1,7 @@
 # Desktop support
 
-Status: accepted target. The Linux development build has passed initial
-[checks](../plans/linux-desktop.md#verification-record). Full Linux support
-has not been verified.
+Status: accepted target. The user verified the Linux development build for
+[Milestone 1](../plans/linux-desktop.md#verification-record). Milestone 2 is pending.
 
 The [interaction model](interaction-model.md) applies to shared editing and
 navigation. This specification defines the Linux differences. Web keeps its
@@ -49,6 +48,10 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
 
 ### Unavailable features
 
+These exclusions apply to the initial Linux release. The later
+[native publishing target](native-git-publishing.md) adds a folder mirror
+and system Git in Settings → Sync, not browser-based GitHub Sync.
+
 Keep Settings → Sync visible. Show “GitHub Sync is not supported on Linux yet.”
 Do not offer sign-in, repository selection, import from GitHub, commit or
 share-link actions. Do not start browser authorization or a mediator session,
@@ -66,11 +69,11 @@ results differ. Windows and macOS are outside this release.
 
 | Capability | Linux | Milestone | Acceptance check or exclusion |
 | --- | --- | --- | --- |
-| Native startup | Unverified | 1 | Start offline without setup or sign-in. |
-| Library, autosave and recovery | Unverified | 1 | Pass the persistence checks below. |
-| Core editing and navigation | Unverified | 1 | Create and edit text, undo, redo, pan and zoom. |
-| Local images | Unverified | 1 | Upload, move and reopen an image. |
-| Whole-library ZIP export | Unverified | 1 | Save and inspect an archive; cancel a separate export. |
+| Native startup | Supported | 1 | Start offline without setup or sign-in. |
+| Library, autosave and recovery | Supported | 1 | Pass the persistence checks below. |
+| Core editing and navigation | Supported | 1 | Create and edit text, undo, redo, pan and zoom. |
+| Local images | Supported | 1 | Upload, move and reopen an image. |
+| Whole-library ZIP export | Supported | 1 | Save and inspect an archive; cancel a separate export. |
 | GitHub Sync | Unsupported | 1 | Verify the Sync notice and absence of authentication, repository actions, imports and commits. |
 | Preferences and editing tools | Unverified | 2 | Restore appearance; edit Markdown, code, shapes, arrows and ink. |
 | Keyboard, mouse and clipboard | Unverified | 2 | Exercise shortcuts, middle-button pan, object copy/paste and image paste. |
