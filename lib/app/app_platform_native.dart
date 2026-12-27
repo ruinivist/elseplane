@@ -5,6 +5,8 @@ import 'package:elseplane/attachments/attachment_store_native.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/library_store_native.dart';
+import 'package:elseplane/publishing/publisher.dart';
+import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -15,7 +17,9 @@ AttachmentStore createAttachmentStore() => throw StateError('Native startup must
 // Attachment cleanup can outlive the document queue. Keep the lock until process exit.
 RandomAccessFile? _processLock;
 
-Future<({LibraryStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug})>
+Future<
+  ({LibraryStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug, PublisherFactory? publisher})
+>
 initializePlatform() async {
   final root = await getApplicationSupportDirectory();
   final lock = await File(p.join(root.path, 'library.lock')).open(mode: FileMode.append);
@@ -28,6 +32,7 @@ initializePlatform() async {
       attachments: FileAttachmentStore(Directory(p.join(root.path, 'media'))),
       mediatorUrl: null,
       appSlug: null,
+      publisher: Platform.isLinux ? nativePublisher(root.path) : null,
     );
   } on Object {
     await lock.close();

@@ -46,15 +46,12 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
   allow competing writers to overwrite the first workspace, including while
   the first process can still write or clean up attachments.
 
-### Unavailable features
+### Publishing
 
-These exclusions apply to the initial Linux release. The later
-[native publishing target](native-git-publishing.md) adds a folder mirror
-and system Git in Settings → Sync, not browser-based GitHub Sync.
-
-Keep Settings → Sync visible. Show “GitHub Sync is not supported on Linux yet.”
-Do not offer sign-in, repository selection, import from GitHub, commit or
-share-link actions. Do not start browser authorization or a mediator session,
+Settings → Sync offers [folder and Git publishing](native-git-publishing.md)
+on Linux. Choose an existing local folder or working tree. Do not offer
+GitHub sign-in, repository discovery, import from GitHub or share-link
+actions. Do not start browser authorization or a mediator session,
 even with web configuration present. Ordinary external links can still open
 in the default browser.
 
@@ -74,14 +71,15 @@ results differ. Windows and macOS are outside this release.
 | Core editing and navigation | Supported | 1 | Create and edit text, undo, redo, pan and zoom. |
 | Local images | Supported | 1 | Upload, move and reopen an image. |
 | Whole-library ZIP export | Supported | 1 | Save and inspect an archive; cancel a separate export. |
-| GitHub Sync | Unsupported | 1 | Verify the Sync notice and absence of authentication, repository actions, imports and commits. |
+| Browser GitHub Sync | Unsupported | 1 | No mediator session or GitHub API client. |
 | Preferences and editing tools | Unverified | 2 | Restore appearance; edit Markdown, code, shapes, arrows and ink. |
 | Keyboard, mouse and clipboard | Unverified | 2 | Exercise shortcuts, middle-button pan, object copy/paste and image paste. |
 | External media and links | Unverified | 2 | Load remote media, activate a link and return to editing. |
 | Find in canvas and outline | Unverified | 2 | Search, jump to a result and navigate the outline. |
 | Remaining transfers | Unverified | 2 | Import JSON and ZIP into a fresh profile, export one canvas and cancel dialogs. |
 | Shared canvas links | Unsupported | — | No link creation or native handling of incoming share routes. |
-| User-selected folder mirror | Unsupported | — | No automatic publication, folder watching or reverse synchronization. |
+| User-selected folder mirror | Implemented | — | One-way updates from saved files; no watchers or reverse synchronization. |
+| System Git publishing | Implemented | — | Manual commit and push; local remote tested. Desktop credential checks remain open. |
 | Library-wide full-text search | Unsupported | — | No SQLite search index in this release. |
 
 ## Persistence acceptance checks

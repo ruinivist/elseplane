@@ -20,7 +20,8 @@
 ## Sync presentation
 
 Settings owns section navigation and its responsive layout. Workspace supplies
-the GitHub feature's Sync content. It uses the shared searchable select and
+Linux publishing or web GitHub content for Sync. Linux keeps publishing
+controls in Settings only. Web GitHub uses the shared searchable select and
 themed buttons, with setup feedback in the section. The GitHub feature owns
 the [import dialog](../specs/github-sync-ux.md#import) opened from Sync.
 Canvas chrome lays out the generic title indicator and action. The title keeps

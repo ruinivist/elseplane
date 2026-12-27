@@ -9,6 +9,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
+import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:http/http.dart' as http;
@@ -48,6 +49,7 @@ class ElseplaneApp extends StatefulWidget {
     this.attachmentStore,
     this.libraryStore,
     this.projectFiles,
+    this.publisher,
     this.githubApi,
     this.githubMediatorUrl,
     this.githubAppSlug,
@@ -64,6 +66,7 @@ class ElseplaneApp extends StatefulWidget {
   final AttachmentStore? attachmentStore;
   final LibraryStore? libraryStore;
   final CanvasProjectFiles? projectFiles;
+  final PublisherFactory? publisher;
   final GitHubApi? githubApi;
   final Uri? githubMediatorUrl;
   final String? githubAppSlug;
@@ -151,6 +154,7 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
               attachmentStore: _attachmentStore,
               libraryStore: _libraryStore,
               projectFiles: _projectFiles,
+              publisher: widget.publisher,
               githubApi: _github?.api,
               githubAppSlug: _github?.slug,
               navigateGitHubAuthorization: widget.navigateGitHubAuthorization ?? platform.navigateGitHubAuthorization,

@@ -44,6 +44,7 @@ Future<void> _start() async {
       preferences: preferences,
       libraryStore: setup.library,
       attachmentStore: setup.attachments,
+      publisher: setup.publisher,
       githubMediatorUrl: setup.mediatorUrl,
       githubAppSlug: setup.appSlug,
     ),

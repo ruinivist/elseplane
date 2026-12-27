@@ -1,6 +1,6 @@
 # Publish desktop libraries with native Git
 
-Status: accepted design; implementation pending
+Status: accepted; implemented on Linux
 
 Date: 2026-12-27
 

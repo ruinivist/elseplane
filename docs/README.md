@@ -26,7 +26,7 @@ then read the authority relevant to the work. Do not create a separate
   defines Linux behavior and tracks feature readiness. [ADR 0013](adr/0013-desktop-sqlite-persistence.md)
   selects SQLite for desktop libraries. The [Linux plan](plans/linux-desktop.md)
   covers implementation and verification.
-- **Accepted target, not implemented:** [Native Git publishing](adr/0014-native-git-publishing.md)
+- **Implemented on Linux:** [Native Git publishing](adr/0014-native-git-publishing.md)
   keeps SQLite authoritative. The [specification](specs/native-git-publishing.md)
   covers the optional folder mirror and manual Git publishing. The
   [plan](plans/native-git-publishing.md) starts with Linux.

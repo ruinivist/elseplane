@@ -1,6 +1,6 @@
 # Desktop folder mirror and Git publishing
 
-Status: accepted target, not implemented. Applies to Linux, macOS and Windows.
+Status: implemented on Linux. macOS and Windows remain targets, not enabled.
 See [ADR 0014](../adr/0014-native-git-publishing.md).
 
 ## Behavior
@@ -118,6 +118,8 @@ Retry must finish safe changes or report a conflict without losing external work
    in progress. Unstaged changes outside the mirror can stay. Never stage
    or commit them. Do not bypass ignore rules or silently omit ignored output.
 4. Commit the verified index and check the resulting commit before pushing.
+   If a hook adds unreviewed changes, block publication while the rejected
+   commit remains in outgoing history, including after restart.
    If Git changes the previewed bytes through line-ending conversion or a
    filter, stop and explain the mismatch. Push the exact verified commit
    to the displayed upstream branch. Never force, push tags, or update other
@@ -129,6 +131,9 @@ Retry must finish safe changes or report a conflict without losing external work
    the local commit ID and **Retry push**. Retry the same commit without
    staging newer saves or duplicating history. Stop if the branch, HEAD or
    destination changed. If the remote tip already matches, report success.
+   A paused mirror must be resolved before retry. After reconciling in Git,
+   **Clear retry** lets the user discard the retry record with confirmation
+   and review the branch again. It never deletes a commit or pushes anything.
 
 After the local commit, release the workspace before any network request.
 Editing, saving, switching canvases, mirroring, importing and exporting

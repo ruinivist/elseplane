@@ -68,6 +68,16 @@ defines save and load behavior. Old `localStorage` libraries are not migrated.
   save path as other document values. ZIP exports and GitHub commits use that
   document snapshot. See the [viewport restoration specification](../specs/canvas-viewport-restoration.md).
 
+## Linux publishing
+
+The optional [mirror](../specs/native-git-publishing.md) observes the durable
+library and changed attachment keys. The publisher keeps per-file digests,
+interrupted writes and pending push information in private `publishing.json`.
+The workspace save queue never waits for publication. The mirror shares
+portable encoding with ZIP but processes one file at a time. A manual commit
+pins the mirror through index and commit verification. The network push runs
+outside the transfer interlock and is never required for application exit.
+
 ## Folder-based transfers
 
 The accepted [transfer specification](../specs/folder-based-canvas-transfers.md)

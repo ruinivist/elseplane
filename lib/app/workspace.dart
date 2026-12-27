@@ -19,6 +19,7 @@ import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
+import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -33,6 +34,7 @@ class Workspace extends StatefulWidget {
     required this.libraryStore,
     required this.attachmentStore,
     required this.projectFiles,
+    this.publisher,
     this.readClipboard,
     this.writeClipboardText,
     this.themeMode = ThemeMode.light,
@@ -50,6 +52,7 @@ class Workspace extends StatefulWidget {
   final LibraryStore libraryStore;
   final AttachmentStore attachmentStore;
   final CanvasProjectFiles projectFiles;
+  final PublisherFactory? publisher;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
   final Future<void> Function(String text)? writeClipboardText;
   final ThemeMode themeMode;
@@ -77,6 +80,7 @@ class _WorkspaceState extends State<Workspace> {
     onAttachmentPathsChanged: _invalidateAttachments,
   );
   late final _notifications = NotificationController();
+  Publisher? _publisher;
   late final Widget _notificationHost = NotificationHost(controller: _notifications);
   late final GitHubSync? _github = widget.githubApi == null
       ? null
@@ -140,6 +144,14 @@ class _WorkspaceState extends State<Workspace> {
       if (!mounted) return;
       _returnToSync = _github?.restore() ?? false;
       _replaceEditor();
+      _publisher = widget.publisher?.call(
+        library: _library,
+        attachments: widget.attachmentStore,
+        beginTransfer: _beginTransfer,
+        endTransfer: _endTransfer,
+        resumeInput: _resumeCanvasInput,
+        report: _showError,
+      );
     } on Object {
       if (_editor == null) platform.closeLibrary(widget.libraryStore, startupFailed: true);
       if (mounted) {
@@ -192,6 +204,7 @@ class _WorkspaceState extends State<Workspace> {
   void _invalidateAttachments(Set<String> paths) {
     _attachmentInvalidator?.call(paths);
     _github?.attachmentsChanged();
+    _publisher?.attachmentsChanged(paths);
   }
 
   // Keep a stable callback tear-off so CanvasView does not re-register on every rebuild.
@@ -259,6 +272,7 @@ class _WorkspaceState extends State<Workspace> {
     if (_documentListener != null) _editor?.documentChanges.removeListener(_documentListener!);
     _editor?.dispose();
     _github?.dispose();
+    _publisher?.dispose();
     _notifications.dispose();
     _library
       ..removeListener(_libraryChanged)
@@ -533,7 +547,7 @@ class _WorkspaceState extends State<Workspace> {
       themeMode: widget.themeMode,
       onSurfaceStyleChanged: widget.onSurfaceStyleChanged,
       onThemeModeChanged: widget.onThemeModeChanged,
-      syncSettings: github == null ? platform.syncNotice : GitHubSyncSettings(sync: github),
+      syncSettings: github == null ? _publisher?.settings ?? platform.syncNotice : GitHubSyncSettings(sync: github),
       openSyncOnLaunch: _returnToSync,
       titleIndicator: github?.uncommitted == true || viewportDirty ? '*' : null,
       titleIndicatorLabel: 'Uncommitted changes',

@@ -138,13 +138,11 @@ final class TransferFailure {
   final TransferFailureStage stage;
 }
 
-/// Encodes the captured library snapshot as direct document JSON and images.
-Future<TransferTree> encodeTransfer(
+({Map<String, CanvasDocument> documents, Set<String> directories}) transferPaths(
   CanvasLibrary captured,
-  AttachmentStore attachments,
   TransferScope scope,
-) async {
-  final files = <String, Uint8List>{};
+) {
+  final documents = <String, CanvasDocument>{};
   final directories = <String>{};
   final canvases = switch (scope) {
     TransferScope.currentCanvas => [captured.current],
@@ -167,35 +165,58 @@ Future<TransferTree> encodeTransfer(
     }
   }
 
-  final imagePaths = <String>{};
-  var totalBytes = 0;
   for (final canvas in canvases) {
-    final document = canvas.document!;
     final documentPath = captured.serializedPath(canvas.id);
     validateTransferPath(documentPath);
-    final documentBytes = Uint8List.fromList(
-      utf8.encode(const JsonEncoder.withIndent('  ').convert(document.toJson())),
-    );
+    documents[documentPath] = canvas.document!;
+  }
+  return (documents: documents, directories: directories);
+}
+
+Uint8List encodeTransferDocument(CanvasDocument document) =>
+    utf8.encode(const JsonEncoder.withIndent('  ').convert(document.toJson()));
+
+Set<String> transferImagePaths(String documentPath, CanvasDocument document) {
+  final parent = documentPath.split('/')..removeLast();
+  final directory = parent.join('/');
+  return {
+    for (final reference in canvasAttachmentPaths(document.elements)) resolveAttachmentPath(directory, reference),
+  };
+}
+
+Future<Uint8List?> readTransferImage(AttachmentStore attachments, String path) async {
+  final bytes = await attachments.readIfExists(path);
+  if (bytes != null) validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
+  return bytes;
+}
+
+/// Encodes the captured library snapshot as direct document JSON and images.
+Future<TransferTree> encodeTransfer(
+  CanvasLibrary captured,
+  AttachmentStore attachments,
+  TransferScope scope,
+) async {
+  final paths = transferPaths(captured, scope);
+  final files = <String, Uint8List>{};
+  final imagePaths = <String>{};
+  var totalBytes = 0;
+  for (final entry in paths.documents.entries) {
+    final documentBytes = encodeTransferDocument(entry.value);
     totalBytes += documentBytes.length;
     validateCanvasTransferSize(totalBytes);
-    files[documentPath] = documentBytes;
-
-    final parent = captured.parentDirectory(canvas.id);
-    for (final reference in canvasAttachmentPaths(document.elements)) {
-      imagePaths.add(resolveAttachmentPath(parent, reference));
-    }
+    files[entry.key] = documentBytes;
+    imagePaths.addAll(transferImagePaths(entry.key, entry.value));
   }
 
   for (final path in imagePaths.toList()..sort()) {
-    final bytes = await attachments.readIfExists(path);
+    final bytes = await readTransferImage(attachments, path);
     if (bytes == null) continue;
-    validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
     totalBytes += bytes.length;
     validateCanvasTransferSize(totalBytes);
     files[path] = bytes;
   }
 
-  return TransferTree(files: files, directories: directories);
+  return TransferTree(files: files, directories: paths.directories);
 }
 
 /// Validates a complete source and decodes its supported canvas documents.
@@ -312,11 +333,7 @@ Future<TransferImport> decodeTransfer(
 
   final referencedImages = <String>{};
   for (final entry in canvases.entries) {
-    final pathParts = entry.key.split('/');
-    final parent = pathParts.length == 1 ? '' : pathParts.take(pathParts.length - 1).join('/');
-    for (final reference in canvasAttachmentPaths(entry.value.elements)) {
-      referencedImages.add(resolveAttachmentPath(parent, reference));
-    }
+    referencedImages.addAll(transferImagePaths(entry.key, entry.value));
   }
   final attachments = <String, Uint8List>{};
   for (final path in referencedImages) {

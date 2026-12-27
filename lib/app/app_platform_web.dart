@@ -8,6 +8,7 @@ import 'package:elseplane/github/github_installation.dart';
 import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/library_store_web.dart';
+import 'package:elseplane/publishing/publisher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
@@ -40,7 +41,9 @@ class WorkspaceEvents {
   }
 }
 
-Future<({LibraryStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug})>
+Future<
+  ({LibraryStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug, PublisherFactory? publisher})
+>
 initializePlatform() async {
   await BrowserContextMenu.disableContextMenu();
   final github = await _loadConfig();
@@ -49,6 +52,7 @@ initializePlatform() async {
     attachments: createAttachmentStore(),
     mediatorUrl: github?.mediatorUrl,
     appSlug: github?.appSlug,
+    publisher: null,
   );
 }
 

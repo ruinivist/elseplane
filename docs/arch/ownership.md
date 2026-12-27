@@ -111,7 +111,11 @@ durability details are in [persistence](persistence.md).
 
 `app/app_platform.dart` selects web or native composition at compile time.
 Platform-specific workspace events own pointer and visibility subscriptions.
-Linux supplies a Sync notice without a GitHub client or share route.
+Linux supplies a `PublisherFactory` bound to the private support directory.
+Workspace creates one publisher after load, forwards attachment invalidations
+and supplies the transfer interlock and Settings slot. `lib/publishing/`
+owns the mirror, publishing records, Git subprocesses and native Sync UI.
+There is no native GitHub client or share route.
 `app/app_platform_web.dart` creates the browser GitHub client from an HTTPS mediator URL
 and a public GitHub App slug. Hosted builds get both from `GITHUB_MEDIATOR_URL`
 and `GITHUB_APP_SLUG`. The Docker build uses the browser's HTTPS origin and
