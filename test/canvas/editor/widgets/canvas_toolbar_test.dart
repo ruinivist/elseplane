@@ -18,6 +18,7 @@ void main() {
       'text': 'Place text (T)',
       'code': 'Place code block (C)',
       'media': 'Place media (M)',
+      'frame': 'Draw frame (F)',
       'shape': 'Draw rounded rectangle (S)',
       'draw': 'Draw with pen (P)',
       'erase': 'Erase elements (E)',

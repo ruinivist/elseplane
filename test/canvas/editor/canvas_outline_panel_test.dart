@@ -17,6 +17,38 @@ void main() {
   final trigger = find.byTooltip('Open outline');
   final dismiss = find.byTooltip('Close outline');
 
+  testWidgets('frame rows use live names and jump to body center without activation', (tester) async {
+    _setViewport(tester);
+    const frame = FrameElementData(
+      id: 'frame',
+      position: Offset(8000, 3500),
+      size: Size(1500, 900),
+      color: Color(0xff000000),
+    );
+    final session = testSession(
+      CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [frame],
+        outline: [CanvasOutlineNode(elementId: 'frame')],
+      ),
+    );
+    await _show(tester, session);
+    expect(_row('Untitled frame'), findsOneWidget);
+    session.setFrameName('frame', 'Overview');
+    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller..updateScalebyDelta(-0.25);
+    await tester.pumpAndSettle();
+    await tester.tap(_row('Overview'), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(_row('Overview'), findsOneWidget);
+    expect(grid.scale, 0.75);
+    expect(
+      (grid.offset + grid.canvasSize.center(Offset.zero) / grid.scale - (frame.position & frame.size).center).distance,
+      lessThan(0.01),
+    );
+    expect(session.activeId, isNull);
+    expect(session.selectedIds, isEmpty);
+  });
+
   test('labels use only the first nonblank line and strip hashes only from headings', () {
     for (final (source, label) in [
       ('# C#', 'C#'),

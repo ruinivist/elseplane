@@ -151,7 +151,7 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 
 - [Pending asynchronous edits follow the accepted decision](../adr/0001-cancel-unfinished-pastes.md). Field pastes use the target's live selection; canvas pastes keep their captured destination, and Cut uses its captured targets after a successful clipboard write while the session remains live. Field, selection, activation, tool, focus, and undo/redo changes do not cancel pending clipboard reads or image uploads. Ignore completions after session end or target removal/disposal, and clean up only new unpublished attachment paths on failure or target loss. Live-operation failures keep their existing feedback. Ordinary image loads continue to use their separate source lifetimes.
 
-- Canvas history groups text, code, and shape-label changes by logical field.
+- Canvas history groups text, code, shape-label and frame-name changes by logical field.
   Moving between code source and title, ending editing, or starting another
   document operation closes the group. Temporary browser focus loss does not
   split it. Opening or closing an unchanged shape editor creates no content
@@ -201,16 +201,16 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 
 ### Stacking order
 
-- Document order runs from back to front. New and pasted objects append at the front; pasted objects preserve their internal order.
-- Activation temporarily brings the whole block, including its title, above the stack for painting and pointer targeting. Clicking away, Escape, or changing tools removes this lift. Moving, rotating, or resizing an active block keeps its lift.
-- Auto is a saved per-object setting, enabled by default for every element, including elements loaded without an explicit setting. Clicks, modifier-clicks, right-clicks, editing, and transforms bring Auto-on objects permanently to the front. Hover, marquee selection, and canvas navigation do not change layers. Saving and reopening preserve document order.
+- Document order runs from back to front. New and pasted non-frame objects append at the front; pasted objects preserve their internal order.
+- Non-frame activation temporarily brings the whole block, including its title, above the stack for painting and pointer targeting. Clicking away, Escape, or changing tools removes this lift. Moving, rotating, or resizing an active block keeps its lift.
+- Auto is a saved per-object setting, enabled by default for every non-frame element, including elements loaded without an explicit setting. Clicks, modifier-clicks, right-clicks, editing, and transforms bring Auto-on objects permanently to the front. Hover, marquee selection, and canvas navigation do not change layers. Saving and reopening preserve document order.
 - Interaction inside an active text or code editor and Markdown link clicks also promote the block without restarting editing or changing link behavior. Content edits, including completed pastes, promote the block; restoring saved content and changing only the text selection do not.
-- Dragging a selected group promotes only its Auto-on members, retaining their relative order. Auto-off members keep their saved layers. Auto-off objects still receive the temporary foreground lift while active.
+- Dragging a selected group promotes only its Auto-on members, retaining their relative order. Auto-off members keep their saved layers. Auto-off non-frame objects still receive the temporary foreground lift while active.
 - Each automatic promotion is undoable. A drag or transform and its promotion share one undo step; interactions that do not change order add no history entry.
 - Entering Arrange ends editing and activation and reveals the saved order before the menu opens or a shortcut changes it. Arrange changes stay visible after dismissal.
 - The Layers control between Rotate and Delete opens a titled Arrange popover beside the active block's controls, preferring the left when it fits. It selects the target block or preserves its selected group, ends editing and activation, and hides its controls. The popover stays upright and within the viewport under zoom and rotation and uses the app's Solid or Glass surface. Escape dismissal leaves the block selected and inactive; outside clicks follow the normal click and drag rules.
 - When the active block belongs to a multi-object selection, its Layers control opens Arrange for that whole group. The selection captured before the control press is retained, editing and activation end, and commands use the captured targets until dismissal. If the active block is outside the selection, Arrange targets only that block. Escape preserves the captured group selection; outside clicks follow the normal click and drag rules. Additional group transform controls require separate product design.
-- Arrange starts with an Auto switch using the same slider toggle as line numbers. For a group it shows on only when every target has Auto enabled; toggling applies to all captured targets and keeps the menu open. Enabling Auto immediately brings the targets to the front as one undo step; disabling it retains their order.
+- For non-frame targets, Arrange starts with an Auto switch using the same slider toggle as line numbers. For a group it shows on only when every target has Auto enabled; toggling applies to all captured targets and keeps the menu open. Enabling Auto immediately brings the targets to the front as one undo step; disabling it retains their order.
 - Arrange also offers Bring Forward, Send Backward, Bring to Front, and Send to Back. Forward and Backward cross the nearest overlapping object; Front and Back move to the ends of the stack. Groups retain their internal order, and other objects retain theirs. A manual command or shortcut that changes order disables Auto for its targets.
 - Both the right-click Arrange submenu and the Layers-control Arrange popover stay open after manual commands, Auto toggles, and keyboard activation, including arrangement shortcuts. Each action updates the visible saved order, Auto switch, and command availability immediately, retaining the captured targets until dismissal.
 - Each successful Arrange command saves the order and Auto settings together as one undo step. Commands that cannot change order are disabled regardless of Auto; their shortcuts leave order and Auto unchanged and make no history entry. Use the Auto switch to disable Auto without changing order. If an object's layout size is not known, overlap commands are disabled; stack-end commands remain available when they can change order.
@@ -325,3 +325,27 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
   confirmed outcome offers a commit link. An uncertain branch update keeps the
   marker and offers **Check GitHub** with a duplicate-commit warning. Remote
   writes are never retried automatically.
+
+### Frames and pinned elements
+
+Follow [Frames](frames.md) for targeting, controls and membership. F draws a
+hollow frame. Ctrl/Cmd+G wraps the selection and Ctrl/Cmd+Shift+G ungroups.
+Only the tab and seven-screen-pixel edge strips target the wrapper. Double-click
+the tab to rename. Frames start at the back with Arrange Auto fixed off and
+never lift. Manual Arrange uses the same stack. Mixed Arrange Auto affects
+only non-frames.
+
+Click placement uses the insertion point. Centered placement and successful
+drops resolve Auto membership by body center or both arrow ends, including
+endpoint edits. Preview while dragging and commit with movement in one undo
+step. Explicit membership freezes ownership until Auto is enabled. Resize and
+frame motion never redetect. Delete or ungroup releases surviving members to
+Auto without immediate adoption. Mixed Ungroup removes wrappers first.
+Clipboard v5 expands frames on Copy and Cut, preserves internal relationships
+only and pastes unlocked without detection or Outline insertion. The wrapper
+menu omits Cut. Conversion preserves pins and membership.
+
+Ctrl/Cmd+Shift+L toggles explicit pins, locking all unless all are pinned.
+Locked owners prevent membership changes and pin members. Skip pinned items
+during transforms and erasing. Selection, content edits and deliberate removal
+remain available. Drawing can adopt an independently pinned Auto element.

@@ -291,7 +291,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                 ),
               ),
             ),
-            if (editing)
+            if (editing && !model.locked)
               Positioned(
                 right: 0,
                 bottom: 0,

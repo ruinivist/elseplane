@@ -7,13 +7,14 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_history.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
+import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:flutter/foundation.dart';
 
 export 'editor_history.dart' show CanvasTool;
 
 // ---------- Context and defaults ----------
 
-enum EditorField { markdown, source, title, mediaUrl, shapeText }
+enum EditorField { markdown, source, title, mediaUrl, frameName, shapeText }
 
 enum CanvasOutlineDropPosition { before, inside, after }
 
@@ -94,6 +95,8 @@ class EditorSession extends ChangeNotifier {
   late Map<String, CanvasElementData> _byId;
   late Map<String, Object> _lifetimes;
   late final EditorHistory _history;
+  final _operationFinished = ChangeNotifier();
+  Listenable get operationFinished => _operationFinished;
   final _documentChanges = ChangeNotifier();
   final _toolChanges = ValueNotifier<CanvasTool>(CanvasTool.select);
   final _activeIdChanges = ValueNotifier<String?>(null);
@@ -166,6 +169,7 @@ class EditorSession extends ChangeNotifier {
         EditorField.markdown => target is TextElementData,
         EditorField.source || EditorField.title => target is CodeElementData,
         EditorField.mediaUrl => target is MediaElementData,
+        EditorField.frameName => target is FrameElementData,
         EditorField.shapeText => target is ShapeElementData,
       };
       if (!valid) throw ArgumentError('Unknown editing field');
@@ -190,7 +194,9 @@ class EditorSession extends ChangeNotifier {
   }
 
   void finishOperation() {
-    if (_live) _history.finish(_snapshot);
+    if (!_live) return;
+    _history.finish(_snapshot);
+    _operationFinished.notifyListeners();
   }
 
   void undo() => _restore(_history.undo(_snapshot));
@@ -226,7 +232,11 @@ class EditorSession extends ChangeNotifier {
   bool isElementInOutline(String id) => _findOutlineNode(document.outline, id) != null;
 
   void setElementInOutline(String id, {required bool included}) {
-    if (!_live || element(id) is! TextElementData || included == isElementInOutline(id)) return;
+    if (!_live ||
+        (element(id) is! TextElementData && element(id) is! FrameElementData) ||
+        included == isElementInOutline(id)) {
+      return;
+    }
     _commitOutline(
       included ? [...document.outline, CanvasOutlineNode(elementId: id)] : _pruneOutline(document.outline, {id}),
     );
@@ -305,7 +315,9 @@ class EditorSession extends ChangeNotifier {
 
   void insert(List<CanvasElementData> values, {bool returnToSelect = false}) {
     if (!_live || values.isEmpty) return;
-    final next = document.copyWith(elements: [...document.elements, ...values]);
+    final next = document.copyWith(
+      elements: [...values.whereType<FrameElementData>(), ...document.elements, ...values.whereType<FrameMemberData>()],
+    );
     _validateDocument(next);
     finishOperation();
     if (returnToSelect) {
@@ -349,11 +361,25 @@ class EditorSession extends ChangeNotifier {
     if (!_live) return;
     final removed = ids.toSet();
     if (!removed.any(_byId.containsKey)) return;
-    final elements = [
-      for (final value in document.elements)
-        if (!removed.contains(value.id))
-          if (value is ArrowElementData) _detachRemovedTargets(value, removed, resolvedEnds[value.id]) else value,
-    ];
+    _remove(removed, resolvedEnds: resolvedEnds);
+  }
+
+  void _remove(
+    Set<String> removed, {
+    Set<String> detach = const {},
+    Map<String, ({Offset? start, Offset? end})> resolvedEnds = const {},
+  }) {
+    final elements = <CanvasElementData>[];
+    for (var value in document.elements) {
+      if (removed.contains(value.id)) continue;
+      if (value is ArrowElementData) value = _detachRemovedTargets(value, removed, resolvedEnds[value.id]);
+      if (value is FrameMemberData && removed.contains(value.frameId)) {
+        value = value.copyWith(clearFrameId: true, autoFrame: true);
+      } else if (value is FrameMemberData && detach.contains(value.id)) {
+        value = value.copyWith(clearFrameId: true, autoFrame: false);
+      }
+      elements.add(value);
+    }
     _selectedIds.removeAll(removed);
     if (removed.contains(_activeId)) _activeId = null;
     if (removed.contains(_editing?.id)) _editing = null;
@@ -378,24 +404,231 @@ class EditorSession extends ChangeNotifier {
 
   void setBackground(CanvasBackgroundKind value) => _publish(document.copyWith(background: value));
 
+  bool ownerLocked(CanvasElementData? value) => value is FrameMemberData && _byId[value.frameId]?.locked == true;
+  bool isLocked(String id) => element(id)?.locked == true || ownerLocked(element(id));
+  Iterable<FrameMemberData> members(String id) =>
+      document.elements.whereType<FrameMemberData>().where((m) => m.frameId == id);
+
+  void toggleLock(Set<String> ids) {
+    if (!_live) return;
+    if (ids.isEmpty || ids.any((id) => element(id) == null)) return;
+    final lock = !ids.every((id) => element(id)!.locked);
+    finishOperation();
+    _change(ids, (v) => v.copyWith(locked: lock));
+    finishOperation();
+  }
+
+  void setFrameName(String id, String name) => _change([id], (v) => (v as FrameElementData).copyWith(name: name));
+
+  void resizeFrame(String id, Offset delta) => _transform([id], (v) {
+    final f = v as FrameElementData;
+    return f.copyWith(
+      size: Size(
+        (f.size.width + delta.dx).clamp(frameMinimumSize.width, double.infinity),
+        (f.size.height + delta.dy).clamp(frameMinimumSize.height, double.infinity),
+      ),
+    );
+  });
+
+  void fitFrame(String id, Rect Function(CanvasElementData) bounds) {
+    if (!_live) return;
+    final frame = element(id);
+    if (frame is! FrameElementData || frame.locked) return;
+    final contents = members(id).toList();
+    if (contents.isEmpty) return;
+    final rect = fittedFrame(contents.map(bounds));
+    finishOperation();
+    _change([id], (v) => frame.copyWith(position: rect.topLeft, size: rect.size));
+    finishOperation();
+  }
+
+  bool canTransfer(Set<String> ids) =>
+      ids.isNotEmpty && ids.every((id) => element(id) is FrameMemberData && !ownerLocked(element(id)));
+
+  void transfer(Set<String> ids, String? owner) {
+    if (!_live) return;
+    if (!canTransfer(ids) || owner != null && (element(owner) is! FrameElementData || isLocked(owner))) return;
+    finishOperation();
+    _change(ids, (v) => (v as FrameMemberData).copyWith(frameId: owner, clearFrameId: owner == null, autoFrame: false));
+    finishOperation();
+  }
+
+  void ungroup(Set<String> ids) {
+    if (!_live) return;
+    if (ids.any((id) => element(id) == null)) return;
+    final wrappers = ids.where((id) => element(id) is FrameElementData).toSet();
+    final detach = ids.where((id) {
+      final v = element(id);
+      return v is FrameMemberData && v.frameId != null && !wrappers.contains(v.frameId) && !ownerLocked(v);
+    }).toSet();
+    if (wrappers.isEmpty && detach.isEmpty) return;
+    finishOperation();
+    _remove(wrappers, detach: detach);
+    finishOperation();
+  }
+
+  Iterable<FrameElementData> get _unlockedFrames =>
+      document.elements.reversed.whereType<FrameElementData>().where((f) => !f.locked);
+
+  String? _containingFrame(Iterable<FrameElementData> frames, Offset point) =>
+      frames.where((f) => frameBody(f).contains(point)).firstOrNull?.id;
+
+  String? frameAt(Offset point) => _containingFrame(_unlockedFrames, point);
+
+  bool canDrop(CanvasElementData? value) => value is FrameMemberData && value.autoFrame && !isLocked(value.id);
+
+  Iterable<FrameMemberData> dropMembers(Set<String> ids) =>
+      ids.map(element).whereType<FrameMemberData>().where((v) => canDrop(v) && !ids.contains(v.frameId));
+
+  void placeMember(
+    FrameMemberData value,
+    Offset Function(FrameMemberData) center,
+    ArrowGeometry Function(ArrowElementData) resolve, {
+    required bool returnToSelect,
+  }) {
+    if (!_live) return;
+    final owner = value.autoFrame ? resolveFrames([value], center, resolve)[value.id] : null;
+    insert([value.copyWith(frameId: owner)], returnToSelect: returnToSelect);
+  }
+
+  Map<String, String?> resolveFrames(
+    Iterable<FrameMemberData> values,
+    Offset Function(FrameMemberData) center,
+    ArrowGeometry Function(ArrowElementData) resolve, {
+    FrameElementData? drawn,
+  }) {
+    final frames = drawn == null ? _unlockedFrames.toList() : [drawn];
+    if (frames.isEmpty) {
+      return {
+        for (final v in values)
+          if (!ownerLocked(v)) v.id: null,
+      };
+    }
+    final owners = <String, String?>{};
+    String? owner(String? id) {
+      if (owners.containsKey(id)) return owners[id];
+      final target = _byId[id];
+      return target is FrameMemberData ? target.frameId : null;
+    }
+
+    for (final v in values) {
+      if (v is ArrowElementData || ownerLocked(v)) continue;
+      owners[v.id] = _containingFrame(frames, center(v));
+    }
+    for (final arrow in values.whereType<ArrowElementData>()) {
+      if (ownerLocked(arrow)) continue;
+      final a = owner(arrow.startAttachment?.targetId);
+      final b = owner(arrow.endAttachment?.targetId);
+      final g = resolve(arrow);
+      owners[arrow.id] = frames
+          .where((f) {
+            if (a != null && a != f.id || b != null && b != f.id) return false;
+            final body = frameBody(f);
+            return (a == f.id || body.contains(g.start)) && (b == f.id || body.contains(g.end));
+          })
+          .firstOrNull
+          ?.id;
+    }
+    return owners;
+  }
+
+  void applyDrop(Map<String, String?> owners) {
+    if (!_live) return;
+    final eligible = owners.keys.where((id) {
+      final v = element(id);
+      final owner = owners[id];
+      return canDrop(v) && (owner == null || element(owner) is FrameElementData && !isLocked(owner));
+    });
+    _change(
+      eligible,
+      (v) => (v as FrameMemberData).copyWith(frameId: owners[v.id], clearFrameId: owners[v.id] == null),
+    );
+  }
+
+  void setAutoFrame(
+    Set<String> ids,
+    bool enabled,
+    Offset Function(FrameMemberData) center,
+    ArrowGeometry Function(ArrowElementData) resolve,
+  ) {
+    if (!_live || !canTransfer(ids)) return;
+    final owners = enabled ? resolveFrames(ids.map((id) => element(id)! as FrameMemberData), center, resolve) : null;
+    finishOperation();
+    _change(
+      ids,
+      (v) => (v as FrameMemberData).copyWith(
+        autoFrame: enabled,
+        frameId: owners?[v.id],
+        clearFrameId: enabled && owners?[v.id] == null,
+      ),
+    );
+    finishOperation();
+  }
+
+  void createFrame(
+    FrameElementData frame,
+    Offset Function(FrameMemberData) center,
+    ArrowGeometry Function(ArrowElementData) resolve, {
+    Set<String>? wrap,
+  }) {
+    if (!_live || wrap != null && !canTransfer(wrap)) return;
+    final adopted =
+        wrap ??
+        resolveFrames(
+          document.elements.whereType<FrameMemberData>().where((v) => v.frameId == null && v.autoFrame),
+          center,
+          resolve,
+          drawn: frame,
+        ).entries.where((e) => e.value != null).map((e) => e.key).toSet();
+    final next = document.copyWith(
+      elements: [
+        frame,
+        for (final v in document.elements)
+          if (v is FrameMemberData && adopted.contains(v.id))
+            v.copyWith(frameId: frame.id, autoFrame: wrap == null)
+          else
+            v,
+      ],
+      outline: [
+        ...document.outline,
+        CanvasOutlineNode(elementId: frame.id),
+      ],
+    );
+    _validateDocument(next);
+    finishOperation();
+    _tool = CanvasTool.select;
+    _selectedIds.clear();
+    _editing = null;
+    _activeId = frame.id;
+    _publish(next);
+    finishOperation();
+  }
+
+  void _transform(Iterable<String> ids, CanvasElementData Function(CanvasElementData) change, {bool promote = false}) =>
+      _change(ids.where((id) => !isLocked(id)), change, promote: promote);
+
   void move(Iterable<String> ids, Offset delta) {
     if (delta == Offset.zero) return;
-    _change(ids, (value) => moveElement(value, delta, keepAttachedEndpoints: true), promote: true);
+    final moving = ids.toSet();
+    moving.addAll(
+      document.elements.whereType<FrameMemberData>().where((v) => moving.contains(v.frameId)).map((v) => v.id),
+    );
+    _transform(moving, (value) => moveElement(value, delta, keepAttachedEndpoints: true), promote: true);
   }
 
   void resizeText(String id, Size renderedSize, Offset delta) =>
-      _change([id], (value) => resizeTextElement(value as TextElementData, renderedSize, delta), promote: true);
+      _transform([id], (value) => resizeTextElement(value as TextElementData, renderedSize, delta), promote: true);
 
   void resizeCode(String id, Size size) =>
-      _change([id], (value) => resizeCodeElement(value as CodeElementData, size), promote: true);
+      _transform([id], (value) => resizeCodeElement(value as CodeElementData, size), promote: true);
 
   void resizeMedia(String id, Offset delta, double aspectRatio) =>
-      _change([id], (value) => resizeMediaElement(value as MediaElementData, delta, aspectRatio), promote: true);
+      _transform([id], (value) => resizeMediaElement(value as MediaElementData, delta, aspectRatio), promote: true);
 
   void resizeShape(String id, Offset delta) =>
-      _change([id], (value) => resizeShapeElement(value as ShapeElementData, delta), promote: true);
+      _transform([id], (value) => resizeShapeElement(value as ShapeElementData, delta), promote: true);
 
-  void rotate(String id, double angle) => _change(
+  void rotate(String id, double angle) => _transform(
     [id],
     (value) => switch (value) {
       final TextElementData a => a.copyWith(rotation: angle),
@@ -407,7 +640,7 @@ class EditorSession extends ChangeNotifier {
   );
 
   void setArrowPoint(String id, int index, Offset position) =>
-      _change([id], (value) => moveArrowPoint(value as ArrowElementData, index, position), promote: true);
+      _transform([id], (value) => moveArrowPoint(value as ArrowElementData, index, position), promote: true);
 
   void setArrowEndpoint(
     String id, {
@@ -415,7 +648,7 @@ class EditorSession extends ChangeNotifier {
     required Offset position,
     required Offset opposite,
     ArrowAttachment? attachment,
-  }) => _change([id], (value) {
+  }) => _transform([id], (value) {
     final arrow = value as ArrowElementData;
     if (attachment != null) {
       validateArrowAttachment(attachment, element(attachment.targetId));
@@ -490,7 +723,9 @@ class EditorSession extends ChangeNotifier {
 
   void promoteAuto(Iterable<String> ids) {
     final targets = ids.toSet();
-    final promoted = document.elements.where((a) => targets.contains(a.id) && a.autoArrange).toList();
+    final promoted = document.elements
+        .where((a) => a is! FrameElementData && targets.contains(a.id) && a.autoArrange)
+        .toList();
     if (promoted.isEmpty) return;
     final promotedIds = promoted.map((a) => a.id).toSet();
     _publish(
@@ -520,7 +755,7 @@ class EditorSession extends ChangeNotifier {
   }
 
   void setAutoArrange(Iterable<String> ids, {required bool value}) {
-    final targets = ids.toSet();
+    final targets = ids.where((id) => element(id) is! FrameElementData).toSet();
     if (targets.any((id) => element(id) == null)) throw ArgumentError('Unknown arrangement target');
     final next = [
       for (final a in document.elements)
@@ -553,7 +788,10 @@ class EditorSession extends ChangeNotifier {
     }
     if (!changed) return;
     final enabled = promote
-        ? values.where((a) => targets.contains(a.id) && a.autoArrange).map((a) => a.id).toSet()
+        ? values
+              .where((a) => a is! FrameElementData && targets.contains(a.id) && a.autoArrange)
+              .map((a) => a.id)
+              .toSet()
         : <String>{};
     _publish(
       document.copyWith(
@@ -607,6 +845,7 @@ class EditorSession extends ChangeNotifier {
   @override
   void dispose() {
     endLifetime();
+    _operationFinished.dispose();
     _documentChanges.dispose();
     _toolChanges.dispose();
     _activeIdChanges.dispose();

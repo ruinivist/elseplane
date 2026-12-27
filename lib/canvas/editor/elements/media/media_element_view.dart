@@ -415,11 +415,7 @@ class _MediaBodyState extends State<_MediaBody> {
             _dragPosition = null;
             widget.onChangeEnd?.call();
           },
-          onPanCancel: () {
-            if (_dragPosition == null) return;
-            _dragPosition = null;
-            widget.onChangeEnd?.call();
-          },
+          onPanCancel: () => _dragPosition = null,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -439,7 +435,7 @@ class _MediaBodyState extends State<_MediaBody> {
                 right: 0,
                 bottom: 0,
                 child: IgnorePointer(
-                  ignoring: !widget.active,
+                  ignoring: !widget.active || widget.resources.locked,
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 260),
                     reverseDuration: const Duration(milliseconds: 180),
@@ -449,7 +445,7 @@ class _MediaBodyState extends State<_MediaBody> {
                       opacity: animation,
                       child: _mediaScaleTransition(child, animation, Alignment.bottomRight),
                     ),
-                    child: widget.active
+                    child: widget.active && !widget.resources.locked
                         ? ResizeHandle(
                             key: const ValueKey('media-resize-handle'),
                             semanticLabel: 'Resize media',
@@ -631,7 +627,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                 ),
               ],
             ),
-            if (widget.active && widget.onMove != null)
+            if (widget.active && !widget.resources.locked && widget.onMove != null)
               Positioned(
                 top: 0,
                 left: 0,
@@ -663,7 +659,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
         _dragPosition = position;
       },
       onPanEnd: (_) => _finishDrag(),
-      onPanCancel: _finishDrag,
+      onPanCancel: () => _dragPosition = null,
       child: panel,
     );
   }

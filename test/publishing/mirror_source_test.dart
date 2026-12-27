@@ -9,6 +9,8 @@ import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:elseplane/publishing/mirror_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../canvas/frame_fixture.dart';
+
 const _image = 'attachments/123e4567-e89b-42d3-a456-426614174000.png';
 const _key = 'École/$_image';
 
@@ -21,7 +23,8 @@ void main() {
   });
 
   test('matches unpacked library ZIP, including empty and implied directories', () async {
-    final library = _library([_image, 'https://example.org/photo.jpg', _image.replaceFirst('123', '456')]);
+    final base = _library([_image, 'https://example.org/photo.jpg', _image.replaceFirst('123', '456')]);
+    final library = base.replace(base.file('B').copyWith(document: framedDocument));
     store.data[_key] = Uint8List.fromList([1, 2]);
     store.data[_image] = Uint8List(1);
     await source.prepare(library, {});

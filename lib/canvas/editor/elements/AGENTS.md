@@ -7,7 +7,7 @@
 - Views receive immutable element values and session-derived interaction flags.
   Request saved changes through `EditorSession` operations.
 - `CanvasView` retains resources by ID and type outside lazily culled widgets.
-  Text, code, media, shape, and pen have resource owners; arrows render directly
+  Text, code, media, shape, frame, and pen have resource owners; arrows render directly
   from values. Shape text controllers, focus, and scroll state survive culling.
   Removal invalidates resources immediately; dispose controllers and focus nodes
   after consumers detach.

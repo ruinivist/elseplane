@@ -419,7 +419,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: bb477f07b6c6b8750ad8586989bf00667b0c8e7b
+      resolved-ref: "2f61b6350129acb800d92da4d8e384e78d0113b2"
       url: "https://github.com/ruinivist/infinite_lazy_grid.git"
     source: git
     version: "3.0.0"

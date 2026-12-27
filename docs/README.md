@@ -33,6 +33,10 @@ then read the authority relevant to the work. Do not create a separate
 - **Proposed:** [ADR 0012: use raw GitHub URLs for public shareable canvas links](adr/0012-github-raw-shareable-links.md),
   with a [draft specification](specs/github-shareable-links.md) and
   [implementation plan](plans/github-shareable-links.md).
+- [Frames](specs/frames.md) defines
+  flat named frames, `autoFrame` membership, locking, and Outline navigation.
+  The [implementation plan](plans/frames.md) covers editor changes, the v11
+  rollout, and verification.
 - [Arrow attachments](specs/arrow-attachments.md) defines how
   arrows connect to blocks. The [implementation plan](plans/arrow-attachments.md)
   covers geometry, editor changes, and verification.
@@ -48,7 +52,7 @@ then read the authority relevant to the work. Do not create a separate
   stores pan and zoom in the canvas document for browser saves, ZIP exports,
   and GitHub commits.
 - [Canvas Outline](specs/canvas-outline.md) defines the hand-ordered table of
-  contents for Text blocks. The [implementation plan](plans/canvas-outline.md)
+  contents for Text blocks and frames. The [implementation plan](plans/canvas-outline.md)
   covers implementation, verification, and rollout of the v10 format.
 - [ADR 0011: use Squadron for background
   workers](adr/0011-use-squadron-for-background-workers.md) defines the implemented

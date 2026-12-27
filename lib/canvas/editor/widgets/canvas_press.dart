@@ -196,7 +196,10 @@ class _CanvasPan extends PanGestureRecognizer with _SinglePress {
     onCancel = () {
       final press = _press;
       _press = null;
-      if (press?.current == true) cancel?.call();
+      if (press?.current == true) {
+        cancel?.call();
+        press!.cancel();
+      }
     };
   }
 }
@@ -285,7 +288,10 @@ class _BoundDrag extends Drag {
 
   @override
   void cancel() {
-    if (press.current) drag.cancel();
+    if (press.current) {
+      drag.cancel();
+      press.cancel();
+    }
   }
 }
 

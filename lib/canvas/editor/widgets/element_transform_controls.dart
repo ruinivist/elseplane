@@ -23,11 +23,17 @@ class ElementTransformControls extends StatelessWidget {
     required this.onTransformEnd,
     required this.rotationCenter,
     this.onRotate,
+    this.onLock,
+    this.locked = false,
+    this.inherited = false,
     this.tapRegionGroupId,
     super.key,
   });
 
   final String elementName;
+  final VoidCallback? onLock;
+  final bool locked;
+  final bool inherited;
   final double rotation;
   final ValueChanged<Offset> onMove;
   final ValueChanged<double>? onRotate;
@@ -38,28 +44,28 @@ class ElementTransformControls extends StatelessWidget {
   final ValueGetter<Offset> rotationCenter;
   final Object? tapRegionGroupId;
 
-  static final size = Size(BSizes.defaultIconButtonSize.width, BSizes.defaultIconButtonSize.height * 4);
-
+  static const Size size = BSizes.defaultIconButtonSize;
   @override
   Widget build(BuildContext context) {
     final controls = SizedBox(
       width: size.width,
-      height: size.height,
       child: TextFieldTapRegion(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconDrag(
-              createGestures: canvasDragGestures,
-              key: ValueKey('$elementName-block-handle'),
-              semanticLabel: 'Move $elementName block',
-              onDragStart: (_) {
-                onTransformStart();
-                return _ElementDrag(onMove, onTransformEnd);
-              },
-              icon: const Icon(Icons.drag_indicator, size: 20),
-            ),
-            if (onRotate case final onRotate?)
+            if (!locked)
+              IconDrag(
+                createGestures: canvasDragGestures,
+                key: ValueKey('$elementName-block-handle'),
+                semanticLabel: 'Move $elementName block',
+                onDragStart: (_) {
+                  onTransformStart();
+                  return CallbackDrag(onMove, onEnd: onTransformEnd);
+                },
+                icon: const Icon(Icons.drag_indicator, size: 20),
+              ),
+            if (onRotate case final onRotate? when !locked)
               IconDrag(
                 createGestures: canvasDragGestures,
                 key: ValueKey('$elementName-block-rotate-control'),
@@ -100,6 +106,21 @@ class ElementTransformControls extends StatelessWidget {
                 ),
               ),
             ),
+            SizedBox.fromSize(
+              size: size,
+              child: IconButton(
+                key: ValueKey('$elementName-block-lock-control'),
+                tooltip: inherited
+                    ? 'Locked by frame'
+                    : locked
+                    ? 'Unlock'
+                    : 'Lock',
+                onPressed: onLock,
+                iconSize: 20,
+                padding: EdgeInsets.zero,
+                icon: Icon(locked ? Icons.lock_outline : Icons.lock_open),
+              ),
+            ),
             Tooltip(
               message: 'Delete',
               child: MouseRegion(
@@ -134,22 +155,6 @@ class ElementTransformControls extends StatelessWidget {
 
 // ---------- Gestures ----------
 
-class _ElementDrag extends Drag {
-  _ElementDrag(this.onMove, this.onEnd);
-
-  final ValueChanged<Offset> onMove;
-  final VoidCallback onEnd;
-
-  @override
-  void update(DragUpdateDetails details) => onMove(details.delta);
-
-  @override
-  void end(DragEndDetails details) => onEnd();
-
-  @override
-  void cancel() => onEnd();
-}
-
 class _ElementRotateDrag extends Drag {
   _ElementRotateDrag({
     required Offset startPosition,
@@ -178,9 +183,6 @@ class _ElementRotateDrag extends Drag {
 
   @override
   void end(DragEndDetails details) => onEnd();
-
-  @override
-  void cancel() => onEnd();
 }
 
 double _pointerAngle(Offset pointer, Offset center) => math.atan2(pointer.dy - center.dy, pointer.dx - center.dx);

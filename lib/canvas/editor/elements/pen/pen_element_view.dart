@@ -63,11 +63,7 @@ class _PenElementViewState extends State<PenElementView> {
               _dragPosition = null;
               widget.onChangeEnd?.call();
             },
-            onPanCancel: () {
-              if (_dragPosition == null) return;
-              _dragPosition = null;
-              widget.onChangeEnd?.call();
-            },
+            onPanCancel: () => _dragPosition = null,
             child: CustomPaint(
               painter: _PenStrokePainter(
                 path: widget.resources.path,

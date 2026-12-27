@@ -136,11 +136,7 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                 _dragPosition = null;
                 widget.onChangeEnd?.call();
               },
-              onPanCancel: () {
-                if (_dragPosition == null) return;
-                _dragPosition = null;
-                widget.onChangeEnd?.call();
-              },
+              onPanCancel: () => _dragPosition = null,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -206,7 +202,7 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                               ),
                       ),
                     ),
-                  if (widget.active)
+                  if (widget.active && !widget.resources.locked)
                     Positioned(
                       right: 0,
                       bottom: 0,

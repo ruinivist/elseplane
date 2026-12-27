@@ -195,3 +195,6 @@ final class _TextColorConverter extends JsonConverter<Color, String> {
     return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
   }
 }
+
+bool? _writeTrue(bool value) => value ? true : null;
+bool? _writeFalse(bool value) => value ? null : false;

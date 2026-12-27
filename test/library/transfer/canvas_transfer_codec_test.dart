@@ -9,6 +9,8 @@ import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../canvas/frame_fixture.dart';
+
 void main() {
   const imageReference = 'attachments/123e4567-e89b-42d3-a456-426614174000.png';
   const imageA = 'A/$imageReference';
@@ -16,9 +18,10 @@ void main() {
 
   test('encodes captured current and whole-library scopes with full parent keys', () async {
     final a = _document(imageReference, 'a');
-    final b = CanvasDocument(
+    final b = framedDocument.copyWith(
       background: CanvasBackgroundKind.plain,
       elements: [
+        ...framedDocument.elements,
         MediaElementData(id: 'b', position: Offset.zero, width: 300, url: imageReference),
         for (final id in ['parent', 'child'])
           TextElementData(
@@ -31,6 +34,7 @@ void main() {
           ),
       ],
       outline: [
+        ...framedDocument.outline,
         CanvasOutlineNode(
           elementId: 'parent',
           children: [CanvasOutlineNode(elementId: 'child')],

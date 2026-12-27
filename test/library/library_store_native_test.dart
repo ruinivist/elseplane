@@ -9,6 +9,8 @@ import 'package:elseplane/library/library_store_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../canvas/frame_fixture.dart';
+
 void main() {
   late String path;
 
@@ -43,7 +45,7 @@ void main() {
       files: [
         initial.file('folder'),
         initial.file('a'),
-        CanvasFile(id: 'c', name: "C's", parentId: 'folder', document: initial.file('b').document),
+        CanvasFile(id: 'c', name: "C's", parentId: 'folder', document: framedDocument),
       ],
     );
     final store = SqliteLibraryStore.open(path);

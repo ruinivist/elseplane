@@ -25,6 +25,7 @@ const mediaNodeMinimumWidth = 120.0;
 const arrowMinimumLength = 4.0;
 const arrowStrokeWidthMinimum = 1.0;
 const arrowStrokeWidthMaximum = 5.75;
+const frameMinimumSize = Size(160, 120);
 const shapeMinimumSize = Size.square(32);
 const penStreamlineMinimum = 0.0;
 const penStreamlineMaximum = 1.0;
@@ -93,7 +94,7 @@ final class CanvasDocument {
 
   // ---------- Constants ----------
 
-  static const version = 10;
+  static const version = 11;
 
   // ---------- State ----------
 
@@ -145,7 +146,7 @@ final class CanvasDocument {
     if (outline.isEmpty) return;
     final remaining = {
       for (final element in elements)
-        if (element is TextElementData) element.id,
+        if (element is TextElementData || element is FrameElementData) element.id,
     };
     void validate(List<CanvasOutlineNode> nodes, int depth) {
       for (final node in nodes) {
@@ -209,7 +210,7 @@ CanvasOutlineNode _outlineNodeFromJson(Object? value, int depth) {
 
 bool isArrowAttachmentTarget(CanvasElementData value) => switch (value) {
   ShapeElementData() || TextElementData() || CodeElementData() || MediaElementData() => true,
-  ArrowElementData() || PenElementData() => false,
+  FrameElementData() || ArrowElementData() || PenElementData() => false,
 };
 
 void validateArrowAttachment(ArrowAttachment attachment, CanvasElementData? target) {
@@ -228,6 +229,11 @@ void validateElementRelationships(Iterable<CanvasElementData> elements) {
       throw FormatException('Duplicate canvas element id: ${element.id}');
     }
     byId[element.id] = element;
+  }
+  for (final member in byId.values.whereType<FrameMemberData>()) {
+    if (member.frameId != null && byId[member.frameId] is! FrameElementData) {
+      throw FormatException('Invalid frame owner: ${member.frameId}');
+    }
   }
   for (final arrow in byId.values.whereType<ArrowElementData>()) {
     if (arrow.startAttachment case final attachment?) {

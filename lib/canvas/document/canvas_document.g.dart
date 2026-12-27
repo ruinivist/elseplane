@@ -52,6 +52,56 @@ const _$CanvasBackgroundKindEnumMap = {
   CanvasBackgroundKind.plain: 'plain',
 };
 
+FrameElementData _$FrameElementDataFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('FrameElementData', json, ($checkedConvert) {
+      $checkKeys(
+        json,
+        allowedKeys: const [
+          'id',
+          'type',
+          'autoArrange',
+          'locked',
+          'position',
+          'size',
+          'color',
+          'name',
+        ],
+        disallowNullValues: const ['autoArrange', 'locked'],
+      );
+      final val = FrameElementData._json(
+        id: $checkedConvert('id', (v) => v as String),
+        type: $checkedConvert('type', (v) => v as String),
+        position: $checkedConvert(
+          'position',
+          (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
+        ),
+        size: $checkedConvert(
+          'size',
+          (v) => const _SizeConverter().fromJson(v as Map<String, dynamic>),
+        ),
+        color: $checkedConvert(
+          'color',
+          (v) => const _ArgbColorConverter().fromJson(v),
+        ),
+        name: $checkedConvert('name', (v) => v as String),
+        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+        autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? false),
+      );
+      return val;
+    });
+
+Map<String, dynamic> _$FrameElementDataToJson(FrameElementData instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'type': instance.type,
+      'autoArrange': instance.autoArrange,
+      'locked': ?_writeTrue(instance.locked),
+      'position': const _OffsetConverter().toJson(instance.position),
+      'size': const _SizeConverter().toJson(instance.size),
+      'color': ?const _ArgbColorConverter().toJson(instance.color),
+      'name': instance.name,
+    };
+
 ShapeElementData _$ShapeElementDataFromJson(
   Map<String, dynamic> json,
 ) => $checkedCreate('ShapeElementData', json, ($checkedConvert) {
@@ -61,6 +111,9 @@ ShapeElementData _$ShapeElementDataFromJson(
       'id',
       'type',
       'autoArrange',
+      'locked',
+      'frameId',
+      'autoFrame',
       'kind',
       'position',
       'size',
@@ -72,6 +125,7 @@ ShapeElementData _$ShapeElementDataFromJson(
       'labelFontFamily',
       'labelColor',
     ],
+    disallowNullValues: const ['autoArrange', 'locked', 'frameId', 'autoFrame'],
   );
   final val = ShapeElementData._json(
     id: $checkedConvert('id', (v) => v as String),
@@ -99,6 +153,9 @@ ShapeElementData _$ShapeElementDataFromJson(
     labelFontFamily: $checkedConvert('labelFontFamily', (v) => v as String?),
     labelColor: $checkedConvert('labelColor', (v) => _nullableArgbFromJson(v)),
     autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+    locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+    frameId: $checkedConvert('frameId', (v) => v as String?),
+    autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
   );
   return val;
 });
@@ -108,6 +165,9 @@ Map<String, dynamic> _$ShapeElementDataToJson(ShapeElementData instance) =>
       'id': instance.id,
       'type': instance.type,
       'autoArrange': instance.autoArrange,
+      'locked': ?_writeTrue(instance.locked),
+      'frameId': ?instance.frameId,
+      'autoFrame': ?_writeFalse(instance.autoFrame),
       'kind': _$ShapeKindEnumMap[instance.kind]!,
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
@@ -137,10 +197,19 @@ MediaElementData _$MediaElementDataFromJson(Map<String, dynamic> json) =>
           'id',
           'type',
           'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
           'position',
           'width',
           'url',
           'rotation',
+        ],
+        disallowNullValues: const [
+          'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
         ],
       );
       final val = MediaElementData._json(
@@ -157,6 +226,9 @@ MediaElementData _$MediaElementDataFromJson(Map<String, dynamic> json) =>
           (v) => (v as num?)?.toDouble() ?? 0.0,
         ),
         autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+        frameId: $checkedConvert('frameId', (v) => v as String?),
+        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
       );
       return val;
     });
@@ -166,6 +238,9 @@ Map<String, dynamic> _$MediaElementDataToJson(MediaElementData instance) =>
       'id': instance.id,
       'type': instance.type,
       'autoArrange': instance.autoArrange,
+      'locked': ?_writeTrue(instance.locked),
+      'frameId': ?instance.frameId,
+      'autoFrame': ?_writeFalse(instance.autoFrame),
       'position': const _OffsetConverter().toJson(instance.position),
       'width': instance.width,
       'url': instance.url,
@@ -231,11 +306,20 @@ TextElementData _$TextElementDataFromJson(Map<String, dynamic> json) =>
           'id',
           'type',
           'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
           'position',
           'size',
           'markdown',
           'style',
           'rotation',
+        ],
+        disallowNullValues: const [
+          'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
         ],
       );
       final val = TextElementData._json(
@@ -253,6 +337,9 @@ TextElementData _$TextElementDataFromJson(Map<String, dynamic> json) =>
         style: $checkedConvert('style', (v) => TextNodeStyle.fromJson(v)),
         rotation: $checkedConvert('rotation', (v) => (v as num).toDouble()),
         autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+        frameId: $checkedConvert('frameId', (v) => v as String?),
+        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
       );
       return val;
     }, fieldKeyMap: const {'textSize': 'size'});
@@ -262,6 +349,9 @@ Map<String, dynamic> _$TextElementDataToJson(TextElementData instance) =>
       'id': instance.id,
       'type': instance.type,
       'autoArrange': instance.autoArrange,
+      'locked': ?_writeTrue(instance.locked),
+      'frameId': ?instance.frameId,
+      'autoFrame': ?_writeFalse(instance.autoFrame),
       'position': const _OffsetConverter().toJson(instance.position),
       'size': _textSizeToJson(instance.textSize),
       'markdown': instance.markdown,
@@ -277,6 +367,9 @@ CodeElementData _$CodeElementDataFromJson(Map<String, dynamic> json) =>
           'id',
           'type',
           'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
           'position',
           'size',
           'language',
@@ -285,6 +378,12 @@ CodeElementData _$CodeElementDataFromJson(Map<String, dynamic> json) =>
           'showLineNumbers',
           'background',
           'rotation',
+        ],
+        disallowNullValues: const [
+          'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
         ],
       );
       final val = CodeElementData._json(
@@ -316,6 +415,9 @@ CodeElementData _$CodeElementDataFromJson(Map<String, dynamic> json) =>
           (v) => (v as num?)?.toDouble() ?? 0.0,
         ),
         autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+        frameId: $checkedConvert('frameId', (v) => v as String?),
+        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
       );
       return val;
     });
@@ -325,6 +427,9 @@ Map<String, dynamic> _$CodeElementDataToJson(CodeElementData instance) =>
       'id': instance.id,
       'type': instance.type,
       'autoArrange': instance.autoArrange,
+      'locked': ?_writeTrue(instance.locked),
+      'frameId': ?instance.frameId,
+      'autoFrame': ?_writeFalse(instance.autoFrame),
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
       'language': _$CodeLanguageEnumMap[instance.language]!,
@@ -386,6 +491,9 @@ PenElementData _$PenElementDataFromJson(Map<String, dynamic> json) =>
           'id',
           'type',
           'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
           'position',
           'size',
           'hitSlop',
@@ -393,6 +501,12 @@ PenElementData _$PenElementDataFromJson(Map<String, dynamic> json) =>
           'color',
           'width',
           'streamline',
+        ],
+        disallowNullValues: const [
+          'autoArrange',
+          'locked',
+          'frameId',
+          'autoFrame',
         ],
       );
       final val = PenElementData._json(
@@ -418,6 +532,9 @@ PenElementData _$PenElementDataFromJson(Map<String, dynamic> json) =>
         width: $checkedConvert('width', (v) => (v as num).toDouble()),
         streamline: $checkedConvert('streamline', (v) => (v as num).toDouble()),
         autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+        frameId: $checkedConvert('frameId', (v) => v as String?),
+        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
       );
       return val;
     });
@@ -427,6 +544,9 @@ Map<String, dynamic> _$PenElementDataToJson(PenElementData instance) =>
       'id': instance.id,
       'type': instance.type,
       'autoArrange': instance.autoArrange,
+      'locked': ?_writeTrue(instance.locked),
+      'frameId': ?instance.frameId,
+      'autoFrame': ?_writeFalse(instance.autoFrame),
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
       'hitSlop': instance.hitSlop,
@@ -471,6 +591,9 @@ ArrowElementData _$ArrowElementDataFromJson(
       'id',
       'type',
       'autoArrange',
+      'locked',
+      'frameId',
+      'autoFrame',
       'start',
       'controls',
       'end',
@@ -480,7 +603,14 @@ ArrowElementData _$ArrowElementDataFromJson(
       'startAttachment',
       'endAttachment',
     ],
-    disallowNullValues: const ['startAttachment', 'endAttachment'],
+    disallowNullValues: const [
+      'autoArrange',
+      'locked',
+      'frameId',
+      'autoFrame',
+      'startAttachment',
+      'endAttachment',
+    ],
   );
   final val = ArrowElementData._json(
     id: $checkedConvert('id', (v) => v as String),
@@ -519,6 +649,9 @@ ArrowElementData _$ArrowElementDataFromJson(
       (v) => v == null ? null : ArrowAttachment.fromJson(v),
     ),
     autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+    locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+    frameId: $checkedConvert('frameId', (v) => v as String?),
+    autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
   );
   return val;
 });
@@ -529,6 +662,9 @@ Map<String, dynamic> _$ArrowElementDataToJson(
   'id': instance.id,
   'type': instance.type,
   'autoArrange': instance.autoArrange,
+  'locked': ?_writeTrue(instance.locked),
+  'frameId': ?instance.frameId,
+  'autoFrame': ?_writeFalse(instance.autoFrame),
   'start': const _OffsetConverter().toJson(instance.start),
   'controls': instance.controls.map(const _OffsetConverter().toJson).toList(),
   'end': const _OffsetConverter().toJson(instance.end),

@@ -21,6 +21,7 @@ void main() {
   late EditorSession session;
   late CanvasInput input;
   late _Viewport viewport;
+  late List<Set<String>> drops;
   late List<Offset> quickText;
   late List<Offset> snapSamples;
   late List<List<String>> removalBatches;
@@ -56,6 +57,7 @@ void main() {
       initialColor: const Color(0xff000000),
     );
     viewport = _Viewport();
+    drops = [];
     quickText = [];
     snapSamples = [];
     removalBatches = [];
@@ -76,6 +78,7 @@ void main() {
       },
       onPlace: (_) {},
       onQuickText: quickText.add,
+      onDrop: drops.add,
       isFocusedEditorAt: (_) => focusedEditor,
       onStroke: (_) {},
       onArrow: (_) {},
@@ -687,6 +690,68 @@ void main() {
     inputDisposed = true;
     target.activate(afterActivate: () => externalActivations++);
     expect(externalActivations, 0);
+  });
+
+  test('modified presses cannot transform after modifier release', () {
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    input.modifierPressed.value = true;
+    final target = input.target('a')..pointerDown(pointer.down(Offset.zero), control: true);
+    input.modifierPressed.value = false;
+    target.transform(() => fail('modified transform'));
+    input.pointerUp(pointer.up());
+    target.finish();
+  });
+
+  test('interrupted or replaced presses cannot drop into a later gesture', () {
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    for (final interrupt in [true, false]) {
+      final old = input.target('a')
+        ..pointerDown(pointer.down(Offset.zero))
+        ..move(const Offset(10, 0));
+      expect(input.moving, {'a'});
+      if (interrupt) {
+        input.finishOperation();
+        expect(input.moving, isEmpty);
+        old.move(const Offset(100, 0));
+      }
+      input.pointerUp(pointer.up());
+      final next = input.target('b')
+        ..pointerDown(pointer.down(const Offset(200, 0)))
+        ..move(const Offset(10, 0));
+      old.finish();
+      expect(input.moving, {'b'});
+      input.pointerUp(pointer.up());
+      next.finish();
+      expect(drops.single, {'b'});
+      drops.clear();
+    }
+    expect((session.element('a')! as ShapeElementData).position, const Offset(20, 0));
+  });
+
+  test('session operation boundaries discard pending arrow drops', () {
+    final arrow = ArrowElementData(
+      id: 'arrow',
+      start: const Offset(100, 50),
+      end: const Offset(200, 50),
+      controls: const [Offset(150, 40)],
+      color: const Color(0xff000000),
+      strokeStyle: ArrowStrokeStyle.solid,
+      strokeWidth: 2,
+    );
+    session.insert([arrow]);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    input.target('arrow').pointerDown(pointer.down(arrow.start));
+    input.pointerMove(pointer.move(const Offset(120, 50)));
+    expect(input.moving, {'arrow'});
+    session.finishOperation();
+    expect(input.moving, isEmpty);
+    input
+      ..pointerMove(pointer.move(const Offset(160, 50)))
+      ..pointerUp(pointer.up());
+    expect(drops, isEmpty);
+    expect((session.element('arrow')! as ArrowElementData).start, const Offset(120, 50));
+    session.undo();
+    expect(session.element('arrow'), arrow);
   });
 
   test('an old completion cannot split a newer target transform', () {

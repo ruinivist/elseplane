@@ -94,6 +94,7 @@ void main() {
       (LogicalKeyboardKey.keyT, 'text'),
       (LogicalKeyboardKey.keyC, 'code'),
       (LogicalKeyboardKey.keyS, 'shape'),
+      (LogicalKeyboardKey.keyF, 'frame'),
       (LogicalKeyboardKey.keyP, 'draw'),
       (LogicalKeyboardKey.keyE, 'erase'),
       (LogicalKeyboardKey.keyA, 'arrow'),

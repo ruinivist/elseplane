@@ -12,6 +12,8 @@ applies while the block is inactive, active, selected, or being edited.
 
 ## Behavior
 
+Exclude frames entirely from backdrop detection, including their tabs and borders.
+
 - Both rendering paths retain the rounded clip, border, exterior halo, and
   selection outline. The current Glass tint, including its selected variant,
   is the source color for both paths.

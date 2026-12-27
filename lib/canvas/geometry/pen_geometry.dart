@@ -20,6 +20,8 @@ typedef RawPenStroke = ({
 
 const _strokeHitSlop = 6.0;
 
+Rect penPaintBounds(PenElementData pen, Path path) => path.getBounds().shift(pen.position);
+
 /// Builds the filled freehand outline for sampled pen points.
 /// Used by live previews and persisted stroke rendering.
 Path createPenPath(List<PenPointData> points, double width, double streamline) {

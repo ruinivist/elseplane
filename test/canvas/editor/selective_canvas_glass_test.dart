@@ -24,6 +24,19 @@ void main() {
   setUp(() => GoogleFontsLite.config.allowRuntimeFetching = false);
   tearDown(() => GoogleFontsLite.config.allowRuntimeFetching = true);
 
+  testWidgets('an unfilled frame never blurs its members or lifts on activation', (tester) async {
+    final session = _session([
+      const FrameElementData(id: 'frame', position: Offset(20, 80), size: Size(600, 400), color: Color(0xff000000)),
+      _text('member', const Offset(40, 90)).copyWith(frameId: 'frame'),
+    ]);
+    await _pumpCanvas(tester, session);
+    expect(_filters(tester, _note('member')), [false]);
+    session.setActive('frame');
+    await tester.pumpAndSettle();
+    expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
+    expect(_filters(tester, _note('member')), [false]);
+  });
+
   testWidgets('glass follows card movement, saved order, and temporary lift', (tester) async {
     final session = _session([
       _text('text', const Offset(40, 90)),

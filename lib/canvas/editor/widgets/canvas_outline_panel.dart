@@ -196,8 +196,13 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
       final id = node.elementId;
       final element = widget.session.element(id);
       final lifetime = widget.session.elementLifetime(id);
-      if (element is! TextElementData || lifetime == null) continue;
-      final label = canvasOutlineLabel(element.markdown);
+      if (lifetime == null) continue;
+      final label = switch (element) {
+        final TextElementData t => canvasOutlineLabel(t.markdown),
+        final FrameElementData f => f.displayName,
+        _ => null,
+      };
+      if (label == null) continue;
       final expanded = !_collapsed.contains(id);
       yield Padding(
         key: ValueKey(id),

@@ -11,7 +11,7 @@ Status: accepted
 - Restore the same canvas coordinate at the viewport's top-left and the same
   zoom (within supported limits). Resizing the window can change how much of
   the canvas is visible.
-- New canvases and v10 documents without a `viewport` open at `(0, 0)` and
+- New canvases and v11 documents without a `viewport` open at `(0, 0)` and
   100% zoom. The old browser-only views are not migrated. A present field
   requires finite coordinates within ±10^15 and finite, positive zoom.
   Normalize zoom to the supported range when reading the document.

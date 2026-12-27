@@ -58,6 +58,136 @@ EditorSession _session(List<CanvasElementData> elements) {
 // ---------- Operations and history ----------
 
 void main() {
+  const f = FrameElementData(id: 'f', position: Offset.zero, size: Size(300, 250), color: Color(0xff000000));
+  Offset center(FrameMemberData v) => (v as ShapeElementData).position + const Offset(50, 50);
+  ArrowGeometry resolve(ArrowElementData v) => v.geometry;
+  test('frontmost unlocked frame wins placement, drop and enabling Auto', () {
+    final session = _session([f, f.copyWith(id: 'front'), f.copyWith(id: 'locked', locked: true)]);
+    expect(session.frameAt(const Offset(50, 50)), 'front');
+    session.placeMember(_shape('a'), center, resolve, returnToSelect: true);
+    expect(session.members('front').single.id, 'a');
+    session.transfer({'a'}, 'f');
+    expect(session.dropMembers({'a'}), isEmpty);
+    session.setAutoFrame({'a'}, true, center, resolve);
+    expect(session.members('front').single.id, 'a');
+    session.insert([_shape('b')]);
+    session.applyDrop(session.resolveFrames(session.dropMembers({'b'}), center, resolve));
+    expect(session.members('front').map((v) => v.id), ['a', 'b']);
+    expect(session.members('locked'), isEmpty);
+    expect(session.members('f'), isEmpty);
+  });
+
+  test('mixed ungroup publishes once and undoes in one step', () {
+    final session = _session([
+      f,
+      f.copyWith(id: 'other'),
+      f.copyWith(id: 'locked', locked: true),
+      _shape('a').copyWith(frameId: 'f', autoFrame: false),
+      _shape('b').copyWith(frameId: 'other'),
+      _shape('c').copyWith(frameId: 'locked'),
+    ]);
+    final before = session.document;
+    var changes = 0;
+    session.documentChanges.addListener(() => changes++);
+    session.ungroup({'f', 'a', 'b', 'c'});
+    expect(changes, 1);
+    expect(session.element('f'), isNull);
+    expect(session.element('a'), _shape('a'));
+    expect(session.element('b'), _shape('b').copyWith(autoFrame: false));
+    expect(session.element('c'), before.elements.last);
+    session.undo();
+    expect(session.document, before);
+  });
+
+  test('frames reject enabling Arrange Auto', () {
+    expect(() => f.copyWith(autoArrange: true), throwsArgumentError);
+    expect(f.copyWith(autoArrange: false), f);
+  });
+
+  test('overlapping frames respect attached owners and the free endpoint', () {
+    final front = f.copyWith(id: 'front', position: const Offset(75, 0));
+    final arrow = _attachedArrow.copyWith(clearEndAttachment: true);
+    for (final locked in [false, true]) {
+      final session = _session([f.copyWith(locked: locked), front, _shape('a').copyWith(frameId: 'f'), arrow]);
+      expect(session.resolveFrames([arrow], center, resolve), {'arrow': locked ? null : 'f'});
+      final outside = arrow.copyWith(end: const Offset(350, 50));
+      expect(session.resolveFrames([outside], center, resolve), {'arrow': null});
+    }
+  });
+
+  test('no unlocked frames skips geometry and omits members of locked frames', () {
+    final a = _shape('a');
+    final b = _shape('b').copyWith(frameId: 'f');
+    for (final session in [
+      _session([a]),
+      _session([f.copyWith(locked: true), a, b, _attachedArrow]),
+    ]) {
+      final values = session.document.elements.whereType<FrameMemberData>();
+      expect(session.resolveFrames(values, (_) => fail('center'), (_) => fail('resolve')), {
+        'a': null,
+        if (session.element('arrow') != null) 'arrow': null,
+      });
+    }
+    final session = _session([f, f.copyWith(id: 'front'), f.copyWith(id: 'locked', locked: true), a]);
+    expect(session.resolveFrames([a], center, resolve), {'a': 'front'});
+  });
+
+  test('frame motion deduplicates members, respects pins and never adopts by movement or resize', () {
+    final session = _session([
+      _shape('a'),
+      _shape('b').copyWith(locked: true),
+      _shape('c').copyWith(autoFrame: false),
+      _attachedArrow,
+    ])..createFrame(f, center, resolve);
+    expect(session.members('f').map((v) => v.id), ['a', 'b', 'arrow']);
+    final before = session.document;
+    session
+      ..move(['f', 'a'], const Offset(20, 30))
+      ..finishOperation();
+    expect((session.element('a')! as ShapeElementData).position, const Offset(20, 30));
+    expect((session.element('b')! as ShapeElementData).position, Offset.zero);
+    expect((session.element('arrow')! as ArrowElementData).controls.single, const Offset(170, 105));
+    session.undo();
+    expect(session.document, before);
+    session
+      ..toggleLock({'f'})
+      ..move(['a', 'f', 'c'], const Offset(5, 5))
+      ..resizeFrame('f', const Offset(70, 70))
+      ..resizeShape('a', const Offset(20, 20))
+      ..transfer({'a'}, null);
+    expect(session.element('a'), before.elements[1]);
+    expect((session.element('f')! as FrameElementData).size, f.size);
+    expect((session.element('c')! as ShapeElementData).position, const Offset(5, 5));
+    session.setShapeText('a', 'editable');
+    expect((session.element('a')! as ShapeElementData).text, 'editable');
+  });
+  test('manual membership, immediate Auto, bridges and removal compose with endpoint detachment', () {
+    final other = f.copyWith(id: 'other');
+    final session = _session([f, other, _shape('a'), _shape('b'), _attachedArrow])
+      ..transfer({'a'}, 'f')
+      ..transfer({'b'}, 'other')
+      ..setAutoFrame({'arrow'}, true, center, resolve);
+    expect((session.element('arrow')! as ArrowElementData).frameId, isNull);
+    session.setAutoFrame({'a', 'arrow'}, true, center, resolve);
+    expect(session.members('other').map((m) => m.id), ['a', 'b', 'arrow']);
+    session
+      ..transfer({'arrow'}, 'other')
+      ..remove(['other', 'a'], resolvedEnds: {'arrow': (start: const Offset(110, 55), end: null)})
+      ..finishOperation();
+    final arrow = session.element('arrow')! as ArrowElementData;
+    expect(arrow.frameId, isNull);
+    expect(arrow.autoFrame, isTrue);
+    expect(arrow.startAttachment, isNull);
+    expect(arrow.start, const Offset(110, 55));
+    expect(arrow.endAttachment, _endAttachment);
+    session.undo();
+    expect(session.members('other'), hasLength(3));
+    session
+      ..setAutoArrange(['f'], value: true)
+      ..promoteAuto(['f']);
+    expect(session.document.elements.first, f);
+  });
+
   test('conversion validates the batch before retiring the edited block', () {
     final text = _text('a');
     final code = CodeElementData(
@@ -106,7 +236,7 @@ void main() {
     expect(session.document.viewport, second);
   });
 
-  test('outline membership accepts only Text and is undoable separately from typing', () {
+  test('Text outline membership rejects shapes and is undoable separately from typing', () {
     final session = _session([
       _text('text'),
       _shape('shape'),

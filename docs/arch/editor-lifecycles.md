@@ -30,12 +30,14 @@ values and grant no mutation rights.
 - **EditorSession:** sole writer of the open document. Own selected IDs, active
   ID, editing state, tool choice, drawing defaults, and history. Expose named
   operations such as move, resize, arrange, update content, change outline
-  membership or hierarchy, and remove.
+  membership or hierarchy, draw and fit frames, resolve drops, lock and remove.
+  CanvasView supplies measurements and retains frame name controllers and focus.
+  Commit movement and drop together only on release. Cancellation discards drop feedback.
   Selection and activation are stored once. Geometry algorithms, gesture
   mechanics, rendering, and durability remain with their owners.
 - **Document:** immutable elements and collections, stable IDs, saved
   background, back-to-front order, and the outline tree. Outline nodes refer
-  to Text elements by ID and store no labels. Persisted changes go through
+  to Text and Frame elements by ID and store no labels. Persisted changes go through
   editor operations; removing a block updates its outline in the same snapshot.
 - **CanvasView:** owns the grid controller and element resources keyed by ID and
   type, outside lazily culled widgets. Controllers, focus nodes, scroll
@@ -77,7 +79,7 @@ values and grant no mutation rights.
 - Retain 50 typed snapshots of document and tool choice. JSON does not
   participate in ordinary history capture or comparison. Explicit operation
   boundaries group drags, resizes, rotations, strokes, and option changes.
-  Text, code, and shape-label changes group by logical editor field; ending
+  Text, code, shape-label and frame-name changes group by logical editor field; ending
   editing or starting another document operation closes the group, while
   temporary browser focus loss does not. Autosave timing is independent of
   history grouping. Viewport checkpoints are excluded from history; restoring

@@ -29,25 +29,123 @@ import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
+import '../frame_fixture.dart';
 import '../test_helpers.dart';
 
 // ---------- Tests ----------
 
 void main() {
+  for (final failed in [false, true]) {
+    test('delayed frame Cut ${failed ? 'preserves contents on failure' : 'removes only captured elements'}', () async {
+      final session = testSession(framedDocument);
+      final write = Completer<void>();
+      final errors = <String>[];
+      String? payload;
+      final clipboard = CanvasClipboard(
+        session: session,
+        attachments: TestAttachmentStore(),
+        enabled: () => true,
+        menuOpen: () => false,
+        editing: () => false,
+        pointerPosition: () => null,
+        scale: () => 1,
+        screenToCanvas: (point) => point,
+        viewportSize: () => const Size(800, 600),
+        boundsOf: (_) => Rect.zero,
+        mediaWidth: 100,
+        clearEditing: () {},
+        onError: errors.add,
+        writeClipboardText: (text) {
+          payload = text;
+          return write.future;
+        },
+      );
+      final cut = clipboard.copy(null, targets: ['frame'], cut: true);
+      expect(decodeCanvasClipboard(payload!)!.elements, framedDocument.elements);
+      final lateMember = (session.element('title')! as TextElementData).copyWith(id: 'late');
+      session
+        ..insert([lateMember])
+        ..finishOperation();
+      final before = session.document;
+      if (failed) {
+        write.completeError(StateError('write failed'));
+      } else {
+        write.complete();
+      }
+      await cut;
+      if (failed) {
+        expect(errors, ['Could not cut canvas elements']);
+        expect(session.document, before);
+        session.undo();
+        expect(session.document, framedDocument);
+      } else {
+        expect(errors, isEmpty);
+        expect(session.document.elements, [lateMember.copyWith(clearFrameId: true, autoFrame: true)]);
+        session.undo();
+        expect(session.document, before);
+      }
+    });
+  }
+
+  test('v5 copies a frame once, remaps both arrow targets and drops external owners', () async {
+    final session = testSession(framedDocument)..setSelection(['frame', 'title']);
+    String? payload;
+    final clipboard = CanvasClipboard(
+      session: session,
+      attachments: TestAttachmentStore(),
+      enabled: () => true,
+      menuOpen: () => false,
+      editing: () => false,
+      pointerPosition: () => null,
+      scale: () => 1,
+      screenToCanvas: (p) => p,
+      viewportSize: () => const Size(800, 600),
+      boundsOf: (_) => Rect.zero,
+      mediaWidth: 200,
+      clearEditing: () {},
+      onError: fail,
+      writeClipboardText: (s) async {
+        payload = s;
+      },
+      readClipboard: () async => (text: payload, image: null),
+    );
+    await clipboard.copy(null);
+    expect(decodeCanvasClipboard(payload!)!.elements, framedDocument.elements);
+    await clipboard.paste(null);
+    final copies = session.document.elements.where((v) => session.isSelected(v.id)).toList();
+    expect(copies, hasLength(4));
+    expect(copies.any((v) => v.locked), isFalse);
+    final f = copies.whereType<FrameElementData>().single;
+    expect(f.id, isNot('frame'));
+    expect(copies.whereType<FrameMemberData>().every((v) => v.frameId == f.id), isTrue);
+    final arrow = copies.whereType<ArrowElementData>().single;
+    expect(arrow.startAttachment!.targetId, copies.whereType<TextElementData>().single.id);
+    expect(arrow.endAttachment!.targetId, copies.whereType<MediaElementData>().single.id);
+    expect(session.document.outline, framedDocument.outline);
+    await clipboard.copy(null, targets: ['title']);
+    final lone = decodeCanvasClipboard(payload!)!.elements.single as TextElementData;
+    expect(lone.frameId, isNull);
+    expect(lone.autoFrame, isFalse);
+  });
+
   testWidgets('canvas highlights image drops until leave and rejects non-images or blocked menus', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_emptyDocument));
     DropRegion region() => tester.widget<DropRegion>(find.byType(DropRegion));
     const point = Offset(300, 200);
     final hint = find.text('Drop images to add');
     final textOver = DropOverEvent(
-      session: _DropSession([_DropItem(const {Formats.plainText, Formats.fileUri})]),
+      session: _DropSession([
+        _DropItem(const {Formats.plainText, Formats.fileUri}),
+      ]),
       position: DropPosition(global: point, local: point),
     );
     expect(await region().onDropOver(textOver), DropOperation.none);
     await tester.pump();
     expect(hint, findsNothing);
 
-    final session = _DropSession([_DropItem(const {Formats.png})]);
+    final session = _DropSession([
+      _DropItem(const {Formats.png}),
+    ]);
     final over = DropOverEvent(
       session: session,
       position: DropPosition(global: point, local: point),
@@ -465,12 +563,12 @@ void main() {
     }
   });
 
-  test('clipboard v4 requires a validated source directory', () {
+  test('clipboard v5 requires a validated source directory', () {
     final payload = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: 'Projects/Map');
     expect(decodeCanvasClipboard(payload)!.sourceDirectory, 'Projects/Map');
     final missingContext = jsonDecode(payload) as Map<String, dynamic>..remove('sourceDirectory');
     expect(() => decodeCanvasClipboard(jsonEncode(missingContext)), throwsFormatException);
-    final oldVersion = jsonDecode(payload) as Map<String, dynamic>..['version'] = 3;
+    final oldVersion = jsonDecode(payload) as Map<String, dynamic>..['version'] = 4;
     expect(() => decodeCanvasClipboard(jsonEncode(oldVersion)), throwsFormatException);
     for (final directory in ['/absolute', 'Projects/../Map', 'Projects//Map']) {
       expect(() => encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: directory), throwsFormatException);
@@ -1350,6 +1448,56 @@ void main() {
       session.undo();
       expect(session.document.elements, converted.elements);
       await tester.pumpAndSettle();
+    });
+  }
+
+  const frame = FrameElementData(id: 'f', position: Offset(100, 100), size: Size(500, 200), color: defaultCanvasColor);
+  testWidgets('delayed paste interrupts a move without a release-time membership edit', (tester) async {
+    final read = Completer<CanvasClipboardSnapshot>();
+    final shape = _menuDocument.elements.first as ShapeElementData;
+    final document = _menuDocument.copyWith(elements: [frame, shape]);
+    await pumpCanvas(tester, TestLibraryStore(document), readClipboard: () => read.future);
+    final session = _models(tester).single.session;
+    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    final drag = await tester.startGesture(const Offset(340, 340), kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(0, -100));
+    await tester.pump();
+    final moved = shape.copyWith(position: const Offset(300, 200));
+    expect(session.element('a'), moved);
+    read.complete((text: 'pasted', image: null));
+    await tester.pumpAndSettle();
+    expect(session.document.elements.whereType<TextElementData>(), hasLength(1));
+    await drag.moveBy(const Offset(10, 0));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(session.element('a'), moved);
+    session.undo();
+    expect(session.document.elements, [frame, moved]);
+    session.undo();
+    expect(session.document.elements, document.elements);
+    await tester.pumpAndSettle();
+  });
+
+  for (final inside in [true, false]) {
+    testWidgets('fenced code paste and horizontal drag agree on body center inside=$inside', (tester) async {
+      final document = _emptyDocument.copyWith(elements: [frame]);
+      await pumpCanvas(
+        tester,
+        TestLibraryStore(document),
+        readClipboard: () async => (text: '~~~js\nx\n~~~', image: null),
+      );
+      final point = Offset(350, inside ? 282 : 284);
+      await _openMenu(tester, point);
+      await tester.tap(find.text('Paste'));
+      await tester.pumpAndSettle();
+      final model = _models(tester).single;
+      final code = model.data as CodeElementData;
+      expect((model.canvasPosition & model.canvasSize).center, point);
+      expect(code.size.center(code.position).dy, inside ? 299 : 301);
+      expect(code.frameId, inside ? 'f' : null);
+      await tester.dragFrom(point, const Offset(6, 0), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(model.data, code.copyWith(position: code.position + const Offset(6, 0)));
     });
   }
 

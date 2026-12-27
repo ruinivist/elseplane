@@ -61,11 +61,12 @@ enum CodeLanguage {
 sealed class CanvasElementData {
   // ---------- Construction ----------
 
-  const CanvasElementData(this.id, this.type, {this.autoArrange = true});
+  const CanvasElementData(this.id, this.type, {this.autoArrange = true, this.locked = false});
 
   factory CanvasElementData.fromJson(Object? json) {
     final value = _jsonMap(json, 'element');
     return switch (value['type']) {
+      'frame' => FrameElementData.fromJson(value),
       'text' => TextElementData.fromJson(value),
       'code' => CodeElementData.fromJson(value),
       'media' => MediaElementData.fromJson(value),
@@ -83,14 +84,16 @@ sealed class CanvasElementData {
 
   final String id;
   final String type;
-  @JsonKey(defaultValue: true)
+  @JsonKey(disallowNullValue: true)
   final bool autoArrange;
+  @JsonKey(disallowNullValue: true, toJson: _writeTrue)
+  final bool locked;
 
   // ---------- Interface ----------
 
   Map<String, Object?> toJson();
 
-  CanvasElementData copyWith({String? id, bool? autoArrange});
+  CanvasElementData copyWith({String? id, bool? autoArrange, bool? locked});
 
   @override
   bool operator ==(Object other) =>
@@ -100,10 +103,11 @@ sealed class CanvasElementData {
           id == other.id &&
           type == other.type &&
           autoArrange == other.autoArrange &&
+          locked == other.locked &&
           _sameElement(this, other);
 
   @override
-  int get hashCode => Object.hash(id, type, autoArrange, _elementHash(this));
+  int get hashCode => Object.hash(id, type, autoArrange, locked, _elementHash(this));
 
   void validate() => _validateElement(this);
 
@@ -117,10 +121,89 @@ sealed class CanvasElementData {
   }
 }
 
+sealed class FrameMemberData extends CanvasElementData {
+  const FrameMemberData(super.id, super.type, {super.autoArrange, super.locked, this.frameId, this.autoFrame = true});
+  @JsonKey(disallowNullValue: true)
+  final String? frameId;
+  @JsonKey(disallowNullValue: true, toJson: _writeFalse)
+  final bool autoFrame;
+  @override
+  FrameMemberData copyWith({
+    String? id,
+    bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is FrameMemberData && frameId == other.frameId && autoFrame == other.autoFrame && super == other;
+  @override
+  int get hashCode => Object.hash(super.hashCode, frameId, autoFrame);
+}
+
+@_strictJson
+final class FrameElementData extends CanvasElementData {
+  const FrameElementData({
+    required String id,
+    required this.position,
+    required this.size,
+    required this.color,
+    this.name = '',
+    super.locked,
+  }) : super(id, 'frame', autoArrange: false);
+  FrameElementData._json({
+    required String id,
+    required String type,
+    required this.position,
+    required this.size,
+    required this.color,
+    required this.name,
+    super.locked,
+    super.autoArrange = false,
+  }) : super(id, type);
+  factory FrameElementData.fromJson(Object? json) => _decode(json, 'frame', _$FrameElementDataFromJson)
+    ..validateType('frame')
+    ..validate();
+  @_OffsetConverter()
+  final Offset position;
+  @_SizeConverter()
+  final Size size;
+  @_ArgbColorConverter()
+  final Color color;
+  final String name;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String get displayName => name.trim().isEmpty ? 'Untitled frame' : name;
+  @override
+  Map<String, Object?> toJson() => _$FrameElementDataToJson(this);
+  @override
+  FrameElementData copyWith({
+    String? id,
+    bool? locked,
+    bool? autoArrange,
+    Offset? position,
+    Size? size,
+    Color? color,
+    String? name,
+  }) {
+    if (autoArrange == true) throw ArgumentError.value(autoArrange, 'autoArrange', 'Frames cannot auto-arrange');
+    return FrameElementData(
+      id: id ?? this.id,
+      locked: locked ?? this.locked,
+      position: position ?? this.position,
+      size: size ?? this.size,
+      color: color ?? this.color,
+      name: name ?? this.name,
+    );
+  }
+}
+
 /// Stores the editable geometry and appearance of a shape element.
 /// Used by the shape tool and its canvas model.
 @_strictJson
-final class ShapeElementData extends CanvasElementData {
+final class ShapeElementData extends FrameMemberData {
   // ---------- Construction ----------
 
   ShapeElementData({
@@ -136,6 +219,9 @@ final class ShapeElementData extends CanvasElementData {
     this.labelFontFamily,
     this.labelColor,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : super(id, 'shape');
 
   ShapeElementData._json({
@@ -152,6 +238,9 @@ final class ShapeElementData extends CanvasElementData {
     required this.labelFontFamily,
     required this.labelColor,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : super(id, type);
 
   factory ShapeElementData.fromJson(Object? json) {
@@ -194,6 +283,10 @@ final class ShapeElementData extends CanvasElementData {
   ShapeElementData copyWith({
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     ShapeKind? kind,
     Offset? position,
     Size? size,
@@ -208,6 +301,9 @@ final class ShapeElementData extends CanvasElementData {
     bool clearLabelColor = false,
   }) => ShapeElementData(
     autoArrange: autoArrange ?? this.autoArrange,
+    locked: locked ?? this.locked,
+    frameId: clearFrameId ? null : frameId ?? this.frameId,
+    autoFrame: autoFrame ?? this.autoFrame,
     id: id ?? this.id,
     kind: kind ?? this.kind,
     position: position ?? this.position,
@@ -225,7 +321,7 @@ final class ShapeElementData extends CanvasElementData {
 /// Stores the position, width, rotation, and source URL of a media element.
 /// Used by media nodes and document attachment handling.
 @_strictJson
-final class MediaElementData extends CanvasElementData {
+final class MediaElementData extends FrameMemberData {
   // ---------- Construction ----------
 
   MediaElementData({
@@ -234,6 +330,9 @@ final class MediaElementData extends CanvasElementData {
     required this.width,
     required this.url,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
     this.rotation = 0,
   }) : super(id, 'media');
 
@@ -245,6 +344,9 @@ final class MediaElementData extends CanvasElementData {
     required this.url,
     required this.rotation,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : super(id, type);
 
   factory MediaElementData.fromJson(Object? json) => _decode(json, 'media element', _$MediaElementDataFromJson)
@@ -271,12 +373,19 @@ final class MediaElementData extends CanvasElementData {
   MediaElementData copyWith({
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     Offset? position,
     double? width,
     String? url,
     double? rotation,
   }) => MediaElementData(
     autoArrange: autoArrange ?? this.autoArrange,
+    locked: locked ?? this.locked,
+    frameId: clearFrameId ? null : frameId ?? this.frameId,
+    autoFrame: autoFrame ?? this.autoFrame,
     id: id ?? this.id,
     position: position ?? this.position,
     width: width ?? this.width,
@@ -358,7 +467,7 @@ final class TextNodeStyle {
 /// Stores editable text content, layout, rotation, and styling.
 /// Used by text blocks and document serialization.
 @_strictJson
-final class TextElementData extends CanvasElementData {
+final class TextElementData extends FrameMemberData {
   // ---------- Construction ----------
 
   TextElementData({
@@ -369,6 +478,9 @@ final class TextElementData extends CanvasElementData {
     required this.markdown,
     required this.style,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
     this.rotation = 0,
   }) : textSize = (width: width, height: height),
        super(id, 'text');
@@ -382,6 +494,9 @@ final class TextElementData extends CanvasElementData {
     required this.style,
     required this.rotation,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : super(id, type);
 
   factory TextElementData.fromJson(Object? json) => _decode(json, 'text element', _$TextElementDataFromJson)
@@ -415,6 +530,10 @@ final class TextElementData extends CanvasElementData {
   TextElementData copyWith({
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     Offset? position,
     double? width,
     double? height,
@@ -424,6 +543,9 @@ final class TextElementData extends CanvasElementData {
     double? rotation,
   }) => TextElementData(
     autoArrange: autoArrange ?? this.autoArrange,
+    locked: locked ?? this.locked,
+    frameId: clearFrameId ? null : frameId ?? this.frameId,
+    autoFrame: autoFrame ?? this.autoFrame,
     id: id ?? this.id,
     position: position ?? this.position,
     width: width ?? this.width,
@@ -437,7 +559,7 @@ final class TextElementData extends CanvasElementData {
 /// Stores code content, presentation settings, position, size, and rotation.
 /// Used by code block models and document serialization.
 @_strictJson
-final class CodeElementData extends CanvasElementData {
+final class CodeElementData extends FrameMemberData {
   // ---------- Construction ----------
 
   CodeElementData({
@@ -449,6 +571,9 @@ final class CodeElementData extends CanvasElementData {
     required this.title,
     required this.showLineNumbers,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
     this.background = BlockBackgroundKind.card,
     this.rotation = 0,
   }) : super(id, 'code');
@@ -465,6 +590,9 @@ final class CodeElementData extends CanvasElementData {
     required this.background,
     required this.rotation,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : super(id, type);
 
   factory CodeElementData.fromJson(Object? json) => _decode(json, 'code element', _$CodeElementDataFromJson)
@@ -497,6 +625,10 @@ final class CodeElementData extends CanvasElementData {
   CodeElementData copyWith({
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     Offset? position,
     Size? size,
     CodeLanguage? language,
@@ -507,6 +639,9 @@ final class CodeElementData extends CanvasElementData {
     double? rotation,
   }) => CodeElementData(
     autoArrange: autoArrange ?? this.autoArrange,
+    locked: locked ?? this.locked,
+    frameId: clearFrameId ? null : frameId ?? this.frameId,
+    autoFrame: autoFrame ?? this.autoFrame,
     id: id ?? this.id,
     position: position ?? this.position,
     size: size ?? this.size,
@@ -568,7 +703,7 @@ final class PenPointData {
 /// Stores the sampled path and appearance of a freehand pen stroke.
 /// Used by pen stroke models and document serialization.
 @_strictJson
-final class PenElementData extends CanvasElementData {
+final class PenElementData extends FrameMemberData {
   // ---------- Construction ----------
 
   PenElementData({
@@ -580,6 +715,9 @@ final class PenElementData extends CanvasElementData {
     required this.color,
     required this.width,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
     this.streamline = penStreamlineDefault,
   }) : points = List.unmodifiable(points),
        super(id, 'pen');
@@ -595,6 +733,9 @@ final class PenElementData extends CanvasElementData {
     required this.width,
     required this.streamline,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : points = List.unmodifiable(points),
        super(id, type);
 
@@ -602,6 +743,10 @@ final class PenElementData extends CanvasElementData {
     PenElementData original, {
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     Offset? position,
     Size? size,
     double? hitSlop,
@@ -616,7 +761,14 @@ final class PenElementData extends CanvasElementData {
        color = color ?? original.color,
        width = width ?? original.width,
        streamline = streamline ?? original.streamline,
-       super(id ?? original.id, original.type, autoArrange: autoArrange ?? original.autoArrange);
+       super(
+         id ?? original.id,
+         original.type,
+         autoArrange: autoArrange ?? original.autoArrange,
+         locked: locked ?? original.locked,
+         frameId: clearFrameId ? null : frameId ?? original.frameId,
+         autoFrame: autoFrame ?? original.autoFrame,
+       );
 
   factory PenElementData.fromJson(Object? json) => _decode(json, 'pen element', _$PenElementDataFromJson)
     ..validateType('pen')
@@ -646,6 +798,10 @@ final class PenElementData extends CanvasElementData {
   PenElementData copyWith({
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     Offset? position,
     Size? size,
     double? hitSlop,
@@ -657,6 +813,10 @@ final class PenElementData extends CanvasElementData {
     this,
     id: id,
     autoArrange: autoArrange,
+    locked: locked,
+    frameId: frameId,
+    clearFrameId: clearFrameId,
+    autoFrame: autoFrame,
     position: position,
     size: size,
     hitSlop: hitSlop,
@@ -696,7 +856,7 @@ final class ArrowAttachment {
 /// Stores the control points and attachments that define a curved arrow.
 /// Used by arrow models and document serialization.
 @_strictJson
-final class ArrowElementData extends CanvasElementData {
+final class ArrowElementData extends FrameMemberData {
   // ---------- Construction ----------
 
   ArrowElementData({
@@ -710,6 +870,9 @@ final class ArrowElementData extends CanvasElementData {
     this.startAttachment,
     this.endAttachment,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : controls = List.unmodifiable(controls),
        super(id, 'arrow');
 
@@ -725,6 +888,9 @@ final class ArrowElementData extends CanvasElementData {
     this.startAttachment,
     this.endAttachment,
     super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
   }) : controls = List.unmodifiable(controls),
        super(id, type);
 
@@ -734,6 +900,10 @@ final class ArrowElementData extends CanvasElementData {
     required bool clearEndAttachment,
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     Offset? start,
     List<Offset>? controls,
     Offset? end,
@@ -750,7 +920,14 @@ final class ArrowElementData extends CanvasElementData {
        strokeWidth = strokeWidth ?? original.strokeWidth,
        startAttachment = clearStartAttachment ? null : startAttachment ?? original.startAttachment,
        endAttachment = clearEndAttachment ? null : endAttachment ?? original.endAttachment,
-       super(id ?? original.id, original.type, autoArrange: autoArrange ?? original.autoArrange);
+       super(
+         id ?? original.id,
+         original.type,
+         autoArrange: autoArrange ?? original.autoArrange,
+         locked: locked ?? original.locked,
+         frameId: clearFrameId ? null : frameId ?? original.frameId,
+         autoFrame: autoFrame ?? original.autoFrame,
+       );
 
   factory ArrowElementData.fromJson(Object? json) => _decode(json, 'arrow element', _$ArrowElementDataFromJson)
     ..validateType('arrow')
@@ -784,6 +961,10 @@ final class ArrowElementData extends CanvasElementData {
   ArrowElementData copyWith({
     String? id,
     bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
     Offset? start,
     List<Offset>? controls,
     Offset? end,
@@ -800,6 +981,10 @@ final class ArrowElementData extends CanvasElementData {
     clearEndAttachment: clearEndAttachment,
     id: id,
     autoArrange: autoArrange,
+    locked: locked,
+    frameId: frameId,
+    clearFrameId: clearFrameId,
+    autoFrame: autoFrame,
     start: start,
     controls: controls,
     end: end,
@@ -823,6 +1008,8 @@ bool _valuesEqual<T>(List<T> first, List<T> second) {
 }
 
 bool _sameElement(CanvasElementData first, CanvasElementData second) => switch ((first, second)) {
+  (final FrameElementData a, final FrameElementData b) =>
+    (a.position, a.size, a.name, a.color) == (b.position, b.size, b.name, b.color),
   (final ShapeElementData a, final ShapeElementData b) =>
     (
           a.kind,
@@ -868,6 +1055,7 @@ bool _sameElement(CanvasElementData first, CanvasElementData second) => switch (
 };
 
 int _elementHash(CanvasElementData value) => switch (value) {
+  final FrameElementData a => Object.hash(a.position, a.size, a.name, a.color),
   final ShapeElementData a => Object.hash(
     a.kind,
     a.position,
@@ -929,6 +1117,10 @@ void _validateElement(CanvasElementData value) {
   }
 
   switch (value) {
+    case final FrameElementData a:
+      position(a.position);
+      size(a.size, frameMinimumSize);
+      if (a.autoArrange) throw const FormatException('Frames cannot auto arrange');
     case final ShapeElementData a:
       position(a.position);
       size(a.size, shapeMinimumSize);

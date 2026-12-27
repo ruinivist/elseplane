@@ -23,7 +23,7 @@ class ContextMenuAction {
   const ContextMenuAction.toggle({
     required this.label,
     required bool value,
-    required VoidCallback this.onPressed,
+    required this.onPressed,
     this.focusNode,
     this.closeOnActivate = true,
   }) : toggleValue = value,
@@ -112,7 +112,7 @@ class _ContextMenuState extends State<ContextMenu> {
           label: action.label,
           value: value,
           focusNode: focusNode,
-          onChanged: (_) => action.onPressed!(),
+          onChanged: action.onPressed == null ? null : (_) => action.onPressed!(),
           closeOnActivate: action.closeOnActivate,
         ),
       );

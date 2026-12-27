@@ -13,6 +13,7 @@ import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
+import 'package:elseplane/canvas/editor/elements/frame/frame_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
@@ -253,7 +254,7 @@ class _CanvasPageState extends State<CanvasPage> {
   Widget _buildChrome(
     BuildContext context,
     CanvasInput? input,
-    ValueChanged<EditorContext>? resumeEditorFocus,
+    CanvasChromeActions? actions,
     Widget? outline,
   ) {
     final action = widget.onTitleAction;
@@ -281,9 +282,7 @@ class _CanvasPageState extends State<CanvasPage> {
         onPressed: !_documentLoaded || input == null ? null : () => _showSettingsDialog(input: input),
         icon: const Icon(LucideIcons.settings),
       ),
-      toolOptions: !_documentLoaded || input == null || resumeEditorFocus == null
-          ? null
-          : _buildToolOptions(input, resumeEditorFocus),
+      toolOptions: !_documentLoaded || input == null || actions == null ? null : _buildToolOptions(input, actions),
       notification: widget.notification,
       outline: outline,
     );
@@ -296,6 +295,7 @@ class _CanvasPageState extends State<CanvasPage> {
       (CanvasTool.text, 'text', 'Place text', LucideIcons.type, 'Text'),
       (CanvasTool.code, 'code', 'Place code block', LucideIcons.codeXml, 'Code'),
       (CanvasTool.media, 'media', 'Place media', LucideIcons.image, 'Media'),
+      (CanvasTool.frame, 'frame', 'Draw frame', LucideIcons.frame, 'Frame'),
       (CanvasTool.shape, 'shape', 'Draw rounded rectangle', LucideIcons.squareRoundCorner, 'Rect'),
       (CanvasTool.pen, 'draw', 'Draw with pen', LucideIcons.pencil, 'Draw'),
       (CanvasTool.eraser, 'erase', 'Erase elements', LucideIcons.eraser, 'Erase'),
@@ -313,11 +313,27 @@ class _CanvasPageState extends State<CanvasPage> {
       ),
   ];
 
-  Widget? _buildToolOptions(CanvasInput input, ValueChanged<EditorContext> resumeEditorFocus) {
+  Widget? _buildToolOptions(CanvasInput input, CanvasChromeActions actions) {
+    final resumeEditorFocus = actions.resumeEditorFocus;
     final activeTextBlock = _activeTextBlock;
     final activeCodeBlock = _activeCodeBlock;
     final activeShape = _activeShape;
     final activeArrow = _activeArrow;
+    if (_activeElement case final FrameElementData frame) {
+      final id = frame.id;
+      return FrameToolSettings(
+        key: ValueKey(id),
+        onRename: () => input.target(id).activate(edit: true),
+        inOutline: _session.isElementInOutline(id),
+        onOutline: (included) {
+          _session
+            ..editField(null)
+            ..setElementInOutline(id, included: included);
+        },
+        onFit: frame.locked || _session.members(id).isEmpty ? null : () => actions.fitFrame(id),
+        onUngroup: () => _session.ungroup({id}),
+      );
+    }
     return activeTextBlock != null
         ? TextToolSettings(
             key: ValueKey('text-settings-${activeTextBlock.id}'),

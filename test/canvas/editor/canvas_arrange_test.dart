@@ -1677,7 +1677,7 @@ void main() {
     _canvas(tester).updateScalebyDelta(0.5);
     await tester.pump();
     await _open(tester, tester.getCenter(find.byKey(const ValueKey('code-block-surface'))));
-    final rect = tester.getRect(find.byType(SubmenuButton));
+    final rect = tester.getRect(find.widgetWithText(SubmenuButton, 'Arrange'));
     expect(rect.width, greaterThan(rect.height));
     expect(rect.right, lessThanOrEqualTo(800));
     expect(rect.bottom, lessThanOrEqualTo(600));

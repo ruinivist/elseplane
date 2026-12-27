@@ -37,7 +37,7 @@ class LabeledSwitch extends StatelessWidget {
 
   final String label;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
   final FocusNode? focusNode;
   final bool _menuItem;
   final bool closeOnActivate;
@@ -48,7 +48,7 @@ class LabeledSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final colors = theme.colors;
-    void toggle() => onChanged(!value);
+    final toggle = onChanged == null ? null : () => onChanged!(!value);
 
     final menuStyle = menuItemStyle(theme, destructive: false);
     final style = ButtonStyle(

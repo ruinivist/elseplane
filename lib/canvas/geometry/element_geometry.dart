@@ -14,6 +14,7 @@ CanvasElementData moveElement(CanvasElementData value, Offset delta, {bool keepA
       final TextElementData a => a.copyWith(position: a.position + delta),
       final CodeElementData a => a.copyWith(position: a.position + delta),
       final MediaElementData a => a.copyWith(position: a.position + delta),
+      final FrameElementData a => a.copyWith(position: a.position + delta),
       final ShapeElementData a => a.copyWith(position: a.position + delta),
       final PenElementData a => a.copyWith(position: a.position + delta),
       final ArrowElementData a => a.copyWith(
@@ -34,6 +35,7 @@ Rect elementBounds(CanvasElementData value, {required double codeTitleHeight, re
                 )) &
             Size(a.size.width, a.size.height + codeTitleHeight),
       final MediaElementData a => a.position & mediaSize,
+      final FrameElementData a => a.position & a.size,
       final ShapeElementData a => a.position & a.size,
       final PenElementData a => a.position & a.size,
       final ArrowElementData a => ArrowGeometry(start: a.start, controls: a.controls, end: a.end).bounds,

@@ -32,12 +32,16 @@ class CanvasShortcuts {
     required this.closeMenu,
     required this.escape,
     required this.selectAll,
+    this.wrap,
+    this.ungroup,
+    this.toggleLock,
   });
 
   static const Map<CanvasTool, LogicalKeyboardKey> toolKeys = {
     CanvasTool.text: LogicalKeyboardKey.keyT,
     CanvasTool.code: LogicalKeyboardKey.keyC,
     CanvasTool.media: LogicalKeyboardKey.keyM,
+    CanvasTool.frame: LogicalKeyboardKey.keyF,
     CanvasTool.shape: LogicalKeyboardKey.keyS,
     CanvasTool.pen: LogicalKeyboardKey.keyP,
     CanvasTool.eraser: LogicalKeyboardKey.keyE,
@@ -64,6 +68,9 @@ class CanvasShortcuts {
   final VoidCallback closeMenu;
   final VoidCallback escape;
   final VoidCallback selectAll;
+  final VoidCallback? wrap;
+  final VoidCallback? ungroup;
+  final VoidCallback? toggleLock;
 
   void focusChanged() {
     final node = FocusManager.instance.primaryFocus;
@@ -117,6 +124,15 @@ class CanvasShortcuts {
     final plainCommand = command && !keyboard.isAltPressed && !keyboard.isShiftPressed;
     final down = event is KeyDownEvent || event is KeyRepeatEvent;
     if ((!editing() || menuOpen()) && down && command && !keyboard.isAltPressed) {
+      final action = switch (event.logicalKey) {
+        LogicalKeyboardKey.keyG => keyboard.isShiftPressed ? ungroup : wrap,
+        LogicalKeyboardKey.keyL when keyboard.isShiftPressed => toggleLock,
+        _ => null,
+      };
+      if (action != null) {
+        if (event is KeyDownEvent) action();
+        return true;
+      }
       final right =
           event.logicalKey == LogicalKeyboardKey.bracketRight ||
           keyboard.isShiftPressed && event.logicalKey == LogicalKeyboardKey.braceRight;
@@ -164,7 +180,7 @@ class CanvasShortcuts {
     }
     if (event is KeyDownEvent && plainCommand && !nativeClipboard()) {
       if (event.logicalKey == LogicalKeyboardKey.keyC || event.logicalKey == LogicalKeyboardKey.keyX) {
-        if (input.session.selectedIds.isEmpty) return false;
+        if (input.session.selectedIds.isEmpty && input.session.activeId == null) return false;
         copy(cut: event.logicalKey == LogicalKeyboardKey.keyX);
         return true;
       }

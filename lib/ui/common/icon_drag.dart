@@ -32,8 +32,6 @@ class CallbackDrag extends Drag {
   void update(DragUpdateDetails details) => onUpdate(details.delta);
   @override
   void end(DragEndDetails details) => onEnd?.call();
-  @override
-  void cancel() => onEnd?.call();
 }
 
 // ---------- Widgets ----------

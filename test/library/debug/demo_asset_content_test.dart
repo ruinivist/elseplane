@@ -30,7 +30,7 @@ void main() {
     expect(transfer.attachments[_imagePath], hasLength(68880));
     final sourceDocument = jsonDecode(utf8.decode(await archive.read(_documentPath))) as Map<String, dynamic>;
     final sourceElements = sourceDocument['elements'] as List<dynamic>;
-    expect(sourceDocument['version'], 10);
+    expect(sourceDocument['version'], 11);
     expect(sourceDocument, isNot(contains('outline')));
     expect(document.outline, isEmpty);
     expect(document.background.name, 'dotGrid');

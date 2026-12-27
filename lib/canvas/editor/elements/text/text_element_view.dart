@@ -112,14 +112,14 @@ class TextElementView extends StatelessWidget {
                     right: 2,
                     bottom: 2,
                     child: IgnorePointer(
-                      ignoring: !active,
+                      ignoring: !active || resources.locked,
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 260),
                         reverseDuration: const Duration(milliseconds: 180),
                         switchInCurve: Curves.easeOutCubic,
                         switchOutCurve: Curves.easeOutCubic,
                         transitionBuilder: _resizeHandleTransition,
-                        child: active
+                        child: active && !resources.locked
                             ? TextFieldTapRegion(
                                 child: ResizeHandle(
                                   key: const ValueKey('text-block-resize-handle'),

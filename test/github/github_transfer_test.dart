@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import '../canvas/frame_fixture.dart';
+
 const _mediatorUrl = 'https://mediator.example';
 const _headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _treeSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
@@ -617,6 +619,7 @@ void main() {
 
     test('inlines text and uploads identical new images once, preserving invalid UTF-8 as bytes', () async {
       final uploads = <Object?>[];
+      final document = jsonEncode(framedDocument.toJson());
       late Map<String, dynamic> tree;
       final api = _api((request) async {
         if (request.method == 'GET') return _emptySnapshot(request);
@@ -632,7 +635,7 @@ void main() {
         _destination(),
         TransferTree(
           files: {
-            'Folder/Map.canvas.json': utf8.encode('{"name":"地図"}'),
+            'Folder/Map.canvas.json': utf8.encode(document),
             _imagePath: Uint8List.fromList([4, 5]),
             _secondImagePath: Uint8List.fromList([4, 5]),
             'Z.canvas.json': Uint8List.fromList([255]),
@@ -645,7 +648,7 @@ void main() {
         [255],
       ]);
       expect(tree['tree'], [
-        {'path': 'Folder/Map.canvas.json', 'mode': '100644', 'type': 'blob', 'content': '{"name":"地図"}'},
+        {'path': 'Folder/Map.canvas.json', 'mode': '100644', 'type': 'blob', 'content': document},
         for (final path in [_imagePath, _secondImagePath])
           {'path': path, 'mode': '100644', 'type': 'blob', 'sha': _imageSha},
         {'path': 'Z.canvas.json', 'mode': '100644', 'type': 'blob', 'sha': _documentSha},

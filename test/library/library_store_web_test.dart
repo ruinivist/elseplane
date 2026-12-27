@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web/web.dart';
 
+import '../canvas/frame_fixture.dart';
+
 void main() {
   final databaseNames = <String>[];
 
@@ -39,7 +41,7 @@ void main() {
           id: 'b',
           name: 'B',
           parentId: 'folder',
-          document: _document(CanvasBackgroundKind.plain),
+          document: framedDocument,
         ),
       ],
     );

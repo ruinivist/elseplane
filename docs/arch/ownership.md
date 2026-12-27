@@ -28,7 +28,7 @@ lib/
       canvas_view.dart               # Project document into infinite_lazy_grid
       element_resources.dart         # Resources retained by element identity
       tools/                         # Creation gestures and placement
-      elements/                      # text/, code/, media/, shape/, pen/, arrow/
+      elements/                      # text/, code/, media/, shape/, pen/, arrow/, frame/
       widgets/                       # Shared canvas chrome and controls
       previews/                      # Canvas component previews
   library/
@@ -88,6 +88,11 @@ use-time URI resolver and media classification in `editor/media_source.dart`;
 it never rewrites saved values. Canvas clipboard, project, and library transfer
 code preserve source strings while retaining structural and attachment
 validation. The library does not import the editor.
+
+Frames and members share the flat element list. The document validates
+membership references and stores each element's own lock. `EditorSession`
+resolves membership and inherited locks. Geometry defines the frame hit
+regions, and the editor measures the tab using the current text style.
 
 Keep one in-memory representation per concept. Convert JSON and color formats
 at boundaries, validate external structure and attachments, and enforce

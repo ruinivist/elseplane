@@ -25,7 +25,7 @@ final _formatMarker = RegExp(
   r'"format"\s*:\s*"elseplane-canvas-clipboard"',
 );
 
-const canvasClipboardVersion = 4;
+const canvasClipboardVersion = 5;
 
 const canvasImageFormats = <FileFormat, String>{
   Formats.png: 'png',
@@ -193,7 +193,10 @@ class CanvasClipboard {
     if (!enabled() || (targets == null && (menuOpen() || editing()))) {
       return;
     }
-    final ids = (targets ?? session.selectedIds).toSet();
+    final ids = (targets ?? (session.selectedIds.isEmpty ? [?session.activeId] : session.selectedIds)).toSet();
+    ids.addAll(
+      session.document.elements.whereType<FrameMemberData>().where((m) => ids.contains(m.frameId)).map((m) => m.id),
+    );
     final selected = session.document.elements.where((value) => ids.contains(value.id)).toList();
     if (selected.isEmpty) return;
     final sourceDirectory = canvasDirectory;
@@ -201,7 +204,12 @@ class CanvasClipboard {
     try {
       final payload = encodeCanvasClipboard([
         for (final value in selected)
-          if (value is ArrowElementData) _captureArrow(value, ids) else value,
+          if (value is FrameMemberData)
+            (value is ArrowElementData ? _captureArrow(value, ids) : value).copyWith(
+              clearFrameId: !ids.contains(value.frameId),
+            )
+          else
+            value,
       ], sourceDirectory: sourceDirectory);
       final write = writeClipboardText;
       if (write != null) {
@@ -293,11 +301,15 @@ class CanvasClipboard {
           if (value is ArrowElementData)
             value.copyWith(
               id: ids[value.id],
+              locked: false,
+              frameId: ids[value.frameId],
               startAttachment: remap(value.startAttachment),
               endAttachment: remap(value.endAttachment),
             )
+          else if (value is FrameMemberData)
+            value.copyWith(id: ids[value.id], locked: false, frameId: ids[value.frameId])
           else
-            value.copyWith(id: ids[value.id]),
+            value.copyWith(id: ids[value.id], locked: false),
       ];
       session.finishOperation();
       if (placeAtPointer) {
@@ -412,7 +424,10 @@ class CanvasClipboard {
       session.finishOperation();
       clearEditing();
       session
-        ..insert(placed)
+        ..insert([
+          for (final (i, image) in placed.indexed)
+            image.copyWith(frameId: session.frameAt(position + step * i.toDouble())),
+        ])
         ..setSelection(placed.map((image) => image.id))
         ..finishOperation();
     }
@@ -426,9 +441,11 @@ class CanvasClipboard {
     url: url,
   );
 
-  void _placePastedBlock(CanvasElementData value, Offset position, {Size? imageSize}) {
+  void _placePastedBlock(FrameMemberData value, Offset position, {Size? imageSize}) {
     session.finishOperation();
-    final placed = moveElement(value, position - (imageSize?.center(Offset.zero) ?? boundsOf(value).center));
+    final delta = position - (imageSize?.center(Offset.zero) ?? boundsOf(value).center);
+    final center = value is CodeElementData ? value.size.center(value.position + delta) : position;
+    final placed = moveElement(value.copyWith(frameId: session.frameAt(center)), delta);
     clearEditing();
     session
       ..insert([placed])

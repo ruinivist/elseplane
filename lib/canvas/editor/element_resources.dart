@@ -22,13 +22,14 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
   T _data;
   final Object? _targetLifetime;
   int _restoration;
-  late (bool, bool, EditorField?) _interaction;
+  late (bool, bool, bool, EditorField?) _interaction;
   bool _disposed = false;
   bool _detached = false;
   bool get disposed => _disposed;
   T get data => _data;
   bool get selected => attached && session.isSelected(data.id);
   bool get active => attached && session.activeId == data.id;
+  bool get locked => attached && session.isLocked(data.id);
   bool get autoArrange => data.autoArrange;
   bool get attached =>
       _targetLifetime != null &&
@@ -37,9 +38,9 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
       session.isLive &&
       identical(_targetLifetime, session.elementLifetime(data.id));
 
-  (bool, bool, EditorField?) get _currentInteraction {
+  (bool, bool, bool, EditorField?) get _currentInteraction {
     final editing = session.editing;
-    return (selected, active, editing?.id == data.id ? editing?.field : null);
+    return (selected, active, locked, editing?.id == data.id ? editing?.field : null);
   }
 
   void _synchronize() {

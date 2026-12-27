@@ -310,7 +310,7 @@ void main() {
     await _editorShortcut(tester, LogicalKeyboardKey.keyZ, shift: true);
     expect(model.controller.text, '**hello**');
 
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
+    await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(model.editing, isFalse);
     await _editorShortcut(tester, LogicalKeyboardKey.keyZ);
@@ -652,7 +652,7 @@ void main() {
     final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
     expect(model.node.markdown, source);
 
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
+    await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pump();
     final preview = tester.widget<MarkdownBody>(
       find.byKey(const ValueKey('text-markdown-preview')),
@@ -681,7 +681,7 @@ void main() {
     await tester.pump();
     expect(model.node.markdown, editedSource);
 
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
+    await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(
       tester
@@ -1324,7 +1324,7 @@ x+y
     );
     expect(border(), isNot(BorderSide.none));
 
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
+    await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pump();
 
     expect(model.editing, isFalse);
@@ -1401,7 +1401,7 @@ x+y
       expect(model.editing, isFalse);
       expectGlass();
 
-      await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
+      await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       expect(model.active, isFalse);
       expectGlass();

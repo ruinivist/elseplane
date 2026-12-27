@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_stroke_style_icon.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
+import 'package:elseplane/canvas/editor/elements/frame/frame_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
@@ -208,3 +209,10 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
     };
   }
 }
+
+@Preview(name: 'FrameToolSettings', size: Size(320, 300), theme: previewTheme)
+Widget frameToolSettingsPreview() => Center(
+  child: ToolOptions(
+    child: FrameToolSettings(onRename: () {}, inOutline: true, onOutline: (_) {}, onFit: () {}, onUngroup: () {}),
+  ),
+);

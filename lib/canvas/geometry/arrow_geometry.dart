@@ -64,10 +64,10 @@ class ArrowGeometry {
       ..lineTo(arrowheadRight.dx, arrowheadRight.dy);
   }
 
-  Rect get bounds => shaftPath
-      .getBounds()
-      .expandToInclude(arrowheadPath.getBounds())
-      .inflate(_arrowHitSlop + arrowStrokeWidthMaximum / 2);
+  Rect paintBounds(double strokeWidth) =>
+      shaftPath.getBounds().expandToInclude(arrowheadPath.getBounds()).inflate(strokeWidth / 2);
+
+  Rect get bounds => paintBounds(arrowStrokeWidthMaximum).inflate(_arrowHitSlop);
 
   bool hitTest(Offset position, {required double strokeWidth}) {
     final radius = strokeWidth / 2 + _arrowHitSlop;

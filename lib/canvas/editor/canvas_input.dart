@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/tools/arrow_tool.dart';
+import 'package:elseplane/canvas/editor/tools/frame_tool.dart';
 import 'package:elseplane/canvas/editor/tools/pen_tool.dart';
 import 'package:elseplane/canvas/editor/tools/shape_tool.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
@@ -41,13 +42,26 @@ sealed class _Gesture {
   final int pointer;
 }
 
-final class _ObjectGesture extends _Gesture {
-  _ObjectGesture(super.pointer, this.id, this.selection, {required this.modified, required this.spaceHeld});
+sealed class _TransformGesture extends _Gesture {
+  _TransformGesture(super.pointer, this.id, this.selection);
   final String id;
   final Set<String> selection;
+  final pendingDrop = <String, Object?>{};
+  bool transforming = false;
+}
+
+final class _ObjectGesture extends _TransformGesture {
+  _ObjectGesture(
+    super.pointer,
+    super.id,
+    super.selection, {
+    required this.modified,
+    required this.spaceHeld,
+    required this.control,
+  });
   final bool modified;
   final bool spaceHeld;
-  bool transforming = false;
+  final bool control;
 }
 
 final class _PanGesture extends _Gesture {
@@ -74,10 +88,8 @@ final class _DrawingGesture extends _Gesture {
   const _DrawingGesture(super.pointer);
 }
 
-final class _ArrowDragGesture extends _Gesture {
-  _ArrowDragGesture(super.pointer, this.id, this.start, this.slop, this.selection);
-  final String id;
-  final Set<String> selection;
+final class _ArrowDragGesture extends _TransformGesture {
+  _ArrowDragGesture(super.pointer, super.id, this.start, this.slop, super.selection);
   final Offset start;
   final double slop;
   bool moving = false;
@@ -91,7 +103,7 @@ final class _QuickTextTap {
   _QuickTextTap(this.down, {this.previous});
   final PointerDownEvent down;
   _QuickTextTap? previous;
-  CanvasInputTarget? shapeTarget;
+  CanvasInputTarget? labelTarget;
   bool resolved = false;
   bool empty = false;
   Duration? released;
@@ -102,10 +114,10 @@ final class _QuickTextTap {
     if (previous?.empty != true) previous = null;
   }
 
-  void resolveShape(CanvasInputTarget target) {
+  void resolveLabel(CanvasInputTarget target) {
     resolved = true;
-    shapeTarget = target;
-    final earlier = previous?.shapeTarget;
+    labelTarget = target;
+    final earlier = previous?.labelTarget;
     if (earlier == null || earlier.id != target.id || !identical(earlier._lifetime, target._lifetime)) {
       previous = null;
     }
@@ -133,6 +145,9 @@ class CanvasInput extends ChangeNotifier {
     required this.onStroke,
     required this.onArrow,
     required this.onShape,
+    ValueChanged<Rect>? onFrame,
+    this.headerHit,
+    this.onDrop,
     ArrowSnap? Function(Offset)? snapArrow,
     Offset? Function(ArrowAttachment)? resolveArrowAnchor,
     void Function(Iterable<String>)? removeElements,
@@ -145,6 +160,7 @@ class CanvasInput extends ChangeNotifier {
       resolveAnchor: resolveArrowAnchor,
       screenToCanvas: viewport.screenToCanvas,
     );
+    frame = FrameTool((rect) => onFrame?.call(rect))..addListener(notifyListeners);
     shape = ShapeTool(session: () => session, onShape: onShape);
     arrow.addListener(notifyListeners);
     shape.addListener(notifyListeners);
@@ -153,6 +169,7 @@ class CanvasInput extends ChangeNotifier {
     _tool = session.tool;
     _observedDocument = session.document;
     session.addListener(_sessionChanged);
+    session.operationFinished.addListener(_operationFinished);
   }
 
   final EditorSession session;
@@ -174,6 +191,24 @@ class CanvasInput extends ChangeNotifier {
   late final PenTool pen;
   late final ArrowTool arrow;
   late final ShapeTool shape;
+  late final FrameTool frame;
+  final bool Function(String, Offset)? headerHit;
+  final ValueChanged<Set<String>>? onDrop;
+  Set<String> get moving => switch (_gesture) {
+    _TransformGesture(:final pendingDrop) => {
+      for (final e in pendingDrop.entries)
+        if (identical(session.elementLifetime(e.key), e.value) && !session.isLocked(e.key)) e.key,
+    },
+    _ => const {},
+  };
+
+  void _finishMove({required bool commit}) {
+    final ids = moving;
+    _gesture = null;
+    if (commit && ids.isNotEmpty) onDrop?.call(ids);
+    if (ids.isNotEmpty) notifyListeners();
+  }
+
   final ValueNotifier<bool> modifierPressed = ValueNotifier(false);
   final pointerPosition = ValueNotifier<Offset?>(null);
   final _pointers = <int, PointerDeviceKind>{};
@@ -233,6 +268,13 @@ class CanvasInput extends ChangeNotifier {
     if (!identical(document, _observedDocument)) {
       if (!_promotingForActivation || !_sameElements(_observedDocument, document)) cancelQuickText();
       _observedDocument = document;
+      final pressed = switch (_gesture) {
+        _ObjectGesture(:final id) || _ArrowDragGesture(:final id) => id,
+        _ => null,
+      };
+      if (pressed != null && session.element(pressed) == null) {
+        interrupt();
+      }
     }
     if (!session.isLive || _restoration != session.restorationGeneration || _tool != session.tool) {
       interrupt();
@@ -255,9 +297,15 @@ class CanvasInput extends ChangeNotifier {
 
   void toggleTool(CanvasTool tool) => chooseTool(session.tool == tool ? CanvasTool.select : tool);
 
-  void finishOperation() {
-    session.finishOperation();
-    if (_gesture case final _ObjectGesture gesture) gesture.transforming = false;
+  void finishOperation() => session.finishOperation();
+
+  // A session edit (including a delayed paste) can close a drag before release.
+  void _operationFinished() {
+    if (_gesture case _TransformGesture(transforming: true)) {
+      _gesture = null;
+      _blockedPointers.addAll(_pointers.keys);
+      notifyListeners();
+    }
   }
 
   void interrupt() {
@@ -279,6 +327,7 @@ class CanvasInput extends ChangeNotifier {
   void _cancelGesture() {
     pen.cancel();
     arrow.cancel();
+    frame.cancel();
     shape.cancel();
     final gesture = _gesture;
     _gesture = null;
@@ -307,6 +356,9 @@ class CanvasInput extends ChangeNotifier {
   void _observeDown(PointerDownEvent event) {
     if (_disposed || !_supportsCanvasEditing(event.kind)) return;
     if (_pointers.containsKey(event.pointer)) return;
+    if (_gesture case _TransformGesture(:final pointer) when !_pointers.containsKey(pointer)) {
+      _cancelGesture();
+    }
     _pointers[event.pointer] = event.kind;
     if (blocked) _blockedPointers.add(event.pointer);
     final previous = _quickTextTap;
@@ -359,7 +411,7 @@ class CanvasInput extends ChangeNotifier {
       session.setSelection(const []);
       onQuickText(position);
     } else {
-      final target = tap.shapeTarget;
+      final target = tap.labelTarget;
       if (target == null || !target.attached) return false;
       target.activate(edit: true);
     }
@@ -397,10 +449,11 @@ class CanvasInput extends ChangeNotifier {
       onPlace(position);
       return;
     }
-    if (session.tool == CanvasTool.arrow || session.tool == CanvasTool.shape) {
+    if (session.tool == CanvasTool.frame || session.tool == CanvasTool.arrow || session.tool == CanvasTool.shape) {
       _gesture = _DrawingGesture(event.pointer);
       if (session.tool == CanvasTool.arrow) arrow.onPointerDown(event, position);
       if (session.tool == CanvasTool.shape) shape.onPointerDown(event, position);
+      if (session.tool == CanvasTool.frame) frame.onPointerDown(event, position);
       return;
     }
     onEndEditing();
@@ -434,12 +487,13 @@ class CanvasInput extends ChangeNotifier {
         if (session.tool == CanvasTool.pen) pen.onPointerUpdate(event);
         if (session.tool == CanvasTool.arrow) arrow.onPointerMove(event, viewport.screenToCanvas(event.localPosition));
         if (session.tool == CanvasTool.shape) shape.onPointerMove(event, viewport.screenToCanvas(event.localPosition));
+        if (session.tool == CanvasTool.frame) frame.onPointerMove(event, viewport.screenToCanvas(event.localPosition));
       case final _EraserGesture eraser when eraser.pointer == event.pointer:
         _erase(event.position);
       case final _ArrowDragGesture arrow when arrow.pointer == event.pointer:
         final displacement = event.position - arrow.start;
         if (!arrow.moving && displacement.distance <= arrow.slop) return;
-        _move(arrow.id, arrow.moving ? event.delta : displacement);
+        _move(arrow, arrow.moving ? event.delta : displacement);
         arrow.moving = true;
       case final _MarqueeGesture marquee when marquee.pointer == event.pointer:
         _updateMarquee(marquee, event.localPosition);
@@ -475,8 +529,9 @@ class CanvasInput extends ChangeNotifier {
         if (session.tool == CanvasTool.pen) pen.onPointerUp(event);
         if (session.tool == CanvasTool.arrow) arrow.onPointerUp(event, viewport.screenToCanvas(event.localPosition));
         if (session.tool == CanvasTool.shape) shape.onPointerUp(event, viewport.screenToCanvas(event.localPosition));
+        if (session.tool == CanvasTool.frame) frame.onPointerUp(event, viewport.screenToCanvas(event.localPosition));
       case final _ArrowDragGesture arrow:
-        _gesture = null;
+        _finishMove(commit: true);
         if (!arrow.moving) {
           session.setSelection(const []);
           _activate(arrow.id);
@@ -530,21 +585,25 @@ class CanvasInput extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _erase(Offset globalPosition) => _removeElements(viewport.hitTest(globalPosition));
+  void _erase(Offset globalPosition) =>
+      _removeElements(viewport.hitTest(globalPosition).where((id) => !session.isLocked(id)));
 
   void _resolveQuickTextTarget(CanvasInputTarget target, PointerDownEvent event, {required bool control}) {
     if (control) {
       cancelQuickText();
+      if (session.editing == (id: target.id, field: EditorField.frameName)) session.editField(null);
       if (session.editing == (id: target.id, field: EditorField.shapeText)) onEndShapeEditing();
       return;
     }
     final tap = _quickTextTap;
     if (tap == null || tap.down.pointer != event.pointer) return;
-    if (!target.attached || session.element(target.id) is! ShapeElementData || event.kind != PointerDeviceKind.mouse) {
+    if (!target.attached ||
+        (session.element(target.id) is! ShapeElementData && headerHit?.call(target.id, event.position) != true) ||
+        event.kind != PointerDeviceKind.mouse) {
       cancelQuickText();
       return;
     }
-    tap.resolveShape(target);
+    tap.resolveLabel(target);
   }
 
   void _activate(String id, {bool edit = false}) {
@@ -560,31 +619,28 @@ class CanvasInput extends ChangeNotifier {
     onFocusElement(id, edit: edit);
   }
 
-  void _beginTransform() {
-    if (_gesture case final _ObjectGesture gesture when !gesture.transforming) {
-      session.finishOperation();
-      gesture.transforming = true;
-    } else if (_gesture case _ArrowDragGesture(moving: false)) {
-      session.finishOperation();
-    }
+  void _beginTransform(_TransformGesture gesture) {
+    if (gesture.transforming) return;
+    session.finishOperation();
+    gesture.transforming = true;
   }
 
-  void _move(String id, Offset screenDelta) {
+  void _move(_TransformGesture gesture, Offset screenDelta) {
+    final id = gesture.id;
     if (blocked || session.tool != CanvasTool.select || modifierPressed.value || screenDelta == Offset.zero) return;
     final value = session.element(id);
     if (value == null) return;
     var selected = session.isSelected(id);
-    if (_gesture case _ObjectGesture(selection: final before) when before.contains(id)) {
-      session.setSelection(before);
-      selected = true;
-    }
-    if (_gesture case _ArrowDragGesture(selection: final before) when before.contains(id)) {
-      session.setSelection(before);
+    if (gesture.selection.contains(id)) {
+      session.setSelection(gesture.selection.where((id) => session.element(id) != null));
       selected = true;
     }
     if (!selected) session.setSelection(const []);
     final ids = selected ? session.selectedIds : {id};
-    _beginTransform();
+    _beginTransform(gesture);
+    for (final member in session.dropMembers(ids)) {
+      gesture.pendingDrop[member.id] = session.elementLifetime(member.id);
+    }
     session.move(ids, screenDelta / viewport.scale);
   }
 
@@ -603,11 +659,13 @@ class CanvasInput extends ChangeNotifier {
     cancelQuickText();
     _disposed = true;
     _generation++;
+    session.operationFinished.removeListener(_operationFinished);
     session.removeListener(_sessionChanged);
     arrow.removeListener(notifyListeners);
     shape.removeListener(notifyListeners);
     pen.dispose();
     arrow.dispose();
+    frame.dispose();
     shape.dispose();
     modifierPressed.dispose();
     pointerPosition.dispose();
@@ -677,7 +735,8 @@ class CanvasInputTarget {
       event.pointer,
       id,
       selection,
-      modified: control || input.modifierPressed.value,
+      modified: input.modifierPressed.value,
+      control: control,
       spaceHeld: input.spaceHeld,
     );
     _sequence = input._gesture;
@@ -697,6 +756,9 @@ class CanvasInputTarget {
       session.setActive(null);
       input.onEndEditing();
     }
+    if (session.editing?.field == EditorField.frameName && input.headerHit?.call(id, event.position) != true) {
+      session.editField(null);
+    }
     if (session.editing?.field == EditorField.markdown && (value is! TextElementData || session.editing?.id != id)) {
       session.editField(null);
     }
@@ -713,11 +775,9 @@ class CanvasInputTarget {
   void activate({bool edit = false, VoidCallback? afterActivate, bool fromPointer = false}) {
     if (!attached || input.blocked || input.modifierPressed.value) return;
     final sequence = _sequence;
+    if (sequence is _ObjectGesture && (sequence.modified || sequence.spaceHeld || sequence.control)) return;
     if (afterActivate != null) {
-      if (input.session.tool != CanvasTool.select ||
-          input.spaceHeld ||
-          sequence is _ObjectGesture && (sequence.modified || sequence.spaceHeld) ||
-          sequence != null && !current) {
+      if (input.session.tool != CanvasTool.select || input.spaceHeld || sequence != null && !current) {
         return;
       }
       if (fromPointer && (sequence is! _ObjectGesture || sequence.id != id || sequence.transforming || !current)) {
@@ -740,19 +800,33 @@ class CanvasInputTarget {
   }
 
   void move(Offset delta) {
-    if (current) input._move(id, delta);
+    if (_sequence case final _ObjectGesture gesture when current && !gesture.modified) {
+      input._move(gesture, delta);
+    }
   }
 
   void transform(VoidCallback edit) {
-    if (!current) return;
-    input._beginTransform();
+    final gesture = _sequence;
+    if (!current ||
+        gesture is! _ObjectGesture ||
+        gesture.modified ||
+        input.modifierPressed.value ||
+        input.session.isLocked(id)) {
+      return;
+    }
+    input._beginTransform(gesture);
     edit();
   }
 
-  void finish() {
+  void cancel() => _finish(commit: false);
+
+  void finish() => _finish(commit: true);
+
+  void _finish({required bool commit}) {
     if (!current) return;
-    input.finishOperation();
-    if (input._gesture case _ObjectGesture(id: final target) when target == id) input._gesture = null;
+    input
+      .._finishMove(commit: commit)
+      ..finishOperation();
     _sequence = null;
   }
 

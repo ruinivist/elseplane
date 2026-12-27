@@ -217,7 +217,7 @@ void main() {
       findsOneWidget,
     );
 
-    await placeCodeBlock(tester, const Offset(120, 140));
+    await placeCodeBlock(tester, const Offset(180, 140));
     await tester.tapAt(
       tester.getCenter(find.byKey(const ValueKey('code-block-surface'))),
       kind: PointerDeviceKind.mouse,

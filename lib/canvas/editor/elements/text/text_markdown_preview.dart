@@ -124,11 +124,7 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
         _dragPosition = null;
         widget.onChangeEnd?.call();
       },
-      onPanCancel: () {
-        if (_dragPosition == null) return;
-        _dragPosition = null;
-        widget.onChangeEnd?.call();
-      },
+      onPanCancel: () => _dragPosition = null,
       child: widget.scrollController == null
           ? Padding(padding: const EdgeInsets.all(24), child: content)
           : SingleChildScrollView(

@@ -11,7 +11,62 @@ import 'package:flutter_test/flutter_test.dart';
 // ---------- Tests ----------
 
 void main() {
-  test('viewport is canonical JSON and older v10 documents default to the origin', () {
+  test('v11 frames enforce flat ownership, canonical flags and strict types', () {
+    const f = FrameElementData(id: 'f', position: Offset.zero, size: frameMinimumSize, color: Color(0xff123456));
+    final member = TextElementData.fromJson(_encodedText());
+    expect(member.toJson().keys, isNot(contains('frameId')));
+    expect(member.toJson().keys, isNot(contains('autoFrame')));
+    expect(f.toJson().keys, isNot(contains('locked')));
+    expect(FrameElementData.fromJson(f.toJson()..remove('autoArrange')).autoArrange, isFalse);
+    expect(CanvasDocument.version, 11);
+    expect(() => CanvasDocument.fromJson(_document(version: 10)), throwsFormatException);
+    final owned = member.copyWith(frameId: 'f', autoFrame: false, locked: true);
+    final document = CanvasDocument(
+      background: CanvasBackgroundKind.plain,
+      elements: [owned, f],
+      outline: [
+        CanvasOutlineNode(
+          elementId: 'f',
+          children: [CanvasOutlineNode(elementId: owned.id)],
+        ),
+      ],
+    );
+    expect(CanvasDocument.fromJson(document.toJson()), document);
+    for (final bad in [
+      {'autoArrange': true},
+      {'frameId': 'f'},
+      {'autoFrame': false},
+      {'locked': null},
+      {'name': 3},
+      {'rotation': 0},
+      {
+        'size': {'width': 160, 'height': 119},
+      },
+    ]) {
+      expect(() => CanvasElementData.fromJson({...f.toJson(), ...bad}), throwsFormatException);
+    }
+    for (final bad in [
+      {'frameId': member.id},
+      {'frameId': 'missing'},
+      {'frameId': null},
+      {'autoFrame': null},
+      {'locked': 0},
+    ]) {
+      expect(
+        () => CanvasDocument.fromJson(
+          _document(
+            elements: [
+              {...member.toJson(), ...bad},
+              f.toJson(),
+            ],
+          ),
+        ),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test('viewport is canonical JSON and v11 documents default to the origin', () {
     final original = CanvasDocument.fromJson(_document());
     expect(original.viewport, defaultCanvasViewport);
     expect(original.toJson()['viewport'], {'x': 0, 'y': 0, 'scale': 1});
@@ -52,7 +107,7 @@ void main() {
     );
   });
 
-  test('v10 outline round-trips absent, empty, and nested immutable snapshots', () {
+  test('v11 outline round-trips absent, empty, and nested immutable snapshots', () {
     final json = _document(
       elements: [
         for (final id in ['a', 'b', 'c']) _encodedText(id: id),

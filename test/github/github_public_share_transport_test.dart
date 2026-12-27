@@ -8,6 +8,8 @@ import 'package:elseplane/github/github_share_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import '../canvas/frame_fixture.dart';
+
 const int _mib = 1024 * 1024;
 final _link = GitHubShareLink(
   owner: 'Owner',
@@ -84,20 +86,7 @@ void main() {
     addTearDown(client.dispose);
     final document = client.loadDocument(_link);
     expect(httpClient.requests.single.request.url, _link.rawUri(_link.canvasPath));
-    final current = CanvasDocument(
-      background: CanvasBackgroundKind.plain,
-      elements: [
-        TextElementData(
-          id: 'title',
-          position: Offset.zero,
-          width: 200,
-          height: null,
-          markdown: '# Title',
-          style: const TextNodeStyle(fontFamily: 'Inter'),
-        ),
-      ],
-      outline: [CanvasOutlineNode(elementId: 'title')],
-    );
+    final current = framedDocument;
     httpClient.requests.single.reply(200, [utf8.encode(jsonEncode(current.toJson()))]);
     expect(await document, current);
 
