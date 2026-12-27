@@ -114,6 +114,7 @@ class CanvasShortcuts {
     final command = mac
         ? keyboard.isMetaPressed && !keyboard.isControlPressed
         : keyboard.isControlPressed && !keyboard.isMetaPressed;
+    final plainCommand = command && !keyboard.isAltPressed && !keyboard.isShiftPressed;
     final down = event is KeyDownEvent || event is KeyRepeatEvent;
     if ((!editing() || menuOpen()) && down && command && !keyboard.isAltPressed) {
       final right =
@@ -128,7 +129,7 @@ class CanvasShortcuts {
       }
     }
     if (menuOpen()) {
-      if (event is KeyDownEvent && command && !keyboard.isAltPressed && !keyboard.isShiftPressed) {
+      if (event is KeyDownEvent && plainCommand) {
         final key = event.logicalKey;
         if (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX || key == LogicalKeyboardKey.keyV) {
           if (nativeClipboard()) return false;
@@ -153,7 +154,7 @@ class CanvasShortcuts {
       return true;
     }
     if (editing()) return false;
-    if (down && input.modifierPressed.value && event.logicalKey == LogicalKeyboardKey.keyZ) {
+    if (down && command && !keyboard.isAltPressed && event.logicalKey == LogicalKeyboardKey.keyZ) {
       if (keyboard.isShiftPressed) {
         input.redo();
       } else {
@@ -161,7 +162,7 @@ class CanvasShortcuts {
       }
       return true;
     }
-    if (event is KeyDownEvent && input.modifierPressed.value && !nativeClipboard()) {
+    if (event is KeyDownEvent && plainCommand && !nativeClipboard()) {
       if (event.logicalKey == LogicalKeyboardKey.keyC || event.logicalKey == LogicalKeyboardKey.keyX) {
         if (input.session.selectedIds.isEmpty) return false;
         copy(cut: event.logicalKey == LogicalKeyboardKey.keyX);
@@ -172,7 +173,7 @@ class CanvasShortcuts {
         return true;
       }
     }
-    if (event is KeyDownEvent && input.modifierPressed.value && event.logicalKey == LogicalKeyboardKey.keyA) {
+    if (event is KeyDownEvent && plainCommand && event.logicalKey == LogicalKeyboardKey.keyA) {
       selectAll();
       return true;
     }
