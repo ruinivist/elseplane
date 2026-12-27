@@ -266,13 +266,14 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
   The validated install or management URL opens in a separate tab. Finish
   interactions and save completed edits before opening the link. Refresh
   discovery after changing access on GitHub.
-- Import and Commit verify account, repository identity, selected installation
-  membership, and the current default branch head. A default branch change
-  requires fresh discovery and explicit reselection. An empty repository needs
-  an initial commit on GitHub before Elseplane can use it. Read access enables
+- Repository selection verifies the account, repository identity, selected
+  installation membership and default branch. Import and Commit read the latest
+  head of the saved branch without repeating installation discovery. A changed
+  default requires reselection once detected by refresh or reload. An empty
+  repository needs an initial commit on GitHub before use. Read access enables
   Import. Commit requires verified Contents write and push access and an active
   repository. GitHub enforces current permissions and branch rules.
-- Import reads the whole repository from the latest default branch and uses
+- Import reads the whole repository from the saved branch and uses
   the shared additive merge. One [GitHub import dialog](github-sync-ux.md#import)
   handles preparation, confirmation, saving, and the result. Confirmation is
   required even without collisions; if any paths collide, list them and warn

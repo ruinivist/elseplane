@@ -162,6 +162,8 @@ final class GitHubCommitResult {
 /// Returns whether [message] contains non-whitespace content.
 bool isValidGitHubCommitMessage(String message) => message.trim().isNotEmpty;
 
+typedef _Session = ({String token, GitHubAccount account, int reuseUntil});
+
 /// GitHub operations with memory-only session state. Clients remain caller-owned.
 final class GitHubApi {
   GitHubApi({required Uri mediatorUrl, required http.Client mediatorClient, required http.Client githubClient})
@@ -173,6 +175,8 @@ final class GitHubApi {
   final Uri _mediatorUrl;
   late final http.Client _mediatorClient;
   late final http.Client _githubClient;
+  Future<_Session>? _pendingSession;
+  _Session? _cachedSession;
 
   Future<Uri> startAuthorization() async {
     final response = await _mediatorPost('/oauth/github/start');
@@ -191,23 +195,15 @@ final class GitHubApi {
     return uri;
   }
 
-  Future<GitHubAccount> account() async {
-    final token = await _currentToken();
-    final response = await _githubRequest('GET', _apiUri(['user']), token: token);
-    final object = _decodeObject(response.bodyBytes, 'Invalid GitHub account response');
-    final id = object['id'];
-    final login = object['login'];
-    if (id is! int || id <= 0 || login is! String || login.isEmpty) {
-      _invalid('Invalid GitHub account response');
-    }
-    return GitHubAccount(id: id, login: login);
-  }
+  Future<GitHubAccount> account() async => (await _session()).account;
 
-  Future<({List<GitHubInstallation> installations, List<GitHubRepository> repositories})> discoverRepositories() async {
+  Future<({List<GitHubInstallation> installations, List<GitHubRepository> repositories})> discoverRepositories({
+    void Function(GitHubAccount)? onAccount,
+  }) async {
     final deadline = _DiscoveryDeadline();
     try {
-      final token = await _currentToken(deadline: deadline);
-      await _accountWithToken(token, deadline: deadline);
+      final (:token, :account, reuseUntil: _) = await _session(deadline: deadline);
+      onAccount?.call(account);
       final installations = await _discoverInstallations(token, deadline);
       final repositoriesById = <int, GitHubRepository>{};
       for (final installation in installations) {
@@ -240,8 +236,7 @@ final class GitHubApi {
 
   Future<GitHubDestination> resolveRepository(GitHubRepository repository) async {
     _validateRepositorySelection(repository);
-    final token = await _currentToken();
-    final account = await _accountWithToken(token);
+    final (:token, :account, reuseUntil: _) = await _session();
     final current = await _findInstallationRepository(repository.installationId, repository.id, token);
     if (current == null) _membershipDenied();
     _verifyRepositorySelection(repository, current);
@@ -258,21 +253,18 @@ final class GitHubApi {
   }
 
   Future<void> logout() async {
-    final response = await _mediatorPost('/session/logout');
-    if (response.statusCode != 204 && (response.statusCode < 200 || response.statusCode >= 300)) {
-      _throwResponse(response, mediator: true);
-    }
+    _clearSession();
+    await _mediatorPost('/session/logout');
   }
 
-  /// Captures one latest-default-branch tree and reads supported files lazily by
+  /// Captures one selected-branch tree and reads supported files lazily by
   /// their immutable blob SHAs.
   Future<TransferSource> readRepository(
     GitHubDestination destination, {
-    required int installationId,
     bool Function()? isCurrent,
   }) async {
-    final token = await _currentToken(isCurrent: isCurrent);
-    await _verifyTransferDestination(destination, installationId, token, isCurrent: isCurrent);
+    _checkImportCurrent(isCurrent);
+    final token = await _transferToken(destination);
     final snapshot = await _snapshot(destination, token, isCurrent: isCurrent);
     final entries = _transferEntries(snapshot);
     final byPath = {for (final entry in snapshot.entries.values) entry.path: entry};
@@ -296,11 +288,10 @@ final class GitHubApi {
   }
 
   /// Publishes a prepared transfer tree in one commit on a freshly captured
-  /// default-branch head, reusing matching regular blobs from that tree.
+  /// selected branch head, reusing matching regular blobs from that tree.
   Future<GitHubCommitResult> commitTransfer(
     GitHubDestination destination,
     TransferTree tree, {
-    required int installationId,
     required String message,
   }) async {
     if (!isValidGitHubCommitMessage(message)) {
@@ -308,8 +299,7 @@ final class GitHubApi {
     }
     _validateTransferTree(tree);
 
-    final token = await _currentToken();
-    await _verifyTransferDestination(destination, installationId, token, forCommit: true);
+    final token = await _transferToken(destination);
     final current = await _snapshot(destination, token);
     _validateTransferOutput(current, tree);
 
@@ -321,8 +311,26 @@ final class GitHubApi {
     for (final path in tree.files.keys.toList()..sort()) {
       final bytes = tree.files[path]!;
       final blobId = _gitBlobId(bytes);
-      final sha = existingBlobs.contains(blobId) ? blobId : await _createBlob(destination, token, bytes);
-      changes.add(_treeBlob(path, sha));
+      if (existingBlobs.contains(blobId)) {
+        changes.add({'path': path, 'mode': '100644', 'type': 'blob', 'sha': blobId});
+        continue;
+      }
+      if (_isTransferDocumentPath(path)) {
+        try {
+          changes.add({
+            'path': path,
+            'mode': '100644',
+            'type': 'blob',
+            'content': utf8.decode(bytes, allowMalformed: false),
+          });
+          continue;
+        } on FormatException {
+          // Preserve non-UTF-8 bytes through the binary upload path.
+        }
+      }
+      final sha = await _createBlob(destination, token, bytes);
+      existingBlobs.add(sha.toLowerCase());
+      changes.add({'path': path, 'mode': '100644', 'type': 'blob', 'sha': sha});
     }
 
     final treeResponse = await _githubRequest(
@@ -383,24 +391,15 @@ final class GitHubApi {
     bool Function()? isCurrent,
   }) async {
     final commitSha = await _branchHead(destination, token, isCurrent: isCurrent);
-    final commitResponse = await _githubRequest(
-      'GET',
-      _repoUri(destination, ['git', 'commits', commitSha]),
-      token: token,
-      isCurrent: isCurrent,
-    );
-    final commit = _decodeObject(commitResponse.bodyBytes, 'Invalid GitHub commit response');
-    final treeObject = commit['tree'];
-    if (treeObject is! Map) _invalid('GitHub commit has no tree');
-    final treeSha = _requiredSha(treeObject['sha'], 'Invalid GitHub tree response');
     final treeResponse = await _githubRequest(
       'GET',
-      _repoUri(destination, ['git', 'trees', treeSha]),
+      _repoUri(destination, ['git', 'trees', commitSha]),
       token: token,
       query: {'recursive': '1'},
       isCurrent: isCurrent,
     );
     final tree = _decodeObject(treeResponse.bodyBytes, 'Invalid GitHub tree response');
+    final treeSha = _requiredSha(tree['sha'], 'Invalid GitHub tree response');
     if (tree['truncated'] is! bool) _invalid('Invalid GitHub tree response');
     if (tree['truncated'] == true) _invalid('This repository is too large to browse because its Git tree is truncated');
     final rawEntries = tree['tree'];
@@ -574,9 +573,8 @@ final class GitHubApi {
   Future<GitHubRepository?> _findInstallationRepository(
     int installationId,
     int repositoryId,
-    String token, {
-    bool Function()? isCurrent,
-  }) async {
+    String token,
+  ) async {
     if (installationId <= 0 || repositoryId <= 0) _invalid('Invalid GitHub repository selection');
     var pageNumber = 1;
     var totalCount = -1;
@@ -589,7 +587,6 @@ final class GitHubApi {
         _installationRepositoriesUri(installationId),
         token: token,
         query: {'per_page': '$_pageSize', 'page': '$pageNumber'},
-        isCurrent: isCurrent,
       );
       final page = _decodePage(response, 'repositories', 'Invalid GitHub repositories response');
       if (totalCount < 0) {
@@ -813,15 +810,32 @@ final class GitHubApi {
       left.archived == right.archived &&
       left.disabled == right.disabled;
 
-  Future<String> _currentToken({
-    _DiscoveryDeadline? deadline,
-    bool Function()? isCurrent,
-  }) async {
-    final response = await _mediatorPost(
-      '/oauth/github/token',
-      deadline: deadline,
-      isCurrent: isCurrent,
-    );
+  void _clearSession() {
+    _cachedSession = null;
+    _pendingSession = null;
+  }
+
+  Future<_Session> _session({_DiscoveryDeadline? deadline}) async {
+    final cached = _cachedSession;
+    if (cached != null && DateTime.now().millisecondsSinceEpoch < cached.reuseUntil) return cached;
+    _cachedSession = null;
+    final pending = _pendingSession;
+    if (pending != null) return await pending;
+    final fetch = _pendingSession = _fetchSession(deadline);
+    try {
+      final session = await fetch;
+      if (identical(_pendingSession, fetch) && session.reuseUntil > DateTime.now().millisecondsSinceEpoch) {
+        _cachedSession = session;
+      }
+      return session;
+    } finally {
+      if (identical(_pendingSession, fetch)) _pendingSession = null;
+    }
+  }
+
+  Future<_Session> _fetchSession(_DiscoveryDeadline? deadline) async {
+    final started = DateTime.now().millisecondsSinceEpoch;
+    final response = await _mediatorPost('/oauth/github/token', deadline: deadline);
     final object = _decodeObject(response.bodyBytes, 'Invalid session response');
     final value = object['access_token'];
     final tokenType = object['token_type'];
@@ -834,67 +848,28 @@ final class GitHubApi {
         (expiresIn != null && (expiresIn is! int || expiresIn <= 0))) {
       _invalid('Invalid session response');
     }
-    return value;
-  }
-
-  Future<GitHubAccount> _accountWithToken(
-    String token, {
-    _DiscoveryDeadline? deadline,
-    bool Function()? isCurrent,
-  }) async {
-    final response = await _githubRequest(
-      'GET',
-      _apiUri(['user']),
-      token: token,
-      deadline: deadline,
-      isCurrent: isCurrent,
-    );
-    final object = _decodeObject(response.bodyBytes, 'Invalid GitHub account response');
-    final id = object['id'];
-    final login = object['login'];
+    final user = await _githubRequest('GET', _apiUri(['user']), token: value, deadline: deadline);
+    final account = _decodeObject(user.bodyBytes, 'Invalid GitHub account response');
+    final id = account['id'];
+    final login = account['login'];
     if (id is! int || id <= 0 || login is! String || login.isEmpty) _invalid('Invalid GitHub account response');
-    return GitHubAccount(id: id, login: login);
+    return (
+      token: value,
+      account: GitHubAccount(id: id, login: login),
+      reuseUntil: expiresIn is int && expiresIn > 60 ? started + (expiresIn - 60) * 1000 : 0,
+    );
   }
 
-  Future<void> _verifyTransferDestination(
-    GitHubDestination destination,
-    int installationId,
-    String token, {
-    bool forCommit = false,
-    bool Function()? isCurrent,
-  }) async {
+  Future<String> _transferToken(GitHubDestination destination) async {
     _validateDestination(destination);
-    if (installationId <= 0) _invalid('Invalid GitHub repository selection');
-    final account = await _accountWithToken(token, isCurrent: isCurrent);
+    final (:token, :account, reuseUntil: _) = await _session();
     if (account.id != destination.accountId) {
       throw const GitHubApiException(
         'Reconnect the GitHub account used for this repository.',
         kind: GitHubErrorKind.reconnect,
       );
     }
-    final repository = await _findInstallationRepository(
-      installationId,
-      destination.repositoryId,
-      token,
-      isCurrent: isCurrent,
-    );
-    if (repository == null) _membershipDenied();
-    if (repository.owner != destination.owner || repository.name != destination.repository) {
-      throw const GitHubApiException(
-        'Repository identity changed. Choose the repository again before transferring.',
-        kind: GitHubErrorKind.invalidData,
-      );
-    }
-    if (repository.defaultBranch != destination.branch) {
-      throw const GitHubDefaultBranchChanged();
-    }
-    _requirePullAccess(repository);
-    if (forCommit && (!repository.canPush || repository.archived || repository.disabled)) {
-      throw const GitHubApiException(
-        'This repository does not allow commits. Check repository permissions and status.',
-        kind: GitHubErrorKind.permissionDenied,
-      );
-    }
+    return token;
   }
 
   void _validateRepositorySelection(GitHubRepository repository) {
@@ -1119,9 +1094,7 @@ final class GitHubApi {
   Future<http.Response> _mediatorPost(
     String path, {
     _DiscoveryDeadline? deadline,
-    bool Function()? isCurrent,
   }) async {
-    _checkImportCurrent(isCurrent);
     deadline?.check();
     final uri = _mediatorUrl.replace(path: path);
     late final http.Response response;
@@ -1143,7 +1116,7 @@ final class GitHubApi {
     } on Object {
       throw const GitHubApiException('The GitHub session service could not be reached.', kind: GitHubErrorKind.network);
     }
-    _checkImportCurrent(isCurrent);
+    if (response.statusCode == 401) _cachedSession = null;
     if (response.statusCode < 200 || response.statusCode >= 300) _throwResponse(response, mediator: true);
     return response;
   }
@@ -1200,6 +1173,7 @@ final class GitHubApi {
       );
     }
     _checkImportCurrent(isCurrent);
+    if (response.statusCode == 401 && _cachedSession?.token == token) _cachedSession = null;
     if (checkResponse && (response.statusCode < 200 || response.statusCode >= 300)) _throwResponse(response);
     return response;
   }
@@ -1273,13 +1247,6 @@ final class GitHubApi {
 
   String _commitUrl(GitHubDestination destination, String sha) =>
       'https://github.com/${Uri.encodeComponent(destination.owner)}/${Uri.encodeComponent(destination.repository)}/commit/$sha';
-
-  Map<String, Object?> _treeBlob(String path, String sha, {String mode = '100644'}) => {
-    'path': path,
-    'mode': mode,
-    'type': 'blob',
-    'sha': sha,
-  };
 
   Map<String, Object?> _decodeObject(Uint8List bytes, String error, {int maximumBytes = _maximumJsonResponseBytes}) {
     if (bytes.length > maximumBytes) _invalid('GitHub response is too large');

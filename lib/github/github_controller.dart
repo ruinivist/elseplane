@@ -24,26 +24,7 @@ class GitHubController extends ChangeNotifier {
     if (busy || _disposed) return;
     final generation = ++_generation;
     _discoveryGeneration++;
-    await _run(() async {
-      try {
-        final verified = await api.account();
-        if (!_isCurrent(generation)) return;
-        if (account?.id != null && account!.id != verified.id) _clearRepositories();
-        account = verified;
-        logoutNeedsRetry = false;
-        error = null;
-        _notifyListeners();
-        await _loadRepositories(generation);
-      } on GitHubApiException catch (failure) {
-        if (!_isCurrent(generation)) return;
-        _clearAccount(
-          error: failure.kind == GitHubErrorKind.reconnect ? null : _message(failure),
-        );
-      } on Object catch (failure) {
-        if (!_isCurrent(generation)) return;
-        _clearAccount(error: _message(failure));
-      }
-    });
+    await _run(() => _loadRepositories(generation, restoring: true));
   }
 
   Future<void> refreshRepositories() async {
@@ -89,27 +70,42 @@ class GitHubController extends ChangeNotifier {
     }
   });
 
-  Future<void> _loadRepositories(int generation) async {
+  Future<void> _loadRepositories(int generation, {bool restoring = false}) async {
+    var verified = false;
     final request = ++_discoveryGeneration;
     discoveryLoading = true;
     discoveryError = null;
     _notifyListeners();
     try {
-      final result = await api.discoverRepositories();
+      final result = await api.discoverRepositories(
+        onAccount: (current) {
+          if (!_isCurrent(generation) || request != _discoveryGeneration) return;
+          verified = true;
+          final changed = account?.id != current.id || logoutNeedsRetry || error != null;
+          if (account?.id != current.id) {
+            installations = const [];
+            repositories = const [];
+          }
+          account = current;
+          logoutNeedsRetry = false;
+          error = null;
+          if (changed) _notifyListeners();
+        },
+      );
       if (!_isCurrent(generation) || request != _discoveryGeneration) return;
       installations = List.unmodifiable(result.installations);
       repositories = List.unmodifiable(result.repositories);
       discoveryError = null;
-    } on GitHubApiException catch (failure) {
+    } on Object catch (failure) {
       if (!_isCurrent(generation) || request != _discoveryGeneration) return;
-      if (failure.kind == GitHubErrorKind.reconnect) {
+      final reconnect = failure is GitHubApiException && failure.kind == GitHubErrorKind.reconnect;
+      if (restoring && !verified) {
+        _clearAccount(error: reconnect ? null : _message(failure));
+      } else if (reconnect) {
         _clearAccount(error: _message(failure));
       } else {
         discoveryError = _message(failure);
       }
-    } on Object catch (failure) {
-      if (!_isCurrent(generation) || request != _discoveryGeneration) return;
-      discoveryError = _message(failure);
     } finally {
       if (_isCurrent(generation) && request == _discoveryGeneration) {
         discoveryLoading = false;

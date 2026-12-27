@@ -10,7 +10,9 @@ import 'package:http/testing.dart';
 void main() {
   test('restores a session and keeps failed logout disabled for retry', () async {
     var failLogout = true;
+    final requests = <String>[];
     final mediator = MockClient((request) async {
+      requests.add(request.url.path);
       if (request.url.path == '/oauth/github/token') {
         return _json({'access_token': 'not-for-storage', 'scope': ''});
       }
@@ -20,6 +22,7 @@ void main() {
       return _json({'error': 'not found'}, status: 404);
     });
     final github = MockClient((request) async {
+      requests.add(request.url.path);
       if (request.url.path == '/user') return _json({'id': 17, 'login': 'canvas-user'});
       if (request.url.path == '/user/installations') return _json({'total_count': 0, 'installations': <Object?>[]});
       fail('Unexpected request ${request.url}');
@@ -36,6 +39,7 @@ void main() {
     addTearDown(github.close);
 
     await controller.restoreSession();
+    expect(requests, ['/oauth/github/token', '/user', '/user/installations']);
     expect(controller.account?.login, 'canvas-user');
     expect(controller.busy, isFalse);
     expect(controller.logoutNeedsRetry, isFalse);

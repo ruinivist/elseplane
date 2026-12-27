@@ -113,6 +113,9 @@ then read the authority relevant to the work. Do not create a separate
   and the Sync flash check with Dot grid enabled.
   [Button styling](research/button-styling.md) records the Settings, explorer,
   and GitHub visual comparisons and the selected changes.
+  [GitHub client-side commit latency](research/github-client-commit-latency.md)
+  records per-operation request counts, the 5-step REST floor, and client-only
+  optimization tradeoffs.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
 - [Archive](archive/) preserves superseded notes and completed work for history.
 

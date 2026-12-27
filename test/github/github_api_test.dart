@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/github/github_api.dart';
@@ -75,6 +76,96 @@ void main() {
   });
 
   group('OAuth and account', () {
+    test('shares concurrent verification and only reuses tokens outside the 60 second buffer', () async {
+      for (final expiry in [null, 1, 60, 3600]) {
+        var tokens = 0;
+        final authorizations = <String?>[];
+        final api = _api(
+          mediator: (_) async => _json({'access_token': 'token-${++tokens}', 'expires_in': ?expiry}),
+          github: (request) async {
+            authorizations.add(request.headers['Authorization']);
+            return _user();
+          },
+        );
+        await Future.wait([api.account(), api.account()]);
+        expect(tokens, 1);
+        await api.account();
+        expect(tokens, expiry == 3600 ? 1 : 2);
+        expect(authorizations, ['Bearer token-1', if (expiry != 3600) 'Bearer token-2']);
+      }
+    });
+
+    test('renews when the remaining lifetime reaches the safety margin', () async {
+      var tokens = 0;
+      final api = _api(
+        mediator: (_) async => _json({'access_token': 'token-${++tokens}', 'expires_in': 61}),
+        github: (_) async => _user(),
+      );
+      await api.account();
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await api.account();
+      expect(tokens, 2);
+    });
+
+    test('logout and GitHub or mediator 401 discard a reusable token', () async {
+      var tokens = 0;
+      final api = _api(
+        mediator: (request) async => switch (request.url.path) {
+          '/session/logout' => http.Response('', 204),
+          '/oauth/github/start' => http.Response('', 401),
+          _ => _json({'access_token': 'token-${++tokens}', 'expires_in': 3600}),
+        },
+        github: (request) async => request.url.path == '/user' ? _user() : http.Response('', 401),
+      );
+      final reconnect = throwsA(
+        isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.reconnect),
+      );
+      await api.account();
+      await api.logout();
+      await api.account();
+      expect(tokens, 2);
+      await expectLater(api.discoverRepositories(), reconnect);
+      expect(tokens, 2);
+      await api.account();
+      expect(tokens, 3);
+      await expectLater(api.startAuthorization(), reconnect);
+      await api.account();
+      expect(tokens, 4);
+    });
+
+    test('stale GitHub 401 does not clear a newer cached session', () async {
+      var tokens = 0;
+      final started = Completer<void>();
+      final staleInstallations = Completer<http.Response>();
+      final api = _api(
+        mediator: (request) async => switch (request.url.path) {
+          '/session/logout' => http.Response('', 204),
+          _ => _json({'access_token': 'token-${++tokens}', 'expires_in': 3600}),
+        },
+        github: (request) async {
+          if (request.url.path == '/user') return _user();
+          if (request.url.path == '/user/installations' && request.headers['Authorization'] == 'Bearer token-1') {
+            if (!started.isCompleted) started.complete();
+            return await staleInstallations.future;
+          }
+          return _json({'total_count': 0, 'installations': <Object?>[]});
+        },
+      );
+      final staleDiscovery = api.discoverRepositories();
+      await started.future;
+      await api.logout();
+      await api.account();
+      expect(tokens, 2);
+
+      staleInstallations.complete(http.Response('', 401));
+      await expectLater(
+        staleDiscovery,
+        throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.reconnect)),
+      );
+      await api.account();
+      expect(tokens, 2);
+    });
+
     test('uses mediator POST contract, validates GitHub user and accepts optional expiry', () async {
       final mediatorRequests = <http.Request>[];
       final githubRequests = <http.Request>[];

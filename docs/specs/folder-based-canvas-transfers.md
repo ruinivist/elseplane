@@ -54,10 +54,8 @@ and add recognized content to the local library.
 - A local merge keeps unrelated local content. GitHub commits preserve unrelated
   repository content and publish the document and included images in one commit.
 - Repository import and current-canvas checkpoint are separate user-triggered
-  operations. Each verifies the saved account and repository independently,
-  including fresh membership in the selected GitHub App installation; a
-  checkpoint reads its own fresh default-branch head and bounded tree and never
-  reuses an import transfer.
+  operations. Each reads its own fresh head and bounded tree from the selected
+  branch. A checkpoint never reuses an import snapshot.
 - GitHub App OAuth uses the existing mediator and expiring user access tokens;
   tokens remain in memory and authorization does not depend on a `repo` scope.
   Discovery lists repositories from accessible installations of this app. The
@@ -67,15 +65,13 @@ and add recognized content to the local library.
   After reload, resolve the saved account/repository identity against current
   discovery before enabling transfers. Import and Commit display and use that
   saved choice; neither prompts for another repository or changes the selection.
-  Import uses the latest default branch and the whole repository. There is no
+  Import uses the selected branch and the whole repository. There is no
   separate import URL or destination.
-- Transfers use only the current default branch. Verify membership in the
-  selected installation and the repository/account identity before transfer;
-  do not enumerate other installations for this check or treat the installation
-  ID as authorization. If the default branch changed since selection, require
-  refresh and explicit confirmation rather than switching silently. Reject a
-  repository with no default-branch commit and confirm emptiness with a bounded
-  branch query rather than repository size. The user-facing error is: "This
+- Selection verifies the account, repository identity, installation membership
+  and default branch. Transfers use the branch saved at selection. When refresh
+  or reload reveals a changed default branch, require explicit reselection.
+  Reject a repository with no default-branch commit. Confirm emptiness with a
+  bounded branch query rather than repository size. The user-facing error is: "This
   repository is empty. Add a README on GitHub, then refresh." Empty repositories
   cannot be imported or committed, and no files, branches, or commits are created
   to initialize them.
@@ -341,10 +337,9 @@ or changes the repository selection. One searchable setup picker saves an
 explicit choice for both actions. Search only filters the current list of
 repositories discovered from accessible installations of the configured GitHub
 App. GitHub's installation screen controls the grant; the app picker does not
-change it. Import uses the latest default branch and the whole repository; it
+change it. Import uses the selected branch and the whole repository; it
 does not accept a separate URL or independently selected destination. Importing
-reads the repository from one immutable default-branch head and bounded recursive
-tree. It fetches raw bytes for supported files directly from GitHub, with up
+reads one bounded recursive tree at the captured head of the saved branch. It fetches raw bytes for supported files directly from GitHub, with up
 to eight reads in flight and one request per distinct blob ID per attempt.
 It imports the original canvas and recognized image paths through the shared
 source and codec, and applies the same additive local merge above.
@@ -355,23 +350,32 @@ The mediator's existing OAuth flow supplies expiring GitHub App user access
 tokens. Access tokens and installation IDs stay in memory; the persisted
 destination contains no installation ID. A reload resolves the saved account and
 repository against fresh discovery before enabling transfers. No `repo`-scope
-gate is used. A transfer receives the selected installation ID as required
-operation context and freshly verifies membership only within that installation,
-as well as the account, repository ID, and default branch. The ID alone is not
-proof of authorization; a membership lookup failure fails closed. Do not
-enumerate unrelated installations during transfer verification or add an
-authorization cache.
+gate is used. Restore verifies the account once and uses the same token for
+discovery. Concurrent requests share the token fetch and `GET /user` verification.
+Reuse the verified token in memory until 60 seconds before expiry. With missing
+`expires_in` or 60 seconds or less remaining, use it only for that operation.
+Logout and HTTP 401 from either service invalidate it.
 
-GitHub import reads only the latest default-branch head. Importing an earlier
+An open tab uses the saved destination and current discovery results. Check a
+fresh token's account against the destination before accessing the branch.
+Transfers do not repeat installation pagination or fetch repository metadata.
+GitHub enforces access on each request. Revoked access may fail during transfer.
+If the default changes and the saved branch still exists, transfers continue on
+that branch until refresh or reload detects the change.
+
+GitHub import reads only the latest head of the saved branch. Importing an earlier
 commit or choosing a historical revision is not supported. Import uses the same
 local merge operation; it is not a separate replacement mode.
 
-Each checkpoint independently verifies the saved account and repository and
-freshly checks membership in the selected installation, then captures a fresh
-default-branch head and bounded recursive tree at that operation's start. It
-captures its own tree. Encode the captured current canvas and publish it with all included image bytes in one
-commit. The document path mirrors its full local parent path and name with
-`.canvas.json`; image paths are relative to that document's parent. Before
+Each transfer reads the branch ref, then requests
+`GET /git/trees/{commitSha}?recursive=1` using that exact head. The response
+supplies the root tree SHA without a separate commit lookup. Reject truncated
+trees and duplicate paths.
+
+For a checkpoint, encode the captured current canvas and publish it with all
+included image bytes in one commit. The document path mirrors its full local
+parent path and name with `.canvas.json`. Image paths are relative to that
+document's parent. Before
 uploading blobs, validate the proposed paths against the freshly captured tree:
 
 - An output file may overwrite an existing regular blob without comparing its
@@ -386,8 +390,12 @@ uploading blobs, validate the proposed paths against the freshly captured tree:
   happens before blob uploads and never updates the branch. It is not a content
   comparison or conflict-resolution policy.
 
-Build one tree on the fresh head, create one commit, and update only the selected
-default-branch reference. Unrelated repository files remain in the tree.
+Reuse matching regular blob SHAs anywhere in the captured tree. Send new UTF-8
+`.canvas.json` files as inline `content` in `POST /git/trees`. Upload binary
+attachments and invalid UTF-8 as blobs once per distinct byte sequence.
+Use the returned root tree SHA as `base_tree`, create one commit parented by
+the captured head, and update only the selected branch with force disabled.
+Unrelated repository files remain in the tree.
 Renaming or moving a local canvas publishes the new path and leaves the old
 remote path in place; no delete or cleanup is performed. Local best-effort image
 writes do not weaken GitHub's one-commit branch update or add local rollback,

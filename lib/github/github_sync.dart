@@ -249,12 +249,11 @@ class GitHubSync extends ChangeNotifier {
   GitHubImport? startImport() {
     if (rejectDuringCommit() || _disposed || busy || !canImport) return null;
     final saved = destination;
-    final repo = _readableRepository;
-    if (saved == null || repo == null) return null;
+    if (saved == null) return null;
     final attempt = GitHubImport._(saved);
     _importAttempt = attempt;
     notifyListeners();
-    unawaited(_prepareImport(attempt, repo.installationId));
+    unawaited(_prepareImport(attempt));
     return attempt;
   }
 
@@ -281,7 +280,7 @@ class GitHubSync extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _prepareImport(GitHubImport attempt, int installationId) async {
+  Future<void> _prepareImport(GitHubImport attempt) async {
     try {
       final source = await session.run<TransferSource?>(() async {
         try {
@@ -289,7 +288,6 @@ class GitHubSync extends ChangeNotifier {
             session.api
                 .readRepository(
                   attempt.destination,
-                  installationId: installationId,
                   isCurrent: () => _isPreparingImport(attempt),
                 )
                 .then<TransferSource?>((source) => source),
@@ -322,7 +320,6 @@ class GitHubSync extends ChangeNotifier {
       }
     } on Object catch (error) {
       if (!_isCurrentImport(attempt)) return;
-      if (error is GitHubDefaultBranchChanged) _refreshRequired = true;
       _setImportResult(attempt, _errorMessage(error));
     }
   }
@@ -418,7 +415,7 @@ class GitHubSync extends ChangeNotifier {
         final baseline = GitHubBaseline.capture(saved, path, captured.current.document!, tree.files);
         resumeCanvasInput();
         await session.run(
-          () => session.api.commitTransfer(saved, tree, installationId: repo.installationId, message: message),
+          () => session.api.commitTransfer(saved, tree, message: message),
         );
         if (_disposed) return;
         var feedback = 'Canvas committed to GitHub.';

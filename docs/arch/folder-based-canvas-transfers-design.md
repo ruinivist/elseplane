@@ -547,7 +547,7 @@ explicit `GitHubDestination` for both Import and Commit; transfers only display
 and use that saved choice. GitHub's installation flow
 controls the granted repositories, and the picker only chooses the current
 destination. Installation IDs and access tokens are in-memory operation state,
-not library metadata. Import uses the latest default branch and whole
+not library metadata. Import uses the selected branch and whole
 repository; there is no separate import URL or independently selected
 destination. Use one discovery operation and
 two transfer operations:
@@ -576,17 +576,16 @@ final class GitHubRepository {
 Future<({
   List<GitHubInstallation> installations,
   List<GitHubRepository> repositories,
-})> discoverRepositories();
+})> discoverRepositories({void Function(GitHubAccount)? onAccount});
 
 Future<TransferSource> readRepository(
   GitHubDestination destination, {
-  required int installationId,
+  bool Function()? isCurrent,
 });
 
 Future<GitHubCommitResult> commitTransfer(
   GitHubDestination destination,
   TransferTree tree, {
-  required int installationId,
   required String message,
 });
 
@@ -606,15 +605,19 @@ page envelopes and fields, use provider pagination metadata, deduplicate
 repositories by ID, and sort by full name. Publish only a complete fresh result;
 a failed page or the 60-second overall deadline leaves the previous selectable
 state intact and offers explicit retry. Keep the existing 15-second
-per-request timeout and finite response bounds. Do not add a cache or persist
-installation IDs.
+per-request timeout and finite response bounds. Keep installation IDs transient.
 
-`readRepository` independently verifies the saved account and repository IDs
-and freshly checks membership only in the supplied installation, using that
-operation's token. The installation ID is required lookup context, not proof of
-access. After checking membership, capture that operation's current
-default-branch head, read one bounded recursive Git tree, and reject a truncated
-tree. Its source keeps immutable path-to-blob-SHA metadata and shares one
+`GitHubApi` shares an in-flight token fetch and verifies each new token with
+`GET /user`. Restore publishes that account before discovery finishes and uses
+the same token for pagination even without an expiry. Cache the verified pair
+only in memory until `expires_in` minus 60 seconds. Skip reuse when expiry is
+absent or within the margin. Invalidate on logout or either service's HTTP 401.
+
+`readRepository` and `commitTransfer` validate the destination and compare its
+account ID with the verified account. Each reads the saved branch ref and
+requests `GET /git/trees/{commitSha}?recursive=1` directly. Validate the returned
+root tree SHA, reject duplicate paths and reject a truncated
+tree. The import source keeps immutable path-to-blob-SHA metadata and shares one
 raw read per normalized SHA within the attempt. Validate declared sizes
 before any read; bound and verify each successful body against its size and
 SHA. Workspace opts GitHub into up to eight concurrent reads in the shared
@@ -622,25 +625,23 @@ codec. Count bytes per literal path and leave local reads sequential.
 The shared codec discovers all `.canvas.json` files and recognized
 `attachments/<uuid>.<ext>` image paths in the whole repository; non-format
 regular files are ignored. No archive endpoint bypasses path or byte limits.
-Import reads only the latest default-branch head; no historical commit import
+Import reads only the latest selected-branch head; no historical commit import
 or revision-link import is supported.
 
 Resolve a saved choice against current discovery after reload; do not guess its
-installation. Before each transfer, retain the existing same-account and
-repository-ID checks, verify membership in only the selected installation, and
-reject a changed default branch until the user refreshes and explicitly confirms
-the updated selection.
-Verify the selected default-branch head on selection and immediately before
+installation. Selection verifies repository identity, installation membership,
+read access and the default branch. In an open tab, transfers rely on discovery
+and GitHub's access enforcement without repeating the installation scan.
+The saved branch remains the target until refresh or reload detects a changed
+default and requires reselection. Read the branch head at selection and each
 transfer. If it is missing, use a bounded branch query to distinguish a truly
 empty repository from a default-branch inconsistency; never infer emptiness from
 repository size or generic HTTP errors. Empty repositories fail with the
 specified README-and-refresh message and are never initialized.
 
-Each `commitTransfer` independently verifies the saved account and repository
-and freshly checks membership in the supplied installation, then captures a
-fresh default-branch head and bounded recursive tree at that checkpoint's
-operation time. After confirmation, the [Sync workflow](../specs/github-sync-ux.md) records the captured version locally. Before
-uploading blobs, use the fresh tree metadata to reject an
+Each checkpoint uses its own fresh snapshot. After confirmation, the
+[Sync workflow](../specs/github-sync-ux.md) records the captured version locally.
+Before uploading blobs, use the fresh tree metadata to reject an
 output blob path occupied by a tree, symlink, submodule, or other unsupported
 Git object, and reject any required directory ancestor occupied by a
 non-directory. Report the conflicting path and stop before uploads or branch
@@ -655,9 +656,12 @@ remains the publication boundary. Local best-effort byte writes do not weaken
 this GitHub commit behavior and do not introduce remote cleanup or automatic
 retry.
 
-After structural validation, create blobs, one tree with `base_tree` set to the
-freshly captured tree, one commit whose parent is the fresh head, then update
-only the selected default-branch reference with force disabled. Do not fetch or
+After structural validation, reuse regular blob SHAs across paths. Inline new
+UTF-8 canvas JSON as `content` in `POST /git/trees`. Upload attachments and
+malformed UTF-8 as blobs and add returned SHAs to the same reuse set. Create
+one tree with `base_tree` set to the freshly captured tree, create one commit
+whose parent is the fresh head, then update
+only the selected branch reference with force disabled. Do not fetch or
 compare old contents, delete paths, remap remote attachment names, or retry a
 race. Require a commit message. If a branch update outcome
 is uncertain, show that it may have succeeded and its link. Do not retry
@@ -681,8 +685,8 @@ sequenceDiagram
   else User imports repository
     F->>W: finish interaction; acquire interlock; flush completed edits
     W-->>F: ready for import; interlock held
-    F->>G: readRepository(destination, installationId: selectedId)
-    G->>H: verify identity and selected-installation membership; capture head + tree
+    F->>G: readRepository(destination)
+    G->>H: capture selected branch head and recursive tree by commit SHA
     H-->>G: import head + tree entries
     G-->>F: immutable TransferSource keyed by blob SHA
     F->>C: decodeTransfer(source)
@@ -701,11 +705,11 @@ sequenceDiagram
     F->>C: encodeTransfer(captured canvas)
     C-->>F: TransferTree
     F->>W: resume canvas input; keep transfer interlock
-    F->>G: commitTransfer(destination, tree, installationId: selectedId, message: message)
-    G->>H: verify identity and selected-installation membership; capture head + tree
+    F->>G: commitTransfer(destination, tree, message: message)
+    G->>H: capture selected branch head and recursive tree by commit SHA
     H-->>G: checkpoint head + bounded tree entries
     G->>G: reject structural output-path conflicts before blob uploads
-    G->>H: create blobs, tree on fresh head, commit, PATCH ref force=false
+    G->>H: upload new binaries, tree with inline JSON, commit, PATCH ref force=false
     H-->>G: commit URL/SHA or failure
     G-->>F: result; no automatic retry
     opt Confirmed commit
@@ -719,7 +723,7 @@ The branches are mutually exclusive user actions. Import does not checkpoint
 after merging, and a later checkpoint never reuses the import head or tree.
 
 Keep the mediator's cookie-enabled browser client separate from the GitHub
-client. Access tokens stay in memory. Preserve the current identity checks,
+client. Access tokens stay in memory. Preserve selection checks,
 sanitized errors, 15-second request timeout, bounded 32 MiB metadata JSON
 responses, exact-size raw blob bounds, and the 100 MiB GitHub blob limit.
 Use raw read error status and headers without consuming the body. Report
@@ -741,7 +745,7 @@ remains the other `TransferSource` transport.
 
 Standalone `.canvas.json` input imports at the root; ZIP carries a full tree.
 The GitHub setup picker saves the single destination used by both import and
-commit; transfers do not prompt for or change it. Import reads the latest default
+commit; transfers do not prompt for or change it. Import reads the selected
 branch and whole repository. Folder segments `attachments` and `.git` are reserved
 case-sensitively, and serialized file/folder collisions fail with the offending
 path. These accepted product rules are defined in the transfer specification and

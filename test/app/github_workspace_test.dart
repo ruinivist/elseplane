@@ -357,7 +357,7 @@ void main() {
     expect(requests, contains('GET /repos/owner/repo/git/blobs/$remoteSha'));
     expect(
       requests.where((request) => request == 'GET /user/installations/23/repositories').length,
-      greaterThanOrEqualTo(2),
+      1,
     );
     expect(requests.where((request) => request.contains('/git/blobs/')), hasLength(1));
     expect(_importText('Will replace'), findsNothing);
@@ -504,13 +504,9 @@ void main() {
       github: (request) async {
         final path = request.url.path;
         if (path.endsWith('/git/ref/heads/main')) return _ref();
-        if (path.endsWith('/git/commits/$_head')) {
+        if (path.endsWith('/git/trees/$_head')) {
           return _json({
-            'tree': {'sha': _tree},
-          });
-        }
-        if (path.endsWith('/git/trees/$_tree')) {
-          return _json({
+            'sha': _tree,
             'truncated': false,
             'tree': [
               _treeEntry('New.canvas.json', remoteSha, remoteBytes.length),
@@ -649,13 +645,9 @@ void main() {
       github: (request) async {
         final path = request.url.path;
         if (path.endsWith('/git/ref/heads/main')) return _ref();
-        if (path.endsWith('/git/commits/$_head')) {
+        if (path.endsWith('/git/trees/$_head')) {
           return _json({
-            'tree': {'sha': _tree},
-          });
-        }
-        if (path.endsWith('/git/trees/$_tree')) {
-          return _json({
+            'sha': _tree,
             'truncated': false,
             'tree': [
               _treeEntry('A.canvas.json', firstSha, firstBytes.length),
@@ -785,13 +777,9 @@ void main() {
       github: (request) async {
         final path = request.url.path;
         if (path.endsWith('/git/ref/heads/main')) return _ref();
-        if (path.endsWith('/git/commits/$_head')) {
+        if (path.endsWith('/git/trees/$_head')) {
           return _json({
-            'tree': {'sha': _tree},
-          });
-        }
-        if (path.endsWith('/git/trees/$_tree')) {
-          return _json({
+            'sha': _tree,
             'truncated': false,
             'tree': [_treeEntry('README.md', _gitBlobSha(utf8.encode('ignored')), 7)],
           });
@@ -857,19 +845,6 @@ void main() {
     await _openSync(tester);
     await _waitForEnabledButton(tester, _importButton);
     repositories[0] = _repositoryJson(defaultBranch: 'next');
-    await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importTextContaining('Refresh and reselect').evaluate().isNotEmpty,
-      'default-branch import failure result',
-    );
-    expect(_importTextContaining('Refresh and reselect').hitTestable(), findsOneWidget);
-    expect(tester.widget<ButtonStyleButton>(_importButton).onPressed, isNull);
-    expect(tester.widget<SearchableSelect<int?>>(_repositoryPicker).onChanged, isNull);
-    expect(store.library.githubDestination?.branch, 'main');
-
-    await _tapVisible(tester, _importText('Done'));
-    await _waitForImportDialogClosed(tester);
     await _tapVisible(tester, find.byTooltip('Refresh repositories'));
     await _waitForRepositoryPicker(tester);
     expect(find.textContaining('Default branch changed from main to next'), findsOneWidget);
@@ -1065,7 +1040,6 @@ void main() {
         githubDestination: _destination,
       );
     final requests = <String>[];
-    final blobBodies = <Map<String, Object?>>[];
     late Map<String, Object?> treeBody;
     late Map<String, Object?> commitBody;
     final api = _commitApi(
@@ -1076,15 +1050,8 @@ void main() {
             'object': {'type': 'commit', 'sha': _head},
           });
         }
-        if (request.url.path.endsWith('/git/commits/$_head')) {
-          return _json({
-            'tree': {'sha': _tree},
-          });
-        }
-        if (request.url.path.endsWith('/git/trees/$_tree')) return _json({'truncated': false, 'tree': <Object?>[]});
-        if (request.method == 'POST' && request.url.path.endsWith('/git/blobs')) {
-          blobBodies.add(jsonDecode(request.body) as Map<String, Object?>);
-          return _json({'sha': _documentBlob});
+        if (request.url.path.endsWith('/git/trees/$_head')) {
+          return _json({'sha': _tree, 'truncated': false, 'tree': <Object?>[]});
         }
         if (request.method == 'POST' && request.url.path.endsWith('/git/trees')) {
           treeBody = jsonDecode(request.body) as Map<String, Object?>;
@@ -1121,20 +1088,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Canvas committed to GitHub.'), findsOneWidget);
 
-    final uploaded =
-        jsonDecode(utf8.decode(base64Decode(blobBodies.single['content']! as String))) as Map<String, Object?>;
-    final uploadedElement = (uploaded['elements']! as List<Object?>).single! as Map<String, Object?>;
     final treeEntry = (treeBody['tree']! as List<Object?>).single! as Map<String, Object?>;
+    final uploaded = jsonDecode(treeEntry['content']! as String) as Map<String, Object?>;
+    final uploadedElement = (uploaded['elements']! as List<Object?>).single! as Map<String, Object?>;
+    expect(treeEntry.containsKey('sha'), isFalse);
     expect(uploadedElement['markdown'], 'Maths edited');
     expect(uploaded['viewport'], {'x': 60, 'y': 20, 'scale': 1.5});
     expect(treeEntry['path'], 'Maths.canvas.json');
     expect(treeBody['base_tree'], _tree);
     expect(commitBody['parents'], [_head]);
-    expect(requests.where((request) => request.contains('/git/blobs/')), isEmpty);
-    expect(
-      requests.where((request) => request == 'GET /user/installations/23/repositories').length,
-      greaterThanOrEqualTo(2),
-    );
+    expect(requests, [
+      'GET /user',
+      'GET /user/installations',
+      'GET /user/installations/23/repositories',
+      'GET /repos/owner/repo/git/ref/heads/main',
+      'GET /repos/owner/repo/git/trees/$_head',
+      'POST /repos/owner/repo/git/trees',
+      'POST /repos/owner/repo/git/commits',
+      'PATCH /repos/owner/repo/git/refs/heads/main',
+    ]);
     expect(find.byKey(const ValueKey('github-repository-select')), findsNothing);
     expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'Maths edited');
     expect(store.library.current.githubBaseline?.path, 'Maths.canvas.json');
@@ -1164,9 +1136,9 @@ void main() {
     );
     await _enterCommitMessage(tester);
     await tester.tap(_submitCommit);
-    await _pumpUntilBusySafe(tester, () => blobBodies.length == 2 && _marker.evaluate().isEmpty, 'pan-only commit');
-    final uploadedView =
-        jsonDecode(utf8.decode(base64Decode(blobBodies.last['content']! as String))) as Map<String, Object?>;
+    await _pumpUntilBusySafe(tester, () => _marker.evaluate().isEmpty, 'pan-only commit');
+    final viewEntry = (treeBody['tree']! as List<Object?>).single! as Map<String, Object?>;
+    final uploadedView = jsonDecode(viewEntry['content']! as String) as Map<String, Object?>;
     expect(uploadedView['viewport'], {'x': 70, 'y': 20, 'scale': 1.5});
     expect(store.library.current.document?.viewport, (offset: const Offset(70, 20), scale: 1.5));
     expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'Maths edited');
@@ -1200,9 +1172,10 @@ void main() {
           patches++;
           return await refUpdate.future;
         }
-        if (request.method == 'POST' && request.url.path.endsWith('/git/blobs')) {
-          final blob = jsonDecode(request.body) as Map<String, Object?>;
-          uploadedDocument = jsonDecode(utf8.decode(base64Decode(blob['content']! as String))) as Map<String, Object?>;
+        if (request.method == 'POST' && request.url.path.endsWith('/git/trees')) {
+          final tree = jsonDecode(request.body) as Map<String, Object?>;
+          final entry = (tree['tree']! as List<Object?>).first! as Map<String, Object?>;
+          uploadedDocument = jsonDecode(entry['content']! as String) as Map<String, Object?>;
         }
         return _commitResponse(request);
       },
@@ -1539,8 +1512,6 @@ Future<void> _closeSync(WidgetTester tester) async {
 
 Finder _importText(String text) => find.descendant(of: _importDialog, matching: find.text(text));
 
-Finder _importTextContaining(String text) => find.descendant(of: _importDialog, matching: find.textContaining(text));
-
 bool _hasFocusInsideGitHubImportDialog() {
   final context = FocusManager.instance.primaryFocus?.context;
   return context?.findAncestorWidgetOfExactType<SurfaceDialog>()?.key == const ValueKey('github-import-dialog');
@@ -1700,7 +1671,7 @@ GitHubApi _commitApi({
   return GitHubApi(
     mediatorUrl: Uri.parse('https://mediator.example'),
     mediatorClient: MockClient((request) async {
-      if (request.url.path == '/oauth/github/token') return _json({'access_token': 'test-token'});
+      if (request.url.path == '/oauth/github/token') return _json({'access_token': 'test-token', 'expires_in': 3600});
       if (request.url.path == '/session/logout' && logout != null) return logout();
       return _json({'error': 'not found'}, status: 404);
     }),
@@ -1740,13 +1711,9 @@ GitHubApi _importApi(
     github: (request) async {
       final pathRequested = request.url.path;
       if (pathRequested.endsWith('/git/ref/heads/main')) return _ref();
-      if (pathRequested.endsWith('/git/commits/$_head')) {
+      if (pathRequested.endsWith('/git/trees/$_head')) {
         return _json({
-          'tree': {'sha': _tree},
-        });
-      }
-      if (pathRequested.endsWith('/git/trees/$_tree')) {
-        return _json({
+          'sha': _tree,
           'truncated': false,
           'tree': [
             _treeEntry(path, documentSha, bytes.length),
@@ -1767,12 +1734,7 @@ GitHubApi _importApi(
 http.Response _commitResponse(http.Request request) {
   final path = request.url.path;
   if (path.endsWith('/git/ref/heads/main')) return _ref();
-  if (path.endsWith('/git/commits/$_head')) {
-    return _json({
-      'tree': {'sha': _tree},
-    });
-  }
-  if (path.endsWith('/git/trees/$_tree')) return _json({'truncated': false, 'tree': <Object?>[]});
+  if (path.endsWith('/git/trees/$_head')) return _json({'sha': _tree, 'truncated': false, 'tree': <Object?>[]});
   if (request.method == 'POST' && path.endsWith('/git/blobs')) return _json({'sha': _documentBlob});
   if (request.method == 'POST' && path.endsWith('/git/trees')) return _json({'sha': _nextTree});
   if (request.method == 'POST' && path.endsWith('/git/commits')) return _json({'sha': _nextCommit});

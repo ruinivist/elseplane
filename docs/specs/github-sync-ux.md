@@ -32,8 +32,8 @@ About   |
   install page directly, without a dropdown.
 - **Import from GitHub** uses the selected repository. Selecting a repository
   does not start an import; the user starts it with this action. Import and
-  Commit use the repository's default branch. If the default branch changes,
-  ask the user to refresh and reselect the repository before transferring.
+  Commit use the default branch saved at selection. If refresh or reload detects
+  a new default branch, require reselection before transferring.
 
 ## Import
 

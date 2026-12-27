@@ -58,62 +58,29 @@ final class _StreamingClient extends http.BaseClient {
 }
 
 http.Response _token(http.Request request) =>
-    _json({'access_token': 'secret-token', 'token_type': 'Bearer', 'scope': ''});
+    _json({'access_token': 'secret-token', 'token_type': 'Bearer', 'scope': '', 'expires_in': 3600});
 
 http.Response _user() => _json({'id': 1, 'login': 'owner'});
 
-Map<String, Object?> _repository({
-  int id = 2,
-  String branch = 'main',
-  bool canPull = true,
-  bool canPush = true,
-  bool archived = false,
-  bool disabled = false,
-  String owner = 'owner',
-  String name = 'repo',
-}) => {
-  'id': id,
-  'name': name,
-  'full_name': '$owner/$name',
-  'owner': {'login': owner},
-  'private': true,
-  'default_branch': branch,
-  'permissions': {'pull': canPull, 'push': canPush},
-  'archived': archived,
-  'disabled': disabled,
-};
-
-http.Response _membership({
-  int id = 2,
-  String branch = 'main',
-  bool canPull = true,
-  bool canPush = true,
-  bool archived = false,
-  bool disabled = false,
-  String owner = 'owner',
-  String name = 'repo',
-}) => _json({
+http.Response _membership({int id = 2, String branch = 'main', bool canPull = true, String name = 'repo'}) => _json({
   'total_count': 1,
   'repositories': [
-    _repository(
-      id: id,
-      branch: branch,
-      canPull: canPull,
-      canPush: canPush,
-      archived: archived,
-      disabled: disabled,
-      owner: owner,
-      name: name,
-    ),
+    {
+      'id': id,
+      'name': name,
+      'full_name': 'owner/$name',
+      'owner': {'login': 'owner'},
+      'private': true,
+      'default_branch': branch,
+      'permissions': {'pull': canPull, 'push': true},
+      'archived': false,
+      'disabled': false,
+    },
   ],
 });
 
 http.Response _ref([String sha = _headSha]) => _json({
   'object': {'type': 'commit', 'sha': sha},
-});
-
-http.Response _commitTree([String sha = _treeSha]) => _json({
-  'tree': {'sha': sha},
 });
 
 List<Map<String, Object?>> _entries(List<({String path, String sha, String type, String mode, int? size})> entries) => [
@@ -144,19 +111,11 @@ GitHubApi _api(Future<http.Response> Function(http.Request) github) => GitHubApi
   githubClient: MockClient(github),
 );
 
-Future<http.Response> _emptySnapshot(
-  http.Request request, {
-  String defaultBranch = 'main',
-  int repositoryId = 2,
-}) async {
+http.Response _emptySnapshot(http.Request request) {
   if (request.url.path == '/user') return _user();
-  if (request.url.path == '/user/installations/10/repositories') {
-    return _membership(id: repositoryId, branch: defaultBranch);
-  }
   if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-  if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-  if (request.url.path.endsWith('/git/trees/$_treeSha')) {
-    return _json({'truncated': false, 'tree': <Map<String, Object?>>[]});
+  if (request.url.path.endsWith('/git/trees/$_headSha')) {
+    return _json({'sha': _treeSha, 'truncated': false, 'tree': <Map<String, Object?>>[]});
   }
   return _json({'error': 'unexpected request'}, status: 404);
 }
@@ -180,12 +139,10 @@ void main() {
       final api = _api((request) async {
         requests.add('${request.method} ${request.url.path}');
         if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership();
         if (request.url.path.endsWith('/git/ref/heads/main')) return _ref(currentHead);
-        if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-        if (request.url.path.endsWith('/git/commits/$_secondCommitSha')) return _commitTree(_nextTreeSha);
-        if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+        if (request.url.path.endsWith('/git/trees/$_headSha')) {
           return _json({
+            'sha': _treeSha,
             'truncated': false,
             'tree': _entries([
               (path: 'Folder/Map.canvas.json', sha: _documentSha, type: 'blob', mode: '100644', size: 3),
@@ -205,7 +162,9 @@ void main() {
         return _json({'error': 'unexpected request'}, status: 404);
       });
 
-      final source = await api.readRepository(_destination(), installationId: 10);
+      await api.account();
+      requests.clear();
+      final source = await api.readRepository(_destination());
       currentHead = _secondCommitSha;
       final entries = await source.entries();
       expect(entries.map((entry) => (entry.path, entry.kind, entry.size)), [
@@ -229,125 +188,41 @@ void main() {
       expect(rawRequests.single.headers['X-GitHub-Api-Version'], '2022-11-28');
       expect(rawRequests.single.followRedirects, isFalse);
       expect(requests, [
-        'GET /user',
-        'GET /user/installations/10/repositories',
         'GET /repos/owner/repo/git/ref/heads/main',
-        'GET /repos/owner/repo/git/commits/$_headSha',
-        'GET /repos/owner/repo/git/trees/$_treeSha',
+        'GET /repos/owner/repo/git/trees/$_headSha',
         'GET /repos/owner/repo/git/blobs/$_documentSha',
       ]);
     });
 
-    test('independently checks account, repository identity, and saved default branch', () async {
-      for (final mismatch in [
-        (accountId: 1, repositoryId: 9, branch: 'main'),
-        (accountId: 1, repositoryId: 2, branch: 'release'),
-        (accountId: 9, repositoryId: 2, branch: 'main'),
-      ]) {
-        for (final action in ['read', 'commit']) {
-          final requests = <String>[];
-          final api = _api((request) async {
-            requests.add(request.url.path);
-            if (request.url.path == '/user') return _user();
-            if (request.url.path == '/user/installations/10/repositories') {
-              return _membership(id: mismatch.repositoryId, branch: mismatch.branch);
-            }
-            return _json({'error': 'must not proceed'}, status: 404);
-          });
-          final destination = _destination(accountId: mismatch.accountId);
-          if (action == 'read') {
-            await expectLater(api.readRepository(destination, installationId: 10), throwsA(isA<GitHubApiException>()));
-          } else {
-            await expectLater(
-              api.commitTransfer(destination, _tree(), installationId: 10, message: 'docs: save transfer'),
-              throwsA(isA<GitHubApiException>()),
-            );
-          }
-          expect(requests, [
-            '/user',
-            if (mismatch.accountId == 1) '/user/installations/10/repositories',
-          ]);
-        }
-      }
-    });
-
-    test('requires selected installation membership and never falls back to a public repository request', () async {
-      for (final action in ['read', 'commit']) {
-        final requests = <String>[];
-        final api = _api((request) async {
-          requests.add(request.url.path);
-          if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') {
-            return _json({'total_count': 0, 'repositories': <Object?>[]});
-          }
-          return _json({'message': 'not found'}, status: 404);
-        });
-        if (action == 'read') {
-          await expectLater(
-            api.readRepository(_destination(), installationId: 10),
-            throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.permissionDenied)),
-          );
-        } else {
-          await expectLater(
-            api.commitTransfer(_destination(), _tree(), installationId: 10, message: 'docs: save transfer'),
-            throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.permissionDenied)),
-          );
-        }
-        expect(requests, ['/user', '/user/installations/10/repositories']);
-        expect(requests, isNot(contains('/repos/owner/repo')));
-      }
-    });
-
-    test('rejects renamed repositories before branch access', () async {
+    test('rejects invalid destinations and a different account before branch access', () async {
       final requests = <String>[];
       final api = _api((request) async {
         requests.add(request.url.path);
-        if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') {
-          return _membership(name: 'renamed');
-        }
-        return _json({'error': 'must not proceed'}, status: 404);
+        return _user();
       });
-
-      await expectLater(
-        api.readRepository(_destination(), installationId: 10),
-        throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.invalidData)),
-      );
-      expect(requests, ['/user', '/user/installations/10/repositories']);
+      for (final destination in [_destination(branch: '..'), _destination(accountId: 9)]) {
+        final kind = destination.accountId == 9 ? GitHubErrorKind.reconnect : GitHubErrorKind.invalidData;
+        final failure = throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', kind));
+        await expectLater(api.readRepository(destination), failure);
+        await expectLater(api.commitTransfer(destination, _tree(), message: 'save'), failure);
+      }
+      expect(requests, ['/user']);
     });
 
-    test('allows read-only repositories for import but blocks commits before writes', () async {
-      final readApi = _api((request) async {
-        if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership(canPush: false);
-        if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-        if (request.url.path.endsWith('/git/trees/$_treeSha')) {
-          return _json({'truncated': false, 'tree': <Map<String, Object?>>[]});
-        }
-        return _json({'error': 'unexpected request'}, status: 404);
-      });
-      await expectLater(readApi.readRepository(_destination(), installationId: 10), completes);
-
-      for (final status in [
-        (canPush: false, archived: false, disabled: false),
-        (canPush: true, archived: true, disabled: false),
-        (canPush: true, archived: false, disabled: true),
+    test('selection rejects missing membership, renamed repositories and changed branches', () async {
+      for (final response in [
+        _membership(id: 9),
+        _membership(name: 'renamed'),
+        _membership(branch: 'next'),
+        _membership(canPull: false),
       ]) {
-        var writes = 0;
+        final requests = <String>[];
         final api = _api((request) async {
-          if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') {
-            return _membership(canPush: status.canPush, archived: status.archived, disabled: status.disabled);
-          }
-          if (request.method == 'POST' || request.method == 'PATCH') writes++;
-          return _json({'error': 'must not proceed'}, status: 404);
+          requests.add(request.url.path);
+          return request.url.path == '/user' ? _user() : response;
         });
-        await expectLater(
-          api.commitTransfer(_destination(), _tree(), installationId: 10, message: 'docs: save transfer'),
-          throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.permissionDenied)),
-        );
-        expect(writes, 0);
+        await expectLater(api.resolveRepository(_selectedRepository()), throwsA(isA<GitHubApiException>()));
+        expect(requests, ['/user', '/user/installations/10/repositories']);
       }
     });
 
@@ -367,8 +242,8 @@ void main() {
         });
         final operation = switch (action) {
           'resolve' => api.resolveRepository(_selectedRepository()),
-          'read' => api.readRepository(_destination(), installationId: 10),
-          _ => api.commitTransfer(_destination(), _tree(), installationId: 10, message: 'docs: save transfer'),
+          'read' => api.readRepository(_destination()),
+          _ => api.commitTransfer(_destination(), _tree(), message: 'docs: save transfer'),
         };
         await expectLater(
           operation,
@@ -390,7 +265,6 @@ void main() {
       for (final branchStatus in [403, 404]) {
         final api = _api((request) async {
           if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') return _membership();
           if (request.url.path.endsWith('/git/ref/heads/main')) return _json({'message': 'not found'}, status: 404);
           if (request.url.path == '/repos/owner/repo/branches') {
             return _json({'message': 'failure'}, status: branchStatus);
@@ -398,7 +272,7 @@ void main() {
           return _json({'error': 'unexpected request'}, status: 404);
         });
         await expectLater(
-          api.readRepository(_destination(), installationId: 10),
+          api.readRepository(_destination()),
           throwsA(
             isA<GitHubApiException>().having(
               (error) => error.kind,
@@ -411,7 +285,6 @@ void main() {
 
       final populated = _api((request) async {
         if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership();
         if (request.url.path.endsWith('/git/ref/heads/main')) return _json({'message': 'not found'}, status: 409);
         if (request.url.path == '/repos/owner/repo/branches') {
           return _json([
@@ -421,7 +294,7 @@ void main() {
         return _json({'error': 'unexpected request'}, status: 404);
       });
       await expectLater(
-        populated.readRepository(_destination(), installationId: 10),
+        populated.readRepository(_destination()),
         throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.conflict)),
       );
     });
@@ -431,11 +304,10 @@ void main() {
       final blobReads = <String>[];
       final api = _api((request) async {
         if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership();
         if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-        if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+        if (request.url.path.endsWith('/git/trees/$_headSha')) {
           return _json({
+            'sha': _treeSha,
             'truncated': false,
             'tree': _entries([
               (path: _imagePath, sha: _imageSha.toUpperCase(), type: 'blob', mode: '100644', size: 2),
@@ -450,7 +322,7 @@ void main() {
         }
         return _json({'error': 'unexpected request'}, status: 404);
       });
-      final source = await api.readRepository(_destination(), installationId: 10);
+      final source = await api.readRepository(_destination());
       final results = await Future.wait([source.read(_imagePath), source.read(_secondImagePath)]);
 
       expect(results, [bytes, bytes]);
@@ -463,11 +335,10 @@ void main() {
       var blobReads = 0;
       final api = _api((request) async {
         if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership();
         if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-        if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+        if (request.url.path.endsWith('/git/trees/$_headSha')) {
           return _json({
+            'sha': _treeSha,
             'truncated': false,
             'tree': [
               _blobEntry('Map.canvas.json', _documentSha, 3),
@@ -480,7 +351,7 @@ void main() {
       });
 
       await expectLater(
-        api.readRepository(_destination(), installationId: 10),
+        api.readRepository(_destination()),
         throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.invalidData)),
       );
       expect(blobReads, 0);
@@ -494,11 +365,10 @@ void main() {
       ]) {
         final api = _api((request) async {
           if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') return _membership();
           if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-          if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+          if (request.url.path.endsWith('/git/trees/$_headSha')) {
             return _json({
+              'sha': _treeSha,
               'truncated': false,
               'tree': [_blobEntry('Map.canvas.json', _documentSha, 3)],
             });
@@ -508,7 +378,7 @@ void main() {
           }
           return _json({'error': 'unexpected request'}, status: 404);
         });
-        final source = await api.readRepository(_destination(), installationId: 10);
+        final source = await api.readRepository(_destination());
 
         await expectLater(
           source.read('Map.canvas.json'),
@@ -522,11 +392,10 @@ void main() {
       var cleanupCalled = false;
       final normalClient = MockClient((request) async {
         if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership();
         if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-        if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+        if (request.url.path.endsWith('/git/trees/$_headSha')) {
           return _json({
+            'sha': _treeSha,
             'truncated': false,
             'tree': [_blobEntry('Map.canvas.json', _documentSha, 0)],
           });
@@ -560,7 +429,7 @@ void main() {
         }),
         githubClient: client,
       );
-      final source = await api.readRepository(_destination(), installationId: 10);
+      final source = await api.readRepository(_destination());
 
       await expectLater(
         source.read('Map.canvas.json'),
@@ -583,11 +452,10 @@ void main() {
         var blobReads = 0;
         final api = _api((request) async {
           if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') return _membership();
           if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-          if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+          if (request.url.path.endsWith('/git/trees/$_headSha')) {
             return _json({
+              'sha': _treeSha,
               'truncated': false,
               'tree': [_blobEntry(path, _documentSha, 1)],
             });
@@ -596,18 +464,17 @@ void main() {
           return _json({'error': 'unexpected request'}, status: 404);
         });
 
-        await expectLater(api.readRepository(_destination(), installationId: 10), throwsA(isA<GitHubApiException>()));
+        await expectLater(api.readRepository(_destination()), throwsA(isA<GitHubApiException>()));
         expect(blobReads, 0, reason: path);
       }
 
       var blobReads = 0;
       final imageApi = _api((request) async {
         if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership();
         if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-        if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+        if (request.url.path.endsWith('/git/trees/$_headSha')) {
           return _json({
+            'sha': _treeSha,
             'truncated': false,
             'tree': [_blobEntry(_imagePath, _imageSha, 10 * 1024 * 1024 + 1)],
           });
@@ -616,7 +483,7 @@ void main() {
         return _json({'error': 'unexpected request'}, status: 404);
       });
       await expectLater(
-        imageApi.readRepository(_destination(), installationId: 10),
+        imageApi.readRepository(_destination()),
         throwsA(isA<GitHubApiException>()),
       );
       expect(blobReads, 0);
@@ -624,14 +491,17 @@ void main() {
 
     test('rejects truncated, unsupported, and over-budget tree metadata before blob reads', () async {
       for (final body in [
-        {'truncated': true, 'tree': <Map<String, Object?>>[]},
+        {'truncated': false, 'tree': <Object?>[]},
+        {'sha': _treeSha, 'truncated': true, 'tree': <Map<String, Object?>>[]},
         {
+          'sha': _treeSha,
           'truncated': false,
           'tree': _entries([
             (path: 'link.canvas.json', sha: _documentSha, type: 'blob', mode: '120000', size: 1),
           ]),
         },
         {
+          'sha': _treeSha,
           'truncated': false,
           'tree': _entries([
             (path: 'README.md', sha: _documentSha, type: 'blob', mode: '100644', size: 100 * 1024 * 1024),
@@ -642,14 +512,12 @@ void main() {
         var blobReads = 0;
         final api = _api((request) async {
           if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') return _membership();
           if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-          if (request.url.path.endsWith('/git/trees/$_treeSha')) return _json(body);
+          if (request.url.path.endsWith('/git/trees/$_headSha')) return _json(body);
           if (request.url.path.contains('/git/blobs/')) blobReads++;
           return _json({'error': 'unexpected request'}, status: 404);
         });
-        await expectLater(api.readRepository(_destination(), installationId: 10), throwsA(isA<GitHubApiException>()));
+        await expectLater(api.readRepository(_destination()), throwsA(isA<GitHubApiException>()));
         expect(blobReads, 0);
       }
     });
@@ -660,7 +528,7 @@ void main() {
     const imageBlobId = '1ccd5817b2e1e7c3adefd77769a761a207e1bc91';
 
     for (final exactCopy in [false, true]) {
-      test('publishes ${exactCopy ? 'an exact copy without uploads' : 'an edit with one upload'}', () async {
+      test('publishes ${exactCopy ? 'an exact copy without uploads' : 'a text edit without blob uploads'}', () async {
         final requestOrder = <String>[];
         final blobBodies = <Map<String, dynamic>>[];
         final message = '  Release: Save MixedCase Canvas\n${List.filled(80, 'x').join()}  ';
@@ -669,12 +537,12 @@ void main() {
         late Map<String, dynamic> refBody;
         final api = _api((request) async {
           requestOrder.add('${request.method} ${request.url.path}');
+          if (request.url.path.endsWith('/git/trees/$_headSha')) expect(request.url.query, 'recursive=1');
           if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') return _membership();
           if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-          if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+          if (request.url.path.endsWith('/git/trees/$_headSha')) {
             return _json({
+              'sha': _treeSha,
               'truncated': false,
               'tree': _entries([
                 (path: 'README.md', sha: _commitSha, type: 'blob', mode: '100644', size: 12),
@@ -713,43 +581,76 @@ void main() {
           return _json({'error': 'unexpected request'}, status: 404);
         });
 
+        await api.account();
+        requestOrder.clear();
         final result = await api.commitTransfer(
           _destination(),
           _tree(),
-          installationId: 10,
           message: message,
         );
 
         expect(result.commitSha, _commitSha);
         expect(result.url, 'https://github.com/owner/repo/commit/$_commitSha');
-        expect(blobBodies, [
-          if (!exactCopy)
-            {
-              'content': base64.encode([1, 2, 3]),
-              'encoding': 'base64',
-            },
-        ]);
+        expect(blobBodies, isEmpty);
         expect(treeBody['base_tree'], _treeSha);
         expect(treeBody['tree'], [
-          {'path': 'Folder/Map.canvas.json', 'mode': '100644', 'type': 'blob', 'sha': documentBlobId},
+          {
+            'path': 'Folder/Map.canvas.json',
+            'mode': '100644',
+            'type': 'blob',
+            if (exactCopy) 'sha': documentBlobId else 'content': String.fromCharCodes([1, 2, 3]),
+          },
           {'path': _imagePath, 'mode': '100644', 'type': 'blob', 'sha': imageBlobId},
         ]);
         expect(commitBody['message'], message);
         expect(commitBody['parents'], [_headSha]);
         expect(refBody, {'sha': _commitSha, 'force': false});
         expect(requestOrder, [
-          'GET /user',
-          'GET /user/installations/10/repositories',
           'GET /repos/owner/repo/git/ref/heads/main',
-          'GET /repos/owner/repo/git/commits/$_headSha',
-          'GET /repos/owner/repo/git/trees/$_treeSha',
-          if (!exactCopy) 'POST /repos/owner/repo/git/blobs',
+          'GET /repos/owner/repo/git/trees/$_headSha',
           'POST /repos/owner/repo/git/trees',
           'POST /repos/owner/repo/git/commits',
           'PATCH /repos/owner/repo/git/refs/heads/main',
         ]);
       });
     }
+
+    test('inlines text and uploads identical new images once, preserving invalid UTF-8 as bytes', () async {
+      final uploads = <Object?>[];
+      late Map<String, dynamic> tree;
+      final api = _api((request) async {
+        if (request.method == 'GET') return _emptySnapshot(request);
+        if (request.url.path.endsWith('/git/blobs')) {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          uploads.add(base64Decode(body['content'] as String));
+          return _json({'sha': uploads.length == 1 ? _imageSha : _documentSha});
+        }
+        if (request.url.path.endsWith('/git/trees')) tree = jsonDecode(request.body) as Map<String, dynamic>;
+        return _json({'sha': _commitSha});
+      });
+      await api.commitTransfer(
+        _destination(),
+        TransferTree(
+          files: {
+            'Folder/Map.canvas.json': utf8.encode('{"name":"地図"}'),
+            _imagePath: Uint8List.fromList([4, 5]),
+            _secondImagePath: Uint8List.fromList([4, 5]),
+            'Z.canvas.json': Uint8List.fromList([255]),
+          },
+        ),
+        message: 'save',
+      );
+      expect(uploads, [
+        [4, 5],
+        [255],
+      ]);
+      expect(tree['tree'], [
+        {'path': 'Folder/Map.canvas.json', 'mode': '100644', 'type': 'blob', 'content': '{"name":"地図"}'},
+        for (final path in [_imagePath, _secondImagePath])
+          {'path': path, 'mode': '100644', 'type': 'blob', 'sha': _imageSha},
+        {'path': 'Z.canvas.json', 'mode': '100644', 'type': 'blob', 'sha': _documentSha},
+      ]);
+    });
 
     test('rejects blank messages before making network requests', () async {
       var mediatorRequests = 0;
@@ -762,13 +663,13 @@ void main() {
         }),
         githubClient: MockClient((request) async {
           githubRequests++;
-          return await _emptySnapshot(request);
+          return _emptySnapshot(request);
         }),
       );
 
       for (final message in ['', ' \n\t ']) {
         await expectLater(
-          api.commitTransfer(_destination(), _tree(), installationId: 10, message: message),
+          api.commitTransfer(_destination(), _tree(), message: message),
           throwsA(
             isA<GitHubApiException>().having(
               (error) => error.message,
@@ -797,11 +698,10 @@ void main() {
         final conflictPath = entry['path']! as String;
         final api = _api((request) async {
           if (request.url.path == '/user') return _user();
-          if (request.url.path == '/user/installations/10/repositories') return _membership();
           if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-          if (request.url.path.endsWith('/git/trees/$_treeSha')) {
+          if (request.url.path.endsWith('/git/trees/$_headSha')) {
             return _json({
+              'sha': _treeSha,
               'truncated': false,
               'tree': [entry],
             });
@@ -811,7 +711,7 @@ void main() {
         });
 
         await expectLater(
-          api.commitTransfer(_destination(), _tree(), installationId: 10, message: 'docs: save transfer'),
+          api.commitTransfer(_destination(), _tree(), message: 'docs: save transfer'),
           throwsA(isA<GitHubConflict>().having((error) => error.path, 'path', conflictPath)),
         );
         expect(blobPosts, 0);
@@ -822,15 +722,13 @@ void main() {
       var blobPosts = 0;
       final api = _api((request) async {
         if (request.url.path == '/user') return _user();
-        if (request.url.path == '/user/installations/10/repositories') return _membership();
         if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/commits/$_headSha')) return _commitTree();
-        if (request.url.path.endsWith('/git/trees/$_treeSha')) {
-          return _json({'truncated': false, 'tree': <Map<String, Object?>>[]});
+        if (request.url.path.endsWith('/git/trees/$_headSha')) {
+          return _json({'sha': _treeSha, 'truncated': false, 'tree': <Map<String, Object?>>[]});
         }
         if (request.method == 'POST' && request.url.path.endsWith('/git/blobs')) {
           blobPosts++;
-          return _json({'sha': blobPosts == 1 ? _documentSha : _imageSha});
+          return _json({'sha': _imageSha});
         }
         if (request.method == 'POST' && request.url.path.endsWith('/git/trees')) return _json({'sha': _nextTreeSha});
         if (request.method == 'POST' && request.url.path.endsWith('/git/commits')) {
@@ -841,21 +739,21 @@ void main() {
       });
 
       await expectLater(
-        api.commitTransfer(_destination(), _tree(), installationId: 10, message: 'docs: save transfer'),
+        api.commitTransfer(_destination(), _tree(), message: 'docs: save transfer'),
         throwsA(
           isA<GitHubUnconfirmedCommit>()
               .having((error) => error.sha, 'sha', _secondCommitSha)
               .having((error) => error.url, 'url', contains('/commit/$_secondCommitSha')),
         ),
       );
-      expect(blobPosts, 2);
+      expect(blobPosts, 1);
     });
 
     test('rejects non-transfer output before session or repository requests', () async {
       var requests = 0;
       final api = _api((request) async {
         requests++;
-        return await _emptySnapshot(request);
+        return _emptySnapshot(request);
       });
       await expectLater(
         api.commitTransfer(
@@ -865,7 +763,6 @@ void main() {
               'README.md': Uint8List.fromList([1]),
             },
           ),
-          installationId: 10,
           message: 'docs: save transfer',
         ),
         throwsA(isA<GitHubApiException>()),
