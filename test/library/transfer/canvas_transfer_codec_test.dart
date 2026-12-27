@@ -93,11 +93,11 @@ void main() {
     final skipped = _document('attachments/123e4567-e89b-42d3-a456-426614174001.png', 'skipped');
     final source = _MemorySource(
       files: {
-        'Projects/Map.canvas.json': _json(valid.toJson()),
+        'Projects/Map.canvas.json': _json(valid.toJson()..['version'] = 10),
         'Projects/Broken.canvas.json': Uint8List.fromList([0xff]),
         'Projects/Unsupported.canvas.json': _json({
           ..._document('attachments/123e4567-e89b-42d3-a456-426614174001.png', 'unsupported').toJson(),
-          'version': CanvasDocument.version - 1,
+          'version': 9,
         }),
         'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png': Uint8List.fromList([1, 2, 3]),
         'Projects/attachments/123e4567-e89b-42d3-a456-426614174001.png': Uint8List.fromList([4]),
@@ -111,6 +111,7 @@ void main() {
 
     final decoded = await decodeTransfer(source);
     expect(decoded.canvases.keys, {'Projects/Map.canvas.json', 'Unused.canvas.json'});
+    expect(decoded.canvases['Projects/Map.canvas.json'], valid);
     expect(decoded.attachments.keys, {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png'});
     expect(decoded.attachments.values.single, [1, 2, 3]);
     expect(decoded.directories, {'Projects', 'Projects/Empty'});

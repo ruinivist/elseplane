@@ -110,7 +110,7 @@ void main() {
     final library = _library();
     await store.save(library, previous: null);
     final incompatible = jsonEncode(
-      library.file('b').document!.toJson()..['version'] = CanvasDocument.version - 1,
+      library.file('b').document!.toJson()..['version'] = 9,
     );
     await _writeRecords(name, documents: {'b': incompatible});
     final metadata = await _readRecord(name, 'metadata', 'library');

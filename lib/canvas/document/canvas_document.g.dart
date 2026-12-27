@@ -20,7 +20,10 @@ CanvasDocument _$CanvasDocumentFromJson(Map<String, dynamic> json) =>
         disallowNullValues: const ['outline', 'viewport'],
       );
       final val = CanvasDocument._json(
-        schemaVersion: $checkedConvert('version', (v) => _jsonInt(v)),
+        schemaVersion: $checkedConvert(
+          'version',
+          (v) => CanvasDocument._readVersion(v),
+        ),
         background: $checkedConvert(
           'background',
           (v) => $enumDecode(_$CanvasBackgroundKindEnumMap, v),

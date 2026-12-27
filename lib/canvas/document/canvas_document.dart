@@ -84,9 +84,6 @@ final class CanvasDocument {
 
   factory CanvasDocument.fromJson(Object? json) {
     final document = _decode(json, 'document', _$CanvasDocumentFromJson);
-    if (document.schemaVersion != version) {
-      throw const FormatException('document.version must be $version');
-    }
     validateElementRelationships(document.elements);
     document.validateOutline();
     return document;
@@ -96,9 +93,18 @@ final class CanvasDocument {
 
   static const version = 11;
 
+  static bool supportsVersion(int value) => value >= 10 && value <= version;
+
+  static int _readVersion(Object? value) {
+    if (!supportsVersion(_jsonInt(value))) {
+      throw const FormatException('Unsupported document version');
+    }
+    return version;
+  }
+
   // ---------- State ----------
 
-  @JsonKey(name: 'version', fromJson: _jsonInt)
+  @JsonKey(name: 'version', fromJson: _readVersion)
   final int schemaVersion;
   final CanvasBackgroundKind background;
   final List<CanvasElementData> elements;

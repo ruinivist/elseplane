@@ -46,7 +46,7 @@ Drawn and wrapped frames append a root row by default. **Outline item** toggles 
 
 - Store the hierarchy as `outline` in the v11 canvas document, independently of stacking order. Each node contains a required string `elementId` and optional `children`. Every ID refers to a live Text block or frame and appears at most once. Reject unknown node keys, null lists, and nodes below level three. Omit empty `outline` and `children` lists on save; accept explicit `[]` on read, including on a level-three leaf.
 - The outline survives autosave, ZIP export and import, and GitHub transfers. Transfer containers and attachment paths are unchanged.
-- Read only v11. Older documents follow the existing unsupported-schema handling; there is no migration or fallback reader. If an incompatible document prevents the browser library from loading, show the existing load failure without opening or saving a blank replacement, as required by [browser canvas persistence](browser-canvas-persistence.md).
+- Read v10 through the current version and save in the current format. Reject older and future versions. If an incompatible document prevents the browser library from loading, show the existing load failure without opening or saving a blank replacement, as required by [browser canvas persistence](browser-canvas-persistence.md).
 
 ## Non-goals
 

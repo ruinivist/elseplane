@@ -218,9 +218,9 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 
 ## Data model and persistence
 
-- Bump `CanvasDocument.version` from `10` to `11`. Read only v11 with strict
-  JSON validation and no runtime migration, matching project rules and
-  [canvas outline](canvas-outline.md).
+- Frames were introduced in v11. Accept documents from v10 through the current
+  version with strict JSON validation. Apply defaults for missing frame fields
+  and write the current version on save.
 - Add `FrameElementData` (`type: 'frame'`): `id`, `type`, `position`, `size`,
   `name`, plain border `color`, `locked` (default `false`, omitted when
   `false`), and `autoArrange` (default `false`).
@@ -281,8 +281,8 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
   the current zoom without activating, selecting, editing, or promoting it.
 - Copy and paste a frame with members and internal arrows: fresh IDs, remapped
   `frameId` and arrow bindings, unlocked on paste, no links to originals.
-- Save, reopen, and transfer a v11 canvas via ZIP and GitHub; v10 documents are
-  rejected without silent overwrite.
+- Open v10 documents and transfer them via ZIP and GitHub. Verify that saved
+  documents use the current version and preserve their contents.
 
 ## Non-goals
 
@@ -290,5 +290,5 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 - Nested frames.
 - Frame fill backgrounds, scaling members on resize, or clipping child overflow.
 - Auto-layout (flex/grid snapping inside frames).
-- Cross-canvas frames, templates, or runtime migration from v10.
+- Cross-canvas frames or templates.
 - Indexing frame names in Find in canvas.

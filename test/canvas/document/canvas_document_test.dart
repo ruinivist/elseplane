@@ -19,7 +19,6 @@ void main() {
     expect(f.toJson().keys, isNot(contains('locked')));
     expect(FrameElementData.fromJson(f.toJson()..remove('autoArrange')).autoArrange, isFalse);
     expect(CanvasDocument.version, 11);
-    expect(() => CanvasDocument.fromJson(_document(version: 10)), throwsFormatException);
     final owned = member.copyWith(frameId: 'f', autoFrame: false, locked: true);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
@@ -485,11 +484,20 @@ void main() {
     }
   });
 
+  test('supported documents load and serialize at the current version', () {
+    for (var version = 10; version <= CanvasDocument.version; version++) {
+      final input = _document(version: version);
+      final document = CanvasDocument.fromJson(input);
+      expect(document.schemaVersion, CanvasDocument.version);
+      expect(document.toJson(), CanvasDocument.fromJson(_document()).toJson());
+      expect(input['version'], version);
+    }
+  });
+
   test('unknown document versions are rejected', () {
-    expect(
-      () => CanvasDocument.fromJson(_document(version: CanvasDocument.version - 1)),
-      throwsA(isA<FormatException>()),
-    );
+    for (final version in [9, CanvasDocument.version + 1]) {
+      expect(() => CanvasDocument.fromJson(_document(version: version)), throwsFormatException);
+    }
     expect(
       () => CanvasDocument.fromJson(_document()..['version'] = 2.5),
       throwsA(isA<FormatException>()),
