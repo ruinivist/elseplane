@@ -1,6 +1,6 @@
 # GitHub client-side commit latency
 
-Reviewed: 2026-12-27 (`cbeca8c`)
+Reviewed: 2026-12-27 (baseline `cbeca8c`; updated after `9e06d43`)
 
 ## Scope and method
 
@@ -27,7 +27,47 @@ as HTTP request counts and sequential round trips (RTTs).
 
 ## Findings
 
-### Current request counts
+### Current state (after `9e06d43`)
+
+Warm text-only commits now make **5 sequential GitHub requests** (down from
+10):
+
+1. `GET /repos/{owner}/{repo}/git/ref/heads/{branch}` *(+`GET /branches?per_page=1` only on 404/409)*
+2. `GET /repos/{owner}/{repo}/git/trees/{commitSha}?recursive=1`
+3. `POST /repos/{owner}/{repo}/git/trees` *(inline UTF-8 `.canvas.json` `content`; new binary images upload via `POST /git/blobs` first, once per distinct SHA)*
+4. `POST /repos/{owner}/{repo}/git/commits`
+5. `PATCH /repos/{owner}/{repo}/git/refs/heads/{branch}` (`force: false`)
+
+Implemented in `9e06d43`:
+
+- **In-memory session/token cache:** caches `{token, account, reuseUntil}` using
+  `expires_in` minus a 60-second safety margin, skips caching when `expires_in`
+  is absent or within the margin, deduplicates concurrent fetches, and clears on
+  `logout()`, mediator `401`, or a matching-token GitHub `401`.
+- **Single-fetch session restore:** `restoreSession` calls
+  `POST /oauth/github/token` and `GET /user` once each, publishing the verified
+  account via `onAccount` (notifying only when state actually changes).
+- **No per-transfer preflight:** `readRepository` and `commitTransfer` dropped
+  redundant `GET /user` and installation repo pagination (kept on selection,
+  refresh, and fresh token fetches). Warm imports now make `2 + D` requests
+  (`~2 + ceil(D / 8)` RTT waves).
+- **Direct tree fetch by commit SHA:** `_snapshot` calls
+  `GET /git/trees/{commitSha}?recursive=1` without `GET /git/commits/{sha}`.
+- **Inline canvas JSON + new-blob dedup:** new UTF-8 `.canvas.json` files go
+  inline as `content` in `POST /git/trees` (non-UTF-8 falls back to
+  `_createBlob`), and uploaded blob SHAs are added to `existingBlobs`.
+
+Still open / deferred:
+
+- Import still downloads unreferenced `attachments/*` files before filtering.
+- Uploading multiple *new* binary images during one commit is still sequential.
+- GraphQL `createCommitOnBranch`, `PUT /contents/{path}`, and server-side relay
+  are not implemented.
+- `_pendingSession` still shares `_DiscoveryDeadline` across concurrent direct
+  `GitHubApi` callers (not an issue while `GitHubController.busy` serializes
+  calls).
+
+### Baseline request counts (`cbeca8c`)
 
 Variables: `i` = installation pages (`per_page=100`), `R` = total repository
 pages across all installations, `p` = page containing the selected repository
@@ -70,7 +110,7 @@ Notes on current implementation:
   `referencedImages` only afterward
   ([canvas_transfer.dart:262-325](../../lib/library/transfer/canvas_transfer.dart#L262-L325)).
 
-### Current commit sequence (10 RTTs for a text-only edit)
+### Baseline commit sequence (`cbeca8c`, 10 RTTs for a text-only edit)
 
 1. `POST /oauth/github/token` *(mediator)*
 2. `GET /user`
@@ -174,7 +214,7 @@ and dropping per-transfer preflight checks:
 | **Current REST** | `10` *(p = 1)* | Baseline. Keeps every existing guarantee. |
 | **Safe REST tweaks** *(cache token, skip commit GET, inline JSON)* | `7` *(p = 1)* | Smallest change; zero contract or safety regressions. |
 | **REST + `GET /repos/{owner}/{repo}`** | `6` | Keeps rename, branch, permission, and status checks in 1 fixed RTT. Drops selected-installation check. |
-| **REST + drop transfer preflight** | `5` *(+M new images)* | Floor for one unified atomic REST model with blob reuse and upfront conflict checks. |
+| **REST + drop transfer preflight** *(current, `9e06d43`)* | `5` *(+M new images)* | Floor for one unified atomic REST model with blob reuse and upfront conflict checks. |
 | **Concurrent `POST /git/blobs`** | `5 + ceil(M / k)` | Only helps when multiple *new* images upload at once. Use a small cap (e.g., 2–4); GitHub's secondary rate limit guidance warns against bursting concurrent mutative `POST`s. |
 | **GraphQL `createCommitOnBranch`** | `2` *(`expectedHeadOid` + mutation)* | Closest to "deltas in one request" (supports CORS, GitHub App user tokens, signed commits, small files bundled together). **Catches:** base64 adds ~33% payload size, GraphQL enforces a ~10 s timeout and tight request payload limits (bad fit for Elseplane's 10 MiB image / 140 MiB transfer caps), cannot reference existing blob SHAs in `additions`, supports regular/executable files only (no symlinks/submodules), and skipping the tree fetch loses upfront collision checks and cross-path reuse. |
 | **REST `PUT /contents/{path}`** | `2` *(`GET` SHA + `PUT` base64)* | Works *only* for a single-file text edit; multi-file changes produce separate non-atomic commits. |
@@ -199,17 +239,24 @@ From [ADR 0005](../adr/0005-folder-based-canvas-transfers.md#alternatives) and
   rejected to prevent duplicate commits on uncertain `PATCH` outcomes and avoid
   shared mutable cooldown state across concurrent or stale responses.
 
-### Suggested sequence if pursued
+### Implementation status
 
-1. Apply the three low-risk REST tweaks (token cache, skip `GET /git/commits/{sha}`,
-   inline `.canvas.json`) and add newly created blob SHAs into `existingBlobs`.
-   Deduplicate token + `/user` during `restoreSession`.
-2. Decide whether to relax `_verifyTransferDestination` to `GET /repos/{owner}/{repo}`
-   (6 RTTs) or drop it during transfers (5 RTTs), updating
-   [folder-based canvas transfers](../specs/folder-based-canvas-transfers.md#github-checkpoints)
-   if changed.
-3. Measure remaining commit latency on real multi-image commits before adding
-   bounded `POST /git/blobs` concurrency (2–4) or a GraphQL small-delta fast path.
+- [x] Token cache via `expires_in` (60 s margin), concurrent-fetch dedup, and
+  stale-safe `401` invalidation (`9e06d43`).
+- [x] Deduplicate token + `GET /user` during `restoreSession` and skip
+  redundant `onAccount` notifications on refresh (`9e06d43`).
+- [x] Skip `GET /git/commits/{sha}` by passing `commitSha` directly to
+  `GET /git/trees/{commitSha}?recursive=1` (`9e06d43`).
+- [x] Inline UTF-8 `.canvas.json` in `POST /git/trees` and record newly created
+  blob SHAs in `existingBlobs` (`9e06d43`).
+- [x] Drop per-transfer `GET /user` and installation repo pagination and update
+  [folder-based canvas transfers](../specs/folder-based-canvas-transfers.md#github-checkpoints)
+  (`9e06d43`).
+- [ ] Measure remaining commit latency on real multi-image commits before
+  adding bounded `POST /git/blobs` concurrency (2–4) or a GraphQL small-delta
+  fast path.
+- [ ] Confirm in the separate Go mediator repo whether `expires_in` is always
+  returned and how token rotation/revocation is handled.
 
 ## Limits
 
