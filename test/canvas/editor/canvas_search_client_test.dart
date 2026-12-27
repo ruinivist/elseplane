@@ -10,6 +10,51 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:squadron/squadron.dart';
 
 void main() {
+  test('same-ID conversions replace indexed fields in both directions', () async {
+    final session = _session('shape');
+    final text = TextElementData(
+      id: 'a',
+      position: Offset.zero,
+      width: 300,
+      height: null,
+      markdown: 'body',
+      style: const TextNodeStyle(fontFamily: 'Inter'),
+    );
+    session.insert([text]);
+    final worker = _Worker();
+    final client = CanvasSearchClient(session, worker: worker)..start();
+    addTearDown(client.dispose);
+    worker.startup.complete(_Channel());
+    await _flush();
+    worker.updated.single.complete();
+    await _flush();
+    session.convertElements([
+      CodeElementData(
+        id: 'a',
+        position: Offset.zero,
+        size: codeBlockMinimumSize,
+        language: CodeLanguage.plainText,
+        source: 'body',
+        title: '',
+        showLineNumbers: true,
+      ),
+    ]);
+    await _flush();
+    expect(worker.removals.last, ['a']);
+    expect(worker.fields.last.markdown, isEmpty);
+    expect(worker.fields.last.code, {'a': 'body'});
+    worker.updated.last.complete();
+    await _flush();
+    session.convertElements([text]);
+    await _flush();
+    expect(worker.removals.last, ['a']);
+    expect(worker.fields.last.markdown, {'a': 'body'});
+    expect(worker.fields.last.code, isEmpty);
+    worker.updated.last.complete();
+    await _flush();
+    expect(client.ready, isTrue);
+  });
+
   test('warms the latest snapshot, then sends only changed searchable fields', () async {
     final session = _session('first');
     final worker = _Worker();
@@ -257,6 +302,7 @@ class _Channel extends Fake implements Channel;
 
 final class _Worker extends CanvasSearchServiceWorker {
   final startup = Completer<Channel>();
+  final fields = <({Map<String, String> markdown, Map<String, String> code})>[];
   final updates = <Map<String, String>>[];
   final removals = <List<String>>[];
   final updated = <Completer<void>>[];
@@ -275,6 +321,7 @@ final class _Worker extends CanvasSearchServiceWorker {
     required Map<String, String> codeSources,
     required Map<String, String> shapeLabels,
   }) {
+    fields.add((markdown: markdown, code: codeSources));
     updates.add(shapeLabels);
     removals.add(removed);
     final completion = Completer<void>();

@@ -22,6 +22,7 @@ Outline is a hand-ordered table of contents for one canvas. Users can include Te
 - Allow at most three levels: root, child, and grandchild. Reject self-drops, drops into a descendant, drops that would put any node below level three, and drops that leave the tree unchanged. An accepted drop inside a collapsed parent expands it; rejected drops leave collapse state and redo history intact.
 - An accepted move is one undo step and changes only the outline. It does not move or reorder blocks on the canvas, change activation or selection, or end an active editor. Changes to canvas stacking order do not reorder the outline.
 - Removing membership or deleting an outlined block, including with the Eraser or Cut, promotes surviving descendants in place to the nearest surviving ancestor or to the root. Relative order is preserved even when one action removes several related blocks. In `A → B → C`, erasing only `A` promotes `B → C`; deleting both `A` and `B` promotes `C`. Undo restores the original subtree and any deleted blocks.
+- **Convert to code** removes each converted Text block from the outline and promotes surviving descendants in place. One Undo restores both the Text blocks and the original hierarchy. Converting Code to Text does not add an outline entry.
 - Undo and Redo follow the usual [document restoration rules](interaction-model.md#undo-and-redo), including clearing activation, selection, and editing. Pasting a copy or cut block does not add it to the outline.
 
 ### Open and use the panel

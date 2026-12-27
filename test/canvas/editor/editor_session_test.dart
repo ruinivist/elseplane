@@ -58,6 +58,37 @@ EditorSession _session(List<CanvasElementData> elements) {
 // ---------- Operations and history ----------
 
 void main() {
+  test('conversion validates the batch before retiring the edited block', () {
+    final text = _text('a');
+    final code = CodeElementData(
+      id: 'a',
+      position: Offset.zero,
+      size: codeBlockMinimumSize,
+      language: CodeLanguage.plainText,
+      source: text.markdown,
+      title: '',
+      showLineNumbers: true,
+    );
+    final session = _session([text])
+      ..setActive('a')
+      ..editField((id: 'a', field: EditorField.markdown));
+    final lifetime = session.elementLifetime('a');
+    expect(() => session.convertElements([code, code]), throwsArgumentError);
+    expect(() => session.convertElements([code, code.copyWith(id: 'missing')]), throwsArgumentError);
+    expect(() => session.convertElements([text]), throwsArgumentError);
+    expect(session.element('a'), text);
+    expect(session.editing?.id, 'a');
+    session.convertElements([code]);
+    expect(session.elementLifetime('a'), isNot(same(lifetime)));
+    expect(session.activeId, isNull);
+    expect(session.editing, isNull);
+    expect(session.selectedIds, {'a'});
+    session
+      ..endLifetime()
+      ..convertElements([text]);
+    expect(session.element('a'), code);
+  });
+
   test('viewport checkpoints preserve redo and are not restored by history', () {
     final session = _session([_text('text')]);
     const first = (offset: Offset(12, -18), scale: 1.5);

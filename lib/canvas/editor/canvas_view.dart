@@ -11,6 +11,7 @@ import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/canvas/editor/canvas_shortcuts.dart';
+import 'package:elseplane/canvas/editor/code_fence.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
@@ -873,6 +874,22 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
             focusNode: !_canCopyDirectly && !_canPasteDirectly ? _contextMenuFocusNode : null,
             groups: _arrangeContextMenuActions(),
           ),
+          if (targets.every((value) => value is TextElementData))
+            ContextMenuAction(
+              label: 'Convert to code',
+              icon: LucideIcons.codeXml,
+              onPressed: () => _dispatchContextMenuAction(
+                () => _session.convertElements(targets.cast<TextElementData>().map(_toCode)),
+              ),
+            ),
+          if (targets.every((value) => value is CodeElementData))
+            ContextMenuAction(
+              label: 'Convert to text',
+              icon: LucideIcons.type,
+              onPressed: () => _dispatchContextMenuAction(
+                () => _session.convertElements(targets.cast<CodeElementData>().map(_toText)),
+              ),
+            ),
         ],
         [
           ContextMenuAction(
@@ -1425,19 +1442,58 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
 
   void _handleCanvasPointerHover(PointerHoverEvent event) => _input.hover(event);
 
+  CodeElementData _toCode(TextElementData text) {
+    final code = parseSingleFencedCodeBlock(text.markdown);
+    final height = text.height ?? _canvasController.getInfo(text.id).childSize?.height ?? 0;
+    return CodeElementData(
+      id: text.id,
+      position: text.position,
+      rotation: text.rotation,
+      autoArrange: text.autoArrange,
+      background: text.style.background,
+      size: Size(
+        math.max(codeBlockMinimumSize.width, text.width),
+        math.max(codeBlockMinimumSize.height, height),
+      ),
+      language: code?.language ?? CodeLanguage.plainText,
+      source: code?.source ?? text.markdown,
+      title: '',
+      showLineNumbers: true,
+    );
+  }
+
+  TextElementData _toText(CodeElementData code) => TextElementData(
+    id: code.id,
+    position: code.position,
+    rotation: code.rotation,
+    autoArrange: code.autoArrange,
+    width: code.size.width,
+    height: code.size.height,
+    markdown: formatCodeBlockAsMarkdown(code),
+    style: TextNodeStyle(fontFamily: defaultFontFamily, color: defaultCanvasColor, background: code.background),
+  );
+
+  CodeElementData _newCodeBlock(
+    Offset position,
+    BlockBackgroundKind background,
+    Size size,
+    String source,
+    CodeLanguage language,
+  ) => CodeElementData(
+    id: const Uuid().v4(),
+    position: position,
+    size: size,
+    language: language,
+    source: source,
+    title: '',
+    showLineNumbers: true,
+    background: background,
+  );
+
   void _addCodeBlock(Offset position) {
     if (!_documentLoaded) return;
     final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
-    final value = CodeElementData(
-      id: const Uuid().v4(),
-      position: position,
-      size: size,
-      language: CodeLanguage.dart,
-      source: '',
-      title: '',
-      showLineNumbers: true,
-      background: _newBlockBackground,
-    );
+    final value = _newCodeBlock(position, _newBlockBackground, size, '', CodeLanguage.dart);
     _session.insert([value], returnToSelect: true);
     final model = _elements.firstWhere((model) => model.id == value.id);
     _setActiveElement(model);
@@ -1597,9 +1653,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       _clipboard.copy(writer, cut: cut, targets: targets?.map((a) => a.id).toList());
   Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) {
     final background = _newBlockBackground;
+    final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
     return _clipboard.paste(
       reader,
       position: position,
+      newCodeBlock: (source, language) => _newCodeBlock(Offset.zero, background, size, source, language),
       newTextBlock: (markdown) => _newTextBlock(Offset.zero, background, markdown),
     );
   }

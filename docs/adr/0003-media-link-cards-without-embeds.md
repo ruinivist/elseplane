@@ -46,7 +46,8 @@ opened. This resolver is presentation/runtime logic in
 An empty or unresolved source keeps the URL panel visible. Plain-text canvas
 paste uses a small link-like heuristic for HTTP(S), protocol-relative addresses,
 and dotted-domain, IP, or localhost text; it stores the original clipboard text.
-Other nonblank text creates a Markdown block. Device image selection and pasted image bytes
+A single fenced code block creates a Code block. Other nonblank text creates a
+Markdown block. Device image selection and pasted image bytes
 create local image attachments. Committing any changed source applies the
 derived rendering rule without rewriting the source. Do not migrate or add a
 compatibility path for a saved display-kind field.

@@ -10,10 +10,12 @@ import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
@@ -742,6 +744,8 @@ void main() {
           }
         }
         await _openMenu(tester, const Offset(310, 310));
+        expect(find.text('Convert to code'), findsNothing);
+        expect(find.text('Convert to text'), findsNothing);
         for (final model in _models(tester)) {
           model.setSelected(value: model.data.id == 'b');
         }
@@ -1087,6 +1091,146 @@ void main() {
     );
   }
 
+  for (final group in [false, true]) {
+    testWidgets('context menu converts blocks in place (group $group)', (tester) async {
+      final a = TextElementData(
+        id: 'a',
+        position: const Offset(150, 150),
+        width: 180,
+        height: 100,
+        autoArrange: false,
+        rotation: 0.1,
+        style: const TextNodeStyle(fontFamily: defaultFontFamily, background: BlockBackgroundKind.glass),
+        markdown: '~~~~py\nx\n```\n\n~~~~',
+      );
+      final b = a.copyWith(id: 'b', position: const Offset(470, 150), markdown: ' **literal** ');
+      final child = CanvasOutlineNode(elementId: 'child');
+      final original = CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [
+          a,
+          _boundArrow,
+          b,
+          b.copyWith(id: 'child', position: const Offset(900, 700)),
+        ],
+        outline: [
+          CanvasOutlineNode(elementId: 'a', children: [child]),
+        ],
+      );
+      await pumpCanvas(tester, TestLibraryStore(original));
+      final session = _models(tester).first.session;
+      final ids = {'a', if (group) 'b'};
+      session.setSelection(ids);
+      const point = Offset(210, 200);
+      Future<void> convert(String to, String from) async {
+        session.setActive('a');
+        await tester.pumpAndSettle();
+        expect(find.byType(from == 'text' ? TextToolSettings : CodeToolSettings), findsOneWidget);
+        expect(find.text('Convert to code'), findsNothing);
+        expect(find.text('Convert to text'), findsNothing);
+        await _openMenu(tester, point);
+        expect(find.text('Convert to $from'), findsNothing);
+        await tester.tap(find.text('Convert to $to'));
+        await tester.pumpAndSettle();
+        expect(session.selectedIds, ids);
+        expect(session.activeId, isNull);
+        expect(session.editing, isNull);
+        expect(session.document.elements.map((e) => e.id), ['a', 'arrow', 'b', 'child']);
+        expect(session.element('arrow'), _boundArrow);
+        expect(find.text('Convert to $to'), findsNothing);
+      }
+
+      await convert('code', 'text');
+      final code = session.element('a')! as CodeElementData;
+      expect(code.source, 'x\n```\n');
+      expect(code.language, CodeLanguage.python);
+      expect(code.size, const Size(280, 240));
+      expect(code.background, a.style.background);
+      expect(code.position, a.position);
+      expect(code.rotation, a.rotation);
+      expect(code.autoArrange, isFalse);
+      expect(code.title, isEmpty);
+      expect(code.showLineNumbers, isTrue);
+      expect(session.document.outline, [child]);
+      if (group) {
+        final raw = session.element('b')! as CodeElementData;
+        expect(raw.source, b.markdown);
+        expect(raw.language, CodeLanguage.plainText);
+      } else {
+        expect(session.element('b'), b);
+        session.setSelection(['a', 'b']);
+        await _openMenu(tester, point);
+        expect(find.text('Arrange'), findsOneWidget);
+        expect(find.text('Convert to code'), findsNothing);
+        expect(find.text('Convert to text'), findsNothing);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+      }
+      final converted = session.document;
+      session.undo();
+      await tester.pumpAndSettle();
+      expect(session.document.elements, original.elements);
+      expect(session.document.outline, original.outline);
+      session.redo();
+      await tester.pumpAndSettle();
+      session.setSelection(ids);
+      await convert('text', 'code');
+      final text = session.element('a')! as TextElementData;
+      expect(text.markdown, '````python\nx\n```\n\n````');
+      expect(text.style.background, code.background);
+      expect(text.style.fontFamily, defaultFontFamily);
+      expect(text.style.color, defaultCanvasColor);
+      expect(text.position, a.position);
+      expect(text.rotation, a.rotation);
+      expect(text.autoArrange, isFalse);
+      expect(Size(text.width, text.height!), code.size);
+      expect((session.element('b')! as TextElementData).markdown, b.markdown);
+      await convert('code', 'text');
+      expect(session.document.elements, converted.elements);
+      session.undo();
+      expect(session.element('a'), text);
+      session.undo();
+      expect(session.document.elements, converted.elements);
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('menu Paste captures position and background for one inactive Code block', (tester) async {
+    final store = TestLibraryStore(_emptyDocument);
+    final read = Completer<CanvasClipboardSnapshot>();
+    await pumpCanvas(tester, store, readClipboard: () => read.future, surfaceStyle: SurfaceStyle.glass);
+    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
+      ..updateScalebyDelta(1, focalPoint: Offset.zero);
+    await tester.pumpAndSettle();
+    const position = Offset(320, 240);
+    final target = canvas.offset + position / canvas.scale;
+    await _openMenu(tester, position);
+    await tester.tap(find.text('Paste'));
+    await tester.pump();
+    canvas.updateScalebyDelta(-0.5, focalPoint: Offset.zero);
+    await pumpCanvas(tester, store, readClipboard: () => read.future);
+    await tester.pumpAndSettle();
+    read.complete((text: '~~~ts\n  x\n~~~', image: null));
+    await tester.pumpAndSettle();
+    final model = _models(tester).single;
+    final block = model.data as CodeElementData;
+    expect(block.size, const Size(384, 284));
+    expect(block.background, BlockBackgroundKind.glass);
+    expect(block.language, CodeLanguage.typescript);
+    expect(block.source, '  x');
+    expect(block.showLineNumbers, isTrue);
+    expect(block.title, isEmpty);
+    expect((model.canvasPosition & model.canvasSize).center, target);
+    expect(model.selected, isTrue);
+    expect(model.session.activeId, isNull);
+    expect(model.session.editing, isNull);
+    model.session.undo();
+    expect(model.session.document.elements, isEmpty);
+    model.session.redo();
+    expect(model.session.document.elements.single.toJson(), block.toJson());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('menu Paste captures position and background for one inactive Markdown block', (tester) async {
     final store = TestLibraryStore(_emptyDocument);
     final read = Completer<CanvasClipboardSnapshot>();
@@ -1147,21 +1291,22 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('ending the session discards a pending Markdown paste', (tester) async {
-    final read = Completer<CanvasClipboardSnapshot>();
-    await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
-    final original = _models(tester).first.session;
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    await replaceTestEditor(tester, _emptyDocument);
-    await tester.pumpAndSettle();
-    expect(original.isLive, isFalse);
-    read.complete((text: 'ordinary text', image: null));
-    await tester.pumpAndSettle();
-    expect(original.document.elements, hasLength(2));
-    expect(_models(tester), isEmpty);
-    expect(tester.takeException(), isNull);
-  });
-
+  for (final source in ['ordinary text', '~~~py\nx\n~~~']) {
+    testWidgets('ending the session discards a pending paste of $source', (tester) async {
+      final read = Completer<CanvasClipboardSnapshot>();
+      await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
+      final original = _models(tester).first.session;
+      await _shortcut(tester, LogicalKeyboardKey.keyV);
+      await replaceTestEditor(tester, _emptyDocument);
+      await tester.pumpAndSettle();
+      expect(original.isLive, isFalse);
+      read.complete((text: source, image: null));
+      await tester.pumpAndSettle();
+      expect(original.document.elements, hasLength(2));
+      expect(_models(tester), isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('routes image clipboard content to media', (
     tester,
   ) async {
@@ -1185,6 +1330,10 @@ void main() {
     expect(tester.widget<MediaElementView>(find.byType(MediaElementView)).resources.isLink, isTrue);
     await pumpPastSave(tester);
     expect((store.persisted!.elements.single as MediaElementData).url, rawSource);
+
+    clipboard = (text: '~~~js\nhttps://example.com\n~~~', image: null);
+    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    expect(tester.widget<CodeElementView>(find.byType(CodeElementView)).data.language, CodeLanguage.javascript);
 
     const httpLink = 'http://user:secret@example.com/articles/design';
     clipboard = (text: httpLink, image: null);

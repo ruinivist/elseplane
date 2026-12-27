@@ -10,6 +10,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/code_fence.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
@@ -252,6 +253,7 @@ class CanvasClipboard {
     Future<ClipboardReader>? readerFuture, {
     Offset? position,
     TextElementData Function(String markdown)? newTextBlock,
+    CodeElementData Function(String source, CodeLanguage language)? newCodeBlock,
   }) async {
     if (!enabled()) return;
     final destinationDirectory = canvasDirectory;
@@ -272,8 +274,13 @@ class CanvasClipboard {
           await _pasteImage(image, pastePosition, destinationDirectory);
         } else if (text case final source? when isCanvasLinkPasteCandidate(source)) {
           _placePastedBlock(_newMediaData(source), pastePosition);
-        } else if (text != null && text.trim().isNotEmpty && newTextBlock != null) {
-          _placePastedBlock(newTextBlock(text), pastePosition);
+        } else if (text != null && text.trim().isNotEmpty) {
+          final code = parseSingleFencedCodeBlock(text);
+          if (code != null && newCodeBlock != null) {
+            _placePastedBlock(newCodeBlock(code.source, code.language), pastePosition);
+          } else if (newTextBlock != null) {
+            _placePastedBlock(newTextBlock(text), pastePosition);
+          }
         }
         return;
       }

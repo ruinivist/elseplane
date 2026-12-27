@@ -315,6 +315,36 @@ class EditorSession extends ChangeNotifier {
     finishOperation();
   }
 
+  void convertElements(Iterable<CanvasElementData> replacements) {
+    if (!_live) return;
+    final converted = <String, CanvasElementData>{};
+    final removedFromOutline = <String>{};
+    for (final value in replacements) {
+      final current = element(value.id);
+      if (converted.containsKey(value.id) ||
+          !(current is TextElementData && value is CodeElementData ||
+              current is CodeElementData && value is TextElementData)) {
+        throw ArgumentError('Expected a unique Text or Code block of the opposite type');
+      }
+      converted[value.id] = value;
+      if (current is TextElementData) removedFromOutline.add(value.id);
+    }
+    if (converted.isEmpty) return;
+    final next = document.copyWith(
+      elements: [for (final value in document.elements) converted[value.id] ?? value],
+      outline: _pruneOutline(document.outline, removedFromOutline),
+    );
+    _validateDocument(next);
+    finishOperation();
+    if (converted.containsKey(_activeId)) _activeId = null;
+    if (converted.containsKey(_editing?.id)) _editing = null;
+    _selectedIds
+      ..clear()
+      ..addAll(converted.keys);
+    _publish(next);
+    finishOperation();
+  }
+
   void remove(Iterable<String> ids, {Map<String, ({Offset? start, Offset? end})> resolvedEnds = const {}}) {
     if (!_live) return;
     final removed = ids.toSet();
