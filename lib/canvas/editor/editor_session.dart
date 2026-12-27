@@ -113,6 +113,7 @@ class EditorSession extends ChangeNotifier {
   ValueListenable<CanvasTool> get toolListenable => _toolChanges;
   ValueListenable<String?> get activeIdListenable => _activeIdChanges;
   Set<String> get selectedIds => Set.unmodifiable(_selectedIds);
+  Set<String> get selectionOrActive => _selectedIds.isEmpty ? {?activeId} : selectedIds;
   bool isSelected(String id) => _selectedIds.contains(id);
   String? get activeId => _activeId;
   EditorContext? get editing => _editing;
@@ -313,7 +314,7 @@ class EditorSession extends ChangeNotifier {
     return listEquals(nodes, next) ? nodes : next;
   }
 
-  void insert(List<CanvasElementData> values, {bool returnToSelect = false}) {
+  void insert(List<CanvasElementData> values, {bool returnToSelect = false, bool finish = true}) {
     if (!_live || values.isEmpty) return;
     final next = document.copyWith(
       elements: [...values.whereType<FrameElementData>(), ...document.elements, ...values.whereType<FrameMemberData>()],
@@ -324,7 +325,7 @@ class EditorSession extends ChangeNotifier {
       _tool = CanvasTool.select;
     }
     _publish(next);
-    finishOperation();
+    if (finish) finishOperation();
   }
 
   void convertElements(Iterable<CanvasElementData> replacements) {
@@ -408,6 +409,12 @@ class EditorSession extends ChangeNotifier {
   bool isLocked(String id) => element(id)?.locked == true || ownerLocked(element(id));
   Iterable<FrameMemberData> members(String id) =>
       document.elements.whereType<FrameMemberData>().where((m) => m.frameId == id);
+
+  Set<String> withFrameMembers(Iterable<String> targets) {
+    final ids = targets.toSet();
+    ids.addAll(document.elements.whereType<FrameMemberData>().where((m) => ids.contains(m.frameId)).map((m) => m.id));
+    return ids;
+  }
 
   void toggleLock(Set<String> ids) {
     if (!_live) return;
@@ -607,13 +614,13 @@ class EditorSession extends ChangeNotifier {
   void _transform(Iterable<String> ids, CanvasElementData Function(CanvasElementData) change, {bool promote = false}) =>
       _change(ids.where((id) => !isLocked(id)), change, promote: promote);
 
-  void move(Iterable<String> ids, Offset delta) {
+  void move(Iterable<String> ids, Offset delta, {bool promote = true}) {
     if (delta == Offset.zero) return;
-    final moving = ids.toSet();
-    moving.addAll(
-      document.elements.whereType<FrameMemberData>().where((v) => moving.contains(v.frameId)).map((v) => v.id),
+    _transform(
+      withFrameMembers(ids),
+      (value) => moveElement(value, delta, keepAttachedEndpoints: true),
+      promote: promote,
     );
-    _transform(moving, (value) => moveElement(value, delta, keepAttachedEndpoints: true), promote: true);
   }
 
   void resizeText(String id, Size renderedSize, Offset delta) =>

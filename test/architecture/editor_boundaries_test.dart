@@ -39,6 +39,7 @@ void main() {
       File('lib/canvas/editor/canvas_input.dart'),
       File('lib/canvas/editor/canvas_shortcuts.dart'),
       File('lib/canvas/editor/canvas_clipboard.dart'),
+      File('lib/canvas/editor/element_cloning.dart'),
       File('lib/canvas/editor/media_source.dart'),
       ...Directory('lib/canvas/editor/tools').listSync().whereType<File>().where((a) => a.path.endsWith('.dart')),
     ];

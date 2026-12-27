@@ -55,6 +55,8 @@ void main() {
       expect(session.selectedIds, {'a'});
 
       for (final extra in [shift, alt, opposite]) {
+        await press(LogicalKeyboardKey.keyD, extra);
+        expect(session.document, document, reason: extra.keyLabel);
         await press(LogicalKeyboardKey.keyC, extra);
         await press(LogicalKeyboardKey.keyX, extra);
         await press(LogicalKeyboardKey.keyV, extra);

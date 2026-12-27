@@ -129,6 +129,14 @@
     window.addEventListener('mousedown', suppressMiddleMouseDefault, true);
     window.addEventListener('auxclick', suppressMiddleMouseDefault, true);
 
+    const isMac = (navigator.userAgentData?.platform ?? navigator.platform).toLowerCase().startsWith('mac');
+    window.addEventListener('keydown', (event) => {
+      const command = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      if (command && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+      }
+    }, true);
+
     window.addEventListener('flutter-first-frame', () => {
       document.getElementById('startup-loader').remove();
     }, { once: true });

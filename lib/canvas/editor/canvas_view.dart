@@ -276,6 +276,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       onDrop: (ids) => _session.applyDrop(_drops(ids)),
       snapArrow: _snapArrow,
       resolveArrowAnchor: _resolveArrowAnchor,
+      resolveArrow: _resolveArrow,
       removeElements: _removeIds,
     )..addListener(_handleDrawingToolChanged);
     _session.addListener(_sessionChanged);
@@ -696,7 +697,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     }
   }
 
-  void _clearElementEditing({bool commitMediaDraft = true}) {
+  void _clearElementEditing({bool commitMediaDraft = true, bool keepActive = false}) {
     if (commitMediaDraft) {
       for (final resource in _resources.values.whereType<MediaResources>()) {
         if (resource.focusNode.hasFocus) resource.commitUrl();
@@ -704,7 +705,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     }
     _session.editField(null);
     FocusManager.instance.primaryFocus?.unfocus();
-    _session.setActive(null);
+    if (!keepActive) _session.setActive(null);
   }
 
   void _setActiveElement(CanvasElementData? model) {

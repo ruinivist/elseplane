@@ -200,6 +200,21 @@ alongside `TextElementData` IDs:
   - Pasted copies come in unlocked (`locked: false`).
   - Pasting a copied frame does not add it to Outline automatically (matching
     [canvas outline](canvas-outline.md)).
+- **Duplicate** (Ctrl/Cmd+D or Alt/Option-drag) follows the same rules as
+  Copy and Paste. A frame includes all members, even individually locked ones.
+  All copies are unlocked and receive fresh IDs. Internal arrow ends connect
+  to the copied targets. Other ends become free at their displayed positions
+  before translation. Neither frames nor Text blocks are added to Outline.
+  Copies keep their Auto settings and relative order within the new frames
+  and the new non-frame elements.
+  - The keyboard shortcut can duplicate locked objects. It does not run
+    membership detection.
+  - A drag cannot start on a locked object or a member of a locked frame.
+    Skip locked objects in a mixed selection when choosing drag targets,
+    then expand each included frame to its full contents.
+  - A member copied without its frame starts unframed. On drag release,
+    normal Auto drop rules apply. Members moving with a copied frame keep
+    their new owner.
 - **Undo and redo:** Group (**Frame selection**), Ungroup, Frame drag with
   contents, drop-time `frameId` changes, explicit `Move to` / `Remove from
   frame` / `Auto` toggles, Resize, Fit to contents, Rename, Lock/Unlock, and

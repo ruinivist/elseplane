@@ -103,6 +103,7 @@ class CanvasShortcuts {
   bool handle(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     final mac = macOS();
+    if (keyboard.isAltPressed) input.cancelQuickText();
     input.modifierPressed.value = mac ? keyboard.isMetaPressed : keyboard.isControlPressed;
     final picker = SingleActivator(LogicalKeyboardKey.keyP, meta: mac, control: !mac).accepts(event, keyboard);
     if (blocked()) return picker;
@@ -177,6 +178,9 @@ class CanvasShortcuts {
         input.undo();
       }
       return true;
+    }
+    if (event is KeyDownEvent && plainCommand && event.logicalKey == LogicalKeyboardKey.keyD) {
+      return input.duplicate();
     }
     if (event is KeyDownEvent && plainCommand && !nativeClipboard()) {
       if (event.logicalKey == LogicalKeyboardKey.keyC || event.logicalKey == LogicalKeyboardKey.keyX) {

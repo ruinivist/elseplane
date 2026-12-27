@@ -179,6 +179,24 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 - An active arrow shows its start, all control handles, and arrowhead with Bézier guides. Primary-button dragging a point reshapes only that arrow and forms one undoable operation. Secondary dragging by itself still pans the canvas.
 - Dashed gaps remain part of the arrow's pointer target.
 
+### Duplicate objects
+
+- Press Ctrl+D (Cmd+D on macOS) with no other modifiers to duplicate the
+  selection, or the active object if nothing is selected. Each press places
+  the copies 24 screen pixels down and right of their originals at any zoom.
+  With no target, nothing changes. Focused editors and open menus keep keyboard
+  priority. On the web this shortcut suppresses the browser bookmark action.
+- In Select, hold Alt (Option on macOS) when pressing an object or its Move
+  handle and drag to move a copy. Dragging a selected object copies its group.
+  A click alone makes no copy. Releasing Alt during the drag keeps moving the
+  same copies. Some Linux window managers reserve Alt-drag for moving windows.
+  Use Ctrl+D there if the canvas does not receive the drag.
+- Both actions leave the copies selected and inactive, reuse local attachment
+  references and leave the clipboard unchanged. Each duplication takes one
+  undo step, including movement and any drop into a frame. See
+  [Frames](frames.md#deletion-clipboard-and-undoredo) for membership, locks,
+  arrow connections and Outline behavior.
+
 ### Drag and selection rules
 
 - Dragging an inactive, unselected block moves only that block and clears any unrelated selection.

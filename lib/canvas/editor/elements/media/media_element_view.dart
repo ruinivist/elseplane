@@ -304,6 +304,7 @@ class _MediaElementViewState extends State<MediaElementView> {
                     onChangeEnd: widget.onChangeEnd,
                     onPickImage: _pickImage,
                     onPaste: _pasteFromClipboard,
+                    onControlPointerDown: widget.onControlPointerDown,
                   ),
           ),
         );
@@ -510,6 +511,7 @@ class _MediaUrlPanel extends StatefulWidget {
     this.blurEnabled = true,
     this.onMove,
     this.onChangeEnd,
+    this.onControlPointerDown,
   });
 
   static const maxLines = 3;
@@ -526,6 +528,7 @@ class _MediaUrlPanel extends StatefulWidget {
   final VoidCallback onPaste;
   final ValueChanged<Offset>? onMove;
   final VoidCallback? onChangeEnd;
+  final PointerDownEventListener? onControlPointerDown;
 
   @override
   State<_MediaUrlPanel> createState() => _MediaUrlPanelState();
@@ -633,14 +636,17 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                 left: 0,
                 right: 0,
                 height: 8,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.grab,
-                  child: RawGestureDetector(
-                    key: const ValueKey('media-panel-drag-strip'),
-                    behavior: HitTestBehavior.opaque,
-                    gestures: canvasDragGestures(
-                      context,
-                      (_) => CallbackDrag(widget.onMove!, onEnd: widget.onChangeEnd),
+                child: Listener(
+                  onPointerDown: widget.onControlPointerDown,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: RawGestureDetector(
+                      key: const ValueKey('media-panel-drag-strip'),
+                      behavior: HitTestBehavior.opaque,
+                      gestures: canvasDragGestures(
+                        context,
+                        (_) => CallbackDrag(widget.onMove!, onEnd: widget.onChangeEnd),
+                      ),
                     ),
                   ),
                 ),

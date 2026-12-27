@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,7 +72,7 @@ void main() {
       panSlop: (_) => 10,
       onCloseMenu: () {},
       onOpenMenu: (_, _) {},
-      onEndEditing: ({commitMediaDraft = true}) {},
+      onEndEditing: ({commitMediaDraft = true, keepActive = false}) {},
       onEndShapeEditing: () {},
       onFocusElement: (id, {edit = false}) {
         if (edit) session.editField((id: id, field: EditorField.shapeText));
@@ -82,6 +83,7 @@ void main() {
       isFocusedEditorAt: (_) => focusedEditor,
       onStroke: (_) {},
       onArrow: (_) {},
+      resolveArrow: (arrow) => arrow.geometry,
       onShape: (_) {},
       snapArrow: (position) {
         snapSamples.add(position);

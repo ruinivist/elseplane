@@ -12,6 +12,7 @@ import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/code_fence.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/editor/element_cloning.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
@@ -193,24 +194,14 @@ class CanvasClipboard {
     if (!enabled() || (targets == null && (menuOpen() || editing()))) {
       return;
     }
-    final ids = (targets ?? (session.selectedIds.isEmpty ? [?session.activeId] : session.selectedIds)).toSet();
-    ids.addAll(
-      session.document.elements.whereType<FrameMemberData>().where((m) => ids.contains(m.frameId)).map((m) => m.id),
-    );
-    final selected = session.document.elements.where((value) => ids.contains(value.id)).toList();
-    if (selected.isEmpty) return;
+    final ids = targets ?? session.selectionOrActive;
+    if (ids.isEmpty) return;
     final sourceDirectory = canvasDirectory;
-    final targetLifetimes = cut ? {for (final value in selected) value.id: session.elementLifetime(value.id)} : null;
     try {
-      final payload = encodeCanvasClipboard([
-        for (final value in selected)
-          if (value is FrameMemberData)
-            (value is ArrowElementData ? _captureArrow(value, ids) : value).copyWith(
-              clearFrameId: !ids.contains(value.frameId),
-            )
-          else
-            value,
-      ], sourceDirectory: sourceDirectory);
+      final selected = captureElements(session, ids, _resolveArrow);
+      if (selected.isEmpty) return;
+      final targetLifetimes = cut ? {for (final value in selected) value.id: session.elementLifetime(value.id)} : null;
+      final payload = encodeCanvasClipboard(selected, sourceDirectory: sourceDirectory);
       final write = writeClipboardText;
       if (write != null) {
         await write(payload);
@@ -239,16 +230,6 @@ class CanvasClipboard {
         cut ? 'Could not cut canvas elements' : 'Could not copy canvas elements',
       );
     }
-  }
-
-  ArrowElementData _captureArrow(ArrowElementData arrow, Set<String> ids) {
-    final geometry = _resolveArrow(arrow);
-    return arrow.copyWith(
-      start: geometry.start,
-      end: geometry.end,
-      clearStartAttachment: !ids.contains(arrow.startAttachment?.targetId),
-      clearEndAttachment: !ids.contains(arrow.endAttachment?.targetId),
-    );
   }
 
   Future<void> paste(
@@ -293,24 +274,7 @@ class CanvasClipboard {
       if (!session.isLive) return;
 
       final placeAtPointer = position != null || (pointer != null && (payload, pointer) != _pointerReference);
-      final ids = {for (final value in elements) value.id: const Uuid().v4()};
-      ArrowAttachment? remap(ArrowAttachment? attachment) =>
-          attachment == null ? null : ArrowAttachment(targetId: ids[attachment.targetId]!, side: attachment.side);
-      final pasted = [
-        for (final value in elements)
-          if (value is ArrowElementData)
-            value.copyWith(
-              id: ids[value.id],
-              locked: false,
-              frameId: ids[value.frameId],
-              startAttachment: remap(value.startAttachment),
-              endAttachment: remap(value.endAttachment),
-            )
-          else if (value is FrameMemberData)
-            value.copyWith(id: ids[value.id], locked: false, frameId: ids[value.frameId])
-          else
-            value.copyWith(id: ids[value.id], locked: false),
-      ];
+      final pasted = cloneElements(elements).elements;
       session.finishOperation();
       if (placeAtPointer) {
         final bounds = pasted.map(boundsOf).reduce((bounds, next) => bounds.expandToInclude(next));
