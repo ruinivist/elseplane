@@ -958,20 +958,22 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   BlockBackgroundKind get _newBlockBackground =>
       BTheme.of(context).surfaceStyle == SurfaceStyle.glass ? BlockBackgroundKind.glass : BlockBackgroundKind.card;
 
+  TextElementData _newTextBlock(Offset position, BlockBackgroundKind background, String markdown) => TextElementData(
+    id: const Uuid().v4(),
+    position: position,
+    width: textNodeDefaultWidth,
+    height: textNodeDefaultHeight,
+    markdown: markdown,
+    style: TextNodeStyle(
+      fontFamily: defaultFontFamily,
+      color: defaultCanvasColor,
+      background: background,
+    ),
+  );
+
   void _addTextBlock(Offset position, {BlockBackgroundKind? background}) {
     if (!_documentLoaded) return;
-    final node = TextElementData(
-      id: const Uuid().v4(),
-      position: position,
-      width: textNodeDefaultWidth,
-      height: textNodeDefaultHeight,
-      markdown: '',
-      style: TextNodeStyle(
-        fontFamily: defaultFontFamily,
-        color: defaultCanvasColor,
-        background: background ?? _newBlockBackground,
-      ),
-    );
+    final node = _newTextBlock(position, background ?? _newBlockBackground, '');
     _session.insert([node], returnToSelect: _session.tool != CanvasTool.select);
     final model = _elements.whereType<TextElementData>().firstWhere((model) => model.id == node.id);
     _editorFocusNode(model)?.requestFocus();
@@ -1593,8 +1595,15 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
 
   Future<void> _copySelection(ClipboardWriter? writer, {bool cut = false, List<CanvasElementData>? targets}) =>
       _clipboard.copy(writer, cut: cut, targets: targets?.map((a) => a.id).toList());
-  Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) =>
-      _clipboard.paste(reader, position: position);
+  Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) {
+    final background = _newBlockBackground;
+    return _clipboard.paste(
+      reader,
+      position: position,
+      newTextBlock: (markdown) => _newTextBlock(Offset.zero, background, markdown),
+    );
+  }
+
   MediaElementData _newMediaData(String url) => _clipboard.newMedia(url);
 
   // ---------- Erasing ----------

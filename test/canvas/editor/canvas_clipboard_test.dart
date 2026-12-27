@@ -15,6 +15,9 @@ import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/theme/fonts.dart';
+import 'package:elseplane/theme/preset_colors.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -876,7 +879,7 @@ void main() {
             .onPressed!();
         canvas.updateScalebyDelta(0.5);
         read.complete((
-          text: 'https://example.com/image.png',
+          text: image ? 'ordinary text' : 'https://example.com/image.png',
           image: image ? (bytes: onePixelPngBytes, extension: 'png') : null,
         ));
         await Future.doWhile(() async {
@@ -1084,6 +1087,81 @@ void main() {
     );
   }
 
+  testWidgets('menu Paste captures position and background for one inactive Markdown block', (tester) async {
+    final store = TestLibraryStore(_emptyDocument);
+    final read = Completer<CanvasClipboardSnapshot>();
+    await pumpCanvas(tester, store, readClipboard: () => read.future, surfaceStyle: SurfaceStyle.glass);
+    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
+      ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
+    await tester.pumpAndSettle();
+    const position = Offset(320, 240);
+    final target = canvas.offset + position / canvas.scale;
+    await _openMenu(tester, position);
+    await tester.tap(find.text('Paste'));
+    await tester.pump();
+    await pumpCanvas(tester, store, readClipboard: () => read.future);
+    await tester.pumpAndSettle();
+    const source = '  # Heading\n\n**body**  \n';
+    read.complete((text: source, image: null));
+    await tester.pumpAndSettle();
+
+    final model = _models(tester).single;
+    final block = model.data as TextElementData;
+    expect(block.markdown, source);
+    expect(block.width, textNodeDefaultWidth);
+    expect(block.height, textNodeDefaultHeight);
+    expect(block.style.fontFamily, defaultFontFamily);
+    expect(block.style.color, defaultCanvasColor);
+    expect(block.style.background, BlockBackgroundKind.glass);
+    expect((model.canvasPosition & model.canvasSize).center, target);
+    expect(model.selected, isTrue);
+    expect(model.session.activeId, isNull);
+    expect(model.session.editing, isNull);
+    model.session.undo();
+    expect(model.session.document.elements, isEmpty);
+    model.session.redo();
+    expect(model.session.document.elements.single.toJson(), block.toJson());
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('blank clipboard text preserves undo and malformed canvas data reports an error', (tester) async {
+    var text = 'ordinary text';
+    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: text, image: null));
+    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    final model = _models(tester).single;
+    expect((model.data as TextElementData).style.background, BlockBackgroundKind.card);
+    text = ' \n\t ';
+    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    expect(model.session.document.elements.single.id, model.id);
+    expect(find.text('Could not paste canvas elements'), findsNothing);
+    await _shortcut(tester, LogicalKeyboardKey.keyZ);
+    expect(model.session.document.elements, isEmpty);
+
+    text = '{"format":"elseplane-canvas-clipboard",';
+    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not paste canvas elements'), findsOneWidget);
+    expect(model.session.document.elements, isEmpty);
+    model.session.redo();
+    expect(model.session.document.elements.single.id, model.id);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('ending the session discards a pending Markdown paste', (tester) async {
+    final read = Completer<CanvasClipboardSnapshot>();
+    await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
+    final original = _models(tester).first.session;
+    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await replaceTestEditor(tester, _emptyDocument);
+    await tester.pumpAndSettle();
+    expect(original.isLive, isFalse);
+    read.complete((text: 'ordinary text', image: null));
+    await tester.pumpAndSettle();
+    expect(original.document.elements, hasLength(2));
+    expect(_models(tester), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('routes image clipboard content to media', (
     tester,
   ) async {
@@ -1120,9 +1198,7 @@ void main() {
     await _shortcut(tester, LogicalKeyboardKey.keyV);
     expect(find.byType(MediaElementView), findsNWidgets(2));
 
-    clipboard = (text: 'ordinary text', image: null);
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    expect(find.byType(MediaElementView), findsNWidgets(2));
+    expect(tester.widget<TextElementView>(find.byType(TextElementView)).data.markdown, 'javascript:alert(1)');
 
     clipboard = (
       text: 'https://example.com/ignored.png',
@@ -1139,6 +1215,14 @@ void main() {
     final pasted = tester.widgetList<MediaElementView>(find.byType(MediaElementView)).last.resources;
     expect(pasted.data.url, matches(attachmentPathPattern));
     expect(attachments.files[pasted.data.url], onePixelPngBytes);
+    clipboard = (
+      text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''),
+      image: (bytes: onePixelPngBytes, extension: 'png'),
+    );
+    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShapeElementView), findsNWidgets(2));
+    expect(attachments.files, hasLength(1));
   });
 }
 

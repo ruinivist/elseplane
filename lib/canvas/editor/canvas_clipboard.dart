@@ -248,13 +248,17 @@ class CanvasClipboard {
     );
   }
 
-  Future<void> paste(Future<ClipboardReader>? readerFuture, {Offset? position}) async {
+  Future<void> paste(
+    Future<ClipboardReader>? readerFuture, {
+    Offset? position,
+    TextElementData Function(String markdown)? newTextBlock,
+  }) async {
     if (!enabled()) return;
     final destinationDirectory = canvasDirectory;
     final pointer = this.pointerPosition();
     final scale = this.scale();
     final pointerPosition = pointer == null ? null : screenToCanvas(pointer);
-    final mediaPosition = position ?? pointerPosition ?? screenToCanvas(viewportSize().center(Offset.zero));
+    final pastePosition = position ?? pointerPosition ?? screenToCanvas(viewportSize().center(Offset.zero));
     try {
       final read = readClipboard;
       final clipboard = read != null
@@ -265,9 +269,11 @@ class CanvasClipboard {
       final decoded = text == null ? null : decodeCanvasClipboard(text);
       if (decoded == null) {
         if (clipboard.image case final image?) {
-          await _pasteImage(image, mediaPosition, destinationDirectory);
+          await _pasteImage(image, pastePosition, destinationDirectory);
         } else if (text case final source? when isCanvasLinkPasteCandidate(source)) {
-          _pasteMediaUrl(source, mediaPosition);
+          _placePastedBlock(_newMediaData(source), pastePosition);
+        } else if (text != null && text.trim().isNotEmpty && newTextBlock != null) {
+          _placePastedBlock(newTextBlock(text), pastePosition);
         }
         return;
       }
@@ -350,7 +356,7 @@ class CanvasClipboard {
       if (!session.isLive) return;
       await attachments.write(path, image.bytes);
       if (!session.isLive) return;
-      _placePastedMedia(
+      _placePastedBlock(
         _newMediaData(reference),
         position,
         imageSize: Size(mediaWidth, mediaWidth * size.height / size.width),
@@ -367,11 +373,6 @@ class CanvasClipboard {
     }
   }
 
-  void _pasteMediaUrl(String url, Offset position) {
-    if (!session.isLive) return;
-    _placePastedMedia(_newMediaData(url), position);
-  }
-
   MediaElementData _newMediaData(String url) => MediaElementData(
     id: const Uuid().v4(),
     position: Offset.zero,
@@ -379,11 +380,9 @@ class CanvasClipboard {
     url: url,
   );
 
-  void _placePastedMedia(MediaElementData value, Offset position, {Size? imageSize}) {
+  void _placePastedBlock(CanvasElementData value, Offset position, {Size? imageSize}) {
     session.finishOperation();
-    final placed = value.copyWith(
-      position: position - (imageSize?.center(Offset.zero) ?? boundsOf(value).center),
-    );
+    final placed = moveElement(value, position - (imageSize?.center(Offset.zero) ?? boundsOf(value).center));
     clearEditing();
     session
       ..insert([placed])
