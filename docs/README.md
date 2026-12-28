@@ -127,6 +127,9 @@ then read the authority relevant to the work. Do not create a separate
   [GitHub client-side commit latency](research/github-client-commit-latency.md)
   records per-operation request counts, the 5-step REST floor, and client-only
   optimization tradeoffs.
+  [Editor input and command modularity](research/editor-input-and-command-modularity.md)
+  records why object duplication spanned 15 files and the recommended
+  incremental refactors while keeping ADR 0004 deferred.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
 - [Archive](archive/) preserves superseded notes and completed work for history.
 
