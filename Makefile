@@ -12,6 +12,7 @@ WEB_LAUNCH_URL ?= http://localhost:3000
 RUN_GITHUB_MEDIATOR_URL ?= $(GITHUB_MEDIATOR_URL)
 RUN_GITHUB_APP_SLUG ?= $(GITHUB_APP_SLUG)
 FLUTTER_RUN_ARGS ?=
+VM_TEST_ARGS ?=
 WORKER_SERVICES := lib/canvas/editor/canvas_search_service
 export TASK
 
@@ -25,7 +26,7 @@ test-vm test-web:
 	@set -e; \
 	files=$$(grep -r $(if $(filter test-web,$@),-l,-L) --include='*_test.dart' "^@TestOn('browser')" test); \
 	test -n "$$files"; \
-	flutter test $(if $(filter test-web,$@),--platform chrome) $$files
+	flutter test $(if $(filter test-web,$@),--platform chrome,$(VM_TEST_ARGS)) $$files
 
 # Checks the inline script in web/index.html, which Dart tests do not load.
 test-js:

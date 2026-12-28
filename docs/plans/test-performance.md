@@ -61,8 +61,10 @@ Splitting mixed files added five test files. No file ran in both suites.
 | Chrome | Tests that depend on browser behavior or verify critical web integration | IndexedDB, JavaScript interop, browser file selection, web rendering and workspace startup |
 
 Keep `make test-vm`, `make test-web` and `make test-js` as the required Ubuntu
-jobs on pull requests and pushes to `main`. The VM job includes native tests on
-Linux. Keep `make test` for all three locally. Deployment waits for every job.
+jobs on pull requests and pushes to `main`. Changes limited to `docs/` or root
+Markdown files skip the workflow. The VM job includes native tests on Linux.
+Keep `make test` for all three locally. The web build runs alongside the tests,
+and deployment waits for every job.
 
 Use `@TestOn('browser')` for the Chrome suite and keep `@TestOn('vm')` for
 genuine VM restrictions. Unannotated files
@@ -85,7 +87,10 @@ tests of browser persistence.
 - [ ] Measure queue time, setup, each job, the slowest files and total runner
   minutes after rollout. Revert selection and dependent test moves together
   if coverage or reliability regresses.
-- [ ] Tune only the slower job. Start with Flutter's default concurrency.
+- [x] Raise VM concurrency to the runner's four cores with `-j4`. Flutter
+  defaults to two. On four local cores the suite fell from 102s to 68s, and
+  `-j6` was no faster. Confirm the gain in CI.
+- [ ] Tune only the slower job after measuring that change.
    If one suite consistently determines when results are ready, compare one
    runner with two Flutter shards of that suite. Include repeated setup and
    compilation in the comparison. Keep sharding only if the speedup is

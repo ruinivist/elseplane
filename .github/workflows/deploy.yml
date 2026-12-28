@@ -3,8 +3,10 @@ name: test and deploy
 on:
   pull_request:
     branches: [main]
+    paths-ignore: ['docs/**', '*.md']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '*.md']
 
 permissions:
   contents: read
@@ -12,6 +14,9 @@ permissions:
 concurrency:
   group: test-and-deploy-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.3
 
 jobs:
   test:
@@ -25,12 +30,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
       - run: make test-${{ matrix.suite }}
         env:
           CHROME_EXECUTABLE: google-chrome
+          # Flutter defaults to half the runner's four cores.
+          VM_TEST_ARGS: -j4
 
   test-js:
     runs-on: ubuntu-latest
@@ -39,8 +46,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - run: make test-js
 
-  deploy:
-    needs: [test, test-js]
+  # Runs alongside the tests. Only the deploy job waits for them.
+  build:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -48,13 +55,38 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      # Reuses the compiled builders. build_runner checks inputs by content, so
+      # an older cache only means more regeneration.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .dart_tool/build
+          key: build-runner-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('pubspec.lock') }}
       - run: make build
         env:
           GITHUB_MEDIATOR_URL: ${{ vars.GITHUB_MEDIATOR_URL || 'https://backend.elseplane.ruiny.de' }}
           GITHUB_APP_SLUG: ${{ vars.GITHUB_APP_SLUG || 'elseplane-app' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web
+          path: build/web
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    needs: [test, test-js, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Wrangler reads wrangler.jsonc from the checkout.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: web
+          path: build/web
       - uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

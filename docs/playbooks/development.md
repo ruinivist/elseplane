@@ -57,10 +57,10 @@ and `make build` remain unchanged.
 | `make run` | Run the app in Chrome with the current Git SHA. |
 | `make run-release` | Run a release build in Chrome with the current Git SHA. |
 | `make build` | Build the web app with the current Git SHA. |
-| `make test-vm` | Run portable and native tests on the Flutter VM. |
+| `make test-vm` | Run portable and native tests on the Flutter VM. Set `VM_TEST_ARGS` to pass extra `flutter test` flags. |
 | `make test-web` | Run files marked `@TestOn('browser')` in Chrome. |
 | `make test-js` | Test the inline script in `web/index.html`. Needs Node. |
-| `make test` | Run all three suites locally. CI runs them in parallel. |
+| `make test` | Run all three suites locally. CI runs them in parallel, except for pushes and pull requests that change only `docs/` or root Markdown files. |
 | `make test-tools` | Test the `elseplane-debug` scripts. Not part of `make test` or CI. |
 | `make workers` | Generate Squadron bindings and compile the worker assets for JavaScript and WebAssembly. |
 | `make deploy` | Build, then run `wrangler deploy`. |
