@@ -1,5 +1,7 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
+// dart format off
+
 part of 'canvas_document.dart';
 
 // **************************************************************************

@@ -17,7 +17,7 @@ WORKER_SERVICES := lib/canvas/editor/canvas_search_service
 export TASK
 
 fmt:
-	find lib -type f -name '*.dart' ! -name '*.g.dart' ! -name '*.freezed.dart' -exec dart format {} +
+	dart format lib test
 
 test: test-vm test-web test-js
 
