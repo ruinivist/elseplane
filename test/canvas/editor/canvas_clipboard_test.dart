@@ -25,7 +25,6 @@ import 'package:flutter/foundation.dart' show Diagnosticable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
@@ -43,19 +42,8 @@ void main() {
       final write = Completer<void>();
       final errors = <String>[];
       String? payload;
-      final clipboard = CanvasClipboard(
-        session: session,
-        attachments: TestAttachmentStore(),
-        enabled: () => true,
-        menuOpen: () => false,
-        editing: () => false,
-        pointerPosition: () => null,
-        scale: () => 1,
-        screenToCanvas: (point) => point,
-        viewportSize: () => const Size(800, 600),
-        boundsOf: (_) => Rect.zero,
-        mediaWidth: 100,
-        clearEditing: () {},
+      final clipboard = _clipboard(
+        session,
         onError: errors.add,
         writeClipboardText: (text) {
           payload = text;
@@ -92,20 +80,8 @@ void main() {
   test('v5 copies a frame once, remaps both arrow targets and drops external owners', () async {
     final session = testSession(framedDocument)..setSelection(['frame', 'title']);
     String? payload;
-    final clipboard = CanvasClipboard(
-      session: session,
-      attachments: TestAttachmentStore(),
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (p) => p,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 200,
-      clearEditing: () {},
-      onError: fail,
+    final clipboard = _clipboard(
+      session,
       writeClipboardText: (s) async {
         payload = s;
       },
@@ -182,17 +158,12 @@ void main() {
       errors = [];
       zoom = 2;
       blocked = false;
-      clipboard = CanvasClipboard(
-        session: session,
+      clipboard = _clipboard(
+        session,
         attachments: store,
         enabled: () => !blocked,
-        menuOpen: () => false,
         editing: () => true,
-        pointerPosition: () => null,
         scale: () => zoom,
-        screenToCanvas: (position) => position,
-        viewportSize: () => const Size(800, 600),
-        boundsOf: (_) => Rect.zero,
         mediaWidth: 200,
         clearEditing: () => session.setActive(null),
         onError: errors.add,
@@ -316,17 +287,6 @@ void main() {
     });
   });
 
-  test('clipboard preserves per-object Auto settings', () {
-    final document = _document.withElements(
-      (elements) => elements[0] = elements[0].copyWith(autoArrange: false),
-    );
-    final restored = decodeCanvasClipboard(encodeCanvasClipboard(document.elements, sourceDirectory: ''))!;
-    expect(
-      restored.elements.map((element) => element.autoArrange),
-      document.elements.map((element) => element.autoArrange),
-    );
-  });
-
   for (final cut in [false, true]) {
     test('${cut ? 'cut' : 'copy'} and paste do not transfer outline membership', () async {
       final document = CanvasDocument(
@@ -352,20 +312,9 @@ void main() {
       final session = testSession(document);
       final original = session.document;
       String? payload;
-      final clipboard = CanvasClipboard(
-        session: session,
-        attachments: TestAttachmentStore(),
-        enabled: () => true,
-        menuOpen: () => false,
-        editing: () => false,
-        pointerPosition: () => null,
-        scale: () => 1,
-        screenToCanvas: (position) => position,
-        viewportSize: () => const Size(800, 600),
+      final clipboard = _clipboard(
+        session,
         boundsOf: (value) => (value as TextElementData).position & Size(value.width, value.height!),
-        mediaWidth: 100,
-        clearEditing: () {},
-        onError: fail,
         writeClipboardText: (text) async => payload = text,
         readClipboard: () async => (text: payload, image: null),
       );
@@ -402,24 +351,13 @@ void main() {
         end: const Offset(300, 100),
       );
       String? payload;
-      final clipboard = CanvasClipboard(
-        session: session,
-        attachments: TestAttachmentStore(),
-        enabled: () => true,
-        menuOpen: () => false,
-        editing: () => false,
-        pointerPosition: () => null,
-        scale: () => 1,
-        screenToCanvas: (position) => position,
-        viewportSize: () => const Size(800, 600),
+      final clipboard = _clipboard(
+        session,
         boundsOf: (value) => switch (value) {
           final ArrowElementData arrow => arrow.bounds,
           final ShapeElementData shape => shape.position & shape.size,
           _ => throw ArgumentError('Unexpected element'),
         },
-        mediaWidth: 100,
-        clearEditing: () {},
-        onError: fail,
         resolveArrow: (_) => projected,
         writeClipboardText: (text) async => payload = text,
         readClipboard: () async => (text: payload, image: null),
@@ -468,58 +406,38 @@ void main() {
     });
   }
 
-  test('invalid clipboard relationships prevent cross-folder attachment I/O', () async {
-    const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
-    final attachments = _TrackedAttachmentStore({'Source/$path': onePixelPngBytes});
-    final session = testSession(_emptyDocument);
-    final errors = <String>[];
-    final clipboard = CanvasClipboard(
-      session: session,
-      attachments: attachments,
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
-      canvasDirectory: 'Destination',
-      clearEditing: () {},
-      onError: errors.add,
-      readClipboard: () async => (
-        text: encodeCanvasClipboard([
-          _boundArrow,
-          MediaElementData(id: 'b', position: Offset.zero, width: 280, url: path),
-        ], sourceDirectory: 'Source'),
-        image: null,
-      ),
-    );
-    await clipboard.paste(null);
-    expect(errors, ['Could not paste canvas elements']);
-    expect(attachments.reads, 0);
-    expect(attachments.files.keys, ['Source/$path']);
-    expect(session.document.elements, isEmpty);
-  });
+  for (final (defect, change) in <(String, void Function(Map<String, Object?>))>[
+    ('a missing arrow target', (json) => (json['elements']! as List).add(_boundArrow.toJson())),
+    ('an unsafe source folder', (json) => json['sourceDirectory'] = '../Source'),
+  ]) {
+    test('pasting canvas data with $defect reports an error before attachment I/O', () async {
+      const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
+      final attachments = TestAttachmentStore({'Source/$path': onePixelPngBytes});
+      final session = testSession(_emptyDocument);
+      final errors = <String>[];
+      final media = MediaElementData(id: 'b', position: Offset.zero, width: 280, url: path);
+      final json = jsonDecode(encodeCanvasClipboard([media], sourceDirectory: 'Source')) as Map<String, Object?>;
+      change(json);
+      final clipboard = _clipboard(
+        session,
+        attachments: attachments,
+        canvasDirectory: 'Destination',
+        onError: errors.add,
+        readClipboard: () async => (text: jsonEncode(json), image: null),
+      );
+      await clipboard.paste(null);
+      expect(errors, ['Could not paste canvas elements']);
+      expect(attachments.reads, isEmpty);
+      expect(attachments.files.keys, ['Source/$path']);
+      expect(session.document.elements, isEmpty);
+    });
+  }
 
   test('delayed Cut detaches surviving arrows at the removal-time position', () async {
     final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]));
     final write = Completer<void>();
-    final clipboard = CanvasClipboard(
-      session: session,
-      attachments: TestAttachmentStore(),
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
-      clearEditing: () {},
-      onError: fail,
+    final clipboard = _clipboard(
+      session,
       writeClipboardText: (_) => write.future,
       removeElements: (ids) {
         final target = session.element('a')! as ShapeElementData;
@@ -537,68 +455,63 @@ void main() {
     expect(session.document, beforeCut);
   });
 
-  test('clipboard preserves a media source without saved presentation state', () {
-    final media = MediaElementData(
-      id: 'link',
-      position: Offset.zero,
-      width: 480,
-      url: 'https://example.com/article',
-    );
-    final restored =
-        decodeCanvasClipboard(encodeCanvasClipboard([media], sourceDirectory: ''))!.elements.single as MediaElementData;
-    expect(restored.url, media.url);
-    expect(restored.toJson(), isNot(contains('kind')));
-    expect(restored, media);
+  test('clipboard v5 round-trips every element type, Auto setting and raw media source', () {
+    final elements = [
+      framedDocument.elements.first,
+      _document.elements.first.copyWith(autoArrange: false),
+      ..._document.elements.skip(1),
+      ShapeElementData(
+        id: 'shape',
+        kind: ShapeKind.diamond,
+        position: const Offset(30, 40),
+        size: const Size(120, 80),
+        strokeColor: const Color(0xffdc3f3f),
+        fillColor: const Color(0xffffc936),
+        strokeWidth: 4,
+        text: 'Canvas label — 雪',
+        labelFontSize: 24,
+        labelFontFamily: 'Unavailable Family',
+        labelColor: const Color(0x80ff0000),
+      ),
+      for (final (index, url) in [
+        '  example.com/article?x=1  ',
+        'javascript:alert(1)',
+        'https:///missing-host',
+      ].indexed)
+        MediaElementData(id: 'media-$index', position: Offset.zero, width: 480, url: url),
+    ];
+    final restored = decodeCanvasClipboard(encodeCanvasClipboard(elements, sourceDirectory: 'Projects/Map'))!;
+    expect(restored.elements, elements);
+    expect(restored.sourceDirectory, 'Projects/Map');
   });
 
-  test(
-    'clipboard payload round-trips and rejects recognized malformed data',
-    () {
-      final payload = encodeCanvasClipboard(_document.elements, sourceDirectory: '');
-      expect(
-        decodeCanvasClipboard(
-          payload,
-        )!.elements.map((element) => element.toJson()),
-        _document.elements.map((element) => element.toJson()),
-      );
-      expect(decodeCanvasClipboard('ordinary clipboard text'), isNull);
-      expect(
-        () => decodeCanvasClipboard(
-          '{"format":"elseplane-canvas-clipboard","version":1}',
-        ),
-        throwsFormatException,
-      );
-      expect(
-        () => decodeCanvasClipboard(
-          '{"format":"elseplane-canvas-clipboard",',
-        ),
-        throwsFormatException,
-      );
-    },
-  );
-
-  test('clipboard preserves text backgrounds and font size and rejects the previous version', () {
-    var text = _document.elements.whereType<TextElementData>().first;
-    for (final background in BlockBackgroundKind.values) {
-      text = text.copyWith(style: text.style.copyWith(background: background, fontSize: 24));
-      final payload = encodeCanvasClipboard([text], sourceDirectory: '');
-      final restored = decodeCanvasClipboard(payload)!.elements.single as TextElementData;
-      expect(restored.style.background, background);
-      expect(restored.style.fontSize, 24);
-      final previous = jsonDecode(payload) as Map<String, dynamic>;
-      previous['version'] = canvasClipboardVersion - 1;
-      expect(() => decodeCanvasClipboard(jsonEncode(previous)), throwsFormatException);
-    }
+  test('clipboard ignores ordinary text and rejects a truncated payload', () {
+    final payload = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: '');
+    expect(decodeCanvasClipboard('ordinary clipboard text'), isNull);
+    expect(() => decodeCanvasClipboard(payload.substring(0, payload.length - 1)), throwsFormatException);
   });
 
-  test('clipboard v5 requires a validated source directory', () {
-    final payload = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: 'Projects/Map');
-    expect(decodeCanvasClipboard(payload)!.sourceDirectory, 'Projects/Map');
-    final missingContext = jsonDecode(payload) as Map<String, dynamic>..remove('sourceDirectory');
-    expect(() => decodeCanvasClipboard(jsonEncode(missingContext)), throwsFormatException);
-    final oldVersion = jsonDecode(payload) as Map<String, dynamic>..['version'] = 4;
-    expect(() => decodeCanvasClipboard(jsonEncode(oldVersion)), throwsFormatException);
-    for (final directory in ['/absolute', 'Projects/../Map', 'Projects//Map']) {
+  for (final (defect, message, change) in <(String, String, void Function(Map<String, Object?>))>[
+    ('no source directory', 'Malformed', (json) => json.remove('sourceDirectory')),
+    ('the previous version', 'Malformed', (json) => json['version'] = 4),
+    ('an unknown key', 'Malformed', (json) => json['extra'] = true),
+    ('no elements', 'must not be empty', (json) => json['elements'] = <Object>[]),
+    for (final directory in _unsafeDirectories)
+      ('source directory $directory', 'Invalid attachment path', (json) => json['sourceDirectory'] = directory),
+  ]) {
+    test('clipboard v5 rejects a payload with $defect', () {
+      final payload = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: 'Projects/Map');
+      final json = jsonDecode(payload) as Map<String, Object?>;
+      change(json);
+      expect(
+        () => decodeCanvasClipboard(jsonEncode(json)),
+        throwsA(isA<FormatException>().having((error) => error.message, 'message', contains(message))),
+      );
+    });
+  }
+
+  test('copying rejects an unsafe source directory', () {
+    for (final directory in _unsafeDirectories) {
       expect(() => encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: directory), throwsFormatException);
     }
   });
@@ -607,21 +520,9 @@ void main() {
     final session = testSession(_menuDocument)..setSelection(['a']);
     final write = Completer<void>();
     String? payload;
-    final clipboard = CanvasClipboard(
-      session: session,
-      attachments: TestAttachmentStore(),
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
+    final clipboard = _clipboard(
+      session,
       canvasDirectory: 'Before/Move',
-      clearEditing: () {},
-      onError: fail,
       writeClipboardText: (text) {
         payload = text;
         return write.future;
@@ -657,21 +558,10 @@ void main() {
     final session = testSession(_emptyDocument);
     final read = Completer<CanvasClipboardSnapshot>();
     final invalidations = <Set<String>>[];
-    final clipboard = CanvasClipboard(
-      session: session,
+    final clipboard = _clipboard(
+      session,
       attachments: attachments,
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
       canvasDirectory: 'Destination',
-      clearEditing: () {},
-      onError: fail,
       invalidateAttachments: invalidations.add,
       readClipboard: () => read.future,
     );
@@ -708,20 +598,10 @@ void main() {
     final session = testSession(_emptyDocument);
     final invalidations = <Set<String>>[];
     final errors = <String>[];
-    final clipboard = CanvasClipboard(
-      session: session,
+    final clipboard = _clipboard(
+      session,
       attachments: attachments,
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
       canvasDirectory: 'Destination',
-      clearEditing: () {},
       onError: errors.add,
       invalidateAttachments: invalidations.add,
       readClipboard: () async => (
@@ -747,21 +627,10 @@ void main() {
     final attachments = TestAttachmentStore();
     final session = testSession(_emptyDocument);
     var invalidated = false;
-    final clipboard = CanvasClipboard(
-      session: session,
+    final clipboard = _clipboard(
+      session,
       attachments: attachments,
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
       canvasDirectory: 'Same',
-      clearEditing: () {},
-      onError: fail,
       invalidateAttachments: (_) => invalidated = true,
       readClipboard: () async => (
         text: encodeCanvasClipboard([element], sourceDirectory: 'Same'),
@@ -775,41 +644,6 @@ void main() {
     expect(invalidated, isFalse);
   });
 
-  test('clipboard preserves shape geometry and styled label', () {
-    final shape = ShapeElementData(
-      id: 'shape',
-      kind: ShapeKind.diamond,
-      position: const Offset(30, 40),
-      size: const Size(120, 80),
-      strokeColor: const Color(0xffdc3f3f),
-      fillColor: const Color(0xffffc936),
-      strokeWidth: 4,
-      text: 'Canvas label — 雪',
-      labelFontSize: 24,
-      labelFontFamily: 'Unavailable Family',
-      labelColor: const Color(0x80ff0000),
-    );
-
-    final restored =
-        decodeCanvasClipboard(
-              encodeCanvasClipboard([shape], sourceDirectory: ''),
-            )!.elements.single
-            as ShapeElementData;
-    expect(restored.toJson(), shape.toJson());
-  });
-
-  test('serialized media clipboard preserves raw and unusable source strings', () {
-    const sources = ['  example.com/article?x=1  ', 'javascript:alert(1)', 'https:///missing-host'];
-    final payload = encodeCanvasClipboard([
-      for (var index = 0; index < sources.length; index++)
-        MediaElementData(id: 'media-$index', position: Offset.zero, width: 480, url: sources[index]),
-    ], sourceDirectory: '');
-    expect(
-      decodeCanvasClipboard(payload)!.elements.whereType<MediaElementData>().map((element) => element.url),
-      sources,
-    );
-  });
-
   for (final cut in [false, true]) {
     for (final explicitTargets in [false, true]) {
       test(
@@ -817,20 +651,8 @@ void main() {
         () async {
           final session = testSession(_menuDocument)..setSelection(explicitTargets ? ['a'] : ['b', 'a']);
           String? payload;
-          final clipboard = CanvasClipboard(
-            session: session,
-            attachments: TestAttachmentStore(),
-            enabled: () => true,
-            menuOpen: () => false,
-            editing: () => false,
-            pointerPosition: () => null,
-            scale: () => 1,
-            screenToCanvas: (position) => position,
-            viewportSize: () => const Size(800, 600),
-            boundsOf: (_) => Rect.zero,
-            mediaWidth: 100,
-            clearEditing: () {},
-            onError: fail,
+          final clipboard = _clipboard(
+            session,
             writeClipboardText: (text) async => payload = text,
             readClipboard: () async => (text: payload, image: null),
           );
@@ -852,20 +674,8 @@ void main() {
   test('delayed Cut does not remove a target restored under the same ID', () async {
     final session = testSession(_menuDocument)..setSelection(['a']);
     final write = Completer<void>();
-    final clipboard = CanvasClipboard(
-      session: session,
-      attachments: TestAttachmentStore(),
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
-      clearEditing: () {},
-      onError: fail,
+    final clipboard = _clipboard(
+      session,
       writeClipboardText: (_) => write.future,
     );
 
@@ -900,13 +710,13 @@ void main() {
     for (final model in _models(tester).reversed) {
       model.setSelected(value: true);
     }
-    await _shortcut(tester, LogicalKeyboardKey.keyC);
+    await pressCommand(tester, LogicalKeyboardKey.keyC);
     expect(clipboard, isNotNull);
 
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     await pumpPastSave(tester);
     final copied = store.persisted!;
-    final renderer = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final renderer = canvasController(tester);
     expect(renderer.childOrder, copied.elements.map((element) => element.id));
     expect(copied.elements, hasLength(8));
     expect(_types(copied.elements), [
@@ -928,17 +738,17 @@ void main() {
     );
 
     failWrite = true;
-    await _shortcut(tester, LogicalKeyboardKey.keyX);
+    await pressCommand(tester, LogicalKeyboardKey.keyX);
     await tester.pump();
     expect(_models(tester), hasLength(8));
     expect(find.text('Could not cut canvas elements'), findsOneWidget);
 
     failWrite = false;
-    await _shortcut(tester, LogicalKeyboardKey.keyX);
+    await pressCommand(tester, LogicalKeyboardKey.keyX);
     await pumpPastSave(tester);
     expect(store.persisted!.elements, hasLength(4));
 
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     await pumpPastSave(tester);
     final restored = store.persisted!;
     expect(restored.elements, hasLength(8));
@@ -960,7 +770,7 @@ void main() {
       restoredPaste.map((element) => element.id).toSet(),
     );
 
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     await pumpPastSave(tester);
     final cascaded = store.persisted!;
     expect(cascaded.elements, hasLength(12));
@@ -975,22 +785,32 @@ void main() {
       tester,
       cascaded.elements.skip(8).map((element) => element.id).toSet(),
     );
+  });
 
+  testWidgets('pastes at a moved pointer, then cascades until the payload changes', (tester) async {
+    String? clipboard;
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(_document),
+      readClipboard: () async => (text: clipboard, image: null),
+      writeClipboardText: (text) async => clipboard = text,
+    );
+    await pressCommand(tester, LogicalKeyboardKey.keyA);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(const Offset(300, 400));
-    await _shortcut(tester, LogicalKeyboardKey.keyC);
+    await pressCommand(tester, LogicalKeyboardKey.keyC);
 
     const target = Offset(600, 400);
     await mouse.moveTo(target);
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    await pumpPastSave(tester);
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
+    await tester.pumpAndSettle();
+    final controller = canvasController(tester);
     final targetOnCanvas = controller.offset + target / controller.scale;
     expect(_selectedBounds(tester).center, targetOnCanvas);
 
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    await pumpPastSave(tester);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
+    await tester.pumpAndSettle();
     expect(
       _selectedBounds(tester).center,
       targetOnCanvas + const Offset(24, 24) / controller.scale,
@@ -1002,8 +822,8 @@ void main() {
       ),
       sourceDirectory: '',
     );
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    await pumpPastSave(tester);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
+    await tester.pumpAndSettle();
     expect(_selectedBounds(tester).center, targetOnCanvas);
     await mouse.removePointer();
   });
@@ -1042,7 +862,7 @@ void main() {
           await tester.pump();
         }
         await pumpPastSave(tester);
-        final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+        final canvas = canvasController(tester);
         final remaining = action == 'Copy'
             ? ['a', 'b']
             : group
@@ -1054,9 +874,9 @@ void main() {
         } else {
           expect(store.persisted!.elements.map((element) => element.id), remaining);
         }
-        await _shortcut(tester, LogicalKeyboardKey.keyZ);
+        await pressCommand(tester, LogicalKeyboardKey.keyZ);
         expect(canvas.childOrder, ['a', 'b']);
-        await _shortcut(tester, LogicalKeyboardKey.keyZ);
+        await pressCommand(tester, LogicalKeyboardKey.keyZ);
         expect(canvas.childOrder, ['a', 'b']);
       });
     }
@@ -1094,7 +914,7 @@ void main() {
     expect(_models(tester).map((model) => model.data.id), ['a', 'b']);
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
-    await _shortcut(tester, LogicalKeyboardKey.keyZ);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(_models(tester), hasLength(2));
   });
 
@@ -1105,8 +925,7 @@ void main() {
         final store = TestLibraryStore(_menuDocument);
         final read = Completer<CanvasClipboardSnapshot>();
         await pumpCanvas(tester, store, readClipboard: () => read.future);
-        final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-          ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
+        final canvas = canvasController(tester)..updateScalebyDelta(0.5, focalPoint: Offset.zero);
         await tester.pumpAndSettle();
         final first = _models(tester).first..setSelected(value: true);
         final position = emptyCanvas ? const Offset(600, 420) : canvas.getInfo('a').ssPosition + const Offset(5, 5);
@@ -1134,9 +953,9 @@ void main() {
         expect(canvas.childOrder.skip(2), pasted.map((model) => model.data.id));
         await pumpPastSave(tester);
         expect(store.persisted!.elements, hasLength(4));
-        await _shortcut(tester, LogicalKeyboardKey.keyZ);
+        await pressCommand(tester, LogicalKeyboardKey.keyZ);
         expect(canvas.childOrder, ['a', 'b']);
-        await _shortcut(tester, LogicalKeyboardKey.keyZ);
+        await pressCommand(tester, LogicalKeyboardKey.keyZ);
         expect(canvas.childOrder, ['a', 'b']);
         await mouse.removePointer();
       },
@@ -1153,12 +972,12 @@ void main() {
         attachmentStore: TestAttachmentStore(),
         readClipboard: () => read.future,
       );
-      final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-        ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
+      final canvas = canvasController(tester)..updateScalebyDelta(0.5, focalPoint: Offset.zero);
       await tester.pumpAndSettle();
       const position = Offset(400, 300);
       final target = canvas.offset + position / canvas.scale;
       await _openMenu(tester, position);
+      // Image decoding needs real time, so start the paste outside fake async.
       await tester.runAsync(() async {
         tester
             .widget<MenuItemButton>(
@@ -1170,19 +989,14 @@ void main() {
           text: image ? 'ordinary text' : 'https://example.com/image.png',
           image: image ? (name: null, bytes: onePixelPngBytes, extension: 'png') : null,
         ));
-        await Future.doWhile(() async {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-          await tester.pump();
-          return store.persisted?.elements.length != 1;
-        }).timeout(const Duration(seconds: 5));
       });
-      await tester.pumpAndSettle();
-      final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+      await pumpUntil(tester, () => store.persisted?.elements.length == 1);
+      final model = mediaBlock(tester);
       expect((model.canvasPosition & model.canvasSize).center, target);
       expect(model.selected, isTrue);
       await pumpPastSave(tester);
       expect(store.persisted!.elements, hasLength(1));
-      await _shortcut(tester, LogicalKeyboardKey.keyZ);
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
       expect(canvas.childOrder, isEmpty);
     });
   }
@@ -1213,7 +1027,7 @@ void main() {
         if (key == LogicalKeyboardKey.delete) {
           await tester.sendKeyEvent(platform == TargetPlatform.macOS ? LogicalKeyboardKey.backspace : key);
         } else {
-          await _shortcut(tester, key, platform: platform);
+          await pressCommand(tester, key, platform: platform);
         }
         await tester.pumpAndSettle();
         expect(find.text('Arrange'), findsNothing);
@@ -1237,7 +1051,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, store, attachmentStore: attachments, readClipboard: () => read.future);
     _models(tester).first.setSelected(value: true);
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
 
     read.completeError(const FormatException('Image exceeds 10 MiB'));
     await tester.pumpAndSettle();
@@ -1261,7 +1075,7 @@ void main() {
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
 
-    await _shortcut(tester, LogicalKeyboardKey.keyZ);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(
       _models(tester).map((model) => model.data.toJson()),
       _menuDocument.elements.map((data) => data.toJson()),
@@ -1274,20 +1088,8 @@ void main() {
   test('pending paste completes after selection and tool changes', () async {
     final session = testSession(_menuDocument);
     final read = Completer<CanvasClipboardSnapshot>();
-    final clipboard = CanvasClipboard(
-      session: session,
-      attachments: TestAttachmentStore(),
-      enabled: () => true,
-      menuOpen: () => false,
-      editing: () => false,
-      pointerPosition: () => null,
-      scale: () => 1,
-      screenToCanvas: (position) => position,
-      viewportSize: () => const Size(800, 600),
-      boundsOf: (_) => Rect.zero,
-      mediaWidth: 100,
-      clearEditing: () {},
-      onError: fail,
+    final clipboard = _clipboard(
+      session,
       readClipboard: () => read.future,
     );
 
@@ -1307,15 +1109,15 @@ void main() {
     final write = Completer<void>();
     final store = TestLibraryStore(_menuDocument);
     await pumpCanvas(tester, store, writeClipboardText: (_) => write.future);
-    await _shortcut(tester, LogicalKeyboardKey.keyA);
-    await _shortcut(tester, LogicalKeyboardKey.keyX);
-    await _shortcut(tester, LogicalKeyboardKey.keyA);
+    await pressCommand(tester, LogicalKeyboardKey.keyA);
+    await pressCommand(tester, LogicalKeyboardKey.keyX);
+    await pressCommand(tester, LogicalKeyboardKey.keyA);
     write.complete();
     await tester.pumpAndSettle();
     await pumpPastSave(tester);
     expect(_models(tester), isEmpty);
     expect(store.persisted!.elements, isEmpty);
-    await _shortcut(tester, LogicalKeyboardKey.keyZ);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(_models(tester).map((model) => model.data.id), ['a', 'b']);
   });
 
@@ -1339,7 +1141,7 @@ void main() {
       read.complete((text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''), image: null));
       write.complete();
       await tester.pumpAndSettle();
-      expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller.childOrder, ['a', 'b']);
+      expect(canvasController(tester).childOrder, ['a', 'b']);
       expect(tester.takeException(), isNull);
     });
   }
@@ -1357,7 +1159,7 @@ void main() {
           readClipboard: () async => (text: null, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
         );
         await tester.runAsync(() async {
-          await _shortcut(tester, LogicalKeyboardKey.keyV);
+          await pressCommand(tester, LogicalKeyboardKey.keyV);
           await attachments.started.future;
         });
         await replaceTestEditor(tester, _emptyDocument);
@@ -1486,7 +1288,7 @@ void main() {
     final document = _menuDocument.copyWith(elements: [frame, shape]);
     await pumpCanvas(tester, TestLibraryStore(document), readClipboard: () => read.future);
     final session = _models(tester).single.session;
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     final drag = await tester.startGesture(const Offset(340, 340), kind: PointerDeviceKind.mouse);
     await drag.moveBy(const Offset(0, -100));
     await tester.pump();
@@ -1529,94 +1331,80 @@ void main() {
     });
   }
 
-  testWidgets('menu Paste captures position and background for one inactive Code block', (tester) async {
-    final store = TestLibraryStore(_emptyDocument);
-    final read = Completer<CanvasClipboardSnapshot>();
-    await pumpCanvas(tester, store, readClipboard: () => read.future, surfaceStyle: SurfaceStyle.glass);
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-      ..updateScalebyDelta(1, focalPoint: Offset.zero);
-    await tester.pumpAndSettle();
-    const position = Offset(320, 240);
-    final target = canvas.offset + position / canvas.scale;
-    await _openMenu(tester, position);
-    await tester.tap(find.text('Paste'));
-    await tester.pump();
-    canvas.updateScalebyDelta(-0.5, focalPoint: Offset.zero);
-    await pumpCanvas(tester, store, readClipboard: () => read.future);
-    await tester.pumpAndSettle();
-    read.complete((text: '~~~ts\n  x\n~~~', image: null));
-    await tester.pumpAndSettle();
-    final model = _models(tester).single;
-    final block = model.data as CodeElementData;
-    expect(block.size, const Size(384, 284));
-    expect(block.background, BlockBackgroundKind.glass);
-    expect(block.language, CodeLanguage.typescript);
-    expect(block.source, '  x');
-    expect(block.showLineNumbers, isTrue);
-    expect(block.title, isEmpty);
-    expect((model.canvasPosition & model.canvasSize).center, target);
-    expect(model.selected, isTrue);
-    expect(model.session.activeId, isNull);
-    expect(model.session.editing, isNull);
-    model.session.undo();
-    expect(model.session.document.elements, isEmpty);
-    model.session.redo();
-    expect(model.session.document.elements.single.toJson(), block.toJson());
-    await tester.pumpAndSettle();
-  });
-
-  testWidgets('menu Paste captures position and background for one inactive Markdown block', (tester) async {
-    final store = TestLibraryStore(_emptyDocument);
-    final read = Completer<CanvasClipboardSnapshot>();
-    await pumpCanvas(tester, store, readClipboard: () => read.future, surfaceStyle: SurfaceStyle.glass);
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-      ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
-    await tester.pumpAndSettle();
-    const position = Offset(320, 240);
-    final target = canvas.offset + position / canvas.scale;
-    await _openMenu(tester, position);
-    await tester.tap(find.text('Paste'));
-    await tester.pump();
-    await pumpCanvas(tester, store, readClipboard: () => read.future);
-    await tester.pumpAndSettle();
-    const source = '  # Heading\n\n**body**  \n';
-    read.complete((text: source, image: null));
-    await tester.pumpAndSettle();
-
-    final model = _models(tester).single;
-    final block = model.data as TextElementData;
-    expect(block.markdown, source);
-    expect(block.width, textNodeDefaultWidth);
-    expect(block.height, textNodeDefaultHeight);
-    expect(block.style.fontFamily, defaultFontFamily);
-    expect(block.style.color, defaultCanvasColor);
-    expect(block.style.background, BlockBackgroundKind.glass);
-    expect((model.canvasPosition & model.canvasSize).center, target);
-    expect(model.selected, isTrue);
-    expect(model.session.activeId, isNull);
-    expect(model.session.editing, isNull);
-    model.session.undo();
-    expect(model.session.document.elements, isEmpty);
-    model.session.redo();
-    expect(model.session.document.elements.single.toJson(), block.toJson());
-    await tester.pumpAndSettle();
-  });
+  for (final (kind, source, expectBlock) in <(String, String, void Function(CanvasElementData))>[
+    (
+      'Code',
+      '~~~ts\n  x\n~~~',
+      (data) {
+        final block = data as CodeElementData;
+        expect(block.size, const Size(384, 284));
+        expect(block.background, BlockBackgroundKind.glass);
+        expect(block.language, CodeLanguage.typescript);
+        expect(block.source, '  x');
+        expect(block.showLineNumbers, isTrue);
+        expect(block.title, isEmpty);
+      },
+    ),
+    (
+      'Markdown',
+      '  # Heading\n\n**body**  \n',
+      (data) {
+        final block = data as TextElementData;
+        expect(block.markdown, '  # Heading\n\n**body**  \n');
+        expect(block.width, textNodeDefaultWidth);
+        expect(block.height, textNodeDefaultHeight);
+        expect(block.style.fontFamily, defaultFontFamily);
+        expect(block.style.color, defaultCanvasColor);
+        expect(block.style.background, BlockBackgroundKind.glass);
+      },
+    ),
+  ]) {
+    testWidgets('menu Paste captures position and background for one inactive $kind block', (tester) async {
+      final store = TestLibraryStore(_emptyDocument);
+      final read = Completer<CanvasClipboardSnapshot>();
+      await pumpCanvas(tester, store, readClipboard: () => read.future, surfaceStyle: SurfaceStyle.glass);
+      final canvas = canvasController(tester)..updateScalebyDelta(1, focalPoint: Offset.zero);
+      await tester.pumpAndSettle();
+      const position = Offset(320, 240);
+      final target = canvas.offset + position / canvas.scale;
+      await _openMenu(tester, position);
+      await tester.tap(find.text('Paste'));
+      await tester.pump();
+      canvas.updateScalebyDelta(-0.5, focalPoint: Offset.zero);
+      await pumpCanvas(tester, store, readClipboard: () => read.future);
+      await tester.pumpAndSettle();
+      read.complete((text: source, image: null));
+      await tester.pumpAndSettle();
+      final model = _models(tester).single;
+      final block = model.data;
+      expectBlock(block);
+      expect((model.canvasPosition & model.canvasSize).center, target);
+      expect(model.selected, isTrue);
+      expect(model.session.activeId, isNull);
+      expect(model.session.editing, isNull);
+      model.session.undo();
+      expect(model.session.document.elements, isEmpty);
+      model.session.redo();
+      expect(model.session.document.elements, [block]);
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('blank clipboard text preserves undo and malformed canvas data reports an error', (tester) async {
     var text = 'ordinary text';
     await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: text, image: null));
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     final model = _models(tester).single;
     expect((model.data as TextElementData).style.background, BlockBackgroundKind.card);
     text = ' \n\t ';
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     expect(model.session.document.elements.single.id, model.id);
     expect(find.text('Could not paste canvas elements'), findsNothing);
-    await _shortcut(tester, LogicalKeyboardKey.keyZ);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(model.session.document.elements, isEmpty);
 
     text = '{"format":"elseplane-canvas-clipboard",';
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     await tester.pumpAndSettle();
     expect(find.text('Could not paste canvas elements'), findsOneWidget);
     expect(model.session.document.elements, isEmpty);
@@ -1630,7 +1418,7 @@ void main() {
       final read = Completer<CanvasClipboardSnapshot>();
       await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
       final original = _models(tester).first.session;
-      await _shortcut(tester, LogicalKeyboardKey.keyV);
+      await pressCommand(tester, LogicalKeyboardKey.keyV);
       await replaceTestEditor(tester, _emptyDocument);
       await tester.pumpAndSettle();
       expect(original.isLive, isFalse);
@@ -1641,68 +1429,53 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets('routes image clipboard content to media', (
-    tester,
-  ) async {
+  for (final (kind, source, expected) in [
+    ('a bare address as a link', _bareAddress, isA<MediaElementData>().having((data) => data.url, 'url', _bareAddress)),
+    (
+      'an HTTP address as a link',
+      'http://user:secret@example.com/articles/design',
+      isA<MediaElementData>().having((data) => data.url, 'url', 'http://user:secret@example.com/articles/design'),
+    ),
+    (
+      'a fenced address as code',
+      '~~~js\nhttps://example.com\n~~~',
+      isA<CodeElementData>()
+          .having((data) => data.language, 'language', CodeLanguage.javascript)
+          .having((data) => data.source, 'source', 'https://example.com'),
+    ),
+    (
+      'an unsupported scheme as text',
+      'javascript:alert(1)',
+      isA<TextElementData>().having((data) => data.markdown, 'markdown', 'javascript:alert(1)'),
+    ),
+  ]) {
+    testWidgets('canvas Paste adds $kind', (tester) async {
+      final store = TestLibraryStore(_emptyDocument);
+      await pumpCanvas(tester, store, readClipboard: () async => (text: source, image: null));
+      await pressCommand(tester, LogicalKeyboardKey.keyV);
+      await pumpPastSave(tester);
+      expect(store.persisted!.elements, [expected]);
+    });
+  }
+
+  testWidgets('canvas Paste prefers canvas data over an image, and an image over a link', (tester) async {
     final attachments = TestAttachmentStore();
-    final store = TestLibraryStore(_emptyDocument);
-    const rawSource = '  example.com:8080/articles/design?source=paste#part  ';
-    CanvasClipboardSnapshot clipboard = (text: rawSource, image: null);
+    var text = 'https://example.com/ignored.png';
     await pumpCanvas(
       tester,
-      store,
+      TestLibraryStore(_emptyDocument),
       attachmentStore: attachments,
-      readClipboard: () async => clipboard,
+      readClipboard: () async => (text: text, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
     );
+    // Image decoding needs real time, so start the paste outside fake async.
+    await tester.runAsync(() => pressCommand(tester, LogicalKeyboardKey.keyV));
+    await pumpUntil(tester, () => find.byType(MediaElementView).evaluate().isNotEmpty);
+    final url = mediaBlock(tester).data.url;
+    expect(url, matches(attachmentPathPattern));
+    expect(attachments.files, {url: onePixelPngBytes});
 
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    await tester.pump();
-    expect(
-      tester.widget<MediaElementView>(find.byType(MediaElementView)).resources.data.url,
-      rawSource,
-    );
-    expect(tester.widget<MediaElementView>(find.byType(MediaElementView)).resources.isLink, isTrue);
-    await pumpPastSave(tester);
-    expect((store.persisted!.elements.single as MediaElementData).url, rawSource);
-
-    clipboard = (text: '~~~js\nhttps://example.com\n~~~', image: null);
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    expect(tester.widget<CodeElementView>(find.byType(CodeElementView)).data.language, CodeLanguage.javascript);
-
-    const httpLink = 'http://user:secret@example.com/articles/design';
-    clipboard = (text: httpLink, image: null);
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    await tester.pump();
-    final pastedLink = tester.widgetList<MediaElementView>(find.byType(MediaElementView)).last.resources;
-    expect(pastedLink.isLink, isTrue);
-    expect(pastedLink.data.url, httpLink);
-
-    clipboard = (text: 'javascript:alert(1)', image: null);
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
-    expect(find.byType(MediaElementView), findsNWidgets(2));
-
-    expect(tester.widget<TextElementView>(find.byType(TextElementView)).data.markdown, 'javascript:alert(1)');
-
-    clipboard = (
-      text: 'https://example.com/ignored.png',
-      image: (name: null, bytes: onePixelPngBytes, extension: 'png'),
-    );
-    await tester.runAsync(
-      () async {
-        await _shortcut(tester, LogicalKeyboardKey.keyV);
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      },
-    );
-    await tester.pumpAndSettle();
-
-    final pasted = tester.widgetList<MediaElementView>(find.byType(MediaElementView)).last.resources;
-    expect(pasted.data.url, matches(attachmentPathPattern));
-    expect(attachments.files[pasted.data.url], onePixelPngBytes);
-    clipboard = (
-      text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''),
-      image: (name: null, bytes: onePixelPngBytes, extension: 'png'),
-    );
-    await _shortcut(tester, LogicalKeyboardKey.keyV);
+    text = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: '');
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
     await tester.pumpAndSettle();
     expect(find.byType(ShapeElementView), findsNWidgets(2));
     expect(attachments.files, hasLength(1));
@@ -1711,23 +1484,50 @@ void main() {
 
 // ---------- Test helpers ----------
 
+/// Builds a clipboard for an unblocked canvas at 1x zoom with no pointer over it.
+/// Any reported error fails the test unless it passes its own [onError].
+CanvasClipboard _clipboard(
+  EditorSession session, {
+  AttachmentStore? attachments,
+  String canvasDirectory = '',
+  bool Function()? enabled,
+  bool Function()? editing,
+  double Function()? scale,
+  Rect Function(CanvasElementData)? boundsOf,
+  double mediaWidth = 100,
+  void Function()? clearEditing,
+  void Function(String)? onError,
+  void Function(Set<String>)? invalidateAttachments,
+  Future<CanvasClipboardSnapshot> Function()? readClipboard,
+  Future<void> Function(String)? writeClipboardText,
+  ArrowGeometry Function(ArrowElementData)? resolveArrow,
+  void Function(Iterable<String>)? removeElements,
+}) => CanvasClipboard(
+  session: session,
+  attachments: attachments ?? TestAttachmentStore(),
+  canvasDirectory: canvasDirectory,
+  enabled: enabled ?? () => true,
+  menuOpen: () => false,
+  editing: editing ?? () => false,
+  pointerPosition: () => null,
+  scale: scale ?? () => 1,
+  screenToCanvas: (position) => position,
+  viewportSize: () => const Size(800, 600),
+  boundsOf: boundsOf ?? (_) => Rect.zero,
+  mediaWidth: mediaWidth,
+  clearEditing: clearEditing ?? () {},
+  onError: onError ?? fail,
+  invalidateAttachments: invalidateAttachments,
+  readClipboard: readClipboard,
+  writeClipboardText: writeClipboardText,
+  resolveArrow: resolveArrow,
+  removeElements: removeElements,
+);
+
 Future<void> _openMenu(WidgetTester tester, Offset position) async {
   final click = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
   await click.up();
   await tester.pumpAndSettle();
-}
-
-Future<void> _shortcut(
-  WidgetTester tester,
-  LogicalKeyboardKey key, {
-  TargetPlatform platform = TargetPlatform.linux,
-}) async {
-  final modifier = platform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
-  await tester.sendKeyDownEvent(modifier);
-  await tester.sendKeyDownEvent(key);
-  await tester.sendKeyUpEvent(key);
-  await tester.sendKeyUpEvent(modifier);
-  await tester.pump();
 }
 
 List<ElementFixture> _models(WidgetTester tester) => <ElementFixture>[
@@ -1804,6 +1604,10 @@ void _expectShifted(
 }
 
 // ---------- Fixtures ----------
+
+const _bareAddress = '  example.com:8080/articles/design?source=paste#part  ';
+
+const _unsafeDirectories = ['/absolute', 'Projects/../Map', 'Projects//Map'];
 
 final _document = CanvasDocument(
   background: CanvasBackgroundKind.plain,
@@ -1910,24 +1714,10 @@ class _PausedImageWrite extends TestAttachmentStore {
 class _FailSecondCopyWrite extends TestAttachmentStore {
   _FailSecondCopyWrite(super.initial);
 
-  int writes = 0;
-
   @override
   Future<void> write(String path, Uint8List bytes) async {
-    if (++writes == 2) throw StateError('copy failed');
+    if (writes.isNotEmpty) throw StateError('copy failed');
     await super.write(path, bytes);
-  }
-}
-
-class _TrackedAttachmentStore extends TestAttachmentStore {
-  _TrackedAttachmentStore(super.initial);
-
-  int reads = 0;
-
-  @override
-  Future<Uint8List?> readIfExists(String path) {
-    reads++;
-    return super.readIfExists(path);
   }
 }
 

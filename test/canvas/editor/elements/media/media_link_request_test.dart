@@ -8,46 +8,44 @@ import 'package:http/http.dart' as http;
 void main() {
   final target = recognizeMediaLink('https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl')!;
 
-  test('aborts a request stalled before response headers at the deadline', () async {
-    final sendStarted = Completer<void>();
-    final aborted = Completer<void>();
+  testWidgets('aborts a request stalled before response headers at the deadline', (tester) async {
+    var aborted = false;
     final response = Completer<http.StreamedResponse>();
     final client = _AbortAwareClient((request) {
-      sendStarted.complete();
       unawaited(
         request.abortTrigger!.then((_) {
-          aborted.complete();
+          aborted = true;
           response.completeError(http.RequestAbortedException(request.url));
         }),
       );
       return response.future;
     });
-    addTearDown(client.close);
 
-    final loading = MediaLinkPreviewLoader(client).load(target);
-    await sendStarted.future;
-    await expectLater(loading, throwsA(isA<TimeoutException>()));
-    await aborted.future;
+    await _expectDeadline(tester, MediaLinkPreviewLoader(client).load(target));
+    expect(aborted, isTrue);
   });
 
-  test('aborts a response stalled while streaming its body at the deadline', () async {
-    final aborted = Completer<void>();
+  testWidgets('aborts a response stalled while streaming its body at the deadline', (tester) async {
+    var aborted = false;
     final body = StreamController<List<int>>();
     final client = _AbortAwareClient((request) {
       unawaited(
         request.abortTrigger!.then((_) {
-          aborted.complete();
+          aborted = true;
           body.addError(http.RequestAbortedException(request.url));
           unawaited(body.close());
         }),
       );
       return Future.value(http.StreamedResponse(body.stream, 200));
     });
-    addTearDown(client.close);
-    addTearDown(body.close);
 
-    await expectLater(MediaLinkPreviewLoader(client).load(target), throwsA(isA<TimeoutException>()));
-    await aborted.future;
+    await _expectDeadline(tester, MediaLinkPreviewLoader(client).load(target));
+    expect(aborted, isTrue);
+  });
+
+  testWidgets('times out at the deadline when the client ignores the abort', (tester) async {
+    final client = _AbortAwareClient((_) => Completer<http.StreamedResponse>().future);
+    await _expectDeadline(tester, MediaLinkPreviewLoader(client).load(target));
   });
 
   test('keeps bounded parsing and cancels an oversized streamed body', () async {
@@ -83,6 +81,16 @@ void main() {
     await bodyCanceled.future;
     await requestAborted.future;
   });
+}
+
+/// Expects [loading] to stay pending until the five-second deadline, then time out.
+Future<void> _expectDeadline(WidgetTester tester, Future<Object?> loading) async {
+  Object? error;
+  unawaited(loading.then<void>((_) {}, onError: (Object value) => error = value));
+  await tester.pump(const Duration(milliseconds: 4999));
+  expect(error, isNull);
+  await tester.pump(const Duration(milliseconds: 1));
+  expect(error, isA<TimeoutException>());
 }
 
 class _AbortAwareClient extends http.BaseClient {

@@ -7,7 +7,6 @@ import 'dart:js_interop';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -46,8 +45,8 @@ void main() {
           );
         }
         await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
-        final text = media ? null : tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-        final image = media ? tester.widget<MediaElementView>(find.byType(MediaElementView)).resources : null;
+        final text = media ? null : textBlock(tester);
+        final image = media ? mediaBlock(tester) : null;
         await tester.tap(
           find.byKey(ValueKey(media ? 'media-url-panel' : 'text-markdown-preview')),
           kind: PointerDeviceKind.mouse,
@@ -88,24 +87,18 @@ void main() {
       attachmentStore: attachments,
     );
 
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = mediaBlock(tester);
     await tester.tap(find.byKey(const ValueKey('media-url-panel')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     model.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 7);
 
-    await tester.runAsync(() async {
-      _dispatchTextPaste('keep');
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pump();
+    await tester.runAsync(() async => _dispatchTextPaste('keep'));
+    await pumpUntil(tester, () => model.controller.text != source);
     expect(model.controller.text, 'keep me');
     expect(model.data.url, source);
 
-    await tester.runAsync(() async {
-      _dispatchImagePaste(onePixelPngBytes);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pumpAndSettle();
+    await tester.runAsync(() async => _dispatchImagePaste(onePixelPngBytes));
+    await pumpUntil(tester, () => model.hasImage);
 
     expect(find.byType(MediaElementView), findsOneWidget);
     expect(model.data.url, matches(attachmentPathPattern));

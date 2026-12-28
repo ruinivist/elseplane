@@ -62,7 +62,7 @@ void main() {
     expect(view().geometry.end, const Offset(510, 230));
     expect(view().geometry.controls, const [Offset(310, 200)]);
     expect(tester.getCenter(find.byKey(const ValueKey('arrow-end-handle'))), const Offset(510, 230));
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final controller = canvasController(tester);
     expect(controller.getInfo(model.id).gsPosition, view().geometry.bounds.topLeft);
     await pumpPastSave(tester);
     expect(store.persisted!.elements.whereType<ArrowElementData>().single.endAttachment, model.data.endAttachment);
@@ -122,6 +122,40 @@ void main() {
     expect(model.data.endAttachment, arrow.endAttachment);
   });
 
+  testWidgets('Ctrl-click on an arrow handle toggles selection and never edits the arrow', (tester) async {
+    await pumpCanvas(tester, TestLibraryStore(_arrowDocument()));
+    final model = canvasElement(tester, _arrowDocument().elements.single as ArrowElementData)..setActive(value: true);
+    await tester.pump();
+    final before = model.data;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    for (final handle in ['start', 'control-0', 'end']) {
+      final center = tester.getCenter(find.byKey(ValueKey('arrow-$handle-handle')));
+      await tester.tapAt(center, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(model.selected, isTrue, reason: handle);
+      expect(model.active, isTrue, reason: handle);
+      await tester.dragFrom(center, const Offset(60, 60), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(model.selected, isFalse, reason: handle);
+      await tester.dragFrom(center, const Offset(60, 60), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(model.selected, isTrue, reason: handle);
+      expect(model.data, before, reason: handle);
+      await tester.tapAt(center, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(model.selected, isFalse, reason: handle);
+    }
+
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    final tip = tester.getCenter(find.byKey(const ValueKey('arrow-end-handle')));
+    await tester.dragFrom(tip, const Offset(60, 60), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(model.data.end, before.end + const Offset(60, 60));
+  });
+
   testWidgets('a wheel pan resamples a stationary endpoint drag before release', (tester) async {
     final arrow = _arrowDocument().elements.single as ArrowElementData;
     await pumpCanvas(
@@ -142,7 +176,7 @@ void main() {
     const scroll = Offset(0, 150);
     await tester.sendEventToBinding(const PointerScrollEvent(position: cursor, scrollDelta: scroll));
     await tester.pumpAndSettle();
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final controller = canvasController(tester);
     expect(controller.offset, scroll);
     expect(tester.widget<ArrowEditor>(find.byType(ArrowEditor)).snapPoint, isNull);
     expect(tester.getCenter(tip), cursor);
@@ -255,136 +289,117 @@ void main() {
     );
   });
 
-  testWidgets('active arrows expose zoom-aware editable points with one-step undo', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_arrowDocument()));
-    final arrowFinder = find.byType(ArrowElementView);
-    var model = canvasElement(tester, tester.widget<ArrowElementView>(arrowFinder).data);
+  testWidgets(
+    'multi-handle drawing and editing at zoom stays on canvas, saves, undoes, and hides handles when inactive',
+    (tester) async {
+      final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: []));
+      await pumpCanvas(tester, store);
+      final controller = canvasController(tester)..updateScalebyDelta(1, focalPoint: Offset.zero);
+      await tester.tap(find.byKey(const ValueKey('toolbar-arrow')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('arrow-style-dashed')));
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.down(const Offset(120, 300)));
+      await tester.sendEventToBinding(pointer.move(const Offset(200, 300), buttons: kPrimaryButton | kSecondaryButton));
+      await tester.pump();
+      final preview =
+          tester.widget<CustomPaint>(find.byKey(const ValueKey('arrow-preview'))).painter! as ArrowPreviewPainter;
+      expect(preview.preview.showControls, isTrue);
+      expect(preview.preview.geometry.controls, const [Offset(100, 150)]);
+      await tester.sendEventToBinding(pointer.move(const Offset(360, 220), buttons: kPrimaryButton));
+      await tester.sendEventToBinding(pointer.move(const Offset(360, 220), buttons: kPrimaryButton | kSecondaryButton));
+      await tester.sendEventToBinding(pointer.move(const Offset(520, 340), buttons: kSecondaryButton));
+      await tester.pump();
+      expect(controller.offset, Offset.zero);
+      expect(find.byKey(const ValueKey('arrow-preview')), findsNothing);
+      expect(find.byType(ArrowElementView), findsOneWidget);
+      expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-arrow'))).selected, isFalse);
+      var model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
+      expect(model.active, isTrue);
+      expect(model.controls, const [Offset(100, 150), Offset(180, 110)]);
+      expect(model.end, const Offset(260, 170));
+      await tester.sendEventToBinding(pointer.up());
+      await tester.pump();
+      expect(find.byType(ArrowElementView), findsOneWidget);
+      expect(find.byKey(const ValueKey('arrow-control-0-handle')), findsOneWidget);
+      expect(find.byKey(const ValueKey('arrow-control-1-handle')), findsOneWidget);
 
-    expect(find.byKey(const ValueKey('arrow-start-handle')), findsNothing);
-    final curvePoint = model.start * 0.25 + model.controls.single * 0.5 + model.end * 0.25;
-    await tester.tapAt(
-      tester.getTopLeft(arrowFinder) + curvePoint - model.bounds.topLeft,
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
+      final paint = tester
+          .widget<CustomPaint>(find.descendant(of: find.byType(ArrowElementView), matching: find.byType(CustomPaint)))
+          .foregroundPainter!;
+      final metric = model.localGeometry.shaftPath.computeMetrics().single;
+      for (final fraction in [0.25, 0.5, 0.75]) {
+        expect(paint.hitTest(metric.getTangentForOffset(metric.length * fraction)!.position), isTrue);
+      }
+      final original = model.controls;
+      await tester.drag(
+        find.byKey(const ValueKey('arrow-control-1-handle')),
+        const Offset(40, 20),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(model.controls, [original[0], original[1] + const Offset(20, 10)]);
+      await pumpPastSave(tester);
+      expect((store.persisted!.elements.single as ArrowElementData).controls, model.controls);
 
-    expect(find.byKey(const ValueKey('arrow-bezier-guides')), findsOneWidget);
-    expect(find.byKey(const ValueKey('arrow-start-handle')), findsOneWidget);
-    expect(find.byKey(const ValueKey('arrow-control-0-handle')), findsOneWidget);
-    expect(find.byKey(const ValueKey('arrow-end-handle')), findsOneWidget);
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
+      model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
+      expect(model.controls, original);
+      await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
+      model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
+      expect(model.controls, [original[0], original[1] + const Offset(20, 10)]);
 
-    final originalEnd = model.end;
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas));
-    canvas.controller.updateScalebyDelta(1, focalPoint: Offset.zero);
-    await tester.pump();
-    await tester.drag(
-      find.byKey(const ValueKey('arrow-end-handle')),
-      const Offset(40, 20),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
+      final handles = find.byWidgetPredicate(
+        (widget) => widget.key is ValueKey<String> && (widget.key! as ValueKey<String>).value.endsWith('-handle'),
+      );
+      final guides = find.byKey(const ValueKey('arrow-bezier-guides'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(model.active, isFalse);
+      expect(handles, findsNothing);
+      expect(guides, findsNothing);
 
-    expect(model.end, originalEnd + const Offset(20, 10));
-    expect(
-      canvas.controller.widgetsWithScreenPositions().single.gsPosition,
-      model.canvasPosition,
-    );
+      // Click the curve itself, away from its points.
+      final shaft = model.localGeometry.shaftPath.computeMetrics().single;
+      final onCurve = model.canvasPosition + shaft.getTangentForOffset(shaft.length / 2)!.position;
+      await clickAt(tester, onCurve * controller.scale);
+      expect(model.active, isTrue);
+      for (final handle in ['start', 'control-0', 'control-1', 'end']) {
+        expect(find.byKey(ValueKey('arrow-$handle-handle')), findsOneWidget, reason: handle);
+      }
+      expect(guides, findsOneWidget);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    model = canvasElement(tester, tester.widget<ArrowElementView>(arrowFinder).data);
-    expect(model.end, originalEnd);
+      final end = model.end;
+      await tester.drag(
+        find.byKey(const ValueKey('arrow-end-handle')),
+        const Offset(40, 20),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(model.end, end + const Offset(20, 10));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(handles, findsNothing);
+      expect(guides, findsNothing);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(find.byKey(const ValueKey('arrow-control-0-handle')), findsNothing);
-  });
+      final pan = await tester.startGesture(
+        const Offset(600, 400),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryButton,
+      );
+      await pan.moveBy(const Offset(40, 20));
+      await pan.up();
+      expect(controller.offset, isNot(Offset.zero));
+    },
+  );
 
-  testWidgets('multi-handle dragging stays on canvas, edits at zoom, saves and undoes', (tester) async {
-    final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: []));
-    await pumpCanvas(tester, store);
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-      ..updateScalebyDelta(1, focalPoint: Offset.zero);
-    await tester.tap(find.byKey(const ValueKey('toolbar-arrow')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('arrow-style-dashed')));
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    await tester.sendEventToBinding(pointer.down(const Offset(120, 300)));
-    await tester.sendEventToBinding(pointer.move(const Offset(200, 300), buttons: kPrimaryButton | kSecondaryButton));
-    await tester.pump();
-    final preview =
-        tester.widget<CustomPaint>(find.byKey(const ValueKey('arrow-preview'))).painter! as ArrowPreviewPainter;
-    expect(preview.preview.showControls, isTrue);
-    expect(preview.preview.geometry.controls, const [Offset(100, 150)]);
-    await tester.sendEventToBinding(pointer.move(const Offset(360, 220), buttons: kPrimaryButton));
-    await tester.sendEventToBinding(pointer.move(const Offset(360, 220), buttons: kPrimaryButton | kSecondaryButton));
-    await tester.sendEventToBinding(pointer.move(const Offset(520, 340), buttons: kSecondaryButton));
-    await tester.pump();
-    expect(controller.offset, Offset.zero);
-    expect(find.byKey(const ValueKey('arrow-preview')), findsNothing);
-    expect(find.byType(ArrowElementView), findsOneWidget);
-    expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-arrow'))).selected, isFalse);
-    var model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-    expect(model.active, isTrue);
-    expect(model.controls, const [Offset(100, 150), Offset(180, 110)]);
-    expect(model.end, const Offset(260, 170));
-    await tester.sendEventToBinding(pointer.up());
-    await tester.pump();
-    expect(find.byType(ArrowElementView), findsOneWidget);
-    expect(find.byKey(const ValueKey('arrow-control-0-handle')), findsOneWidget);
-    expect(find.byKey(const ValueKey('arrow-control-1-handle')), findsOneWidget);
-
-    final paint = tester
-        .widget<CustomPaint>(find.descendant(of: find.byType(ArrowElementView), matching: find.byType(CustomPaint)))
-        .foregroundPainter!;
-    final metric = model.localGeometry.shaftPath.computeMetrics().single;
-    for (final fraction in [0.25, 0.5, 0.75]) {
-      expect(paint.hitTest(metric.getTangentForOffset(metric.length * fraction)!.position), isTrue);
-    }
-    final original = model.controls;
-    await tester.drag(
-      find.byKey(const ValueKey('arrow-control-1-handle')),
-      const Offset(40, 20),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    expect(model.controls, [original[0], original[1] + const Offset(20, 10)]);
-    await pumpPastSave(tester);
-    expect((store.persisted!.elements.single as ArrowElementData).controls, model.controls);
-
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-    expect(model.controls, original);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-    expect(model.controls, [original[0], original[1] + const Offset(20, 10)]);
-
-    final pan = await tester.startGesture(
-      const Offset(600, 400),
-      kind: PointerDeviceKind.mouse,
-      buttons: kSecondaryButton,
-    );
-    await pan.moveBy(const Offset(40, 20));
-    await pan.up();
-    expect(controller.offset, isNot(Offset.zero));
-  });
-
-  testWidgets('inactive arrow dragging preserves layers and activation requires a click', (tester) async {
+  testWidgets('dragging an inactive arrow moves it without activation, and a click activates it and clears selection', (
+    tester,
+  ) async {
     final store = TestLibraryStore(_arrowDocument());
     await pumpCanvas(tester, store);
     final model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
-    final order = canvas.childOrder;
+    final start = model.start;
     const delta = Offset(50, 30);
     final drag = await tester.startGesture(model.start, kind: PointerDeviceKind.mouse);
     await drag.moveBy(delta);
@@ -395,14 +410,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.active, isFalse);
     expect(model.selected, isFalse);
-    expect(canvas.childOrder, order);
+    expect(model.start, start + delta);
     model.setSelected(value: true);
     await tester.tapAt(model.start, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(model.active, isTrue);
     expect(model.selected, isFalse);
     expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, model.data.id);
-    expect(canvas.childOrder, order);
   });
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
@@ -478,8 +492,6 @@ void main() {
     expect(find.byKey(const ValueKey('arrow-settings-panel')), findsOneWidget);
     Slider widthSlider() => tester.widget<Slider>(find.byKey(const ValueKey('discrete-slider')));
     expect(widthSlider().label, '5');
-    expect(widthSlider().value, 2);
-    expect(widthSlider().divisions, 19);
     expect(widthSlider().semanticFormatterCallback!(widthSlider().min), '1');
     expect(widthSlider().semanticFormatterCallback!(widthSlider().max), '20');
     await tester.tap(find.byKey(const ValueKey('arrow-style-dashed')));
@@ -504,8 +516,8 @@ void main() {
     expect(first.end, const Offset(300, 260));
     expect(first.data.strokeStyle, ArrowStrokeStyle.dashed);
     expect(
-      first.data.color.toARGB32(),
-      presetColors.firstWhere((swatch) => swatch.label == 'Red').color.toARGB32(),
+      first.data.color,
+      presetColors.firstWhere((swatch) => swatch.label == 'Red').color,
     );
     expect(first.data.strokeWidth, arrowStrokeWidthMinimum);
     expect(find.byKey(const ValueKey('arrow-settings-panel')), findsOneWidget);

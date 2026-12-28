@@ -3,7 +3,6 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
@@ -20,7 +19,6 @@ import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../test_helpers.dart';
@@ -28,8 +26,7 @@ import '../../../test_helpers.dart';
 void main() {
   testWidgets('label options appear while editing and preserve the editor, style, and bounds', (tester) async {
     final original = _stylingShape();
-    final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [original]));
-    await pumpCanvas(tester, store);
+    final store = await _pumpShape(tester, original);
     final shape = find.byType(ShapeElementView);
     await _doubleClick(tester, tester.getCenter(shape));
     final resources = tester.widget<ShapeElementView>(shape).resources;
@@ -95,7 +92,7 @@ void main() {
 
   testWidgets('clearing a label invalidates a pending font choice before retyping', (tester) async {
     final shape = _stylingShape().copyWith(text: 'Label');
-    final model = testShapeFixture(shape);
+    final model = _shapeFixture(shape);
     final session = model.session..setActive(shape.id);
     final first = Completer<void>();
     final second = Completer<void>();
@@ -134,10 +131,7 @@ void main() {
 
   testWidgets('font search and custom label color take focus without closing the shape editor', (tester) async {
     final original = _stylingShape().copyWith(text: 'Label', labelFontFamily: 'Missing saved font');
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [original])),
-    );
+    await _pumpShape(tester, original);
     final shape = find.byType(ShapeElementView);
     await _doubleClick(tester, tester.getCenter(shape));
     final resources = tester.widget<ShapeElementView>(shape).resources;
@@ -178,19 +172,13 @@ void main() {
   });
 
   testWidgets('maximum label size fits the tray on a short viewport without resizing the shape', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(800, 360);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
+    setViewSize(tester, const Size(800, 360));
     final small = _stylingShape().copyWith(
       size: const Size.square(32),
       text: 'Long plain label',
       labelFontFamily: 'Missing saved font',
     );
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [small])),
-    );
+    await _pumpShape(tester, small);
     final shape = find.byType(ShapeElementView);
     await tester.tap(shape, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
@@ -212,31 +200,19 @@ void main() {
     expect(label.style!.fontFamily, defaultFontFamily);
     expect(label.style!.fontSize, 48);
     expect(label.data, small.text);
-    expect(label.overflow, TextOverflow.clip);
     expect(tester.getSize(shape), small.size);
     expect(tester.takeException(), isNull);
   });
 
   for (final kind in ShapeKind.values) {
     testWidgets('minimum $kind shape focuses and saves native text', (tester) async {
-      final value = ShapeElementData(
-        id: 'minimum-${kind.name}',
-        kind: kind,
-        position: const Offset(140, 180),
-        size: const Size.square(32),
-        strokeColor: const Color(0xff655a53),
-        fillColor: null,
-        strokeWidth: 2,
-      );
-      final store = TestLibraryStore(
-        CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value]),
-      );
-      await pumpCanvas(tester, store);
+      final value = _stylingShape().copyWith(kind: kind, size: const Size.square(32));
+      final store = await _pumpShape(tester, value);
       final bounds = shapeTextBounds(value.kind, value.size, value.strokeWidth);
       expect(bounds.width, greaterThan(0));
       expect(bounds.height, greaterThan(0));
 
-      final session = tester.widget<CanvasView>(find.byType(CanvasView)).session;
+      final session = canvasSession(tester);
       final shape = find.byType(ShapeElementView);
       await _doubleClick(tester, tester.getCenter(shape) + const Offset(0, -12));
       final resources = tester.widget<ShapeElementView>(shape).resources;
@@ -264,21 +240,9 @@ void main() {
   }
 
   testWidgets('wheel over a fitting shape label pans the canvas without leaving editing', (tester) async {
-    final value = ShapeElementData(
-      id: 'label',
-      kind: ShapeKind.rectangle,
-      position: const Offset(140, 180),
-      size: const Size(160, 100),
-      strokeColor: const Color(0xff655a53),
-      fillColor: null,
-      strokeWidth: 2,
-      text: 'Short label',
-    );
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
-    );
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final value = _stylingShape().copyWith(size: const Size(160, 100), text: 'Short label');
+    await _pumpShape(tester, value);
+    final canvas = canvasController(tester);
     final shape = find.byType(ShapeElementView);
     await _doubleClick(tester, tester.getCenter(shape));
     final resources = tester.widget<ShapeElementView>(shape).resources;
@@ -300,16 +264,8 @@ void main() {
   });
 
   testWidgets('collapsed shape text field accepts keyboard input', (tester) async {
-    final value = ShapeElementData(
-      id: 'collapsed',
-      kind: ShapeKind.rectangle,
-      position: const Offset(140, 180),
-      size: const Size.square(32),
-      strokeColor: const Color(0xff655a53),
-      fillColor: null,
-      strokeWidth: 1000,
-    );
-    final model = testShapeFixture(value);
+    final value = _stylingShape().copyWith(size: const Size.square(32), strokeWidth: 1000);
+    final model = _shapeFixture(value);
     final session = model.session;
     final resources = ShapeEditorResources(session, value);
     addTearDown(resources.dispose);
@@ -366,16 +322,8 @@ void main() {
   });
 
   testWidgets('hollow shapes hit their full geometric area', (tester) async {
-    final model = testShapeFixture(
-      ShapeElementData(
-        id: 'ellipse',
-        kind: ShapeKind.ellipse,
-        position: Offset.zero,
-        size: const Size(200, 100),
-        strokeColor: const Color(0xff655a53),
-        fillColor: null,
-        strokeWidth: 2,
-      ),
+    final model = _shapeFixture(
+      _stylingShape().copyWith(kind: ShapeKind.ellipse, size: const Size(200, 100)),
     );
     final resources = ShapeEditorResources(model.session, model.data);
     addTearDown(resources.dispose);
@@ -446,40 +394,24 @@ void main() {
     expect(backgroundTaps, 1);
   });
 
-  testWidgets('shape labels share fixed bounds and saved outline color', (tester) async {
-    const color = Color(0xffdc3f3f);
-    final value = ShapeElementData(
-      id: 'label',
-      kind: ShapeKind.rectangle,
-      position: const Offset(140, 180),
-      size: const Size(300, 200),
-      strokeColor: color,
-      fillColor: null,
-      strokeWidth: 2,
-      text: 'Centered label',
-    );
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
-    );
+  testWidgets('shape labels center in the shape and clip long text to its bounds', (tester) async {
+    final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'Centered label');
+    await _pumpShape(tester, value);
     final shape = find.byType(ShapeElementView);
     final preview = find.byKey(const ValueKey('shape-text-preview'));
-    final widget = tester.widget<Text>(preview);
-    expect(widget.data, value.text);
-    expect(widget.style!.color, color);
-    expect(widget.overflow, TextOverflow.clip);
+    expect(tester.widget<Text>(preview).data, value.text);
     expect(tester.getRect(preview).center.dx, closeTo(tester.getRect(shape).center.dx, 0.5));
     expect(tester.getRect(preview).center.dy, closeTo(tester.getRect(shape).center.dy, 0.5));
 
     final longText = List.filled(40, 'long label line').join('\n');
-    tester.widget<CanvasView>(find.byType(CanvasView)).session.setShapeText(value.id, longText);
+    canvasSession(tester).setShapeText(value.id, longText);
     await tester.pumpAndSettle();
-    final overflow = tester.widget<Text>(find.byKey(const ValueKey('shape-text-preview')));
+    final overflow = tester.widget<Text>(preview);
     expect(overflow.data, longText);
     expect(overflow.overflow, TextOverflow.clip);
-    final shapeBounds = tester.getRect(find.byType(ShapeElementView));
+    final shapeBounds = tester.getRect(shape);
     final textBounds = shapeTextBounds(value.kind, value.size, value.strokeWidth);
-    final previewBounds = tester.getRect(find.byKey(const ValueKey('shape-text-preview')));
+    final previewBounds = tester.getRect(preview);
     expect(previewBounds.left, greaterThanOrEqualTo(shapeBounds.left + textBounds.left - 0.1));
     expect(previewBounds.top, greaterThanOrEqualTo(shapeBounds.top + textBounds.top - 0.1));
     expect(previewBounds.right, lessThanOrEqualTo(shapeBounds.left + textBounds.right + 0.1));
@@ -490,26 +422,10 @@ void main() {
   testWidgets('bounded shape editor centers fitting text and keeps overflow caret visible at zoom', (
     tester,
   ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1200, 900);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    final value = ShapeElementData(
-      id: 'label',
-      kind: ShapeKind.rectangle,
-      position: const Offset(140, 180),
-      size: const Size(300, 200),
-      strokeColor: const Color(0xff655a53),
-      fillColor: null,
-      strokeWidth: 2,
-      text: 'Centered label',
-    );
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
-    );
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-      ..updateScalebyDelta(0.43, focalPoint: Offset.zero);
+    setViewSize(tester, const Size(1200, 900));
+    final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'Centered label');
+    await _pumpShape(tester, value);
+    final canvas = canvasController(tester)..updateScalebyDelta(0.43, focalPoint: Offset.zero);
     await tester.pumpAndSettle();
     expect(canvas.scale, closeTo(1.43, 0.0001));
 
@@ -565,21 +481,9 @@ void main() {
   });
 
   testWidgets('shape text enters natively, preserves selection, and finishes on Enter', (tester) async {
-    final value = ShapeElementData(
-      id: 'label',
-      kind: ShapeKind.rectangle,
-      position: const Offset(140, 180),
-      size: const Size(300, 200),
-      strokeColor: const Color(0xff655a53),
-      fillColor: null,
-      strokeWidth: 2,
-      text: 'hello world',
-    );
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
-    );
-    final session = tester.widget<CanvasView>(find.byType(CanvasView)).session;
+    final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'hello world');
+    await _pumpShape(tester, value);
+    final session = canvasSession(tester);
     final shape = find.byType(ShapeElementView);
     await tester.tapAt(tester.getCenter(shape), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
@@ -632,21 +536,9 @@ void main() {
   });
 
   testWidgets('shape options and resize finish editing but keep the shape active', (tester) async {
-    final value = ShapeElementData(
-      id: 'shape',
-      kind: ShapeKind.rectangle,
-      position: const Offset(140, 180),
-      size: const Size(300, 200),
-      strokeColor: const Color(0xff655a53),
-      fillColor: null,
-      strokeWidth: 2,
-      text: 'label',
-    );
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
-    );
-    final session = tester.widget<CanvasView>(find.byType(CanvasView)).session;
+    final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'label');
+    await _pumpShape(tester, value);
+    final session = canvasSession(tester);
     final shape = find.byType(ShapeElementView);
     await _doubleClick(tester, tester.getCenter(shape));
     expect(session.editing, (id: value.id, field: EditorField.shapeText));
@@ -668,7 +560,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.editing, isNull);
     expect(session.activeId, value.id);
-    expect((session.element(value.id)! as ShapeElementData).position, isNot(position));
+    expect((session.element(value.id)! as ShapeElementData).position, position + const Offset(20, 10));
 
     await _doubleClick(tester, tester.getCenter(shape), start: 2000);
     expect(session.editing, (id: value.id, field: EditorField.shapeText));
@@ -682,29 +574,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.editing, isNull);
     expect(session.activeId, value.id);
-    expect((session.element(value.id)! as ShapeElementData).size, isNot(size));
+    expect((session.element(value.id)! as ShapeElementData).size, size + const Offset(20, 10));
   });
 
   testWidgets('focused shape paste keeps URL-looking content as label text', (tester) async {
     final attachments = TestAttachmentStore();
-    final store = TestLibraryStore(
-      CanvasDocument(
-        background: CanvasBackgroundKind.plain,
-        elements: [
-          ShapeElementData(
-            id: 'shape',
-            kind: ShapeKind.rectangle,
-            position: const Offset(140, 180),
-            size: const Size(300, 200),
-            strokeColor: const Color(0xff655a53),
-            fillColor: null,
-            strokeWidth: 2,
-            text: 'label ',
-          ),
-        ],
-      ),
-    );
-    await pumpCanvas(tester, store, attachmentStore: attachments);
+    final store = await _pumpShape(tester, _stylingShape().copyWith(text: 'label '), attachments: attachments);
     final shape = tester.widget<ShapeElementView>(find.byType(ShapeElementView));
     await _doubleClick(tester, tester.getCenter(find.byType(ShapeElementView)));
     expect(shape.resources.focusNode.hasFocus, isTrue);
@@ -732,13 +607,9 @@ void main() {
     expect((store.persisted!.elements.single as ShapeElementData).text, pastedText);
   });
 
-  testWidgets('shape options fit four per row at desktop and narrow widths', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-
-    for (final width in [1200.0, 500.0]) {
-      tester.view.physicalSize = Size(width, 800);
+  for (final width in [1200.0, 500.0]) {
+    testWidgets('shape options fit four per row at ${width.toInt()}px', (tester) async {
+      setViewSize(tester, Size(width, 800));
       await pumpCanvas(tester, TestLibraryStore());
       await tester.tap(find.byKey(const ValueKey('toolbar-shape')));
       await tester.pumpAndSettle();
@@ -746,41 +617,14 @@ void main() {
       final options = [
         for (final kind in ShapeKind.values) tester.getRect(find.byKey(ValueKey('shape-option-${kind.name}'))),
       ];
-      expect(options[1].top, options.first.top);
-      expect(options[2].top, options.first.top);
-      expect(options[3].top, options.first.top);
-      expect(options[4].top, greaterThan(options.first.top));
-      expect(options[5].top, options[4].top);
-      for (final option in options) {
-        expect(option.width, option.height);
-      }
-      final noFill = tester.getRect(find.byKey(const ValueKey('shape-fill-none')));
-      expect(noFill.width, noFill.height);
-      final outline = find.byKey(const ValueKey('shape-outline-color'));
-      final fill = find.byKey(const ValueKey('shape-fill-color'));
-      for (final swatch in presetColors) {
-        final key = ValueKey('color-preset-${swatch.label}');
-        final outlineRect = tester.getRect(find.descendant(of: outline, matching: find.byKey(key)));
-        final fillRect = tester.getRect(find.descendant(of: fill, matching: find.byKey(key)));
-        expect(fillRect.left, outlineRect.left);
-        expect(fillRect.size, outlineRect.size);
-        expect(fillRect.top - tester.getTopLeft(fill).dy, outlineRect.top - tester.getTopLeft(outline).dy);
-        expect(fillRect.top, greaterThan(noFill.bottom));
-      }
-      final fillLabel = tester.getRect(find.text('Fill'));
-      expect(noFill.center.dy, fillLabel.center.dy);
-      expect(noFill.right, tester.getRect(fill).right);
+      final rows = {for (final option in options) option.top};
+      expect([for (final top in rows) options.where((option) => option.top == top).length], [4, 2]);
       expect(tester.takeException(), isNull);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-  });
+    });
+  }
 
   testWidgets('fill palette supports presets, custom alpha, clearing, and undo', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1200, 1000);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
+    setViewSize(tester, const Size(1200, 1000));
     final store = TestLibraryStore();
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-shape')));
@@ -829,175 +673,73 @@ void main() {
     await pumpPastSave(tester);
     expect((store.persisted!.elements.single as ShapeElementData).fillColor, isNull);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     await tester.pumpAndSettle();
     expect(model().data.fillColor, custom);
     await pumpPastSave(tester);
     expect((store.persisted!.elements.single as ShapeElementData).fillColor, custom);
   });
 
-  testWidgets('toolbar places one shape, then activates, moves, and resizes', (
-    tester,
-  ) async {
+  testWidgets('shape tool places one active shape per use and keeps its last options', (tester) async {
     await pumpCanvas(tester, TestLibraryStore());
+    bool selected(String key) => tester.widget<ToolbarButton>(find.byKey(ValueKey(key))).selected;
+    final shapes = find.byType(ShapeElementView);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
     await tester.pump();
-    final toolbar = find.byKey(const ValueKey('toolbar-shape'));
-    expect(tester.widget<ToolbarButton>(toolbar).selected, isTrue);
-    expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
-    final colorControl = tester.widget<ColorControl>(find.byKey(const ValueKey('shape-outline-color')));
+    expect(selected('toolbar-shape'), isTrue);
+    expect(selected('shape-option-roundedRectangle'), isTrue);
+    final outline = tester.widget<ColorControl>(find.byKey(const ValueKey('shape-outline-color')));
     final blue = presetColors.firstWhere((swatch) => swatch.label == 'Blue').color;
-    expect(colorControl.enableAlpha, isTrue);
-    colorControl.onChanged(blue);
+    expect(outline.enableAlpha, isTrue);
+    outline.onChanged(blue);
     await tester.pump();
-    expect(
-      tester
-          .widget<ToolbarButton>(
-            find.byKey(
-              const ValueKey('shape-option-roundedRectangle'),
-            ),
-          )
-          .selected,
-      isTrue,
-    );
 
-    final firstDrag = await tester.startGesture(
-      const Offset(100, 180),
-      kind: PointerDeviceKind.mouse,
-    );
+    final firstDrag = await tester.startGesture(const Offset(100, 180), kind: PointerDeviceKind.mouse);
     await firstDrag.moveTo(const Offset(240, 280));
     await tester.pump();
     expect(find.byKey(const ValueKey('shape-preview')), findsOneWidget);
     await firstDrag.up();
     await tester.pump();
-    expect(find.byType(ShapeElementView), findsOneWidget);
-    expect(
-      canvasElement(tester, tester.widget<ShapeElementView>(find.byType(ShapeElementView)).data).data.kind,
-      ShapeKind.roundedRectangle,
-    );
-    expect(
-      canvasElement(tester, tester.widget<ShapeElementView>(find.byType(ShapeElementView)).data).data.strokeColor,
-      blue,
-    );
-    final first = canvasElement(tester, tester.widget<ShapeElementView>(find.byType(ShapeElementView)).data);
+    final first = canvasElement(tester, tester.widget<ShapeElementView>(shapes).data);
+    expect(first.data.kind, ShapeKind.roundedRectangle);
+    expect(first.data.strokeColor, blue);
     expect(first.active, isTrue);
     expect(first.selected, isFalse);
-    expect(tester.widget<ToolbarButton>(toolbar).selected, isFalse);
+    expect(selected('toolbar-shape'), isFalse);
     expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('shape-option-roundedRectangle')),
-      findsOneWidget,
-    );
-
-    final secondDrag = await tester.startGesture(
-      const Offset(320, 180),
-      kind: PointerDeviceKind.mouse,
-    );
-    await secondDrag.moveTo(const Offset(440, 260));
-    await secondDrag.up();
-    await tester.pump();
-    expect(find.byType(ShapeElementView), findsOneWidget);
-
-    await tester.tap(toolbar);
-    await tester.pump();
-    expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
-    expect(
-      tester
-          .widget<ToolbarButton>(
-            find.byKey(
-              const ValueKey('shape-option-roundedRectangle'),
-            ),
-          )
-          .selected,
-      isTrue,
-    );
-    tester.widget<ColorControl>(find.byKey(const ValueKey('shape-outline-color'))).onExpandedChanged(true);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('color-picker-custom')), findsOneWidget);
-    tester.widget<ColorControl>(find.byKey(const ValueKey('shape-outline-color'))).onExpandedChanged(false);
-    await tester.pumpAndSettle();
-    final thirdDrag = await tester.startGesture(
-      const Offset(500, 180),
-      kind: PointerDeviceKind.mouse,
-    );
-    await thirdDrag.moveTo(const Offset(620, 260));
-    await thirdDrag.up();
-    await tester.pump();
-    expect(find.byType(ShapeElementView), findsNWidgets(2));
-    expect(
-      canvasElement(tester, tester.widget<ShapeElementView>(find.byType(ShapeElementView).last).data).data.kind,
-      ShapeKind.roundedRectangle,
-    );
-    expect(tester.widget<ToolbarButton>(toolbar).selected, isFalse);
-
-    final firstFinder = find.byWidgetPredicate(
-      (widget) => widget is ShapeElementView && widget.data.id == first.id,
-    );
-    final originalPosition = first.data.position;
-    final originalSize = first.data.size;
-    await tester.tapAt(tester.getCenter(firstFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(first.active, isTrue);
-    expect(first.selected, isFalse);
     expect(find.byKey(const ValueKey('shape-block-rotate-control')), findsNothing);
-    expect(
-      find.byKey(const ValueKey('shape-resize-handle')),
-      findsOneWidget,
-    );
 
-    await tester.drag(
-      find.byKey(const ValueKey('shape-block-handle')),
-      const Offset(30, 20),
-      kind: PointerDeviceKind.mouse,
-    );
+    await tester.dragFrom(const Offset(320, 180), const Offset(120, 80), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(first.data.position, originalPosition + const Offset(30, 20));
+    expect(shapes, findsOneWidget);
 
-    await tester.drag(
-      find.byKey(const ValueKey('shape-resize-handle')),
-      const Offset(40, 30),
-      kind: PointerDeviceKind.mouse,
-    );
+    await tester.tap(find.byKey(const ValueKey('toolbar-shape')));
     await tester.pump();
-    expect(first.data.size, originalSize + const Offset(40, 30));
+    expect(selected('shape-option-roundedRectangle'), isTrue);
+    await tester.dragFrom(const Offset(500, 180), const Offset(120, 80), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(shapes, findsNWidgets(2));
+    expect(tester.widget<ShapeElementView>(shapes.last).data.kind, ShapeKind.roundedRectangle);
+    expect(tester.widget<ShapeElementView>(shapes.last).data.strokeColor, blue);
+    expect(selected('toolbar-shape'), isFalse);
+  });
 
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-      ..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
+  testWidgets('dragging a shape while zoomed out moves it in canvas units', (tester) async {
+    final shape = _stylingShape();
+    await _pumpShape(tester, shape);
+    final controller = canvasController(tester)..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
     await tester.pump();
-    final beforeDrag = first.canvasPosition;
-    final order = controller.childOrder;
-    await tester.drag(firstFinder, const Offset(30, 20), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(first.canvasPosition, beforeDrag + const Offset(60, 40));
-    expect(controller.getInfo(first.data.id).gsPosition, first.canvasPosition);
-    expect(controller.childOrder, order);
 
-    await tester.tap(find.byKey(const ValueKey('shape-block-delete-control')));
+    await tester.drag(find.byType(ShapeElementView), const Offset(30, 20), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(firstFinder, findsNothing);
+    final model = canvasElement(tester, shape);
+    expect(model.data.position, shape.position + const Offset(60, 40));
+    expect(controller.getInfo(shape.id).gsPosition, model.canvasPosition);
   });
 
   testWidgets('active shape options edit, persist, undo, and follow selection rules', (tester) async {
-    final store = TestLibraryStore(
-      CanvasDocument(
-        background: CanvasBackgroundKind.plain,
-        elements: [
-          ShapeElementData(
-            id: 'shape',
-            kind: ShapeKind.rectangle,
-            position: const Offset(140, 180),
-            size: const Size(120, 80),
-            strokeColor: const Color(0xff000000),
-            fillColor: null,
-            strokeWidth: 2,
-          ),
-        ],
-      ),
-    );
-    await pumpCanvas(tester, store);
+    final store = await _pumpShape(tester, _stylingShape().copyWith(size: const Size(120, 80)));
 
     ElementFixture<ShapeElementData> model() =>
         canvasElement(tester, tester.widget<ShapeElementView>(find.byType(ShapeElementView)).data);
@@ -1005,7 +747,7 @@ void main() {
     final originalPosition = model().data.position;
     await tester.drag(find.byType(ShapeElementView), const Offset(60, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(model().data.position, isNot(originalPosition));
+    expect(model().data.position, originalPosition + const Offset(60, 40));
     expect(model().active, isFalse);
     expect(model().selected, isFalse);
     expect(find.byKey(const ValueKey('shape-settings-panel')), findsNothing);
@@ -1047,18 +789,12 @@ void main() {
     await pumpPastSave(tester);
     expect(store.persisted!.elements.single.toJson(), edited.data.toJson());
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.tap(find.byType(ShapeElementView), kind: PointerDeviceKind.mouse);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
+    await controlClickAt(tester, tester.getCenter(find.byType(ShapeElementView)));
     expect(model().active, isTrue);
     expect(model().selected, isTrue);
     expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.tap(find.byType(ShapeElementView), kind: PointerDeviceKind.mouse);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
+    await controlClickAt(tester, tester.getCenter(find.byType(ShapeElementView)));
     expect(model().active, isTrue);
     expect(model().selected, isFalse);
     expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
@@ -1078,15 +814,16 @@ void main() {
     expect(model().active, isFalse);
     expect(find.byKey(const ValueKey('shape-settings-panel')), findsNothing);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(model().data.strokeWidth, 2);
     expect(model().data.kind, ShapeKind.ellipse);
   });
 }
+
+ElementFixture<ShapeElementData> _shapeFixture(ShapeElementData shape) => ElementFixture(
+  testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [shape])),
+  shape.id,
+);
 
 ShapeElementData _stylingShape() => ShapeElementData(
   id: 'styled-shape',
@@ -1097,6 +834,16 @@ ShapeElementData _stylingShape() => ShapeElementData(
   fillColor: null,
   strokeWidth: 2,
 );
+
+Future<TestLibraryStore> _pumpShape(
+  WidgetTester tester,
+  ShapeElementData shape, {
+  TestAttachmentStore? attachments,
+}) async {
+  final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [shape]));
+  await pumpCanvas(tester, store, attachmentStore: attachments);
+  return store;
+}
 
 Future<void> _doubleClick(WidgetTester tester, Offset position, {int start = 100}) async {
   final first = await tester.createGesture(kind: PointerDeviceKind.mouse);

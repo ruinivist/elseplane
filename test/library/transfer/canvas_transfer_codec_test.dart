@@ -10,6 +10,8 @@ import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../canvas/frame_fixture.dart';
+import '../../support/error_matchers.dart';
+import '../../support/library_fixtures.dart';
 
 void main() {
   const imageReference = 'attachments/123e4567-e89b-42d3-a456-426614174000.png';
@@ -51,9 +53,9 @@ void main() {
         const CanvasFile(id: 'empty', name: 'Empty', parentId: 'b-folder'),
       ],
     );
-    final store = _MemoryAttachments({
-      imageA: [1],
-      imageB: [2],
+    final store = TestAttachmentStore({
+      imageA: Uint8List.fromList([1]),
+      imageB: Uint8List.fromList([2]),
     });
 
     final current = await encodeTransfer(library, store, TransferScope.currentCanvas);
@@ -88,8 +90,8 @@ void main() {
         CanvasFile(id: 'notes', name: 'Notes', parentId: 'folder', document: document),
       ],
     );
-    final store = _MemoryAttachments({
-      'Work/$path': [1, 2, 3],
+    final store = TestAttachmentStore({
+      'Work/$path': Uint8List.fromList([1, 2, 3]),
     });
     final tree = await encodeTransfer(library, store, TransferScope.currentCanvas);
     final restored = await decodeTransfer(ZipTransferSource(encodeTransferZip(tree)));
@@ -100,14 +102,14 @@ void main() {
   test('missing attachments remain references and storage failures propagate', () async {
     final tree = await encodeTransfer(
       CanvasLibrary.initial(_document(imageReference, 'one')),
-      _MemoryAttachments(),
+      TestAttachmentStore(),
       TransferScope.currentCanvas,
     );
     expect(tree.files.keys, {'Untitled.canvas.json'});
     expect(
       () => encodeTransfer(
         CanvasLibrary.initial(_document(imageReference, 'two')),
-        _MemoryAttachments()..failReads = true,
+        TestAttachmentStore()..failRead = (_) => true,
         TransferScope.currentCanvas,
       ),
       throwsStateError,
@@ -206,35 +208,48 @@ void main() {
 
   test('validates all source paths and sizes before reading documents', () async {
     final invalidPath = _MemorySource(files: {'../Map.canvas.json': Uint8List(0)});
-    await expectLater(decodeTransfer(invalidPath), throwsFormatException);
+    await expectLater(decodeTransfer(invalidPath), throwsFormatExceptionWith('Invalid attachment path'));
     expect(invalidPath.reads, isEmpty);
 
     final badCanvasLocation = _MemorySource(
       files: {'attachments/Map.canvas.json': _json(_document('', 'bad').toJson())},
     );
-    await expectLater(decodeTransfer(badCanvasLocation), throwsFormatException);
+    await expectLater(decodeTransfer(badCanvasLocation), throwsFormatExceptionWith('Invalid attachment path'));
     expect(badCanvasLocation.reads, isEmpty);
+
+    // Directly inside `attachments` the image path rule rejects it first.
+    final nestedCanvasLocation = _MemorySource(
+      files: {'attachments/Maps/Map.canvas.json': _json(_document('', 'bad').toJson())},
+    );
+    await expectLater(
+      decodeTransfer(nestedCanvasLocation),
+      throwsFormatExceptionWith('Canvas inside attachments namespace: attachments/Maps/Map.canvas.json'),
+    );
+    expect(nestedCanvasLocation.reads, isEmpty);
 
     final oversized = _MemorySource(
       files: {'Map.canvas.json': Uint8List(1)},
       declaredSizes: {'Map.canvas.json': canvasTransferMaximumBytes + 1},
     );
-    await expectLater(decodeTransfer(oversized), throwsFormatException);
+    await expectLater(decodeTransfer(oversized), throwsFormatExceptionWith('Transfer exceeds 140 MiB'));
     expect(oversized.reads, isEmpty);
 
     final oversizedImage = _MemorySource(
       files: {'attachments/123e4567-e89b-42d3-a456-426614174000.png': Uint8List(1)},
       declaredSizes: {'attachments/123e4567-e89b-42d3-a456-426614174000.png': attachmentMaximumBytes + 1},
     );
-    await expectLater(decodeTransfer(oversizedImage), throwsFormatException);
+    await expectLater(
+      decodeTransfer(oversizedImage),
+      throwsFormatExceptionWith('Attachment exceeds 10 MiB: $imageReference'),
+    );
     expect(oversizedImage.reads, isEmpty);
 
     final invalidImagePath = _MemorySource(files: {'attachments/not-an-image.png': Uint8List(0)});
-    await expectLater(decodeTransfer(invalidImagePath), throwsFormatException);
+    await expectLater(decodeTransfer(invalidImagePath), throwsFormatExceptionWith('Invalid attachment path'));
     expect(invalidImagePath.reads, isEmpty);
 
     final missingSize = _MemorySource(files: {'README': Uint8List(0)}, omitSizes: true);
-    await expectLater(decodeTransfer(missingSize), throwsFormatException);
+    await expectLater(decodeTransfer(missingSize), throwsFormatExceptionWith('Missing transfer entry size: README'));
     expect(missingSize.reads, isEmpty);
   });
 
@@ -248,7 +263,10 @@ void main() {
       files: {'Map.canvas.json': _json(_document('', 'size').toJson())},
       declaredSizes: {'Map.canvas.json': 1},
     );
-    await expectLater(decodeTransfer(mismatch), throwsFormatException);
+    await expectLater(
+      decodeTransfer(mismatch),
+      throwsFormatExceptionWith('Transfer entry size mismatch: Map.canvas.json'),
+    );
   });
 
   test('defaults to sequential sorted reads and preserves document order', () async {
@@ -362,11 +380,11 @@ void main() {
     expect((await source.entries()).single.path, 'Résumé.canvas.json.canvas.json');
     expect(
       () => StandaloneCanvasTransferSource(name: '../Map.canvas.json', bytes: Uint8List(0)),
-      throwsFormatException,
+      throwsFormatExceptionWith('Invalid canvas filename'),
     );
     expect(
       () => StandaloneCanvasTransferSource(name: '.canvas.json', bytes: Uint8List(0)),
-      throwsFormatException,
+      throwsFormatExceptionWith('Invalid canvas filename'),
     );
   });
 }
@@ -379,33 +397,6 @@ CanvasDocument _document(String reference, String id) => CanvasDocument(
     MediaElementData(id: id, position: Offset.zero, width: 300, url: reference),
   ],
 );
-
-class _MemoryAttachments implements AttachmentStore {
-  _MemoryAttachments([Map<String, List<int>> initial = const {}])
-    : files = {
-        for (final entry in initial.entries) entry.key: Uint8List.fromList(entry.value),
-      };
-
-  final Map<String, Uint8List> files;
-  final List<String> reads = [];
-  bool failReads = false;
-
-  @override
-  Future<Uint8List?> readIfExists(String path) async {
-    reads.add(path);
-    if (failReads) throw StateError('read failed');
-    return files[path];
-  }
-
-  @override
-  Future<Uint8List> read(String path) async => files[path]!;
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async => files[path] = bytes;
-
-  @override
-  Future<void> delete(String path) async => files.remove(path);
-}
 
 class _MemorySource implements TransferSource {
   _MemorySource({

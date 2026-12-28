@@ -45,21 +45,7 @@ void main() {
     // Keep real service operations on one fake clock because the queue retains futures.
     {
       const saved = TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201C1A));
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: starlessLightThemeData,
-          home: Scaffold(
-            body: TextMarkdownPreview(
-              source: 'saved **bold** *italic* `code`',
-              style: saved,
-              scrollController: null,
-              onEdit: () {},
-              onMove: (_) {},
-              images: testMarkdownImages(),
-            ),
-          ),
-        ),
-      );
+      await pumpMarkdown(tester, 'saved **bold** *italic* `code`', saved);
       await tester.pumpAndSettle();
       expect(tester.widget<TextMarkdownPreview>(find.byType(TextMarkdownPreview)).style.fontFamily, saved.fontFamily);
       final styles = tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!;
@@ -162,14 +148,7 @@ void main() {
         home: Scaffold(
           body: Column(
             children: [
-              TextMarkdownPreview(
-                source: '# Heading\nBody **bold** *italic* `code`',
-                style: saved,
-                scrollController: null,
-                onEdit: () {},
-                onMove: (_) {},
-                images: testMarkdownImages(),
-              ),
+              fontPreview('# Heading\nBody **bold** *italic* `code`', saved),
               SizedBox(
                 width: 280,
                 child: TextToolSettings(

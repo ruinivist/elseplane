@@ -42,7 +42,6 @@ class CanvasLibrary {
     required List<CanvasFile> files,
     required this.currentId,
     this.githubDestination,
-    this.githubImportPromptPending = false,
   }) : files = List.unmodifiable(files);
 
   factory CanvasLibrary.initial([CanvasDocument? document]) {
@@ -80,7 +79,6 @@ class CanvasLibrary {
   final List<CanvasFile> files;
   final String currentId;
   final GitHubDestination? githubDestination;
-  final bool githubImportPromptPending;
 
   CanvasFile file(String id) => files.firstWhere((file) => file.id == id);
   CanvasFile get current => file(currentId);
@@ -147,12 +145,10 @@ class CanvasLibrary {
     List<CanvasFile>? files,
     String? currentId,
     GitHubDestination? githubDestination,
-    bool? githubImportPromptPending,
   }) => CanvasLibrary(
     files: files ?? this.files,
     currentId: currentId ?? this.currentId,
     githubDestination: githubDestination ?? this.githubDestination,
-    githubImportPromptPending: githubImportPromptPending ?? this.githubImportPromptPending,
   );
 
   CanvasLibrary replace(CanvasFile replacement) => copyWith(

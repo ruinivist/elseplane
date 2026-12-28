@@ -6,21 +6,27 @@ import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() {
-  test('ZIP round-trip retains explicit empty directories and literal paths', () async {
-    final tree = TransferTree(
-      files: {
-        'École/Map.canvas.json': Uint8List.fromList(utf8.encode('{}')),
-        'École/attachments/123e4567-e89b-42d3-a456-426614174000.png': Uint8List.fromList([1, 2, 3]),
-      },
-      directories: {'École', 'École/Empty folder'},
-    );
+import '../../support/error_matchers.dart';
 
-    final bytes = encodeTransferZip(tree);
-    expect(bytes.length, lessThanOrEqualTo(canvasTransferMaximumBytes));
-    final decoded = await decodeTransfer(ZipTransferSource(bytes));
-    expect(decoded.directories, {'École', 'École/Empty folder'});
-    expect(decoded.canvases, isEmpty);
+void main() {
+  test('ZIP round-trip retains literal paths, bytes, and explicit empty directories', () async {
+    final files = {
+      'École/Map.canvas.json': utf8.encode('{}'),
+      'École/attachments/123e4567-e89b-42d3-a456-426614174000.png': Uint8List.fromList([1, 2, 3]),
+    };
+    final tree = TransferTree(files: files, directories: {'École', 'École/Empty folder'});
+
+    final source = ZipTransferSource(encodeTransferZip(tree));
+    final entries = await source.entries();
+
+    expect({
+      for (final entry in entries)
+        if (entry.kind == TransferEntryKind.regularFile) entry.path: await source.read(entry.path),
+    }, files);
+    expect(
+      entries.where((entry) => entry.kind == TransferEntryKind.directory).map((entry) => entry.path),
+      unorderedEquals(['École', 'École/Empty folder']),
+    );
   });
 
   test('file selection chooses ZIP or standalone transfer source by suffix', () {
@@ -52,26 +58,27 @@ void main() {
       _writeUint16(bytes, _centralHeaderOffset(bytes) + 10, compression);
       await expectLater(
         ZipTransferSource(bytes).entries(),
-        throwsA(
-          isA<FormatException>().having((error) => error.message, 'message', 'Unsupported ZIP compression: README'),
-        ),
+        throwsFormatExceptionWith('Unsupported ZIP compression: README'),
       );
     });
   }
 
   test('ZIP preflight rejects unsafe paths, duplicate names, links, and encryption', () async {
-    await expectLater(ZipTransferSource(_zip({'../outside': Uint8List(0)})).entries(), throwsFormatException);
+    await expectLater(
+      ZipTransferSource(_zip({'../outside': Uint8List(0)})).entries(),
+      throwsFormatExceptionWith('Invalid attachment path'),
+    );
     await expectLater(
       ZipTransferSource(_duplicateFirst(_zip({'README': Uint8List(0)}))).entries(),
-      throwsFormatException,
+      throwsFormatExceptionWith('Duplicate transfer path: README'),
     );
     await expectLater(
       ZipTransferSource(_markFirstAsSymlink(_zip({'README': Uint8List(0)}))).entries(),
-      throwsFormatException,
+      throwsFormatExceptionWith('Invalid ZIP entry: README'),
     );
     await expectLater(
       ZipTransferSource(_markFirstEncrypted(_zip({'README': Uint8List(0)}))).entries(),
-      throwsFormatException,
+      throwsFormatExceptionWith('Invalid ZIP entry: README'),
     );
   });
 
@@ -79,7 +86,10 @@ void main() {
     final bytes = _zip({
       'README': Uint8List.fromList([1, 2, 3]),
     });
-    await expectLater(ZipTransferSource(_corruptFirstCrc(bytes)).entries(), throwsFormatException);
+    await expectLater(
+      ZipTransferSource(_corruptFirstCrc(bytes)).entries(),
+      throwsFormatExceptionWith('Damaged ZIP entry: README'),
+    );
   });
 
   test('uses the central directory path when the local filename disagrees', () async {
@@ -101,7 +111,7 @@ void main() {
       _changeLocalCrc(valid),
       _changeCentralCrc(valid),
     ]) {
-      await expectLater(ZipTransferSource(corrupted).entries(), throwsFormatException);
+      await expectLater(ZipTransferSource(corrupted).entries(), throwsFormatExceptionWith('Invalid ZIP entry: README'));
     }
   });
 
@@ -110,7 +120,7 @@ void main() {
       'README': Uint8List.fromList([1, 2, 3]),
     }, compression: CompressionType.none);
     _writeUint16(bytes, _localHeaderOffset(bytes) + 8, 0xffff);
-    await expectLater(ZipTransferSource(bytes).entries(), throwsFormatException);
+    await expectLater(ZipTransferSource(bytes).entries(), throwsFormatExceptionWith('Invalid ZIP entry: README'));
   });
 
   test('rejects malformed EOCD records, multi-disk metadata, and inconsistent entry counts', () async {
@@ -127,6 +137,9 @@ void main() {
       _changeEocdDisk(valid, 6),
       _changeEocdEntryCount(valid, 8),
       _changeEocdEntryCount(valid, 10),
+      // The archive package accepts these, so only our own checks reject them.
+      Uint8List.fromList([...valid, 0]),
+      Uint8List.fromList([...valid.take(eocd), 0, ...valid.skip(eocd)]),
     ]) {
       expect(_readUint32(valid, eocd), 0x06054b50);
       await expectLater(ZipTransferSource(corrupted).entries(), throwsFormatException);
@@ -137,9 +150,12 @@ void main() {
     final bytes = _zip({'README': Uint8List.fromList(List.filled(1024 * 1024, 0x41))});
     await expectLater(
       ZipTransferSource(_setFirstUncompressedSize(bytes, canvasTransferMaximumBytes + 1)).entries(),
-      throwsFormatException,
+      throwsFormatExceptionWith('Transfer exceeds 140 MiB'),
     );
-    await expectLater(ZipTransferSource(_setFirstUncompressedSize(bytes, 32)).entries(), throwsFormatException);
+    await expectLater(
+      ZipTransferSource(_setFirstUncompressedSize(bytes, 32)).entries(),
+      throwsFormatExceptionWith('Damaged ZIP entry: README'),
+    );
   });
 }
 

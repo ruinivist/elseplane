@@ -137,11 +137,8 @@ void main() {
     expect(saved.outline, [CanvasOutlineNode(elementId: 'text-safe')]);
     expect(saved.viewport, (offset: canvas.controller.offset, scale: canvas.controller.scale));
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump(const Duration(milliseconds: 320));
-    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
+    await pumpPastSave(tester);
     expect(store.persisted, document.copyWith(viewport: saved.viewport));
   });
 }

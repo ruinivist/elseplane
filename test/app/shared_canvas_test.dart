@@ -73,7 +73,7 @@ void main() {
 
     grid.scrollBy(const Offset(15, 0));
     expect(await page.onExportCanvas(), isTrue);
-    final exported = await decodeTransfer(ZipTransferSource(files.saved!));
+    final exported = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     final canvas = exported.canvases['Guides/Demo.canvas.json']!;
     expect(canvas.background, CanvasBackgroundKind.dotGrid);
     expect(canvas.viewport, (offset: const Offset(40, -20), scale: 1.5));
@@ -87,7 +87,6 @@ void main() {
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();
     expect(find.text('Explorer'), findsOneWidget);
-    expect(find.text('Temporary'), findsNothing);
     expect(find.text('Temporary edits aren’t saved.'), findsOneWidget);
     expect(find.text('Untitled'), findsNothing);
     await tester.tap(find.text('Open my library'));
@@ -159,13 +158,11 @@ class _CountingLibraryStore extends TestLibraryStore {
 }
 
 class _ExportFiles extends TestProjectFiles {
-  Uint8List? saved;
-
   @override
   Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async {
     expect(suggestedName, 'canvas.elseplane.zip');
     expect(mimeType, 'application/zip');
-    saved = bytes;
+    await super.save(bytes, suggestedName: suggestedName, mimeType: mimeType);
     return true;
   }
 }

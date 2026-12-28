@@ -9,60 +9,51 @@ import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher_platform_interface/link.dart';
-import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+import '../canvas/test_helpers.dart';
 
 // ---------- Tests ----------
 
 void main() {
-  const gitSha = String.fromEnvironment('GIT_SHA');
-
-  testWidgets('about links identify the build', (tester) async {
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
-
-    await _openCanvasSettings(
-      tester,
-      onImport: () async => true,
-      onExport: () async => true,
-    );
+  testWidgets('about links open the repository and the exact build commit', (tester) async {
+    const gitSha = '0123456789abcdef0123456789abcdef01234567';
+    final launcher = installUrlLauncher();
+    await _openCanvasSettings(tester, gitSha: gitSha);
     await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('elseplane logo'), findsOneWidget);
-    expect(find.text('elseplane'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(find.text('Development build'), findsNothing);
 
     final github = find.widgetWithText(TextButton, 'GitHub');
     await tester.tap(github);
     await tester.pumpAndSettle();
     expect(launcher.launched, ['https://github.com/ruinivist/elseplane']);
 
-    if (gitSha.isEmpty) {
-      expect(find.text('Development build'), findsOneWidget);
-    } else {
-      final build = find.text('Build ${gitSha.length < 7 ? gitSha : gitSha.substring(0, 7)}');
-      await tester.tap(build);
-      await tester.pumpAndSettle();
-      expect(launcher.launched.last, 'https://github.com/ruinivist/elseplane/commit/$gitSha');
+    final build = find.widgetWithText(TextButton, 'Build 0123456');
+    await tester.tap(build);
+    await tester.pumpAndSettle();
+    expect(launcher.launched.last, 'https://github.com/ruinivist/elseplane/commit/$gitSha');
 
-      launcher.succeeds = false;
-      await tester.tap(build);
+    for (final link in [build, github]) {
+      launcher.successful = false;
+      await tester.tap(link);
       await tester.pumpAndSettle();
       expect(_dialogText('Could not open link'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      launcher.successful = true;
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(_dialogText('Could not open link'), findsNothing);
     }
+  });
 
-    launcher.succeeds = false;
-    await tester.tap(github);
+  testWidgets('a build without a commit is a development build with no commit link', (tester) async {
+    await _openCanvasSettings(tester);
+    await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
-    expect(_dialogText('Could not open link'), findsOneWidget);
-    expect(find.byType(SnackBar), findsNothing);
-
-    launcher.succeeds = true;
-    await tester.tap(github);
-    await tester.pumpAndSettle();
-    expect(_dialogText('Could not open link'), findsNothing);
+    expect(find.text('Development build'), findsOneWidget);
+    expect(find.textContaining(RegExp('^Build')), findsNothing);
   });
 
   for (final themeEnabled in [false, true]) {
@@ -72,8 +63,6 @@ void main() {
         SurfaceStyle? chosenSurface;
         await _openCanvasSettings(
           tester,
-          onImport: () async => true,
-          onExport: () async => true,
           onThemeModeChanged: themeEnabled ? (mode) async => chosenTheme = mode : null,
           onSurfaceStyleChanged: surfaceEnabled ? (style) async => chosenSurface = style : null,
         );
@@ -102,8 +91,6 @@ void main() {
     var failSurface = true;
     await _openCanvasSettings(
       tester,
-      onImport: () async => false,
-      onExport: () async => false,
       onThemeModeChanged: (_) async {
         final attempt = ++themeSaves;
         if (attempt == 1) await firstThemeSave.future;
@@ -154,33 +141,27 @@ void main() {
 
       await _openCanvasSettings(
         tester,
-        onImport: () async => true,
         onExport: () {
           exportCalls++;
           return exportCompleted.future;
         },
       );
 
-      expect(
-        find.byKey(const ValueKey('canvas-import-button')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('canvas-export-button')),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('library-export-button')), findsOneWidget);
+      const actions = ['canvas-import-button', 'canvas-export-button', 'library-export-button'];
       expect(find.text('Import'), findsOneWidget);
       expect(find.text('Export current canvas'), findsOneWidget);
       expect(find.text('Export library'), findsOneWidget);
+      for (final action in actions) {
+        expect(_button(tester, action).onPressed, isNotNull, reason: action);
+      }
 
       await tester.tap(find.byKey(const ValueKey('canvas-export-button')));
       await tester.pump();
 
       expect(exportCalls, 1);
-      expect(_button(tester, 'canvas-import-button').onPressed, isNull);
-      expect(_button(tester, 'canvas-export-button').onPressed, isNull);
-      expect(_button(tester, 'library-export-button').onPressed, isNull);
+      for (final action in actions) {
+        expect(_button(tester, action).onPressed, isNull, reason: action);
+      }
       expect(_dialogText('Canvas exported'), findsNothing);
 
       await tester.tap(find.byKey(const ValueKey('canvas-export-button')));
@@ -193,6 +174,9 @@ void main() {
       expect(find.byType(SettingsDialog), findsOneWidget);
       expect(_dialogText('Canvas exported'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
+      for (final action in actions) {
+        expect(_button(tester, action).onPressed, isNotNull, reason: action);
+      }
     },
   );
 
@@ -200,7 +184,6 @@ void main() {
     var fail = true;
     await _openCanvasSettings(
       tester,
-      onImport: () async => false,
       onExport: () async {
         if (fail) throw StateError('Export failed');
         return false;
@@ -232,11 +215,7 @@ void main() {
       return imported;
     }
 
-    await _openCanvasSettings(
-      tester,
-      onImport: onImport,
-      onExport: () async => true,
-    );
+    await _openCanvasSettings(tester, onImport: onImport);
 
     await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
     await tester.pumpAndSettle();
@@ -245,11 +224,7 @@ void main() {
     expect(find.byType(SettingsDialog), findsNothing);
 
     imported = false;
-    await _openCanvasSettings(
-      tester,
-      onImport: onImport,
-      onExport: () async => true,
-    );
+    await _openCanvasSettings(tester, onImport: onImport);
     await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
     await tester.pumpAndSettle();
 
@@ -264,7 +239,6 @@ void main() {
     await _openCanvasSettings(
       tester,
       theme: starlessDarkThemeData,
-      onImport: () async => false,
       onExport: () async {
         exports++;
         return true;
@@ -286,11 +260,7 @@ void main() {
   testWidgets('export feedback scrolls into view in short Settings', (tester) async {
     await tester.binding.setSurfaceSize(const Size(280, 310));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await _openCanvasSettings(
-      tester,
-      onImport: () async => false,
-      onExport: () async => throw StateError('Export failed'),
-    );
+    await _openCanvasSettings(tester, onExport: () async => throw StateError('Export failed'));
     final export = find.byKey(const ValueKey('canvas-export-button'));
     await Scrollable.ensureVisible(
       tester.element(export),
@@ -313,8 +283,9 @@ Finder _dialogText(String text) => find.descendant(of: find.byType(SettingsDialo
 
 Future<void> _openCanvasSettings(
   WidgetTester tester, {
-  required Future<bool> Function() onImport,
-  required Future<bool> Function() onExport,
+  Future<bool> Function() onImport = _cancelTransfer,
+  Future<bool> Function() onExport = _cancelTransfer,
+  String gitSha = '',
   ThemeData? theme,
   Future<void> Function(ThemeMode)? onThemeModeChanged,
   Future<void> Function(SurfaceStyle)? onSurfaceStyleChanged,
@@ -334,6 +305,7 @@ Future<void> _openCanvasSettings(
                 onExportLibrary: onExport,
                 onThemeModeChanged: onThemeModeChanged,
                 onSurfaceStyleChanged: onSurfaceStyleChanged,
+                gitSha: gitSha,
               ),
             ),
             child: const Text('Open settings'),
@@ -348,16 +320,4 @@ Future<void> _openCanvasSettings(
   await tester.pumpAndSettle();
 }
 
-class _FakeUrlLauncher extends UrlLauncherPlatform {
-  final launched = <String>[];
-  bool succeeds = true;
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    launched.add(url);
-    return succeeds;
-  }
-}
+Future<bool> _cancelTransfer() async => false;

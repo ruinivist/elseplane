@@ -9,6 +9,8 @@ import 'package:crypto/crypto.dart';
 import 'package:elseplane/publishing/mirror_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/error_matchers.dart';
+
 void main() {
   late Directory sandbox;
   late String root;
@@ -62,12 +64,12 @@ void main() {
   tearDown(() => sandbox.delete(recursive: true));
   test('validation is read only and never adopts existing files', () async {
     expect(Directory(output).existsSync(), isFalse);
-    await expectLater(Mirror(root, '$root/data').validate(), throwsException);
+    await expectLater(Mirror(root, '$root/data').validate(), failsWith('separate from private app data'));
     File('$output/a')
       ..createSync(recursive: true)
       ..writeAsStringSync('one');
-    await expectLater(mirror.validate(), throwsException);
-    await expectLater(refresh(), throwsException);
+    await expectLater(mirror.validate(), failsWith('Choose an empty Elseplane folder'));
+    await expectLater(refresh(), failsWith('Choose an empty Elseplane folder'));
     expect(state, isEmpty);
   });
   test('skips unchanged bytes, moves nested files and keeps deletion evidence', () async {
@@ -106,11 +108,11 @@ void main() {
   });
   test('journal survives failed final save and rejects third states', () async {
     fail = 1;
-    await expectLater(refresh(), throwsException);
+    await expectLater(refresh(), failsWith('Cannot save private publishing records'));
     expect(state, isEmpty);
     expect(reads, 0);
     fail = 3;
-    await expectLater(refresh(), throwsException);
+    await expectLater(refresh(), failsWith('Cannot save private publishing records'));
     expect(mirrorFiles(state), isEmpty);
     state = jsonDecode(jsonEncode(state)) as Map<String, dynamic>;
     final a = File('$output/a')..writeAsStringSync('outside');
@@ -123,21 +125,21 @@ void main() {
   test('rejects unsafe paths, links and replaced destinations', () async {
     await refresh();
     source = {'../bad': 'bad'};
-    await expectLater(refresh(), throwsException);
+    await expectLater(refresh(), failsWith('Invalid mirror path'));
     source = {};
     final link = Link('$output/link')..createSync(sandbox.path);
-    await expectLater(refresh(), throwsException);
+    await expectLater(refresh(), failsWith('Unsafe mirror entry'));
     link.deleteSync();
     Directory(output).renameSync('$root/old');
-    await expectLater(refresh(), throwsException);
+    await expectLater(refresh(), failsWith('Missing or unsafe publishing directory'));
     Directory(output).createSync();
-    await expectLater(refresh(), throwsException);
+    await expectLater(refresh(), failsWith('Mirror directory was replaced'));
     expect(File('$root/old/a').readAsStringSync(), 'one');
   });
   test('a late addition survives installation and the temporary sibling is recovered', () async {
     final target = File('$output/a');
     duringRead = () => target.writeAsStringSync('late');
-    await expectLater(refresh(), throwsException);
+    await expectLater(refresh(), failsWith('Mirror changed: a'));
     expect(target.readAsStringSync(), 'late');
     duringRead = null;
     final conflict = await preview();
@@ -151,7 +153,7 @@ void main() {
     final target = File('$output/a')..writeAsStringSync('other');
     final conflict = await preview();
     duringRead = () => throw const FileSystemException();
-    await expectLater(refresh(conflict), throwsException);
+    await expectLater(refresh(conflict), failsWith('Cannot access'));
     duringRead = null;
     await expectLater(refresh(conflict), throwsA(isA<MirrorConflict>()));
     expect(target.readAsStringSync(), 'other');

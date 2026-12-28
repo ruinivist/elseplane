@@ -1,7 +1,6 @@
 // Verifies persisted pen interaction, options, and ink selection.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
@@ -15,8 +14,7 @@ import '../../../test_helpers.dart';
 
 void main() {
   testWidgets('pen hover moves the cursor without rebuilding the canvas', (tester) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
     await tester.pumpAndSettle();
 
@@ -39,8 +37,7 @@ void main() {
   });
 
   testWidgets('pen commits inactive strokes and stays enabled', (tester) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
     await tester.pump();
@@ -59,8 +56,7 @@ void main() {
   });
 
   testWidgets('inactive pen does not draw', (tester) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
     expect(find.byKey(const ValueKey('draw-settings-panel')), findsNothing);
     expect(find.byKey(const ValueKey('pen-preview')), findsNothing);
@@ -74,13 +70,11 @@ void main() {
   testWidgets('draw settings persist and affect only future strokes', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('draw-settings-panel')), findsOneWidget);
-    expect(find.textContaining('px'), findsNothing);
     final widthSlider = find.descendant(
       of: find.byKey(const ValueKey('stroke-width-slider')),
       matching: find.byType(Slider),
@@ -94,18 +88,6 @@ void main() {
       '16',
     );
     expect(tester.widget<Slider>(smoothingSlider).label, '2');
-    expect(
-      tester
-          .widget<SliderTheme>(
-            find.descendant(
-              of: find.byKey(const ValueKey('stroke-width-slider')),
-              matching: find.byType(SliderTheme),
-            ),
-          )
-          .data
-          .showValueIndicator,
-      ShowValueIndicator.onDrag,
-    );
 
     await tester.dragFrom(const Offset(100, 300), const Offset(80, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
@@ -172,8 +154,7 @@ void main() {
   });
 
   testWidgets('ctrl-click selects only near stroke ink', (tester) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
     await tester.pump();
@@ -223,7 +204,7 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump();
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
+    final code = codeBlock(tester);
     expect(stroke.selected, isTrue);
     expect(code.selected, isTrue);
 

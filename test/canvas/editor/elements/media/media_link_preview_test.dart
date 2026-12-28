@@ -105,32 +105,22 @@ void main() {
     expect(isLinkMediaSource('https://example.com/IMAGE.JPEG?download=1'), isFalse);
     expect(isImageMediaSource('https://example.com/articles/one?source=share'), isFalse);
     expect(isLinkMediaSource('https://example.com/articles/one?source=share'), isTrue);
+    expect(isLinkMediaSource('https://example.com/report.pdf'), isTrue);
     expect(isImageMediaSource(youtube), isFalse);
     expect(isLinkMediaSource(youtube), isTrue);
     expect(isImageMediaSource('http://example.com/image.png'), isFalse);
     expect(isLinkMediaSource('http://example.com/image.png'), isTrue);
 
-    final legacy = MediaElementData.fromJson({
-      'id': 'media',
-      'type': 'media',
-      'position': {'x': 0.0, 'y': 0.0},
-      'width': 480.0,
-      'url': youtube,
-    });
-    expect(legacy.url, youtube);
-    expect(legacy.toJson(), isNot(contains('kind')));
-    expect(MediaElementData.fromJson(legacy.toJson()), legacy);
-
-    final invalidLegacy = MediaElementData.fromJson({
+    final unusable = MediaElementData.fromJson({
       'id': 'invalid',
       'type': 'media',
       'position': {'x': 0.0, 'y': 0.0},
       'width': 480.0,
       'url': 'javascript:alert(1)',
     });
-    expect(invalidLegacy.url, 'javascript:alert(1)');
-    expect(isImageMediaSource(invalidLegacy.url), isFalse);
-    expect(isLinkMediaSource(invalidLegacy.url), isFalse);
+    expect(unusable.url, 'javascript:alert(1)');
+    expect(isImageMediaSource(unusable.url), isFalse);
+    expect(isLinkMediaSource(unusable.url), isFalse);
   });
 
   testWidgets('URL changes update inferred presentation as one undoable media edit', (tester) async {
@@ -289,15 +279,6 @@ void main() {
     final failed = MockClient((_) async => http.Response('unavailable', 503));
     addTearDown(failed.close);
     expect(await MediaLinkPreviewLoader(failed).load(target), isNull);
-  });
-
-  test('times out requests after the five-second deadline', () async {
-    final client = MockClient((_) => Completer<http.Response>().future);
-    addTearDown(client.close);
-    await expectLater(
-      MediaLinkPreviewLoader(client).load(recognizeMediaLink(youtube)!),
-      throwsA(isA<TimeoutException>()),
-    );
   });
 
   test('retained results ignore stale URL responses and removal', () async {

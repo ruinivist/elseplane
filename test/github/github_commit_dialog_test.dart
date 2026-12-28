@@ -19,33 +19,17 @@ void main() {
             body: TextButton(
               key: const ValueKey('open-commit'),
               onPressed: () async {
-                results.add(
-                  await showGitHubCommitDialog(
-                    context,
-                    repository: 'owner/repo',
-                    branch: 'main',
-                    newPath: 'canvas.canvas.json',
-                  ),
-                );
-                setState(() {});
-                results.add(
-                  await showGitHubCommitDialog(
-                    context,
-                    repository: 'owner/repo',
-                    branch: 'main',
-                    newPath: 'canvas.canvas.json',
-                  ),
-                );
-                setState(() {});
-                results.add(
-                  await showGitHubCommitDialog(
-                    context,
-                    repository: 'owner/repo',
-                    branch: 'main',
-                    newPath: 'canvas.canvas.json',
-                  ),
-                );
-                setState(() {});
+                for (var attempt = 0; attempt < 3; attempt++) {
+                  results.add(
+                    await showGitHubCommitDialog(
+                      context,
+                      repository: 'owner/repo',
+                      branch: 'main',
+                      newPath: 'canvas.canvas.json',
+                    ),
+                  );
+                  setState(() {});
+                }
               },
               child: const Text('Open'),
             ),

@@ -27,16 +27,8 @@ void main() {
       if (request.url.path == '/user/installations') return _json({'total_count': 0, 'installations': <Object?>[]});
       fail('Unexpected request ${request.url}');
     });
-    final controller = GitHubController(
-      GitHubApi(
-        mediatorUrl: Uri.parse('https://mediator.example'),
-        mediatorClient: mediator,
-        githubClient: github,
-      ),
-    );
+    final controller = _controller(mediator, github);
     addTearDown(controller.dispose);
-    addTearDown(mediator.close);
-    addTearDown(github.close);
 
     await controller.restoreSession();
     expect(requests, ['/oauth/github/token', '/user', '/user/installations']);
@@ -44,7 +36,10 @@ void main() {
     expect(controller.busy, isFalse);
     expect(controller.logoutNeedsRetry, isFalse);
 
-    await expectLater(controller.logout(), throwsA(isA<GitHubApiException>()));
+    await expectLater(
+      controller.logout(),
+      throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.server)),
+    );
     expect(controller.account, isNull);
     expect(controller.logoutNeedsRetry, isTrue);
     expect(controller.error, isNot(contains('private response')));
@@ -75,16 +70,8 @@ void main() {
       }
       return _json({'id': 17, 'login': 'canvas-user'});
     });
-    final controller = GitHubController(
-      GitHubApi(
-        mediatorUrl: Uri.parse('https://mediator.example'),
-        mediatorClient: mediator,
-        githubClient: github,
-      ),
-    );
+    final controller = _controller(mediator, github);
     addTearDown(controller.dispose);
-    addTearDown(mediator.close);
-    addTearDown(github.close);
 
     await controller.restoreSession();
     controller.error = 'stale error';
@@ -117,16 +104,8 @@ void main() {
       return _json({'error': 'no session'}, status: 401);
     });
     final github = MockClient((_) async => http.Response('', 500));
-    final controller = GitHubController(
-      GitHubApi(
-        mediatorUrl: Uri.parse('https://mediator.example'),
-        mediatorClient: mediator,
-        githubClient: github,
-      ),
-    );
+    final controller = _controller(mediator, github);
     addTearDown(controller.dispose);
-    addTearDown(mediator.close);
-    addTearDown(github.close);
 
     await controller.restoreSession();
 
@@ -149,16 +128,8 @@ void main() {
       }
       fail('Unexpected request ${request.url}');
     });
-    final controller = GitHubController(
-      GitHubApi(
-        mediatorUrl: Uri.parse('https://mediator.example'),
-        mediatorClient: mediator,
-        githubClient: github,
-      ),
-    );
+    final controller = _controller(mediator, github);
     addTearDown(controller.dispose);
-    addTearDown(mediator.close);
-    addTearDown(github.close);
 
     await controller.restoreSession();
     expect(controller.account?.id, 17);
@@ -221,16 +192,8 @@ void main() {
       }
       fail('Unexpected request ${request.url}');
     });
-    final controller = GitHubController(
-      GitHubApi(
-        mediatorUrl: Uri.parse('https://mediator.example'),
-        mediatorClient: mediator,
-        githubClient: github,
-      ),
-    );
+    final controller = _controller(mediator, github);
     addTearDown(controller.dispose);
-    addTearDown(mediator.close);
-    addTearDown(github.close);
 
     await controller.restoreSession();
     expect(controller.account?.id, 17);
@@ -266,16 +229,8 @@ void main() {
       if (request.url.path == '/user/installations') return await delayedInstallations.future;
       fail('Unexpected request ${request.url}');
     });
-    final controller = GitHubController(
-      GitHubApi(
-        mediatorUrl: Uri.parse('https://mediator.example'),
-        mediatorClient: mediator,
-        githubClient: github,
-      ),
-    );
+    final controller = _controller(mediator, github);
     addTearDown(controller.dispose);
-    addTearDown(mediator.close);
-    addTearDown(github.close);
 
     final restoration = controller.restoreSession();
     while (!controller.discoveryLoading) {
@@ -296,21 +251,13 @@ void main() {
     final completion = Completer<void>();
     final mediator = MockClient((_) async => http.Response('', 500));
     final github = MockClient((_) async => http.Response('', 500));
-    final controller = GitHubController(
-      GitHubApi(
-        mediatorUrl: Uri.parse('https://mediator.example'),
-        mediatorClient: mediator,
-        githubClient: github,
-      ),
-    );
+    final controller = _controller(mediator, github);
     var notifications = 0;
     controller.addListener(() => notifications++);
 
     final operation = controller.run(() => completion.future);
     expect(notifications, 1);
     controller.dispose();
-    mediator.close();
-    github.close();
     completion.complete();
 
     await operation;
@@ -318,6 +265,18 @@ void main() {
     expect(notifications, 1);
     expect(controller.busy, isFalse);
   });
+}
+
+GitHubController _controller(http.Client mediator, http.Client github) {
+  addTearDown(mediator.close);
+  addTearDown(github.close);
+  return GitHubController(
+    GitHubApi(
+      mediatorUrl: Uri.parse('https://mediator.example'),
+      mediatorClient: mediator,
+      githubClient: github,
+    ),
+  );
 }
 
 http.Response _json(Object value, {int status = 200, Map<String, String> headers = const {}}) => http.Response(

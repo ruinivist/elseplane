@@ -16,6 +16,8 @@ import 'package:uuid/uuid.dart';
 import 'package:web/web.dart';
 
 import '../canvas/frame_fixture.dart';
+import '../support/dom_matchers.dart';
+import '../support/error_matchers.dart';
 
 void main() {
   final databaseNames = <String>[];
@@ -138,7 +140,10 @@ void main() {
         CanvasFile(id: 'c', name: 'C', document: _document(CanvasBackgroundKind.plain)),
       ],
     );
-    await expectLater(store.save(withNewCanvas, previous: loaded), throwsA(anything));
+    await expectLater(
+      store.save(withNewCanvas, previous: loaded),
+      throwsStateErrorWith('Library metadata changed in another tab'),
+    );
     final afterStructuralFailure = (await store.load())!;
     expect(afterStructuralFailure.currentId, 'b');
     expect(afterStructuralFailure.files.map((file) => file.id), ['a', 'b']);
@@ -147,7 +152,7 @@ void main() {
 
     await _writeRecords(name, deleteDocuments: ['a']);
     final edited = loaded.replace(CanvasFile(id: 'a', name: 'A', document: _document(CanvasBackgroundKind.plain)));
-    await expectLater(store.save(edited, previous: loaded), throwsA(anything));
+    await expectLater(store.save(edited, previous: loaded), throwsStateErrorWith('Stale canvas record: a'));
     expect(await _readRecord(name, 'documents', 'a'), isNull);
   });
 
@@ -193,7 +198,7 @@ void main() {
     final unexpectedMetadata = _newDatabaseName(databaseNames);
     await _writeRecords(unexpectedMetadata, metadataRecords: {'unexpected': 'preserve me'});
     final metadataStore = IndexedDbLibraryStore(databaseName: unexpectedMetadata);
-    await expectLater(metadataStore.save(_library(), previous: null), throwsA(anything));
+    await expectLater(metadataStore.save(_library(), previous: null), throwsStateErrorWith('Library already exists'));
     expect(await _readRecord(unexpectedMetadata, 'metadata', 'unexpected'), 'preserve me');
     expect(await _readRecord(unexpectedMetadata, 'metadata', 'library'), isNull);
     expect(await _readRecord(unexpectedMetadata, 'documents', 'a'), isNull);
@@ -202,7 +207,10 @@ void main() {
     final orphanDocument = _newDatabaseName(databaseNames);
     await _writeRecords(orphanDocument, documents: {'orphan': 'preserve me'});
     final documentStore = IndexedDbLibraryStore(databaseName: orphanDocument);
-    await expectLater(documentStore.save(_library(), previous: null), throwsA(anything));
+    await expectLater(
+      documentStore.save(_library(), previous: null),
+      throwsStateErrorWith('Orphaned canvas documents exist'),
+    );
     expect(await _readRecord(orphanDocument, 'metadata', 'library'), isNull);
     expect(await _readRecord(orphanDocument, 'documents', 'orphan'), 'preserve me');
     expect(await _readRecord(orphanDocument, 'documents', 'a'), isNull);
@@ -214,7 +222,11 @@ void main() {
     await _createDatabase(name, inlineDocumentKey: true);
     final store = IndexedDbLibraryStore(databaseName: name);
 
-    await expectLater(store.save(_library(), previous: null), throwsA(anything));
+    await expectLater(
+      store.save(_library(), previous: null),
+      // The inline key in _createDatabase makes the document put fail.
+      throwsDomException('DataError'),
+    );
 
     expect(await _readRecord(name, 'metadata', 'library'), isNull);
   });

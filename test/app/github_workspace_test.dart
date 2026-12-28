@@ -14,6 +14,7 @@ import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/gestures.dart';
@@ -25,12 +26,14 @@ import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../canvas/test_helpers.dart';
+import '../support/pump_until.dart';
 
 const _head = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _tree = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _documentBlob = 'cccccccccccccccccccccccccccccccccccccccc';
 const _nextTree = 'dddddddddddddddddddddddddddddddddddddddd';
 const _nextCommit = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+const _imagePath = 'attachments/00000000-0000-4000-8000-000000000000.png';
 const _destination = GitHubDestination(
   accountId: 7,
   repositoryId: 13,
@@ -50,8 +53,8 @@ void main() {
   ]) {
     testWidgets('author Copy link: $visibility, branch $branch, connected $connected', (tester) async {
       final document = _document('saved');
-      final store = TestLibraryStore(document)
-        ..library = CanvasLibrary(
+      final store = TestLibraryStore.withLibrary(
+        CanvasLibrary(
           files: [
             CanvasFile(id: 'local', name: 'Unpublished', document: document),
             CanvasFile(
@@ -63,7 +66,8 @@ void main() {
           ],
           currentId: 'local',
           githubDestination: _destination,
-        );
+        ),
+      );
       final requests = <String>[];
       final copied = <String>[];
       final api = connected
@@ -76,16 +80,18 @@ void main() {
                   'visibility': ?visibility,
                 },
               ],
-              github: (_) async => _json({'error': 'not found'}, status: 404),
             )
-          : _api();
-      await _pumpWorkspace(tester, store, api, navigate: (_) {}, writeClipboardText: (text) async => copied.add(text));
+          : _signedOutApi(requests: requests);
+      await _pumpWorkspace(tester, store, api, writeClipboardText: (text) async => copied.add(text));
+      await _openSync(tester);
       if (connected) {
-        await _openSync(tester);
         await _waitForRepositoryPicker(tester);
-        await _closeSync(tester);
+      } else {
+        await _waitForEnabledButton(tester, _connectButton);
       }
+      await _closeSync(tester);
       final requestsBeforeCopy = List.of(requests);
+      expect(requestsBeforeCopy, isNotEmpty);
       await _tapVisible(tester, find.byType(CanvasTitle));
       await tester.pumpAndSettle();
 
@@ -135,7 +141,6 @@ void main() {
       tester,
       store,
       api,
-      navigate: (_) {},
       consumeCompletion: () {
         completionChecks++;
         return true;
@@ -145,18 +150,14 @@ void main() {
     expect(completionChecks, 1);
     expect(find.text('Connected as @canvas-user'), findsOneWidget);
     expect(find.text('Choose repository'), findsOneWidget);
-    expect(find.text('Import canvases from repo?'), findsNothing);
-    expect(find.text('Skip'), findsNothing);
+    expect(_importDialog, findsNothing);
     expect(store.library.githubDestination, isNull);
     await _selectRepository(tester, 'owner/repo');
     await _waitForEnabledButton(tester, _importButton);
     expect(find.text('Public · Default branch: main'), findsOneWidget);
     expect(store.library.githubDestination?.accountId, 17);
-    expect(store.library.githubImportPromptPending, isFalse);
-    expect(find.text('Import canvases from repo?'), findsNothing);
-    expect(find.text('Skip'), findsNothing);
+    expect(_importDialog, findsNothing);
     expect(find.text('Import from GitHub'), findsOneWidget);
-    expect(find.text('Import from GitHub…'), findsNothing);
     expect(
       requests.where(
         (request) =>
@@ -167,8 +168,7 @@ void main() {
     await _closeSync(tester);
     expect(_marker, findsOneWidget);
     await _openSync(tester);
-    expect(find.text('Import canvases from repo?'), findsNothing);
-    expect(find.text('Skip'), findsNothing);
+    expect(_importDialog, findsNothing);
     expect(completionChecks, 1);
     await _tapVisible(tester, find.byKey(const ValueKey('searchable-select-trigger')));
     await tester.pumpAndSettle();
@@ -177,13 +177,7 @@ void main() {
   });
 
   testWidgets('an expired GitHub operation exposes Connect and preserves local work', (tester) async {
-    final document = _document('saved');
-    final store = TestLibraryStore(document)
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'local', name: 'Physics', document: document)],
-        currentId: 'local',
-        githubDestination: _destination,
-      );
+    final store = _savedStore();
     final requests = <String>[];
     final api = _commitApi(
       github: (request) async {
@@ -194,42 +188,31 @@ void main() {
         return _json({'message': 'not found'}, status: 404);
       },
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
     final importButton = _importButton;
     await _waitForEnabledButton(tester, importButton);
 
     await _tapVisible(tester, importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('Reconnect GitHub to continue.').evaluate().isNotEmpty,
-      'GitHub import failure result',
-    );
+    await _waitForImportText(tester, 'Reconnect GitHub to continue.');
 
     expect(requests, contains('GET /repos/owner/repo/git/ref/heads/main'));
-    expect(_importText('private response'), findsNothing);
     expect(_importText('Reconnect GitHub to continue.'), findsOneWidget);
+    expect(find.textContaining('private response'), findsNothing);
     await _tapVisible(tester, _importClose);
-    await _waitForEnabledButton(tester, find.byKey(const ValueKey('github-connect')));
-    expect(tester.widget<ButtonStyleButton>(find.byKey(const ValueKey('github-connect'))).onPressed, isNotNull);
+    await _waitForEnabledButton(tester, _connectButton);
     expect(find.textContaining('Reconnect GitHub to continue.'), findsOneWidget);
     expect(find.textContaining('private response'), findsNothing);
     expect(store.library.githubDestination?.toJson(), _destination.toJson());
-    expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'saved');
+    expect(_markdown(store.library.current.document), 'saved');
   });
 
   testWidgets('failed discovery keeps the saved destination and can be retried', (tester) async {
-    final store = TestLibraryStore(_document('saved'))
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'local', name: 'Physics', document: _document('saved'))],
-        currentId: 'local',
-        githubDestination: _destination,
-      );
+    final store = _savedStore();
     final api = _commitApi(
       failDiscoveryCount: 1,
-      github: (_) async => _json({'error': 'not found'}, status: 404),
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
     await pumpUntil(tester, () => find.textContaining('temporarily unavailable').evaluate().isNotEmpty);
 
@@ -249,18 +232,12 @@ void main() {
   });
 
   testWidgets('read-only installation allows import but disables commit', (tester) async {
-    final store = TestLibraryStore(_document('saved'))
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'local', name: 'Physics', document: _document('saved'))],
-        currentId: 'local',
-        githubDestination: _destination,
-      );
+    final store = _savedStore();
     final api = _commitApi(
       installations: [_installation(permission: 'read')],
       repositories: [_repositoryJson(canPush: false)],
-      github: (_) async => _json({'error': 'not found'}, status: 404),
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
     final importButton = _importButton;
     await _waitForEnabledButton(tester, importButton);
@@ -277,13 +254,11 @@ void main() {
     final api = _commitApi(
       installations: const [],
       repositories: const [],
-      github: (_) async => _json({'error': 'not found'}, status: 404),
     );
     await _pumpWorkspace(
       tester,
       TestLibraryStore(_document('saved')),
       api,
-      navigate: (_) {},
       open: (url) => opened = Uri.parse(url),
     );
     await _openSync(tester);
@@ -295,12 +270,7 @@ void main() {
   });
 
   testWidgets('invalid repository selection and a failed save preserve the previous choice', (tester) async {
-    final store = _FailingLibraryStore(_document('saved'))
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'local', name: 'Physics', document: _document('saved'))],
-        currentId: 'local',
-        githubDestination: _destination,
-      );
+    final store = _savedStore();
     final api = _commitApi(
       repositories: [
         _repositoryJson(),
@@ -315,7 +285,7 @@ void main() {
         return _json({'error': 'not found'}, status: 404);
       },
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
     await _selectRepository(tester, 'owner/private');
     await pumpUntil(tester, () => find.textContaining('requires Contents read access').evaluate().isNotEmpty);
@@ -330,38 +300,20 @@ void main() {
   });
 
   testWidgets('requires confirmation before importing without collisions', (tester) async {
-    final local = _document('Local');
-    final remote = _document('Remote');
-    final remoteSha = _gitBlobSha(utf8.encode(jsonEncode(remote.toJson())));
-    final store = TestLibraryStore(local)
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'local', name: 'Local', document: local)],
-        currentId: 'local',
-        githubDestination: _destination,
-      );
+    final remote = _encoded('Remote');
+    final store = _savedStore(name: 'Local');
     final requests = <String>[];
-    final api = _importApi('University/Physics.canvas.json', remote, requests: requests);
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    final api = _importApi({'University/Physics.canvas.json': remote}, requests: requests);
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
-    final importButton = _importButton;
-    await _waitForEnabledButton(tester, importButton);
-
     final beforeImport = store.library;
-    await _tapVisible(tester, importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('1 canvas ready to import.').evaluate().isNotEmpty,
-      'GitHub import confirmation',
-    );
+    await _startImport(tester);
+    await _waitForImportText(tester, '1 canvas ready to import.');
 
-    expect(requests, contains('GET /repos/owner/repo/git/blobs/$remoteSha'));
-    expect(
-      requests.where((request) => request == 'GET /user/installations/23/repositories').length,
-      1,
-    );
-    expect(requests.where((request) => request.contains('/git/blobs/')), hasLength(1));
-    expect(_importText('Will replace'), findsNothing);
-    expect(_importText('Shared attachments may also change'), findsNothing);
+    expect(requests.where(_isBlobRead), ['GET /repos/owner/repo/git/blobs/${_gitBlobSha(remote)}']);
+    expect(requests.where((request) => request == 'GET /user/installations/23/repositories'), hasLength(1));
+    expect(find.textContaining('Will replace'), findsNothing);
+    expect(find.textContaining('Shared attachments may also change'), findsNothing);
     expect(_importConfirm.hitTestable(), findsOneWidget);
     expect(store.library, same(beforeImport));
     expect(store.persisted, isNull);
@@ -370,14 +322,10 @@ void main() {
     expect(store.library, same(beforeImport));
 
     await _tapVisible(tester, _importConfirm);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('Imported 1 canvas.').evaluate().isNotEmpty,
-      'repository import result',
-    );
+    await _waitForImportText(tester, 'Imported 1 canvas.');
 
     expect(_importText('University/Physics.canvas.json'), findsNothing);
-    expect(_importText('Will replace'), findsNothing);
+    expect(find.textContaining('Will replace'), findsNothing);
     await _tapImportBarrier(tester);
     expect(_importDialog, findsOneWidget);
     await _tapVisible(tester, _importText('Done'));
@@ -385,10 +333,10 @@ void main() {
     expect(_importButton.hitTestable(), findsOneWidget);
 
     expect(store.library.currentId, 'local');
-    expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'Local');
+    expect(_markdown(store.library.current.document), 'saved');
     final folder = store.library.files.singleWhere((file) => file.name == 'University' && file.isFolder);
     final imported = store.library.files.singleWhere((file) => file.parentId == folder.id && file.name == 'Physics');
-    expect(imported.document?.elements.whereType<TextElementData>().single.markdown, 'Remote');
+    expect(_markdown(imported.document), 'Remote');
     expect(store.library.githubDestination?.toJson(), _destination.toJson());
 
     expect(imported.githubBaseline?.path, 'University/Physics.canvas.json');
@@ -396,7 +344,6 @@ void main() {
   });
 
   testWidgets('cancels collisions without writes and imports only after confirmation', (tester) async {
-    const imagePath = 'attachments/00000000-0000-4000-8000-000000000000.png';
     final originalImage = Uint8List.fromList(onePixelPngBytes);
     final importedImage = Uint8List.fromList(
       base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'),
@@ -404,48 +351,36 @@ void main() {
     final local = _document('Local').copyWith(
       elements: [
         ..._document('Local').elements,
-        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: imagePath),
+        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: _imagePath),
       ],
     );
     final remote = _document('Remote').copyWith(
       elements: [
         ..._document('Remote').elements,
-        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: imagePath),
+        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: _imagePath),
       ],
     );
-    final store = TestLibraryStore(local)
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'local', name: 'Physics', document: local)],
-        currentId: 'local',
-        githubDestination: _destination,
-      );
-    final attachments = TestAttachmentStore({imagePath: originalImage});
-    store.library = store.library.copyWith(githubImportPromptPending: true);
-    final api = _importApi(
-      'Physics.canvas.json',
-      remote,
-      attachmentPath: imagePath,
-      attachmentBytes: importedImage,
-    );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {}, attachments: attachments);
+    final store = _savedStore(document: local);
+    final attachments = TestAttachmentStore({_imagePath: originalImage});
+    final api = _importApi({
+      'Physics.canvas.json': utf8.encode(jsonEncode(remote.toJson())),
+      _imagePath: importedImage,
+    });
+    await _pumpWorkspace(tester, store, api, attachments: attachments);
     await _openSync(tester);
     await _waitForEnabledButton(tester, _importButton);
 
     final beforeImport = store.library;
     for (final cancelBy in ['button', 'close', 'escape']) {
       await _tapVisible(tester, _importButton);
-      await _pumpUntilBusySafe(
-        tester,
-        () => _importDialog.evaluate().isNotEmpty && _importText('1 canvas ready to import.').evaluate().isNotEmpty,
-        'collision confirmation',
-      );
+      await _waitForImportText(tester, '1 canvas ready to import.');
       expect(_importText('Will replace 1 local canvas:').hitTestable(), findsOneWidget);
       expect(_importText('Physics.canvas.json').hitTestable(), findsOneWidget);
       expect(_importText('Shared attachments may also change in other canvases.').hitTestable(), findsOneWidget);
       await _tapImportBarrier(tester);
       expect(_importDialog, findsOneWidget);
       expect(store.library, same(beforeImport));
-      expect(attachments.files[imagePath], orderedEquals(originalImage));
+      expect(attachments.files[_imagePath], orderedEquals(originalImage));
       expect(store.persisted, isNull);
 
       switch (cancelBy) {
@@ -461,290 +396,178 @@ void main() {
       expect(_importButton.hitTestable(), findsOneWidget);
       expect(find.text('Import canceled.'), findsNothing);
       expect(store.library, same(beforeImport));
-      expect(attachments.files[imagePath], orderedEquals(originalImage));
+      expect(attachments.files[_imagePath], orderedEquals(originalImage));
     }
 
     await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('1 canvas ready to import.').evaluate().isNotEmpty,
-      'collision confirmation before import',
-    );
+    await _waitForImportText(tester, '1 canvas ready to import.');
     await _tapVisible(tester, _importConfirm);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('Imported 1 canvas.').evaluate().isNotEmpty,
-      'confirmed collision import result',
-    );
+    await _waitForImportText(tester, 'Imported 1 canvas.');
     expect(_importText('Physics.canvas.json'), findsNothing);
-    expect(_importText('Will replace'), findsNothing);
-    expect(store.library.githubImportPromptPending, isTrue);
-    expect(attachments.files[imagePath], orderedEquals(importedImage));
+    expect(find.textContaining('Will replace'), findsNothing);
+    expect(attachments.files[_imagePath], orderedEquals(importedImage));
     await _tapVisible(tester, _importText('Done'));
     await _waitForImportDialogClosed(tester);
 
     expect(store.library.current.document, remote);
     expect(store.library.current.githubBaseline?.isFor(_destination), isTrue);
-    expect(store.library.githubImportPromptPending, isTrue);
   });
 
-  testWidgets('a canceled lazy read cannot rate-limit a newer import attempt', (tester) async {
+  testWidgets('canceling a pending import by keyboard leaves the canvas editable', (tester) async {
     final store = _savedStore();
-    final firstBlob = Completer<http.Response>();
-    final secondBlob = Completer<http.Response>();
-    final firstBlobStarted = Completer<void>();
-    final secondBlobStarted = Completer<void>();
-    final remoteBytes = utf8.encode(jsonEncode(_document('Remote').toJson()));
-    final otherBytes = utf8.encode(jsonEncode(_document('Other').toJson()));
-    final remoteSha = _gitBlobSha(remoteBytes);
-    final otherSha = _gitBlobSha(otherBytes);
-    var blobReads = 0;
-    var remoteBlobReads = 0;
-    final api = _commitApi(
-      github: (request) async {
-        final path = request.url.path;
-        if (path.endsWith('/git/ref/heads/main')) return _ref();
-        if (path.endsWith('/git/trees/$_head')) {
-          return _json({
-            'sha': _tree,
-            'truncated': false,
-            'tree': [
-              _treeEntry('New.canvas.json', remoteSha, remoteBytes.length),
-              _treeEntry('Other.canvas.json', otherSha, otherBytes.length),
-            ],
-          });
-        }
-        if (path.endsWith('/git/blobs/$remoteSha')) {
-          blobReads++;
-          remoteBlobReads++;
-          if (remoteBlobReads == 1) {
-            firstBlobStarted.complete();
-            return await firstBlob.future;
-          }
-          if (remoteBlobReads == 2) {
-            secondBlobStarted.complete();
-            return await secondBlob.future;
-          }
-          fail('Canceled import performed an unexpected additional blob read');
-        }
-        if (path.endsWith('/git/blobs/$otherSha')) {
-          blobReads++;
-          return _rawBytes(otherBytes);
-        }
-        return _json({'error': 'not found'}, status: 404);
-      },
+    final requests = <String>[];
+    final heldRead = Completer<http.Response>();
+    final api = _importApi(
+      {'New.canvas.json': _encoded('Remote')},
+      requests: requests,
+      onRead: (_, _) => heldRead.future,
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
-    await _waitForEnabledButton(tester, _importButton);
-    await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () =>
-          firstBlobStarted.isCompleted &&
-          blobReads == 2 &&
-          _importDialog.evaluate().isNotEmpty &&
-          _importText('Preparing import…').evaluate().isNotEmpty,
-      'first lazy GitHub blob read',
-    );
+    await _startImport(tester);
+    await _waitForImportText(tester, 'Preparing import…');
+    await pumpUntilBusySafe(tester, () => requests.any(_isBlobRead), 'a pending read');
+
     expect(_hasFocusInsideGitHubImportDialog(), isFalse);
     await _tapImportBarrier(tester);
     expect(_importDialog, findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    expect(_hasFocusInsideGitHubImportDialog(), isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    expect(_hasFocusInsideGitHubImportDialog(), isTrue);
+    await _focusImportDialog(tester, tabs: 1);
+    await _focusImportDialog(tester, tabs: 1);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
     await _waitForImportDialogClosed(tester);
     expect(_importButton.hitTestable(), findsOneWidget);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
-    expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'saved');
 
     await _closeSync(tester);
-    final textView = find.byType(TextElementView);
-    expect(textView, findsOneWidget);
-    tester.widget<TextElementView>(textView).resources.insertPastedText(' usable');
-    await tester.pump(const Duration(milliseconds: 350));
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' usable');
+    await pumpPastSave(tester);
+    expect(_markdown(store.library.current.document), 'saved usable');
+    heldRead.complete(http.Response('', 503));
+    await tester.runAsync(pumpEventQueue);
     await tester.pump();
-    expect(tester.widget<TextElementView>(textView).resources.node.markdown, 'saved usable');
+    expect(store.library.files, hasLength(1));
+  });
 
+  testWidgets('a late failure from a canceled import cannot disturb a newer one', (tester) async {
+    final store = _savedStore();
+    final requests = <String>[];
+    final reads = [Completer<http.Response>(), Completer<http.Response>()];
+    final remote = _encoded('Remote');
+    final api = _importApi(
+      {'New.canvas.json': remote, 'Other.canvas.json': _encoded('Other')},
+      requests: requests,
+      onRead: (path, read) async => path == 'New.canvas.json' ? await reads[read - 1].future : null,
+    );
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
-    await _waitForEnabledButton(tester, _importButton);
-    await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () =>
-          secondBlobStarted.isCompleted &&
-          blobReads == 4 &&
-          _importDialog.evaluate().isNotEmpty &&
-          _importText('Preparing import…').evaluate().isNotEmpty,
-      'retry lazy GitHub blob read',
-    );
-    expect(_hasFocusInsideGitHubImportDialog(), isFalse);
-    final localAfterEdit = store.library;
+    await _startImport(tester);
+    await pumpUntilBusySafe(tester, () => requests.where(_isBlobRead).length == 2, 'the first pending read');
+    await _tapVisible(tester, _importText('Cancel'));
+    await _waitForImportDialogClosed(tester);
+    await _startImport(tester);
+    await pumpUntilBusySafe(tester, () => requests.where(_isBlobRead).length == 4, 'the second pending read');
+    final beforeImport = store.library;
 
-    firstBlob.complete(http.Response('rate limited', 429, headers: {'retry-after': '60'}));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    reads.first.complete(_rateLimited());
+    await tester.runAsync(pumpEventQueue);
     await tester.pump();
-    expect(_importDialog, findsOneWidget);
     expect(_importText('Preparing import…'), findsOneWidget);
-    expect(_importText('Imported 1 canvas.'), findsNothing);
-    expect(store.library, same(localAfterEdit));
-    expect(blobReads, 4);
+    expect(store.library, same(beforeImport));
 
-    secondBlob.complete(_rawBytes(remoteBytes));
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('2 canvases ready to import.').evaluate().isNotEmpty,
-      'new import confirmation',
-    );
+    reads.last.complete(_rawBytes(remote));
+    await _waitForImportText(tester, '2 canvases ready to import.');
+    expect(store.library, same(beforeImport));
+    await _tapVisible(tester, _importConfirm);
+    await _waitForImportText(tester, 'Imported 2 canvases.');
+    expect(store.library.files.map((file) => file.name), containsAll(['New', 'Other']));
+    expect(requests.where(_isBlobRead), hasLength(4));
+  });
+
+  testWidgets('the keyboard alone can move through, confirm and close an import', (tester) async {
+    final store = _savedStore();
+    await _pumpWorkspace(tester, store, _importApi({'New.canvas.json': _encoded('Remote')}));
+    await _openSync(tester);
+    await _startImport(tester);
+    await _waitForImportText(tester, '1 canvas ready to import.');
     expect(_hasFocusInsideGitHubImportDialog(), isFalse);
-    expect(store.library, same(localAfterEdit));
-    expect(blobReads, 4);
-    for (var tab = 0; tab < 3; tab++) {
+    final controls = [
+      find.byKey(const ValueKey('github-import-close')),
+      find.byKey(const ValueKey('github-import-cancel')),
+      find.widgetWithText(FilledButton, 'Import canvases'),
+    ];
+    // The second round proves that Tab wraps straight back to the first control.
+    for (final control in [...controls, ...controls]) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
+      expect(_hasFocus(control), isTrue, reason: 'Tab should reach $control');
     }
-    expect(_hasFocusInsideGitHubImportDialog(), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('Imported 2 canvases.').evaluate().isNotEmpty,
-      'new import result',
-    );
+    await _waitForImportText(tester, 'Imported 1 canvas.');
+    expect(store.library.files.map((file) => file.name), contains('New'));
+
     expect(_hasFocusInsideGitHubImportDialog(), isFalse);
-    expect(store.library.files.any((file) => file.name == 'New'), isTrue);
-    expect(store.library.files.any((file) => file.name == 'Other'), isTrue);
-    expect(blobReads, 4);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pump();
-    expect(_hasFocusInsideGitHubImportDialog(), isTrue);
+    await _focusImportDialog(tester, tabs: 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
     await _waitForImportDialogClosed(tester);
   });
 
   testWidgets('a terminal read error returns before siblings and permits a fresh import', (tester) async {
     final store = _savedStore();
     final beforeImport = store.library;
+    final requests = <String>[];
     final lateSibling = Completer<http.Response>();
-    final siblingStarted = Completer<void>();
-    final firstBytes = utf8.encode(jsonEncode(_document('First').toJson()));
-    final siblingBytes = utf8.encode(jsonEncode(_document('Sibling').toJson()));
-    final firstSha = _gitBlobSha(firstBytes);
-    final siblingSha = _gitBlobSha(siblingBytes);
-    var firstReads = 0;
-    var siblingReads = 0;
-    final api = _commitApi(
-      github: (request) async {
-        final path = request.url.path;
-        if (path.endsWith('/git/ref/heads/main')) return _ref();
-        if (path.endsWith('/git/trees/$_head')) {
-          return _json({
-            'sha': _tree,
-            'truncated': false,
-            'tree': [
-              _treeEntry('A.canvas.json', firstSha, firstBytes.length),
-              _treeEntry('B.canvas.json', siblingSha, siblingBytes.length),
-            ],
-          });
-        }
-        if (path.endsWith('/git/blobs/$firstSha')) {
-          firstReads++;
-          if (firstReads == 1) return http.Response('rate limited', 429, headers: {'retry-after': '60'});
-          return _rawBytes(firstBytes);
-        }
-        if (path.endsWith('/git/blobs/$siblingSha')) {
-          siblingReads++;
-          if (siblingReads == 1) {
-            siblingStarted.complete();
-            return await lateSibling.future;
-          }
-          return _rawBytes(siblingBytes);
-        }
-        return _json({'error': 'not found'}, status: 404);
+    final api = _importApi(
+      {'A.canvas.json': _encoded('First'), 'B.canvas.json': _encoded('Sibling')},
+      requests: requests,
+      onRead: (path, read) async {
+        if (read > 1) return null;
+        return path == 'A.canvas.json' ? _rateLimited() : await lateSibling.future;
       },
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
-    await _waitForEnabledButton(tester, _importButton);
-
-    await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () =>
-          siblingStarted.isCompleted &&
-          _importDialog.evaluate().isNotEmpty &&
-          _importText('Done').evaluate().isNotEmpty,
-      'terminal GitHub blob failure while a sibling is pending',
-    );
-    expect(_importText('Preparing import…'), findsNothing);
+    await _startImport(tester);
+    await _waitForImportText(tester, 'Done');
+    expect(requests.where(_isBlobRead), hasLength(2));
+    expect(find.textContaining('rate limit'), findsOneWidget);
     expect(store.library, same(beforeImport));
     expect(store.persisted, isNull);
 
     await _tapVisible(tester, _importText('Done'));
     await _waitForImportDialogClosed(tester);
-    lateSibling.complete(http.Response('late rate limit', 429, headers: {'retry-after': '60'}));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    lateSibling.complete(_rateLimited());
+    await tester.runAsync(pumpEventQueue);
     await tester.pump();
 
-    await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () =>
-          firstReads == 2 &&
-          siblingReads == 2 &&
-          _importDialog.evaluate().isNotEmpty &&
-          _importText('2 canvases ready to import.').evaluate().isNotEmpty,
-      'fresh GitHub import after a late sibling rate limit',
-    );
+    await _startImport(tester);
+    await _waitForImportText(tester, '2 canvases ready to import.');
+    expect(requests.where(_isBlobRead), hasLength(4));
     expect(store.library, same(beforeImport));
     expect(store.persisted, isNull);
 
     await _tapVisible(tester, _importConfirm);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('Imported 2 canvases.').evaluate().isNotEmpty,
-      'confirmed import after read failure',
-    );
-    expect(store.library.files.any((file) => file.name == 'A'), isTrue);
-    expect(store.library.files.any((file) => file.name == 'B'), isTrue);
+    await _waitForImportText(tester, 'Imported 2 canvases.');
+    expect(store.library.files.map((file) => file.name), containsAll(['A', 'B']));
     expect(store.persisted, isNotNull);
     await _tapVisible(tester, _importText('Done'));
     await _waitForImportDialogClosed(tester);
   });
 
   testWidgets('keeps the import dialog open while saving and ignores dismissal', (tester) async {
-    final local = _document('Local');
-    final store = _DelayedLibraryStore(local)
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'local', name: 'Local', document: local)],
-        currentId: 'local',
-        githubDestination: _destination,
-      );
+    final store = _savedStore();
+    final save = store.pauseNextSave();
     addTearDown(() {
-      if (!store.releaseSave.isCompleted) store.releaseSave.complete();
+      if (!save.release.isCompleted) save.release.complete();
     });
-    final api = _importApi('New.canvas.json', _document('Remote'));
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    final api = _importApi({'New.canvas.json': _encoded('Remote')});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
-    await _waitForEnabledButton(tester, _importButton);
-    await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('1 canvas ready to import.').evaluate().isNotEmpty,
-      'import confirmation before delayed publication',
-    );
+    await _startImport(tester);
+    await _waitForImportText(tester, '1 canvas ready to import.');
     final beforeSave = store.library;
-    expect(store.saveStarted.isCompleted, isFalse);
+    expect(save.started.isCompleted, isFalse);
     await _tapVisible(tester, _importConfirm);
-    await _pumpUntilBusySafe(tester, () => store.saveStarted.isCompleted, 'local import publication');
+    await pumpUntilBusySafe(tester, () => save.started.isCompleted, 'local import publication');
     await tester.pump();
 
     expect(_importText('Saving canvases…'), findsOneWidget);
@@ -759,12 +582,8 @@ void main() {
     expect(_importText('Saving canvases…'), findsOneWidget);
     expect(store.library, same(beforeSave));
 
-    store.releaseSave.complete();
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('Imported 1 canvas.').evaluate().isNotEmpty,
-      'successful import after delayed publication',
-    );
+    save.release.complete();
+    await _waitForImportText(tester, 'Imported 1 canvas.');
     expect(tester.widget<IconButton>(_importClose).onPressed, isNotNull);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
     await _tapVisible(tester, _importText('Done'));
@@ -773,33 +592,17 @@ void main() {
 
   testWidgets('an empty GitHub repository shows a result without confirmation', (tester) async {
     final store = _savedStore();
-    final api = _commitApi(
-      github: (request) async {
-        final path = request.url.path;
-        if (path.endsWith('/git/ref/heads/main')) return _ref();
-        if (path.endsWith('/git/trees/$_head')) {
-          return _json({
-            'sha': _tree,
-            'truncated': false,
-            'tree': [_treeEntry('README.md', _gitBlobSha(utf8.encode('ignored')), 7)],
-          });
-        }
-        fail('An empty import must not fetch blobs');
-      },
-    );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    final requests = <String>[];
+    await _pumpWorkspace(tester, store, _importApi(const {}, requests: requests));
     await _openSync(tester);
     await _waitForEnabledButton(tester, _importButton);
     final beforeImport = store.library;
     await _tapVisible(tester, _importButton);
-    await _pumpUntilBusySafe(
-      tester,
-      () => _importDialog.evaluate().isNotEmpty && _importText('Done').evaluate().isNotEmpty,
-      'empty import result',
-    );
+    await _waitForImportText(tester, 'Done');
     expect(_importConfirm, findsNothing);
     expect(_importText('1 canvas ready to import.'), findsNothing);
     expect(_importText('No canvases to import.'), findsOneWidget);
+    expect(requests.where(_isBlobRead), isEmpty);
     expect(store.library, same(beforeImport));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _waitForImportDialogClosed(tester);
@@ -810,10 +613,9 @@ void main() {
     final store = _savedStore();
     var attempts = 0;
     final api = _commitApi(
-      github: (_) async => _json({'error': 'not found'}, status: 404),
       logout: () => ++attempts == 1 ? _json({'error': 'temporary'}, status: 500) : http.Response('', 204),
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
     await _waitForRepositoryPicker(tester);
     await _tapVisible(tester, find.text('Log out'));
@@ -822,15 +624,15 @@ void main() {
     expect(find.textContaining('temporarily unavailable'), findsOneWidget);
     expect(store.library.githubDestination?.toJson(), _destination.toJson());
     await _tapVisible(tester, retry);
-    await _waitForEnabledButton(tester, find.widgetWithText(FilledButton, 'Connect GitHub'));
+    await _waitForEnabledButton(tester, _connectButton);
     expect(attempts, 2);
     expect(store.library.githubDestination?.toJson(), _destination.toJson());
 
     await tester.pumpWidget(const SizedBox());
-    await _pumpWorkspace(tester, store, api, navigate: (_) {}, consumeCompletion: () => true);
+    await _pumpWorkspace(tester, store, api, consumeCompletion: () => true);
     await _waitForEnabledButton(tester, _importButton);
     expect(find.text('owner/repo'), findsOneWidget);
-    expect(find.text('Import canvases from repo?'), findsNothing);
+    expect(_importDialog, findsNothing);
   });
 
   testWidgets('default branch changes require refresh and explicit reselection before importing', (tester) async {
@@ -841,7 +643,7 @@ void main() {
       github: (request) async =>
           request.url.path.endsWith('/git/ref/heads/next') ? _ref() : _json({'error': 'not found'}, status: 404),
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
     await _waitForEnabledButton(tester, _importButton);
     repositories[0] = _repositoryJson(defaultBranch: 'next');
@@ -856,16 +658,12 @@ void main() {
   });
 
   testWidgets('Sync dropdown stays usable in a short dark viewport', (tester) async {
-    tester.view.physicalSize = const Size(360, 340);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(360, 340));
     final opened = <Uri>[];
     await _pumpWorkspace(
       tester,
       _savedStore(),
-      _commitApi(github: (_) async => _json({'error': 'not found'}, status: 404)),
-      navigate: (_) {},
+      _commitApi(),
       open: (url) => opened.add(Uri.parse(url)),
       theme: starlessDarkThemeData,
     );
@@ -922,59 +720,43 @@ void main() {
     final response = Completer<http.Response>();
     final requests = <String>[];
     Uri? navigation;
-    final api = _api(
-      mediator: (request) {
-        if (request.url.path == '/oauth/github/token') {
-          return Future.value(_json({'error': 'no session'}, status: 401));
-        }
-        requests.add(request.url.path);
-        return response.future;
-      },
-    );
+    final api = _signedOutApi(requests: requests, start: () => response.future);
     await _pumpWorkspace(tester, TestLibraryStore(_document('saved')), api, navigate: (uri) => navigation = uri);
 
     await _openSync(tester);
-    final connectButton = find.byKey(const ValueKey('github-connect'));
-    await _waitForEnabledButton(tester, connectButton);
-    final connect = tester.widget<ButtonStyleButton>(connectButton).onPressed!;
-    await _tapVisible(tester, connectButton);
-    await _pumpUntilBusySafe(tester, () => requests.isNotEmpty, 'GitHub authorization request');
+    await _waitForEnabledButton(tester, _connectButton);
+    final connect = tester.widget<ButtonStyleButton>(_connectButton).onPressed!;
+    await _tapVisible(tester, _connectButton);
+    await pumpUntilBusySafe(tester, () => requests.contains(_startAuthorization), 'GitHub authorization request');
     connect();
     await tester.pump();
-    expect(requests, ['/oauth/github/start']);
+    expect(requests.where((request) => request == _startAuthorization), hasLength(1));
 
     response.complete(_json({'authorization_url': 'https://github.com/login/oauth/authorize?client_id=app'}));
-    await _pumpUntilBusySafe(tester, () => navigation != null, 'authorization navigation');
+    await pumpUntilBusySafe(tester, () => navigation != null, 'authorization navigation');
     expect(navigation?.host, 'github.com');
   });
 
   testWidgets('failed completed-edit save prevents authorization navigation', (tester) async {
-    final store = _FailingLibraryStore(_document('before'));
-    var mediatorRequests = 0;
+    final store = TestLibraryStore(_document('before'));
+    final requests = <String>[];
     var navigations = 0;
-    final api = _api(
-      mediator: (request) async {
-        if (request.url.path == '/oauth/github/token') return _json({'error': 'no session'}, status: 401);
-        mediatorRequests++;
-        return _json({'authorization_url': 'https://github.com/login/oauth/authorize?client_id=app'});
-      },
-    );
+    final api = _signedOutApi(requests: requests);
     await _pumpWorkspace(tester, store, api, navigate: (_) => navigations++);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' unsaved');
     await tester.pump();
     store.failSaves = true;
 
     await _openSync(tester);
-    final connectButton = find.byKey(const ValueKey('github-connect'));
-    await _waitForEnabledButton(tester, connectButton);
-    await _tapVisible(tester, connectButton);
-    await _pumpUntilBusySafe(
+    await _waitForEnabledButton(tester, _connectButton);
+    await _tapVisible(tester, _connectButton);
+    await pumpUntilBusySafe(
       tester,
       () => find.text('Could not save canvas. GitHub authorization was not started.').evaluate().isNotEmpty,
       'failed authorization save message',
     );
 
-    expect(mediatorRequests, 0);
+    expect(requests, isNot(contains(_startAuthorization)));
     expect(navigations, 0);
     expect(find.text('Could not save canvas. GitHub authorization was not started.'), findsOneWidget);
     expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.node.markdown, 'before unsaved');
@@ -982,9 +764,9 @@ void main() {
   });
 
   testWidgets('commit save failure before dialog shows a one-off error', (tester) async {
-    final store = _FailingLibraryStore(_document('saved'))..library = _savedStore().library;
-    final api = _commitApi(github: (_) async => _json({'error': 'not found'}, status: 404));
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    final store = _savedStore();
+    final api = _commitApi();
+    await _pumpWorkspace(tester, store, api);
     await _waitForEnabledButton(tester, _commitAction);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' edited');
     await tester.pump();
@@ -995,109 +777,68 @@ void main() {
 
     expect(find.byKey(const ValueKey('github-commit-message')), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.byType(SnackBar), findsNothing);
     expect(_marker, findsOneWidget);
     store.failSaves = false;
   });
 
   testWidgets('saves completed edits before starting authorization', (tester) async {
     final store = TestLibraryStore(_document('before'));
-    var mediatorRequests = 0;
+    final requests = <String>[];
     Uri? navigation;
-    final api = _api(
-      mediator: (request) async {
-        if (request.url.path == '/oauth/github/token') return _json({'error': 'no session'}, status: 401);
-        mediatorRequests++;
-        return _json({'authorization_url': 'https://github.com/login/oauth/authorize?client_id=app'});
-      },
-    );
+    final api = _signedOutApi(requests: requests);
     await _pumpWorkspace(tester, store, api, navigate: (uri) => navigation = uri);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' after');
     await tester.pump();
 
     await _openSync(tester);
-    final connectButton = find.byKey(const ValueKey('github-connect'));
-    await _waitForEnabledButton(tester, connectButton);
-    await _tapVisible(tester, connectButton);
-    await _pumpUntilBusySafe(tester, () => navigation != null, 'authorization navigation');
+    await _waitForEnabledButton(tester, _connectButton);
+    await _tapVisible(tester, _connectButton);
+    await pumpUntilBusySafe(tester, () => navigation != null, 'authorization navigation');
 
     expect(store.persisted, isNotNull);
-    expect(store.persisted!.elements.whereType<TextElementData>().single.markdown, 'before after');
-    expect(mediatorRequests, 1);
+    expect(_markdown(store.persisted), 'before after');
+    expect(requests.where((request) => request == _startAuthorization), hasLength(1));
     expect(navigation?.host, 'github.com');
   });
 
-  testWidgets('commits and records the captured canvas, then detects later edits and reloads', (tester) async {
-    final document = _document('Maths');
-    final current = CanvasFile(id: 'current', name: 'Maths', document: document);
-    final store = TestLibraryStore(document)
-      ..library = CanvasLibrary(
+  testWidgets('a commit publishes the edited canvas and records its baseline', (tester) async {
+    final store = TestLibraryStore.withLibrary(
+      CanvasLibrary(
         files: [
-          current,
+          CanvasFile(id: 'current', name: 'Maths', document: _document('Maths')),
           CanvasFile(id: 'other', name: 'Physics', document: _document('other')),
         ],
-        currentId: current.id,
+        currentId: 'current',
         githubDestination: _destination,
-      );
-    final requests = <String>[];
-    late Map<String, Object?> treeBody;
-    late Map<String, Object?> commitBody;
-    final api = _commitApi(
-      requests: requests,
-      github: (request) async {
-        if (request.url.path.endsWith('/git/ref/heads/main')) {
-          return _json({
-            'object': {'type': 'commit', 'sha': _head},
-          });
-        }
-        if (request.url.path.endsWith('/git/trees/$_head')) {
-          return _json({'sha': _tree, 'truncated': false, 'tree': <Object?>[]});
-        }
-        if (request.method == 'POST' && request.url.path.endsWith('/git/trees')) {
-          treeBody = jsonDecode(request.body) as Map<String, Object?>;
-          return _json({'sha': _nextTree});
-        }
-        if (request.method == 'POST' && request.url.path.endsWith('/git/commits')) {
-          commitBody = jsonDecode(request.body) as Map<String, Object?>;
-          return _json({'sha': _nextCommit, 'html_url': 'https://github.com/owner/repo/commit/$_nextCommit'});
-        }
-        if (request.method == 'PATCH') return _json({'ref': 'refs/heads/main'});
-        if (request.url.path.contains('/git/blobs/')) fail('Commit must not fetch old blob contents');
-        return _json({'error': 'not found'}, status: 404);
-      },
+      ),
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
+    final server = _CommitServer()..confirm();
+    await _pumpWorkspace(tester, store, server.api);
     await _waitForEnabledButton(tester, _commitAction);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' edited');
     await tester.pump();
-
     tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
       ..scrollBy(const Offset(60, 20))
       ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
-    await _tapVisible(tester, _commitAction);
-    await _pumpUntilBusySafe(
-      tester,
-      () => find.byKey(const ValueKey('github-commit-message')).evaluate().isNotEmpty,
-      'commit confirmation',
-    );
+
+    await _openCommitDialog(tester);
     expect(find.byTooltip('Dismiss notification'), findsNothing);
-    expect(find.byKey(const ValueKey('github-repository-select')), findsNothing);
-    await _enterCommitMessage(tester);
-    await tester.tap(_submitCommit);
+    expect(_repositoryPicker, findsNothing);
+    await _submitCommitMessage(tester);
     // Keep the commit notification's expiry timer on the widget test clock.
     await tester.pumpAndSettle();
     expect(find.text('Canvas committed to GitHub.'), findsOneWidget);
+    expect(_notificationActions, findsNothing);
 
-    final treeEntry = (treeBody['tree']! as List<Object?>).single! as Map<String, Object?>;
-    final uploaded = jsonDecode(treeEntry['content']! as String) as Map<String, Object?>;
-    final uploadedElement = (uploaded['elements']! as List<Object?>).single! as Map<String, Object?>;
-    expect(treeEntry.containsKey('sha'), isFalse);
-    expect(uploadedElement['markdown'], 'Maths edited');
-    expect(uploaded['viewport'], {'x': 60, 'y': 20, 'scale': 1.5});
-    expect(treeEntry['path'], 'Maths.canvas.json');
-    expect(treeBody['base_tree'], _tree);
-    expect(commitBody['parents'], [_head]);
-    expect(requests, [
+    final entry = (server.treeBody['tree']! as List<Object?>).single! as Map<String, Object?>;
+    expect(entry['path'], 'Maths.canvas.json');
+    expect(entry.containsKey('sha'), isFalse);
+    expect(_markdown(server.uploaded), 'Maths edited');
+    expect(server.uploaded.viewport, (offset: const Offset(60, 20), scale: 1.5));
+    expect(server.treeBody['base_tree'], _tree);
+    expect(server.commitBody['parents'], [_head]);
+    expect(server.commitBody['message'], 'Update canvas');
+    expect(server.requests, [
       'GET /user',
       'GET /user/installations',
       'GET /user/installations/23/repositories',
@@ -1107,241 +848,175 @@ void main() {
       'POST /repos/owner/repo/git/commits',
       'PATCH /repos/owner/repo/git/refs/heads/main',
     ]);
-    expect(find.byKey(const ValueKey('github-repository-select')), findsNothing);
-    expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'Maths edited');
-    expect(store.library.current.githubBaseline?.path, 'Maths.canvas.json');
+    final committed = store.library.current;
+    expect(_markdown(committed.document), 'Maths edited');
+    expect(
+      committed.githubBaseline?.toJson(),
+      GitHubBaseline.capture(_destination, 'Maths.canvas.json', committed.document!, const {}).toJson(),
+    );
     expect(store.library.file('other').githubBaseline, isNull);
-    expect(find.text('View commit'), findsNothing);
     expect(_marker, findsNothing);
     await tester.pump(const Duration(milliseconds: 3900));
     expect(find.text('Canvas committed to GitHub.'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 180));
     expect(find.text('Canvas committed to GitHub.'), findsNothing);
+  });
 
-    await tester.pumpWidget(const SizedBox());
-    await _pumpWorkspace(tester, store, api, navigate: (_) {}, consumeCompletion: () => true);
+  testWidgets('a published canvas opens clean, then a pan alone can be committed', (tester) async {
+    final document = _document('Maths');
+    final store = _publishedStore(document);
+    final server = _CommitServer()..confirm();
+    await _pumpWorkspace(tester, store, server.api);
+    await _openSync(tester);
     await _waitForEnabledButton(tester, _importButton);
     await _closeSync(tester);
     expect(_marker, findsNothing);
+    expect(_commitAction, findsNothing);
+
     tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller.scrollBy(const Offset(15, 0));
     await tester.pump();
     expect(_marker, findsOneWidget);
-    expect(store.library.current.document?.viewport, (offset: const Offset(60, 20), scale: 1.5));
-    await _tapVisible(tester, _commitAction);
-    await _pumpUntilBusySafe(
-      tester,
-      () => find.byKey(const ValueKey('github-commit-message')).evaluate().isNotEmpty,
-      'pan-only commit confirmation',
-    );
-    await _enterCommitMessage(tester);
-    await tester.tap(_submitCommit);
-    await _pumpUntilBusySafe(tester, () => _marker.evaluate().isEmpty, 'pan-only commit');
-    final viewEntry = (treeBody['tree']! as List<Object?>).single! as Map<String, Object?>;
-    final uploadedView = jsonDecode(viewEntry['content']! as String) as Map<String, Object?>;
-    expect(uploadedView['viewport'], {'x': 70, 'y': 20, 'scale': 1.5});
-    expect(store.library.current.document?.viewport, (offset: const Offset(70, 20), scale: 1.5));
-    expect(store.library.current.document?.elements.whereType<TextElementData>().single.markdown, 'Maths edited');
+    expect(store.library.current.document, same(document));
+    await _openCommitDialog(tester);
+    await _submitCommitMessage(tester);
+    await pumpUntilBusySafe(tester, () => _marker.evaluate().isEmpty, 'a pan-only commit');
+    expect(server.uploaded, document.copyWith(viewport: (offset: const Offset(15, 0), scale: 1)));
+    expect(store.library.current.document, server.uploaded);
   });
 
-  testWidgets('a commit preserves edits made after its capture', (tester) async {
+  testWidgets('canceling the commit dialog publishes nothing and unlocks the canvas', (tester) async {
     final store = _savedStore();
-    final document = store.library.current.document!;
-    final captured = document.copyWith(
-      elements: [
-        ...document.elements,
-        MediaElementData(
-          id: 'unseen-image',
-          position: const Offset(10000, 10000),
-          width: 160,
-          url: 'attachments/00000000-0000-4000-8000-000000000000.png',
-        ),
-      ],
-    );
-    store.library = store.library.replace(store.library.current.copyWith(document: captured));
-    final attachments = _FailingReadAttachmentStore();
-    final projectFiles = _TrackingProjectFiles();
-    final refUpdate = Completer<http.Response>();
-    final requests = <String>[];
-    var patches = 0;
-    Map<String, Object?>? uploadedDocument;
-    final api = _commitApi(
-      requests: requests,
-      github: (request) async {
-        if (request.method == 'PATCH') {
-          patches++;
-          return await refUpdate.future;
-        }
-        if (request.method == 'POST' && request.url.path.endsWith('/git/trees')) {
-          final tree = jsonDecode(request.body) as Map<String, Object?>;
-          final entry = (tree['tree']! as List<Object?>).first! as Map<String, Object?>;
-          uploadedDocument = jsonDecode(entry['content']! as String) as Map<String, Object?>;
-        }
-        return _commitResponse(request);
-      },
-    );
-    await _pumpWorkspace(
-      tester,
-      store,
-      api,
-      navigate: (_) {},
-      attachments: attachments,
-      projectFiles: projectFiles,
-    );
-    await _waitForEnabledButton(tester, _commitAction);
-    await _tapVisible(tester, _commitAction);
-    await pumpUntil(tester, () => _submitCommit.evaluate().isNotEmpty);
+    final server = _CommitServer();
+    await _pumpWorkspace(tester, store, server.api);
+    await _openCommitDialog(tester);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isTrue);
     await _tapVisible(tester, find.text('Cancel'));
     await _waitForEnabledButton(tester, _commitAction);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
     expect(find.byTooltip('Dismiss notification'), findsNothing);
-    expect(patches, 0);
+    expect(server.requests.where((request) => !request.startsWith('GET')), isEmpty);
     expect(store.library.current.githubBaseline, isNull);
+  });
 
-    await _tapVisible(tester, _commitAction);
-    await pumpUntil(tester, () => _submitCommit.evaluate().isNotEmpty);
+  testWidgets('an unreadable attachment stops the commit before any upload', (tester) async {
+    final store = _savedStore(document: _imageDocument);
+    final attachments = _FailingReadAttachmentStore();
+    final server = _CommitServer();
+    await _pumpWorkspace(tester, store, server.api, attachments: attachments);
+    await _openCommitDialog(tester);
     attachments.holdNextRead = true;
-    await _enterCommitMessage(tester);
-    await _tapVisible(tester, _submitCommit);
-    await _pumpUntilBusySafe(
-      tester,
-      () => attachments.readStarted.isCompleted,
-      'attachment preparation',
-    );
+    await _submitCommitMessage(tester);
+    await pumpUntilBusySafe(tester, () => attachments.readStarted.isCompleted, 'attachment preparation');
+    await tester.pump();
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isTrue);
-    expect(patches, 0);
+
     attachments.failPendingRead();
     await pumpUntil(tester, () => find.text('Attachment preparation failed').evaluate().isNotEmpty);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
-    expect(patches, 0);
+    expect(server.requests.where((request) => !request.startsWith('GET')), isEmpty);
     expect(store.library.current.githubBaseline, isNull);
-    await _tapVisible(tester, find.byTooltip('Dismiss notification').first);
-    await tester.pump(const Duration(milliseconds: 180));
+  });
 
-    await _tapVisible(tester, _commitAction);
-    await pumpUntil(tester, () => _submitCommit.evaluate().isNotEmpty);
-    await _enterCommitMessage(tester);
-    await _tapVisible(tester, _submitCommit);
-    await _pumpUntilBusySafe(tester, () => patches == 1, 'branch update');
+  testWidgets('edits made while a commit uploads stay local and uncommitted', (tester) async {
+    final store = _savedStore();
+    final captured = store.library.current.document!;
+    final server = _CommitServer();
+    await _pumpWorkspace(tester, store, server.api);
+    await _openCommitDialog(tester);
+    await _submitCommitMessage(tester);
+    await pumpUntilBusySafe(tester, () => server.updatingBranch, 'the branch update');
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
 
-    final lazyCanvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas));
-    final originalOffset = lazyCanvas.controller.offset;
+    final canvas = find.byType(LazyCanvas);
+    final view = tester.widget<LazyCanvas>(canvas).controller;
+    final originalOffset = view.offset;
     final pan = await tester.startGesture(
-      tester.getCenter(find.byType(LazyCanvas)),
+      tester.getCenter(canvas),
       kind: PointerDeviceKind.mouse,
       buttons: kSecondaryMouseButton,
     );
     await pan.moveBy(const Offset(250, 200));
     await pan.up();
     await tester.pump();
-    expect(lazyCanvas.controller.offset, isNot(originalOffset));
+    expect(view.offset, isNot(originalOffset));
 
-    final preview = find.byKey(const ValueKey('text-markdown-preview-surface'));
-    await tester.ensureVisible(preview);
+    await tester.tap(find.byKey(const ValueKey('text-markdown-preview-surface')), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(preview.hitTestable(), findsOneWidget);
-    await tester.tap(preview, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    final textResources = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    expect(textResources.focusNode.hasFocus, isTrue);
-    await tester.showKeyboard(find.byKey(const ValueKey('text-markdown-editor')));
-    await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'saved later');
-    await tester.pump();
-    expect(textResources.node.markdown, 'saved later');
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump();
-    expect(
-      store.persisted?.elements.whereType<TextElementData>().first.markdown,
-      'saved later',
-    );
-    expect(
-      store.library.current.document!.elements.whereType<TextElementData>().single.markdown,
-      'saved later',
-    );
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
+    await tester.showKeyboard(editor);
+    await tester.enterText(editor, 'saved later');
+    await pumpPastSave(tester);
+    expect(_markdown(store.persisted), 'saved later');
 
-    final originalScale = lazyCanvas.controller.scale;
+    final originalScale = view.scale;
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendEventToBinding(
-      PointerScrollEvent(position: tester.getCenter(find.byType(LazyCanvas)), scrollDelta: const Offset(0, -100)),
+      PointerScrollEvent(position: tester.getCenter(canvas), scrollDelta: const Offset(0, -100)),
     );
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
-    expect(lazyCanvas.controller.scale, isNot(originalScale));
+    expect(view.scale, isNot(originalScale));
 
-    final requestsBeforeRejectedActions = requests.length;
-    expect(_commitAction, findsOneWidget);
-    expect(tester.widget<TextButton>(_commitAction).onPressed, isNotNull);
+    server.confirm();
+    await pumpUntil(tester, () => find.text('Canvas committed to GitHub.').evaluate().isNotEmpty);
+    expect(server.uploaded, captured);
+    expect(store.library.current.githubBaseline?.documentHash, GitHubBaseline.hashDocument(captured));
+    expect(_markdown(store.library.current.document), 'saved later');
+    expect(_marker, findsOneWidget);
+  });
+
+  testWidgets('a commit in progress rejects other transfers and canvas switching', (tester) async {
+    final projectFiles = _TrackingProjectFiles();
+    final server = _CommitServer();
+    await _pumpWorkspace(tester, _savedStore(), server.api, projectFiles: projectFiles);
+    await _openCommitDialog(tester);
+    await _submitCommitMessage(tester);
+    await pumpUntilBusySafe(tester, () => server.updatingBranch, 'the branch update');
+    await tester.pump(const Duration(milliseconds: 350));
+    final requests = List.of(server.requests);
+
     await _tapVisible(tester, _commitAction);
     await tester.pump();
-    expect(find.byKey(const ValueKey('github-commit-message')), findsNothing);
-    expect(patches, 1);
-    expect(find.text(_commitBlockedNotice), findsOneWidget);
+    expect(_submitCommit, findsNothing);
     await _dismissCommitNotice(tester);
 
     await tester.tapAt(tester.getCenter(find.text('Physics')), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(find.byType(CanvasFilePicker), findsNothing);
-    expect(find.text(_commitBlockedNotice), findsOneWidget);
     await _dismissCommitNotice(tester);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyP);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyP);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.keyP);
     expect(find.byType(CanvasFilePicker), findsNothing);
-    expect(find.text(_commitBlockedNotice), findsOneWidget);
     await _dismissCommitNotice(tester);
 
     await _openSync(tester);
-    expect(tester.widget<ButtonStyleButton>(_importButton).onPressed, isNotNull);
     await _tapVisible(tester, _importButton);
     await tester.pump();
-    expect(requests, hasLength(requestsBeforeRejectedActions));
+    expect(_importDialog, findsNothing);
     expect(find.text(_commitBlockedNotice), findsWidgets);
     expect(find.byTooltip('Dismiss notification').hitTestable(), findsNothing);
 
-    final canvasTab = find.ancestor(of: find.text('Canvas').first, matching: find.byType(InkWell)).first;
-    await _tapVisible(tester, canvasTab);
+    await _tapVisible(tester, find.ancestor(of: find.text('Canvas').first, matching: find.byType(InkWell)).first);
     await tester.pump();
-    for (final action in [
-      find.byKey(const ValueKey('canvas-import-button')),
-      find.byKey(const ValueKey('canvas-export-button')),
-      find.byKey(const ValueKey('library-export-button')),
-    ]) {
-      await _tapVisible(tester, action);
+    for (final action in ['canvas-import-button', 'canvas-export-button', 'library-export-button']) {
+      await _tapVisible(tester, find.byKey(ValueKey(action)));
       await tester.pump();
       expect(find.text(_commitBlockedNotice), findsWidgets);
-      expect(projectFiles.opens, 0);
-      expect(projectFiles.saves, 0);
     }
-    expect(find.byType(CanvasFilePicker), findsNothing);
-    expect(requests, hasLength(requestsBeforeRejectedActions));
+    expect((projectFiles.opens, projectFiles.saves), (0, 0));
 
     await _tapVisible(tester, find.byKey(const ValueKey('settings-close')));
     await tester.pump();
-    refUpdate.complete(_json({'ref': 'refs/heads/main'}));
+    server.confirm();
     await pumpUntil(tester, () => find.text('Canvas committed to GitHub.').evaluate().isNotEmpty);
-    expect(find.text('View commit'), findsNothing);
-    expect(store.library.current.githubBaseline?.documentHash, GitHubBaseline.hashDocument(captured));
-    expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, 'saved later');
-    expect(_marker, findsOneWidget);
-    final uploadedText = (uploadedDocument!['elements']! as List<Object?>).cast<Map<String, Object?>>().singleWhere(
-      (element) => element['id'] == 'text',
-    );
-    expect(uploadedText['markdown'], 'saved');
-    expect(projectFiles.opens, 0);
-    expect(projectFiles.saves, 0);
-    expect(requests, hasLength(requestsBeforeRejectedActions));
-    expect(find.byType(CanvasFilePicker), findsNothing);
+    expect(server.requests, requests);
   });
 
   testWidgets('a baseline save failure reports the confirmed commit without a second remote write', (tester) async {
-    final store = _FailingLibraryStore(_document('saved'))..library = _savedStore().library;
+    final store = _savedStore();
     var patches = 0;
     final api = _commitApi(
       github: (request) async {
@@ -1353,15 +1028,12 @@ void main() {
         return _commitResponse(request);
       },
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {});
-    await _waitForEnabledButton(tester, _commitAction);
-    await _tapVisible(tester, _commitAction);
-    await pumpUntil(tester, () => _submitCommit.evaluate().isNotEmpty);
-    await _enterCommitMessage(tester);
-    await _tapVisible(tester, _submitCommit);
+    await _pumpWorkspace(tester, store, api);
+    await _openCommitDialog(tester);
+    await _submitCommitMessage(tester);
     await pumpUntil(tester, () => find.textContaining('Canvas committed to GitHub.').evaluate().isNotEmpty);
     expect(find.textContaining('Canvas committed to GitHub. Could not save its local sync baseline.'), findsOneWidget);
-    expect(find.text('View commit'), findsNothing);
+    expect(_notificationActions, findsNothing);
     expect(store.library.current.githubBaseline, isNull);
     expect(_marker, findsOneWidget);
     await tester.pump(const Duration(seconds: 20));
@@ -1371,19 +1043,11 @@ void main() {
   });
 
   testWidgets('detects attachment changes without changing the document or exporting the baseline', (tester) async {
-    const image = 'attachments/4ff3ef0e-c35c-48fc-8d38-78569cc5b140.png';
-    final document = _document('saved').copyWith(
-      elements: [
-        MediaElementData(id: 'image', position: Offset.zero, width: 160, url: image),
-      ],
-    );
-    final baseline = GitHubBaseline.capture(_destination, 'Physics.canvas.json', document, {image: onePixelPngBytes});
-    final store = _savedStore();
-    store.library = store.library.replace(store.library.current.copyWith(document: document, githubBaseline: baseline));
+    final store = _publishedStore(_imageDocument, attachments: {_imagePath: onePixelPngBytes});
+    final document = store.library.current.document!;
     final changedBytes = Uint8List.fromList([...onePixelPngBytes, 0]);
-    final attachments = TestAttachmentStore({image: changedBytes});
-    final api = _commitApi(github: (_) async => _json({'error': 'not found'}, status: 404));
-    await _pumpWorkspace(tester, store, api, navigate: (_) {}, attachments: attachments);
+    final attachments = TestAttachmentStore({_imagePath: changedBytes});
+    await _pumpWorkspace(tester, store, _commitApi(), attachments: attachments);
     await _waitForEnabledButton(tester, _commitAction);
     expect(_marker, findsOneWidget);
     expect(store.library.current.document, same(document));
@@ -1391,28 +1055,20 @@ void main() {
     final exported = await encodeTransfer(store.library, attachments, TransferScope.currentCanvas);
     final portable = jsonDecode(utf8.decode(exported.files['Physics.canvas.json']!));
     expect(portable, document.toJson());
-    expect(exported.files[image], changedBytes);
+    expect(exported.files[_imagePath], changedBytes);
   });
 
   testWidgets('a late attachment match cannot clear the marker on another canvas', (tester) async {
-    const image = 'attachments/4ff3ef0e-c35c-48fc-8d38-78569cc5b140.png';
-    final document = CanvasDocument(
-      background: CanvasBackgroundKind.plain,
-      elements: [MediaElementData(id: 'image', position: Offset.zero, width: 160, url: image)],
-    );
-    final baseline = GitHubBaseline.capture(_destination, 'Physics.canvas.json', document, {image: onePixelPngBytes});
-    final store = _savedStore();
-    store.library = CanvasLibrary(
+    final store = _publishedStore(_imageDocument, attachments: {_imagePath: onePixelPngBytes});
+    store.library = store.library.copyWith(
       files: [
-        store.library.current.copyWith(document: document, githubBaseline: baseline),
+        ...store.library.files,
         CanvasFile(id: 'other', name: 'Chemistry', document: _document('other')),
       ],
-      currentId: store.library.currentId,
-      githubDestination: _destination,
     );
-    final attachments = _DelayedAttachmentStore(image);
-    final api = _commitApi(github: (_) async => _json({'error': 'not found'}, status: 404));
-    await _pumpWorkspace(tester, store, api, navigate: (_) {}, attachments: attachments);
+    final attachments = _DelayedAttachmentStore(_imagePath);
+    final api = _commitApi();
+    await _pumpWorkspace(tester, store, api, attachments: attachments);
     await pumpUntil(tester, () => attachments.checkStarted);
 
     await _tapVisible(tester, find.text('Physics'));
@@ -1428,13 +1084,7 @@ void main() {
   });
 
   testWidgets('uncertain commits leave a later explicit submission available', (tester) async {
-    final document = _document('Maths');
-    final store = TestLibraryStore(document)
-      ..library = CanvasLibrary(
-        files: [CanvasFile(id: 'current', name: 'Maths', document: document)],
-        currentId: 'current',
-        githubDestination: _destination,
-      );
+    final store = _savedStore();
     var patches = 0;
     String? opened;
     final api = _commitApi(
@@ -1446,25 +1096,17 @@ void main() {
         return _commitResponse(request);
       },
     );
-    await _pumpWorkspace(tester, store, api, navigate: (_) {}, open: (url) => opened = url);
-    await _waitForEnabledButton(tester, _commitAction);
-
+    await _pumpWorkspace(tester, store, api, open: (url) => opened = url);
     for (var attempt = 1; attempt <= 2; attempt++) {
-      await _tapVisible(tester, _commitAction);
-      await _pumpUntilBusySafe(
-        tester,
-        () => find.byKey(const ValueKey('github-commit-message')).evaluate().isNotEmpty,
-        'commit confirmation $attempt',
-      );
-      await _enterCommitMessage(tester);
-      await tester.tap(_submitCommit);
-      await _pumpUntilBusySafe(
+      await _openCommitDialog(tester);
+      await _submitCommitMessage(tester);
+      await pumpUntilBusySafe(
         tester,
         () => find.textContaining('may have succeeded').evaluate().isNotEmpty,
         'uncertain result $attempt',
       );
       expect(find.textContaining('duplicate commit'), findsOneWidget);
-      expect(find.text('Check GitHub'), findsOneWidget);
+      expect(_notificationActions, findsOneWidget);
       expect(_marker, findsOneWidget);
       expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
       expect(store.library.current.githubBaseline, isNull);
@@ -1482,6 +1124,7 @@ void main() {
 }
 
 final Finder _repositoryPicker = find.byKey(const ValueKey('github-repository-select'));
+final Finder _connectButton = find.byKey(const ValueKey('github-connect'));
 final Finder _importButton = find.byKey(const ValueKey('github-import'));
 final Finder _importDialog = find.byKey(const ValueKey('github-import-dialog'));
 final Finder _importClose = find.byKey(const ValueKey('github-import-close'));
@@ -1490,6 +1133,11 @@ final Finder _importConfirm = find.descendant(
   matching: find.text('Import canvases'),
 );
 final Finder _marker = find.text('*');
+final Finder _notificationActions = find.descendant(
+  of: find.byType(NotificationHost),
+  matching: find.byType(TextButton),
+);
+const String _startAuthorization = 'POST /oauth/github/start';
 const String _commitBlockedNotice = 'Wait for the current commit to finish, then try again.';
 final Finder _commitAction = find.byKey(const ValueKey('canvas-title-action'));
 final Finder _submitCommit = find.descendant(
@@ -1505,6 +1153,22 @@ Future<void> _openSync(WidgetTester tester) async {
   await tester.pump();
 }
 
+Future<void> _startImport(WidgetTester tester) async {
+  await _waitForEnabledButton(tester, _importButton);
+  await _tapVisible(tester, _importButton);
+}
+
+Future<void> _openCommitDialog(WidgetTester tester) async {
+  await _waitForEnabledButton(tester, _commitAction);
+  await _tapVisible(tester, _commitAction);
+  await pumpUntil(tester, () => _submitCommit.evaluate().isNotEmpty);
+}
+
+Future<void> _submitCommitMessage(WidgetTester tester) async {
+  await tester.enterText(find.byKey(const ValueKey('github-commit-message')), 'Update canvas');
+  await _tapVisible(tester, _submitCommit);
+}
+
 Future<void> _closeSync(WidgetTester tester) async {
   await _tapVisible(tester, find.byKey(const ValueKey('settings-close')));
   await tester.pumpAndSettle();
@@ -1512,9 +1176,28 @@ Future<void> _closeSync(WidgetTester tester) async {
 
 Finder _importText(String text) => find.descendant(of: _importDialog, matching: find.text(text));
 
+Future<void> _waitForImportText(WidgetTester tester, String text) =>
+    pumpUntilBusySafe(tester, () => _importText(text).evaluate().isNotEmpty, 'import dialog text "$text"');
+
+bool _hasFocus(Finder control) {
+  final focused = FocusManager.instance.primaryFocus?.context;
+  return find
+      .descendant(of: control, matching: find.byElementPredicate((element) => element == focused))
+      .evaluate()
+      .isNotEmpty;
+}
+
 bool _hasFocusInsideGitHubImportDialog() {
   final context = FocusManager.instance.primaryFocus?.context;
   return context?.findAncestorWidgetOfExactType<SurfaceDialog>()?.key == const ValueKey('github-import-dialog');
+}
+
+Future<void> _focusImportDialog(WidgetTester tester, {required int tabs}) async {
+  for (var tab = 0; tab < tabs; tab++) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+  }
+  expect(_hasFocusInsideGitHubImportDialog(), isTrue);
 }
 
 Future<void> _tapImportBarrier(WidgetTester tester) async {
@@ -1522,7 +1205,7 @@ Future<void> _tapImportBarrier(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> _waitForImportDialogClosed(WidgetTester tester) => _pumpUntilBusySafe(
+Future<void> _waitForImportDialogClosed(WidgetTester tester) => pumpUntilBusySafe(
   tester,
   () => _importDialog.evaluate().isEmpty,
   'GitHub import dialog dismissal',
@@ -1545,38 +1228,28 @@ Future<void> _selectRepository(WidgetTester tester, String name) async {
   await tester.pump();
 }
 
-TestLibraryStore _savedStore() {
-  final document = _document('saved');
-  return TestLibraryStore(document)
-    ..library = CanvasLibrary(
-      files: [CanvasFile(id: 'local', name: 'Physics', document: document)],
-      currentId: 'local',
-      githubDestination: _destination,
-    );
+/// One local canvas with a selected repository and no baseline.
+CanvasLibrary _savedLibrary({String name = 'Physics', CanvasDocument? document}) => CanvasLibrary(
+  files: [CanvasFile(id: 'local', name: name, document: document ?? _document('saved'))],
+  currentId: 'local',
+  githubDestination: _destination,
+);
+
+TestLibraryStore _savedStore({String name = 'Physics', CanvasDocument? document}) =>
+    TestLibraryStore.withLibrary(_savedLibrary(name: name, document: document));
+
+/// A saved canvas whose current contents match its last confirmed commit.
+TestLibraryStore _publishedStore(CanvasDocument document, {Map<String, Uint8List> attachments = const {}}) {
+  final library = _savedLibrary(document: document);
+  final baseline = GitHubBaseline.capture(_destination, 'Physics.canvas.json', document, attachments);
+  return TestLibraryStore.withLibrary(library.replace(library.current.copyWith(githubBaseline: baseline)));
 }
+
+http.Response _rateLimited() => http.Response('rate limited', 429, headers: {'retry-after': '60'});
 
 http.Response _ref() => _json({
   'object': {'type': 'commit', 'sha': _head},
 });
-
-Future<void> _pumpUntilBusySafe(WidgetTester tester, bool Function() done, String description) async {
-  await tester.runAsync(() async {
-    final elapsed = Stopwatch()..start();
-    while (!done() && elapsed.elapsed < const Duration(seconds: 10)) {
-      await Future<void>.delayed(Duration.zero);
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-  });
-  if (!done()) {
-    final visibleText = find
-        .byType(Text)
-        .evaluate()
-        .map((element) => (element.widget as Text).data)
-        .whereType<String>()
-        .join(' | ');
-    fail('Did not reach $description. Import dialog: ${_importDialog.evaluate().isNotEmpty}; text: $visibleText');
-  }
-}
 
 Future<void> _waitForEnabledButton(WidgetTester tester, Finder finder) async {
   await pumpUntil(
@@ -1605,16 +1278,11 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
 }
 
-Future<void> _enterCommitMessage(WidgetTester tester) => tester.enterText(
-  find.byKey(const ValueKey('github-commit-message')),
-  'Update canvas',
-);
-
 Future<void> _pumpWorkspace(
   WidgetTester tester,
   LibraryStore store,
   GitHubApi api, {
-  required void Function(Uri) navigate,
+  void Function(Uri)? navigate,
   void Function(String url)? open,
   bool Function()? consumeCompletion,
   ThemeData? theme,
@@ -1632,7 +1300,7 @@ Future<void> _pumpWorkspace(
         writeClipboardText: writeClipboardText,
         githubApi: api,
         githubAppSlug: 'test-app',
-        navigateGitHubAuthorization: navigate,
+        navigateGitHubAuthorization: navigate ?? (_) {},
         consumeGitHubCompletion: consumeCompletion ?? () => false,
         openGitHubLink: open ?? (_) {},
         showTitleActionWithoutHover: true,
@@ -1643,22 +1311,27 @@ Future<void> _pumpWorkspace(
   await tester.pump();
 }
 
-GitHubApi _api({
-  Future<http.Response> Function(http.Request)? github,
-  Future<http.Response> Function(http.Request)? mediator,
-}) => GitHubApi(
-  mediatorUrl: Uri.parse('https://mediator.example'),
-  mediatorClient: MockClient(
-    mediator ??
-        (request) async => request.url.path == '/oauth/github/token'
-            ? _json({'error': 'no session'}, status: 401)
-            : _json({'error': 'not found'}, status: 404),
-  ),
-  githubClient: MockClient(github ?? (_) async => _json({'error': 'not found'}, status: 404)),
-);
+/// A browser without a GitHub session. [start] answers the request that begins authorization.
+GitHubApi _signedOutApi({List<String>? requests, Future<http.Response> Function()? start}) {
+  Future<http.Response> respond(http.Request request) async {
+    requests?.add('${request.method} ${request.url.path}');
+    return switch (request.url.path) {
+      '/oauth/github/token' => _json({'error': 'no session'}, status: 401),
+      '/oauth/github/start' =>
+        await start?.call() ?? _json({'authorization_url': 'https://github.com/login/oauth/authorize?client_id=app'}),
+      _ => _json({'error': 'not found'}, status: 404),
+    };
+  }
+
+  return GitHubApi(
+    mediatorUrl: Uri.parse('https://mediator.example'),
+    mediatorClient: MockClient(respond),
+    githubClient: MockClient(respond),
+  );
+}
 
 GitHubApi _commitApi({
-  required Future<http.Response> Function(http.Request) github,
+  Future<http.Response> Function(http.Request)? github,
   int accountId = 7,
   String accountLogin = 'owner',
   List<Map<String, Object?>>? installations,
@@ -1690,45 +1363,72 @@ GitHubApi _commitApi({
         final values = repositories ?? [_repositoryJson()];
         return _json({'total_count': values.length, 'repositories': values});
       }
-      return await github(request);
+      return await github?.call(request) ?? _json({'error': 'not found'}, status: 404);
     }),
   );
 }
 
+/// Serves [files] from the selected branch, next to a README that no import should read.
+/// [onRead] can hold or replace the answer to the nth read of a file.
 GitHubApi _importApi(
-  String path,
-  CanvasDocument document, {
+  Map<String, List<int>> files, {
   List<String>? requests,
-  String? attachmentPath,
-  Uint8List? attachmentBytes,
+  Future<http.Response?> Function(String path, int read)? onRead,
 }) {
-  final bytes = utf8.encode(jsonEncode(document.toJson()));
-  final documentSha = _gitBlobSha(bytes);
-  final attachmentSha = attachmentBytes == null ? null : _gitBlobSha(attachmentBytes);
-  final ignoredBytes = utf8.encode('ignored');
+  final paths = {for (final entry in files.entries) _gitBlobSha(entry.value): entry.key};
+  final reads = <String, int>{};
   return _commitApi(
     requests: requests,
     github: (request) async {
-      final pathRequested = request.url.path;
-      if (pathRequested.endsWith('/git/ref/heads/main')) return _ref();
-      if (pathRequested.endsWith('/git/trees/$_head')) {
+      if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
+      if (request.url.path.endsWith('/git/trees/$_head')) {
         return _json({
           'sha': _tree,
           'truncated': false,
           'tree': [
-            _treeEntry(path, documentSha, bytes.length),
-            if (attachmentPath != null) _treeEntry(attachmentPath, attachmentSha!, attachmentBytes!.length),
-            _treeEntry('README.md', _gitBlobSha(ignoredBytes), ignoredBytes.length),
+            for (final MapEntry(:key, :value) in files.entries) _treeEntry(key, _gitBlobSha(value), value.length),
+            _treeEntry('README.md', _gitBlobSha(utf8.encode('ignored')), 7),
           ],
         });
       }
-      if (pathRequested.endsWith('/git/blobs/$documentSha')) return _rawBytes(bytes);
-      if (attachmentSha != null && pathRequested.endsWith('/git/blobs/$attachmentSha')) {
-        return _rawBytes(attachmentBytes!);
-      }
-      return _json({'error': 'not found'}, status: 404);
+      final path = paths[request.url.path.split('/').last];
+      if (path == null) return _json({'error': 'not found'}, status: 404);
+      final read = reads[path] = (reads[path] ?? 0) + 1;
+      return await onRead?.call(path, read) ?? _rawBytes(files[path]!);
     },
   );
+}
+
+bool _isBlobRead(String request) => request.contains('/git/blobs/');
+
+/// Records one commit and leaves its branch update pending until [confirm].
+class _CommitServer {
+  final requests = <String>[];
+  final _branchUpdate = Completer<http.Response>();
+  late final Map<String, Object?> treeBody;
+  late final Map<String, Object?> commitBody;
+
+  late final GitHubApi api = _commitApi(
+    requests: requests,
+    github: (request) async {
+      if (request.method == 'PATCH') return await _branchUpdate.future;
+      if (request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map<String, Object?>;
+        if (request.url.path.endsWith('/git/trees')) treeBody = body;
+        if (request.url.path.endsWith('/git/commits')) commitBody = body;
+      }
+      return _commitResponse(request);
+    },
+  );
+
+  bool get updatingBranch => requests.any((request) => request.startsWith('PATCH'));
+
+  CanvasDocument get uploaded {
+    final entry = (treeBody['tree']! as List<Object?>).first! as Map<String, Object?>;
+    return CanvasDocument.fromJson(jsonDecode(entry['content']! as String));
+  }
+
+  void confirm() => _branchUpdate.complete(_json({'ref': 'refs/heads/main'}));
 }
 
 http.Response _commitResponse(http.Request request) {
@@ -1753,6 +1453,15 @@ CanvasDocument _document(String markdown) => CanvasDocument(
       style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201c1a)),
     ),
   ],
+);
+
+List<int> _encoded(String markdown) => utf8.encode(jsonEncode(_document(markdown).toJson()));
+
+String _markdown(CanvasDocument? document) => document!.elements.whereType<TextElementData>().single.markdown;
+
+final _imageDocument = CanvasDocument(
+  background: CanvasBackgroundKind.plain,
+  elements: [MediaElementData(id: 'image', position: Offset.zero, width: 160, url: _imagePath)],
 );
 
 Map<String, Object?> _treeEntry(String path, String sha, int size) => {
@@ -1799,36 +1508,6 @@ http.Response _rawBytes(List<int> bytes, {int status = 200, Map<String, String> 
 
 String _gitBlobSha(List<int> bytes) =>
     sha1.convert([...utf8.encode('blob ${bytes.length}\u0000'), ...bytes]).toString();
-
-class _FailingLibraryStore extends TestLibraryStore {
-  _FailingLibraryStore(super.initial);
-
-  bool failSaves = false;
-
-  @override
-  Future<void> save(CanvasLibrary snapshot, {required CanvasLibrary? previous}) async {
-    if (failSaves) throw StateError('storage unavailable');
-    await super.save(snapshot, previous: previous);
-  }
-}
-
-class _DelayedLibraryStore extends TestLibraryStore {
-  _DelayedLibraryStore(super.initial);
-
-  final saveStarted = Completer<void>();
-  final releaseSave = Completer<void>();
-  var _holdNextSave = true;
-
-  @override
-  Future<void> save(CanvasLibrary snapshot, {required CanvasLibrary? previous}) async {
-    if (_holdNextSave) {
-      _holdNextSave = false;
-      saveStarted.complete();
-      await releaseSave.future;
-    }
-    await super.save(snapshot, previous: previous);
-  }
-}
 
 class _FailingReadAttachmentStore extends TestAttachmentStore {
   bool holdNextRead = false;

@@ -31,6 +31,7 @@ class SettingsDialog extends StatefulWidget {
     this.onExportLibrary,
     this.syncContent,
     this.openSync = false,
+    this.gitSha = const String.fromEnvironment('GIT_SHA'),
     super.key,
   });
 
@@ -49,6 +50,9 @@ class SettingsDialog extends StatefulWidget {
   final Widget? syncContent;
   final bool openSync;
 
+  /// Identifies the build in About; empty for a development build.
+  final String gitSha;
+
   @override
   State<SettingsDialog> createState() => _SettingsDialogState();
 }
@@ -61,7 +65,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
   static const _contentPadding = EdgeInsets.fromLTRB(16, 24, 16, 16);
   static const _aboutLogo = SvgAssetLoader('assets/brand/elseplane-logo.svg');
   static const _repositoryUrl = 'https://github.com/ruinivist/elseplane';
-  static const _gitSha = String.fromEnvironment('GIT_SHA');
 
   // ---------- State ----------
 
@@ -404,6 +407,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   Widget _aboutContent(BuildContext context) {
     final theme = BTheme.of(context);
+    final gitSha = widget.gitSha;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -418,7 +422,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         const SizedBox(height: 20),
         _aboutLink(context, label: 'GitHub', url: _repositoryUrl),
         const SizedBox(height: 20),
-        if (_gitSha.isEmpty)
+        if (gitSha.isEmpty)
           Text(
             'Development build',
             style: theme.typo.body.copyWith(color: theme.colors.textSecondary),
@@ -426,8 +430,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         else
           _aboutLink(
             context,
-            label: 'Build ${_gitSha.substring(0, math.min(7, _gitSha.length))}',
-            url: '$_repositoryUrl/commit/$_gitSha',
+            label: 'Build ${gitSha.substring(0, math.min(7, gitSha.length))}',
+            url: '$_repositoryUrl/commit/$gitSha',
             muted: true,
           ),
       ],

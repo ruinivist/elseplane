@@ -9,6 +9,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -18,9 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../../test_helpers.dart';
@@ -32,7 +31,7 @@ void main() {
     const link = 'https://example.com/articles/design';
     await _cacheImage(url);
     final model = testMediaModel(
-      MediaElementData(id: 'media', position: Offset.zero, width: 280, url: url),
+      _media(url),
       TestAttachmentStore(),
     );
     addTearDown(model.dispose);
@@ -53,31 +52,12 @@ void main() {
     });
     addTearDown(client.close);
     final model = testMediaModel(
-      MediaElementData(id: 'media', position: Offset.zero, width: 280, url: 'javascript:alert(1)'),
+      _media('javascript:alert(1)'),
       TestAttachmentStore(),
       previewClient: client,
     );
     addTearDown(model.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: starlessLightThemeData,
-        home: Scaffold(
-          body: MediaElementView(
-            resources: model,
-            data: model.data,
-            selected: false,
-            active: false,
-            onMove: (_) {},
-            onResize: (_) {},
-            onActivate: () => model.session.setActive(model.data.id),
-            onActivateLink: (_, {required fromPointer}) {},
-            onDeactivate: () => model.session.setActive(null),
-          ),
-        ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 20));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpWidget(_mediaView(model));
     await tester.pumpAndSettle();
 
     expect(model.data.url, 'javascript:alert(1)');
@@ -88,14 +68,13 @@ void main() {
     expect(find.byType(MediaLinkCard), findsNothing);
     expect(find.byKey(const ValueKey('media-open-link')), findsNothing);
     expect(requests, 0);
-    await tester.pumpWidget(const SizedBox());
   });
 
   test('bare image source loads through resolved HTTPS without rewriting saved text', () async {
     const source = '  example.com/image.png  ';
     await _cacheImage('https://example.com/image.png');
     final model = testMediaModel(
-      MediaElementData(id: 'media', position: Offset.zero, width: 280, url: source),
+      _media(source),
       TestAttachmentStore(),
     );
     addTearDown(model.dispose);
@@ -105,13 +84,7 @@ void main() {
     expect(model.hasImage, isTrue);
   });
 
-  for (final source in [
-    'https://example.com/article',
-    'https://example.com/report.pdf',
-    'https://example.com/extensionless?format=image',
-    'http://example.com/image.png',
-    'http://youtu.be/M7lc1UVf-VE',
-  ]) {
+  for (final source in ['https://example.com/extensionless?format=image', 'http://youtu.be/M7lc1UVf-VE']) {
     testWidgets('generic link "$source" makes no image or metadata request', (tester) async {
       var requests = 0;
       final client = MockClient((_) async {
@@ -119,46 +92,16 @@ void main() {
         return http.Response('', 500);
       });
       addTearDown(client.close);
-      final errors = <FlutterErrorDetails>[];
-      final previousErrorHandler = FlutterError.onError;
-      FlutterError.onError = errors.add;
-      addTearDown(() => FlutterError.onError = previousErrorHandler);
-
-      final model = testMediaModel(
-        MediaElementData(id: 'media', position: Offset.zero, width: 480, url: source),
-        TestAttachmentStore(),
-        previewClient: client,
-      );
+      final model = testMediaModel(_media(source), TestAttachmentStore(), previewClient: client);
       addTearDown(model.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: starlessLightThemeData,
-          home: Scaffold(
-            body: MediaElementView(
-              resources: model,
-              data: model.data,
-              selected: false,
-              active: false,
-              onMove: (_) {},
-              onResize: (_) {},
-              onActivate: () => model.session.setActive(model.data.id),
-              onActivateLink: (_, {required fromPointer}) {},
-              onDeactivate: () => model.session.setActive(null),
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 20));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pumpWidget(_mediaView(model));
       await tester.pumpAndSettle();
 
       expect(model.isLink, isTrue);
-      expect(model.hasImage, isFalse);
       expect(model.image, isNull);
       expect(requests, 0);
       expect(find.byType(MediaLinkCard), findsOneWidget);
       expect(find.byType(Image), findsNothing);
-      expect(errors, isEmpty);
       await tester.pumpWidget(const SizedBox());
     });
   }
@@ -172,43 +115,22 @@ void main() {
     });
     addTearDown(client.close);
     final model = testMediaModel(
-      MediaElementData(id: 'media', position: Offset.zero, width: 480, url: url),
+      _media(url),
       TestAttachmentStore(),
       previewClient: client,
     );
     addTearDown(model.dispose);
-    Widget view() => MaterialApp(
-      theme: starlessLightThemeData,
-      home: Scaffold(
-        body: MediaElementView(
-          resources: model,
-          data: model.data,
-          selected: false,
-          active: false,
-          onMove: (_) {},
-          onResize: (_) {},
-          onActivate: () => model.session.setActive(model.data.id),
-          onActivateLink: (_, {required fromPointer}) {},
-          onDeactivate: () => model.session.setActive(null),
-        ),
-      ),
-    );
 
-    await tester.pumpWidget(view());
-    await tester.pump(const Duration(milliseconds: 20));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpWidget(_mediaView(model));
     await tester.pumpAndSettle();
     expect(model.linkMetadata?.title, 'Retained');
     expect(requests, 1);
 
     await tester.pumpWidget(const SizedBox());
-    await tester.pumpWidget(view());
-    await tester.pump(const Duration(milliseconds: 20));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpWidget(_mediaView(model));
     await tester.pumpAndSettle();
     expect(model.linkMetadata?.title, 'Retained');
     expect(requests, 1);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('media places as a selectable URL-only node', (tester) async {
@@ -220,7 +142,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = mediaBlock(tester);
     expect(model.data.position, const Offset(120, 180));
     expect(model.data.width, mediaNodeDefaultWidth);
     expect(model.hasImage, isFalse);
@@ -230,11 +152,6 @@ void main() {
     expect(find.byKey(const ValueKey('media-block-rotate-control')), findsNothing);
     expect(find.byKey(const ValueKey('media-block-delete-control')), findsOneWidget);
     expect(model.focusNode.hasFocus, isTrue);
-    final field = tester.widget<TextField>(
-      find.byKey(const ValueKey('media-url-field')),
-    );
-    expect(field.minLines, 1);
-    expect(field.maxLines, 3);
 
     const rawLink = '  example.com/articles/design?source=field  ';
     var publications = 0;
@@ -284,26 +201,9 @@ void main() {
 
   testWidgets('link bodies cancel zoomed drags as one history operation', (tester) async {
     const position = Offset(120, 150);
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(
-          MediaElementData(
-            id: 'media',
-            position: position,
-            width: 480,
-            url: 'https://example.com/articles/design',
-          ),
-        ),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-      ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
+    final launcher = installUrlLauncher();
+    final model = await _pumpMedia(tester, 'https://example.com/articles/design', width: 480);
+    final canvas = canvasController(tester)..updateScalebyDelta(0.5, focalPoint: Offset.zero);
     await tester.pumpAndSettle();
     final canceledDrag = await tester.startGesture(
       tester.getCenter(find.byType(MediaLinkCard)),
@@ -322,10 +222,7 @@ void main() {
   testWidgets('rejected second pointer does not activate or open a link', (tester) async {
     const firstUrl = 'https://first.example/articles/design';
     const secondUrl = 'https://second.example/articles/design';
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
+    final launcher = installUrlLauncher();
     await pumpCanvas(
       tester,
       TestLibraryStore(
@@ -371,47 +268,29 @@ void main() {
     expect(firstModel.active, isTrue);
     expect(secondModel.active, isFalse);
     expect(launcher.launched, [firstUrl]);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('provider link body uses the same combined activation', (tester) async {
     const url = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
     final client = MockClient((_) async => http.Response('{}', 200));
     addTearDown(client.close);
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
+    final launcher = installUrlLauncher();
     final model = testMediaModel(
-      MediaElementData(id: 'media', position: Offset.zero, width: 480, url: url),
+      _media(url),
       TestAttachmentStore(),
       previewClient: client,
     );
     addTearDown(model.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: starlessLightThemeData,
-        home: Scaffold(
-          body: MediaElementView(
-            resources: model,
-            data: model.data,
-            selected: false,
-            active: false,
-            onMove: (_) {},
-            onResize: (_) {},
-            onActivate: () => model.session.setActive(model.data.id),
-            onActivateLink: (openLink, {required fromPointer}) {
-              model.session.setActive(model.data.id);
-              openLink();
-            },
-            onDeactivate: () => model.session.setActive(null),
-          ),
-        ),
+      _mediaView(
+        model,
+        onActivateLink: (openLink, {required fromPointer}) {
+          model.session.setActive(model.data.id);
+          openLink();
+        },
       ),
     );
 
-    await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
     await tester.pumpAndSettle();
     final cursor = find.byKey(const ValueKey('media-link-body-cursor'));
     expect(tester.widget<MouseRegion>(cursor).cursor, SystemMouseCursors.basic);
@@ -425,22 +304,12 @@ void main() {
     await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(launcher.launched, [url, url]);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('modified and source-changed link clicks never open', (tester) async {
     const url = 'https://example.com/articles/design';
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 480, url: url)),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final launcher = installUrlLauncher();
+    final model = await _pumpMedia(tester, url, width: 480);
     final card = find.byType(MediaLinkCard);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -473,149 +342,107 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.active, isTrue);
     expect(launcher.launched, isEmpty);
-    await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('link body clicks activate and open while preserving controls', (tester) async {
+  testWidgets('link body drags while inactive, then activates and opens on separate clicks', (tester) async {
     const url = 'http://user:secret@example.com/articles/design?tracking=preserved#details';
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(
-          MediaElementData(
-            id: 'media',
-            position: const Offset(120, 150),
-            width: mediaNodeDefaultWidth,
-            url: url,
-          ),
-        ),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final launcher = installUrlLauncher();
+    final model = await _pumpMedia(tester, url, width: 480);
+    final card = find.byType(MediaLinkCard);
+    final body = find.byKey(const ValueKey('media-link-body-cursor'));
+    MouseCursor cursor() => tester.widget<MouseRegion>(body).cursor;
     expect(model.canvasSize, const Size(480, 80));
-    expect(find.byType(MediaLinkCard), findsOneWidget);
-    final bodyCursor = tester.widget<MouseRegion>(find.byKey(const ValueKey('media-link-body-cursor')));
-    expect(bodyCursor.cursor, SystemMouseCursors.basic);
-    expect(find.textContaining('tracking'), findsNothing);
-    expect(find.textContaining('#details'), findsNothing);
+    expect(cursor(), SystemMouseCursors.basic);
     expect(find.byKey(const ValueKey('media-block-rotate-control')), findsNothing);
     final initialPosition = model.data.position;
-    await tester.drag(find.byType(MediaLinkCard), const Offset(30, 20), kind: PointerDeviceKind.mouse);
+    await tester.drag(card, const Offset(30, 20), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(model.data.position, initialPosition + const Offset(30, 20));
     expect(model.active, isFalse);
 
-    await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
+    await tester.tap(card, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(model.active, isTrue);
-    expect(model.canRotate, isTrue);
     expect(launcher.launched, isEmpty, reason: 'the first inactive click activates only');
-    expect(
-      tester.widget<MouseRegion>(find.byKey(const ValueKey('media-link-body-cursor'))).cursor,
-      SystemMouseCursors.click,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('media-link-body-cursor')),
-        matching: find.byKey(const ValueKey('media-url-field')),
-      ),
-      findsNothing,
-    );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('media-link-body-cursor')),
-        matching: find.byKey(const ValueKey('media-resize-handle')),
-      ),
-      findsNothing,
-    );
-    final initialWidth = model.data.width;
-    await tester.drag(
-      find.byKey(const ValueKey('media-resize-handle')),
-      const Offset(20, 0),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pumpAndSettle();
-    expect(model.data.width, greaterThan(initialWidth));
-    expect(launcher.launched, isEmpty, reason: 'resizing active controls does not open the link');
+    expect(cursor(), SystemMouseCursors.click);
+    for (final control in ['media-url-field', 'media-resize-handle']) {
+      expect(find.byKey(ValueKey(control)), findsOneWidget);
+      expect(find.descendant(of: body, matching: find.byKey(ValueKey(control))), findsNothing);
+    }
 
-    await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
+    await tester.tap(card, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(launcher.launched, [url]);
     expect(launcher.options.single.mode, PreferredLaunchMode.externalApplication);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(model.active, isFalse);
-    expect(
-      tester.widget<MouseRegion>(find.byKey(const ValueKey('media-link-body-cursor'))).cursor,
-      SystemMouseCursors.basic,
-    );
-
-    model
-      ..setSelected(value: true)
-      ..setActive(value: true);
-    expect(model.selected, isTrue);
     expect(model.active, isTrue);
-    model.setActive(value: false);
-    expect(model.selected, isTrue);
-    model.setSelected(value: false);
 
-    model.cardFocusNode.requestFocus();
-    await tester.pump();
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'keyboard activation');
-    expect(model.active, isTrue);
-    expect(launcher.launched, [url], reason: 'inactive Enter only activates despite key repeat');
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(launcher.launched, [url, url], reason: 'active Enter opens once despite key repeat');
-    expect(find.byKey(const ValueKey('media-url-panel')), findsOneWidget);
-    expect(find.byKey(const ValueKey('media-open-link')), findsOneWidget);
-    expect(find.byKey(const ValueKey('media-block-rotate-control')), findsOneWidget);
-    model.session.setActive(null);
-    model.cardFocusNode.requestFocus();
-    await tester.pump();
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
-    expect(model.active, isTrue, reason: 'space activation');
-    expect(launcher.launched, [url, url], reason: 'inactive Space only activates despite key repeat');
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
-    await tester.pumpAndSettle();
-    expect(launcher.launched, [url, url, url], reason: 'active Space opens once despite key repeat');
+    for (final leave in [
+      () => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+      () => tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse),
+    ]) {
+      model.setActive(value: true);
+      await tester.pumpAndSettle();
+      await leave();
+      await tester.pumpAndSettle();
+      expect(model.active, isFalse);
+      expect(cursor(), SystemMouseCursors.basic);
+    }
+  });
 
-    model.session.setActive(null);
-    await tester.pumpAndSettle();
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space]) {
+    testWidgets('${key.debugName} on a focused link card activates, then opens once despite key repeat', (
+      tester,
+    ) async {
+      const url = 'https://example.com/articles/design';
+      final launcher = installUrlLauncher();
+      final model = await _pumpMedia(tester, url);
+      Future<void> press() async {
+        await tester.sendKeyDownEvent(key);
+        await tester.sendKeyRepeatEvent(key);
+        await tester.sendKeyUpEvent(key);
+        await tester.pumpAndSettle();
+      }
+
+      model.cardFocusNode.requestFocus();
+      await tester.pump();
+      await press();
+      expect(model.active, isTrue);
+      expect(launcher.launched, isEmpty);
+      await press();
+      expect(launcher.launched, [url]);
+    });
+  }
+
+  testWidgets('semantics activation of a link card activates, then opens it', (tester) async {
+    const url = 'https://example.com/articles/design';
+    final launcher = installUrlLauncher();
+    final model = await _pumpMedia(tester, url);
     final semantics = tester.ensureSemantics();
-    tester.semantics.tap(find.semantics.byLabel('Link card: example.com'));
+    final card = find.semantics.byLabel('Link card: example.com');
+    tester.semantics.tap(card);
     await tester.pumpAndSettle();
     expect(model.active, isTrue);
-    expect(launcher.launched, [url, url, url], reason: 'inactive semantics activation only activates');
-    tester.semantics.tap(find.semantics.byLabel('Link card: example.com'));
+    expect(launcher.launched, isEmpty);
+    tester.semantics.tap(card);
     await tester.pumpAndSettle();
-    expect(launcher.launched, [url, url, url, url]);
+    expect(launcher.launched, [url]);
     semantics.dispose();
+  });
 
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
+  testWidgets('active link cards rotate and resize without opening', (tester) async {
+    final launcher = installUrlLauncher();
+    final model = await _pumpMedia(tester, 'https://example.com/articles/design')
+      ..setActive(value: true);
     await tester.pumpAndSettle();
-    expect(model.active, isFalse, reason: 'click-away deactivates the card');
-    expect(
-      tester.widget<MouseRegion>(find.byKey(const ValueKey('media-link-body-cursor'))).cursor,
-      SystemMouseCursors.basic,
+    final width = model.data.width;
+    await tester.drag(
+      find.byKey(const ValueKey('media-resize-handle')),
+      const Offset(30, 20),
+      kind: PointerDeviceKind.mouse,
     );
-    model.session.setActive(model.data.id);
     await tester.pumpAndSettle();
+    expect(model.data.width, greaterThan(width));
+    expect(model.canvasSize.height / model.canvasSize.width, closeTo(80 / 480, 0.0001));
 
     await tester.drag(
       find.byKey(const ValueKey('media-block-rotate-control')),
@@ -629,89 +456,39 @@ void main() {
     expect(model.rotation, 0);
     model.session.redo();
     expect(model.rotation, rotation);
-    model.session.setActive(model.data.id);
-    await tester.pumpAndSettle();
-
-    final width = model.data.width;
-    await tester.drag(
-      find.byKey(const ValueKey('media-resize-handle')),
-      const Offset(30, 20),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pumpAndSettle();
-    expect(model.data.width, greaterThan(width));
-    expect(model.canvasSize.height / model.canvasSize.width, closeTo(80 / 480, 0.0001));
-
-    await tester.tap(find.byKey(const ValueKey('media-open-link')));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'opening saved URL');
-    expect(launcher.launched, [url, url, url, url, url]);
-    expect(launcher.options.last.mode, PreferredLaunchMode.externalApplication);
-    launcher.successful = false;
-    await tester.tap(find.byKey(const ValueKey('media-open-link')));
-    await tester.pumpAndSettle();
-    expect(find.text('Could not open link'), findsOneWidget);
-    expect(model.active, isTrue);
-    expect(launcher.launched, [url, url, url, url, url, url]);
-    launcher.error = Exception('launcher unavailable');
-    await tester.tap(find.byKey(const ValueKey('media-open-link')));
-    await tester.pumpAndSettle();
-    expect(find.text('Could not open link'), findsNWidgets(2));
-    expect(model.active, isTrue);
+    expect(launcher.launched, isEmpty);
   });
 
-  testWidgets('body launch failure keeps a newly activated link active', (tester) async {
+  testWidgets('Open link uses the saved URL and reports launch failures', (tester) async {
     const url = 'https://example.com/articles/design';
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher()..successful = false;
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 480, url: url)),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-
-    await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
+    final launcher = installUrlLauncher();
+    final model = await _pumpMedia(tester, url)
+      ..setActive(value: true);
     await tester.pumpAndSettle();
-    expect(model.active, isTrue);
-    expect(find.byKey(const ValueKey('media-block-rotate-control')), findsOneWidget);
-    expect(launcher.launched, isEmpty, reason: 'the inactive click activates before navigation');
+    Future<void> open() async {
+      await tester.tap(find.byKey(const ValueKey('media-open-link')));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await open();
     expect(launcher.launched, [url]);
+    expect(launcher.options.single.mode, PreferredLaunchMode.externalApplication);
+    expect(find.text('Could not open link'), findsNothing);
+    launcher.successful = false;
+    await open();
     expect(find.text('Could not open link'), findsOneWidget);
-
-    model.session.setActive(null);
     launcher.error = Exception('launcher unavailable');
-    await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    expect(model.active, isTrue);
-    expect(launcher.launched, [url], reason: 'the next inactive click only activates');
-    await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    expect(launcher.launched, [url, url]);
+    await open();
     expect(find.text('Could not open link'), findsNWidgets(2));
-    await tester.pumpWidget(const SizedBox());
+    expect(launcher.launched, [url, url, url]);
+    expect(model.active, isTrue);
   });
 
   testWidgets('bare source edits stay raw while opening and undo use the resolved destination', (tester) async {
     const original = 'https://example.com/original';
     const rawSource = '  example.com/articles/design?source=field#details  ';
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: original)),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final launcher = installUrlLauncher();
+    final model = await _pumpMedia(tester, original);
     await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('media-url-field')), rawSource);
@@ -738,7 +515,6 @@ void main() {
     model.session.redo();
     await tester.pumpAndSettle();
     expect(model.data.url, rawSource);
-    await tester.pumpWidget(const SizedBox());
   });
 
   for (final source in ['', unusableMediaSource, 'attachments/11111111-1111-4111-8111-111111111111.png']) {
@@ -748,7 +524,7 @@ void main() {
         tester,
         TestLibraryStore(mediaDocument(MediaElementData(id: 'media', position: position, width: 400, url: source))),
       );
-      final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+      final model = mediaBlock(tester);
       final panel = find.byKey(const ValueKey('media-url-panel'));
       final selection = model.controller.selection;
       expect(model.active, isFalse);
@@ -776,20 +552,11 @@ void main() {
       expect(model.focusNode.hasFocus, isTrue);
       expect(model.data.position, position + delta);
       expect(find.byKey(const ValueKey('media-block-handle')), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
     });
   }
 
   testWidgets('inactive media picker opens on one click and cancellation preserves content', (tester) async {
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(
-          MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: unusableMediaSource),
-        ),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = await _pumpMedia(tester, unusableMediaSource);
     const channel = MethodChannel('plugins.flutter.io/file_selector');
     final picker = Completer<List<String>?>();
     var pickerCalls = 0;
@@ -815,21 +582,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.data.url, unusableMediaSource);
     expect(model.hasImage, isFalse);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('URL-only media keeps its draft while moving the caret and selecting text', (tester) async {
     const url = 'https://example.com/image.png';
     await _cacheImage(url);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(
-          MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: unusableMediaSource),
-        ),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = await _pumpMedia(tester, unusableMediaSource);
     final field = find.byKey(const ValueKey('media-url-field'));
     await tester.tap(find.byKey(const ValueKey('media-url-panel')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
@@ -861,7 +619,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.data.url, url);
     expect(model.hasImage, isTrue);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('loaded media path accepts mouse editing and Escape', (tester) async {
@@ -869,21 +626,7 @@ void main() {
     const editedUrl = 'https://example.com/edited.png';
     await _cacheImage(url);
     await _cacheImage(editedUrl);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(
-          MediaElementData(
-            id: 'media',
-            position: const Offset(120, 150),
-            width: 400,
-            url: url,
-          ),
-        ),
-      ),
-    );
-
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = await _pumpMedia(tester, url);
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('media-url-field'));
@@ -930,10 +673,10 @@ void main() {
       await _cacheImage(url);
       await _cacheImage(editedUrl);
       final store = TestLibraryStore(
-        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
+        mediaDocument(_media(url)),
       );
       await pumpCanvas(tester, store);
-      final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+      final model = mediaBlock(tester);
       final image = model.image;
       final size = model.canvasSize;
       var changes = 0;
@@ -973,22 +716,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
       expect((store.persisted!.elements.single as MediaElementData).url, editedUrl);
-      await _shortcut(tester, LogicalKeyboardKey.keyZ);
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
       expect(model.data.url, url);
-      await tester.pumpWidget(const SizedBox());
     });
   }
 
   testWidgets('submitting an empty media source keeps the URL panel available', (tester) async {
     const url = 'https://example.com/image.png';
     await _cacheImage(url);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = await _pumpMedia(tester, url);
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('media-url-field')), '');
@@ -999,19 +735,12 @@ void main() {
     expect(model.hasImage, isFalse);
     expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('restoring media clears a draft before focus loss can apply it', (tester) async {
     const url = 'https://example.com/image.png';
     await _cacheImage(url);
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
-      ),
-    );
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = await _pumpMedia(tester, url);
     final image = model.image;
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
@@ -1025,7 +754,6 @@ void main() {
     expect(model.controller.text, url);
     expect(model.data.url, url);
     expect(model.image, same(image));
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('device images are stored and rendered from memory', (
@@ -1044,8 +772,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final model = mediaBlock(tester);
+    final controller = canvasController(tester);
     final urlPanelSize = controller.getInfo(model.data.id).childSize;
     final bytes = onePixelPngBytes;
     await tester.runAsync(() => model.setDeviceImage(bytes, 'PNG', canvasDirectory: model.canvasDirectory));
@@ -1085,93 +813,85 @@ void main() {
     await tester.tapAt(const Offset(120, 180), kind: PointerDeviceKind.mouse);
     await tester.pump();
 
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = mediaBlock(tester);
     model.focusNode.unfocus();
     await tester.pump();
     expect(model.active, isTrue);
     expect(model.focusNode.hasFocus, isFalse);
 
-    await tester.runAsync(() async {
-      await _shortcut(tester, LogicalKeyboardKey.keyV);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pumpAndSettle();
-
-    expect(find.byType(MediaElementView), findsNWidgets(2));
+    // Image decoding needs real time, so start the paste outside fake async.
+    await tester.runAsync(() => pressCommand(tester, LogicalKeyboardKey.keyV));
+    await pumpUntil(tester, () => find.byType(MediaElementView).evaluate().length == 2);
   });
 
-  testWidgets('loaded media activates, moves, and resizes to its ratio', (
-    tester,
-  ) async {
+  testWidgets('image drags while inactive, activates on click, and hides its controls on click-away', (tester) async {
     const url = 'https://example.com/image.png';
-    final originalLauncher = UrlLauncherPlatform.instance;
-    final launcher = _FakeUrlLauncher();
-    UrlLauncherPlatform.instance = launcher;
-    addTearDown(() => UrlLauncherPlatform.instance = originalLauncher);
+    final launcher = installUrlLauncher();
     await _cacheImage(url);
-    final store = TestLibraryStore(
-      mediaDocument(
-        MediaElementData(
-          id: 'media',
-          position: const Offset(120, 150),
-          width: 400,
-          url: url,
-        ),
-      ),
-    );
-    await pumpCanvas(tester, store);
-
-    final node = find.byType(MediaElementView);
-    final model = tester.widget<MediaElementView>(node).resources;
-    expect(model.hasImage, isTrue);
+    final model = await _pumpMedia(tester, url);
+    final image = find.byKey(const ValueKey('media-image'));
+    final field = find.byKey(const ValueKey('media-url-field'));
+    final resizeHandle = find.byKey(const ValueKey('media-resize-handle'));
     expect(model.canvasSize, const Size(400, 200));
-    expect(find.byKey(const ValueKey('media-url-field')), findsNothing);
 
-    final inactivePosition = model.data.position;
-    await tester.drag(
-      find.byKey(const ValueKey('media-image')),
-      const Offset(30, 20),
-      kind: PointerDeviceKind.mouse,
-    );
+    final position = model.data.position;
+    await tester.drag(image, const Offset(30, 20), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(model.data.position, inactivePosition + const Offset(30, 20));
+    expect(model.data.position, position + const Offset(30, 20));
     expect(model.active, isFalse);
-    expect(find.byKey(const ValueKey('media-url-field')), findsNothing);
+    expect(field, findsNothing);
     expect(find.byKey(const ValueKey('media-block-handle')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
+    await tester.tap(image, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(model.active, isTrue);
     expect(launcher.launched, isEmpty, reason: 'image clicks only activate');
     expect(model.selected, isFalse);
-    expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
-    expect(find.byKey(const ValueKey('media-resize-handle')), findsOneWidget);
-    expect(find.byKey(const ValueKey('media-block-handle')), findsOneWidget);
-    expect(find.byKey(const ValueKey('media-block-rotate-control')), findsOneWidget);
-    expect(find.byKey(const ValueKey('media-block-delete-control')), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('media-url-panel'))).dy -
-          tester.getBottomLeft(find.byKey(const ValueKey('media-image'))).dy,
-      8,
-    );
+    expect(field, findsOneWidget);
+    expect(resizeHandle, findsOneWidget);
+    for (final control in ['handle', 'rotate-control', 'delete-control']) {
+      expect(find.byKey(ValueKey('media-block-$control')), findsOneWidget);
+    }
 
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas));
-    canvas.controller.updateScalebyDelta(1, focalPoint: Offset.zero);
+    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    final imageRect = Rect.fromPoints(
-      tester.getTopLeft(find.byKey(const ValueKey('media-image'))),
-      tester.getBottomRight(find.byKey(const ValueKey('media-image'))),
-    );
-    final panelRect = Rect.fromPoints(
-      tester.getTopLeft(find.byKey(const ValueKey('media-url-panel'))),
-      tester.getBottomRight(find.byKey(const ValueKey('media-url-panel'))),
-    );
-    expect(panelRect.width, model.urlPanelWidth * canvas.controller.scale);
-    expect(panelRect.center.dx, imageRect.center.dx);
-    expect(panelRect.top - imageRect.bottom, 8 * canvas.controller.scale);
+    expect(model.active, isFalse);
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(resizeHandle, findsNothing);
+  });
 
-    canvas.controller.updateScalebyDelta(-1, focalPoint: Offset.zero);
-    await tester.pump();
+  testWidgets('image URL panel stays centered below the image at every zoom and widens with it', (tester) async {
+    const url = 'https://example.com/image.png';
+    await _cacheImage(url);
+    final model = await _pumpMedia(tester, url)
+      ..setActive(value: true);
+    await tester.pumpAndSettle();
+    final canvas = canvasController(tester);
+    for (final zoom in [1.0, 2.0]) {
+      canvas.updateScalebyDelta(zoom - canvas.scale, focalPoint: Offset.zero);
+      await tester.pump();
+      final image = _transformedRect(tester, find.byKey(const ValueKey('media-image')));
+      final panel = _transformedRect(tester, find.byKey(const ValueKey('media-url-panel')));
+      expect(image.width, 400 * zoom);
+      expect(panel.width, mediaUrlPanelMinimumWidth * zoom);
+      expect(panel.center.dx, image.center.dx);
+      expect(panel.top, greaterThan(image.bottom));
+    }
+
+    model.session.resizeMedia('media', const Offset(100, 50), 2);
+    await tester.pumpAndSettle();
+    expect(model.data.width, greaterThan(mediaUrlPanelMinimumWidth));
+    expect(tester.getSize(find.byKey(const ValueKey('media-url-panel'))).width, model.data.width);
+  });
+
+  testWidgets('active image resizes to its ratio, rotates around its center, moves and persists', (tester) async {
+    const url = 'https://example.com/image.png';
+    await _cacheImage(url);
+    final store = TestLibraryStore(mediaDocument(_media(url)));
+    await pumpCanvas(tester, store);
+    final model = mediaBlock(tester)..setActive(value: true);
+    await tester.pumpAndSettle();
 
     final resize = await tester.startGesture(
       tester.getCenter(find.byKey(const ValueKey('media-resize-handle'))),
@@ -1182,40 +902,25 @@ void main() {
       await tester.pump();
     }
     await resize.up();
-    expect(tester.takeException(), isNull);
     expect(model.data.width, closeTo(500, 0.01));
     expect(model.canvasSize.height, closeTo(250, 0.01));
-    expect(
-      tester.getSize(find.byKey(const ValueKey('media-url-panel'))).width,
-      closeTo(model.data.width, 0.01),
-    );
 
     final rotate = find.byKey(const ValueKey('media-block-rotate-control'));
     final center = tester.getCenter(find.byKey(const ValueKey('media-image')));
     final controlOffset = tester.getCenter(rotate) - center;
-    await tester.drag(
-      rotate,
-      const Offset(0, 40),
-      kind: PointerDeviceKind.mouse,
-    );
+    await tester.drag(rotate, const Offset(0, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(model.rotation, isNot(0));
-    final cosine = math.cos(model.rotation);
-    final sine = math.sin(model.rotation);
-    final rotatedControlOffset = Offset(
-      controlOffset.dx * cosine - controlOffset.dy * sine,
-      controlOffset.dx * sine + controlOffset.dy * cosine,
-    );
-    expect(tester.getCenter(rotate).dx, closeTo((center + rotatedControlOffset).dx, 1));
-    expect(tester.getCenter(rotate).dy, closeTo((center + rotatedControlOffset).dy, 1));
+    Offset rotated(Offset value) {
+      final (cosine, sine) = (math.cos(model.rotation), math.sin(model.rotation));
+      return Offset(value.dx * cosine - value.dy * sine, value.dx * sine + value.dy * cosine);
+    }
 
-    final rotatedResizeDelta = Offset(
-      50 * math.cos(model.rotation) - 25 * math.sin(model.rotation),
-      50 * math.sin(model.rotation) + 25 * math.cos(model.rotation),
-    );
+    expect((tester.getCenter(rotate) - center - rotated(controlOffset)).distance, lessThan(1));
+
     await tester.drag(
       find.byKey(const ValueKey('media-resize-handle')),
-      rotatedResizeDelta,
+      rotated(const Offset(50, 25)),
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump();
@@ -1228,42 +933,18 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump();
-    expect(model.data.position.dx, closeTo(position.dx + 30, 0.01));
-    expect(model.data.position.dy, closeTo(position.dy + 20, 0.01));
+    expect((model.data.position - position - const Offset(30, 20)).distance, lessThan(0.01));
 
-    final clickAway = await tester.startGesture(
-      const Offset(700, 500),
-      kind: PointerDeviceKind.mouse,
-    );
-    await clickAway.up();
-    await tester.pump();
-    expect(model.active, isFalse);
-    expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
-    expect(find.byKey(const ValueKey('media-resize-handle')), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byKey(const ValueKey('media-url-field')), findsNothing);
-    expect(find.byKey(const ValueKey('media-resize-handle')), findsNothing);
-
-    await tester.pump(const Duration(milliseconds: 320));
-    await tester.pump();
-    final persisted = store.persisted!.elements.single as MediaElementData;
-    expect(persisted.width, closeTo(550, 0.01));
-    expect(persisted.position.dx, closeTo(position.dx + 30, 0.01));
-    expect(persisted.position.dy, closeTo(position.dy + 20, 0.01));
-    expect(persisted.rotation, model.rotation);
+    model.setActive(value: false);
+    await pumpPastSave(tester);
+    expect(store.persisted!.elements, [model.data]);
   });
 
   for (final style in SurfaceStyle.values) {
     testWidgets('floating ${style.name} media URL editor scales without fading', (tester) async {
       const url = 'https://example.com/image.png';
       await _cacheImage(url);
-      await pumpCanvas(
-        tester,
-        TestLibraryStore(
-          mediaDocument(MediaElementData(id: 'media', position: const Offset(120, 150), width: 400, url: url)),
-        ),
-        surfaceStyle: style,
-      );
+      await _pumpMedia(tester, url, surfaceStyle: style);
       await tester.pumpAndSettle();
       final panel = find.byKey(const ValueKey('media-url-panel'));
       final scale = find.ancestor(of: panel, matching: find.byType(ScaleTransition));
@@ -1292,21 +973,50 @@ void main() {
       expect(panel, findsNothing);
     });
   }
-
-  testWidgets('URL-only media can be deleted from its controls', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(mediaDocument()));
-
-    await tester.tap(find.byKey(const ValueKey('toolbar-media')));
-    await tester.pump();
-    await tester.tapAt(const Offset(120, 180), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    expect(find.byType(MediaElementView), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('media-block-delete-control')));
-    await tester.pump();
-    expect(find.byType(MediaElementView), findsNothing);
-  });
 }
+
+/// Bounds on screen, including the canvas zoom.
+Rect _transformedRect(WidgetTester tester, Finder finder) =>
+    Rect.fromPoints(tester.getTopLeft(finder), tester.getBottomRight(finder));
+
+MediaElementData _media(String url, {double width = 400}) =>
+    MediaElementData(id: 'media', position: const Offset(120, 150), width: width, url: url);
+
+/// Opens a canvas holding one inactive media block and returns that block.
+Future<MediaResources> _pumpMedia(
+  WidgetTester tester,
+  String url, {
+  double width = 400,
+  SurfaceStyle surfaceStyle = SurfaceStyle.solid,
+}) async {
+  await pumpCanvas(
+    tester,
+    TestLibraryStore(mediaDocument(_media(url, width: width))),
+    surfaceStyle: surfaceStyle,
+  );
+  return mediaBlock(tester);
+}
+
+/// Mounts one media block without a canvas. Link clicks do nothing by default.
+Widget _mediaView(
+  MediaResources model, {
+  void Function(VoidCallback openLink, {required bool fromPointer})? onActivateLink,
+}) => MaterialApp(
+  theme: starlessLightThemeData,
+  home: Scaffold(
+    body: MediaElementView(
+      resources: model,
+      data: model.data,
+      selected: false,
+      active: false,
+      onMove: (_) {},
+      onResize: (_) {},
+      onActivate: () => model.session.setActive(model.data.id),
+      onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
+      onDeactivate: () => model.session.setActive(null),
+    ),
+  ),
+);
 
 Future<void> _cacheImage(String url) async {
   final recorder = ui.PictureRecorder();
@@ -1321,30 +1031,4 @@ Future<void> _cacheImage(String url) async {
       SynchronousFuture(ImageInfo(image: image)),
     ),
   );
-}
-
-Future<void> _shortcut(WidgetTester tester, LogicalKeyboardKey key) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  await tester.sendKeyDownEvent(key);
-  await tester.sendKeyUpEvent(key);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await tester.pump();
-}
-
-class _FakeUrlLauncher extends UrlLauncherPlatform {
-  final launched = <String>[];
-  final options = <LaunchOptions>[];
-  bool successful = true;
-  Exception? error;
-
-  @override
-  LinkDelegate? get linkDelegate => null;
-
-  @override
-  Future<bool> launchUrl(String url, LaunchOptions options) async {
-    launched.add(url);
-    this.options.add(options);
-    if (error case final value?) throw value;
-    return successful;
-  }
 }

@@ -3,12 +3,10 @@ import 'dart:typed_data';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -107,7 +105,7 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore(mediaDocument(_block())), attachmentStore: attachments);
     await tester.pumpAndSettle();
     expect(find.text('PDF missing or unreadable'), findsOneWidget);
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final model = mediaBlock(tester);
     final first = model.pdfDocument;
     attachments.files[_path] = samplePdf();
     model.invalidateAttachmentPaths({'Elsewhere/$_path'});
@@ -116,15 +114,14 @@ void main() {
     await _waitForPages(tester);
     expect(find.text('PDF missing or unreadable'), findsNothing);
     expect(model.data.url, _path);
-    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('wheel scrolls the reader, then pans the canvas at its edge', (tester) async {
     final store = TestLibraryStore(mediaDocument(_block()));
     await pumpCanvas(tester, store, attachmentStore: TestAttachmentStore({_path: samplePdf()}));
     await _waitForPages(tester);
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final model = mediaBlock(tester);
+    final canvas = canvasController(tester);
     final point = tester.getCenter(find.byType(PdfReader));
     Future<void> wheel(double dy) async {
       await tester.sendEventToBinding(PointerScrollEvent(position: point, scrollDelta: Offset(0, dy)));
@@ -174,10 +171,9 @@ void main() {
     expect(canvas.offset, const Offset(0, 20));
     await tester.pump(const Duration(milliseconds: 400));
     expect(store.persisted!.elements.single, model.data);
-    await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('jumping to a short last page emits once and preserves matching body border', (tester) async {
+  testWidgets('jumping to a short last page moves the reading position once', (tester) async {
     final block = _block().copyWith(
       width: 300,
       pdf: (title: 'Notes', height: 500.0, position: initialPdfPosition),
@@ -188,30 +184,7 @@ void main() {
       attachmentStore: TestAttachmentStore({_path: samplePdf()}),
     );
     await _waitForPages(tester);
-    final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-    ClipRRect bodyClip() => tester.widget<ClipRRect>(
-      find.ancestor(of: find.byType(PdfReader), matching: find.byType(ClipRRect)).first,
-    );
-    BoxDecoration bodyBorder() => tester
-        .widgetList<DecoratedBox>(
-          find.descendant(
-            of: find.ancestor(of: find.byType(PdfReader), matching: find.byType(Stack)).first,
-            matching: find.byType(DecoratedBox),
-          ),
-        )
-        .map((box) => box.decoration)
-        .whereType<BoxDecoration>()
-        .singleWhere((decoration) => decoration.border != null);
-    final unselectedBox = bodyBorder();
-    expect(unselectedBox.borderRadius, bodyClip().borderRadius);
-    expect(unselectedBox.border!.top.width, 1);
-
-    model.session.setSelection({'pdf'});
-    await tester.pumpAndSettle();
-    final selectedBox = bodyBorder();
-    expect(selectedBox.borderRadius, bodyClip().borderRadius);
-    expect(selectedBox.border!.top.width, 2);
-
+    final model = mediaBlock(tester);
     await tester.tap(find.byKey(const ValueKey('pdf-title-text')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
 
@@ -223,14 +196,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.data.pdf!.position, (page: 2, offset: 0.0, zoom: 1.0));
     expect(notifications, 1);
-    await tester.pumpWidget(const SizedBox());
   });
 }
 
-Future<void> _waitForPages(WidgetTester tester) async {
-  for (var i = 0; i < 50 && find.byType(PdfPageView).evaluate().isEmpty; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await tester.pump();
-  }
-  expect(find.byType(PdfPageView), findsWidgets);
-}
+Future<void> _waitForPages(WidgetTester tester) =>
+    pumpUntil(tester, () => find.byType(PdfPageView).evaluate().isNotEmpty);

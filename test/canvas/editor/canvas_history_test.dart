@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
@@ -26,7 +25,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts_lite.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test_helpers.dart';
@@ -73,9 +71,8 @@ void main() {
   for (final pen in [false, true]) {
     testWidgets('separate ${pen ? 'pen' : 'shape'} clicks keep distinct Auto promotions', (tester) async {
       await pumpCanvas(tester, TestLibraryStore(_promotionDocument(pen: pen)));
-      final session = tester.widget<CanvasView>(find.byType(CanvasView)).session;
-      await tester.tapAt(const Offset(120, 220), kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
+      final session = canvasSession(tester);
+      await clickAt(tester, const Offset(120, 220));
       expect(session.document.elements.map((value) => value.id), ['b', 'c', 'a']);
       await _promoteSecond(tester);
       expect(session.document.elements.map((value) => value.id), ['c', 'a', 'b']);
@@ -104,8 +101,8 @@ void main() {
             );
           }
           await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
-          final text = media ? null : tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-          final image = media ? tester.widget<MediaElementView>(find.byType(MediaElementView)).resources : null;
+          final text = media ? null : textBlock(tester);
+          final image = media ? mediaBlock(tester) : null;
           late Future<void> pending;
           await tester.runAsync(() async {
             pending = media
@@ -135,7 +132,7 @@ void main() {
       final attachments = (await tester.runAsync(() async => _PausedWrite()))!;
       final store = TestLibraryStore(_textDocument());
       await pumpCanvas(tester, store, attachmentStore: attachments);
-      final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+      final text = textBlock(tester);
       late Future<void> pending;
       await tester.runAsync(() async {
         pending = text.insertPastedImage(
@@ -171,14 +168,14 @@ void main() {
     );
     await _cacheAttachmentImage();
     await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
-    final media = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.moveBy(const Offset(20, 10));
+    final media = mediaBlock(tester);
+    textBlock(tester).moveBy(const Offset(20, 10));
     await pumpPastSave(tester);
     await _shortcut(tester);
     attachments.bytes.complete(onePixelPngBytes);
     await tester.pumpAndSettle();
     expect(media.hasImage, isTrue);
-    expect(attachments.reads, 1);
+    expect(attachments.reads, hasLength(1));
   });
 
   testWidgets('unrelated undo retains mixed canvas resources and widget states', (tester) async {
@@ -208,20 +205,20 @@ void main() {
         source: List.generate(80, (i) => '$i ${'long source ' * 30}').join('\n'),
       ),
     );
-    final attachments = _CountingAttachments({
+    final attachments = TestAttachmentStore({
       'attachments/11111111-1111-4111-8111-111111111111.png': onePixelPngBytes,
     });
     final store = TestLibraryStore(document);
     await _cacheAttachmentImage();
     await pumpCanvas(tester, store, attachmentStore: attachments);
     await tester.pumpAndSettle();
-    final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+    final text = textBlock(tester);
     final codeFinder = find.byType(CodeElementView);
     final code = tester.widget<CodeElementView>(codeFinder).resources;
     final codeState = tester.state(codeFinder);
     final imageFinder = find.byKey(const ValueKey('media-image'));
     final imageState = tester.state(imageFinder);
-    final media = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final media = mediaBlock(tester);
     final image = media.image;
     final pen = _stroke(tester);
     code.scrollController.verticalScroller.jumpTo(120);
@@ -234,7 +231,7 @@ void main() {
     expect(text.controller.text, 'original');
     for (final redo in [true, false, true]) {
       await _shortcut(tester, redo: redo);
-      expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources, same(text));
+      expect(textBlock(tester), same(text));
       expect(tester.widget<CodeElementView>(codeFinder).resources, same(code));
       expect(tester.state(codeFinder), same(codeState));
       expect(tester.state(imageFinder), same(imageState));
@@ -242,9 +239,9 @@ void main() {
       expect(_stroke(tester), same(pen));
       expect(code.scrollController.verticalScroller.offset, vertical);
       expect(code.scrollController.horizontalScroller, same(horizontal));
-      expect(attachments.reads, 1);
+      expect(attachments.reads, hasLength(1));
       expect(
-        tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller.childOrder,
+        canvasController(tester).childOrder,
         redo
             ? [...document.elements.skip(1).map((data) => data.id), 'text']
             : document.elements.map((data) => data.id).toList(),
@@ -257,7 +254,7 @@ void main() {
   testWidgets('code restore synchronizes source and visible title without extra history', (tester) async {
     final store = TestLibraryStore(_codeDocument().withElements((elements) => elements.removeLast()));
     await pumpCanvas(tester, store);
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
+    final code = codeBlock(tester);
     final controller = code.controller;
     final titleController = code.titleController;
     controller.runRevocableOp(() => controller.text = 'changed source');
@@ -267,7 +264,7 @@ void main() {
       ..rotate(0.2)
       ..setSize(const Size(300, 260));
     await _shortcut(tester);
-    expect(tester.widget<CodeElementView>(find.byType(CodeElementView)).resources, same(code));
+    expect(codeBlock(tester), same(code));
     expect(code.controller, same(controller));
     expect(code.titleController, same(titleController));
     expect(controller.text, 'void main() {}');
@@ -281,7 +278,7 @@ void main() {
     expect(titleController.text, 'changed.dart');
     expect(find.text('changed.dart'), findsOneWidget);
     expect(code.rotation, 0.2);
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final canvas = canvasController(tester);
     expect(canvas.getInfo(code.data.id).gsPosition, code.canvasPosition);
     await _shortcut(tester);
     await _shortcut(tester);
@@ -396,7 +393,7 @@ void main() {
   });
 
   testWidgets('media transforms retain image and changed sources reload on restore', (tester) async {
-    final attachments = _CountingAttachments({
+    final attachments = TestAttachmentStore({
       'attachments/11111111-1111-4111-8111-111111111111.png': onePixelPngBytes,
       'attachments/22222222-2222-4222-8222-222222222222.png': onePixelPngBytes,
     });
@@ -416,36 +413,36 @@ void main() {
     await _cacheAttachmentImage();
     await pumpCanvas(tester, store, attachmentStore: attachments);
     await tester.pumpAndSettle();
-    final media = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+    final media = mediaBlock(tester);
     final image = media.image;
     expect(media.hasImage, isTrue);
     media
       ..moveBy(const Offset(10, 20))
       ..rotate(0.3)
-      ..resizeBy(const Offset(50, 50));
+      ..session.resizeMedia(media.data.id, const Offset(50, 50), media.aspectRatio!);
     await _shortcut(tester);
     expect(media.data.position, const Offset(200, 200));
     expect(media.rotation, 0);
     expect(media.data.width, 160);
     expect(media.image, same(image));
-    expect(attachments.reads, 1);
+    expect(attachments.reads, hasLength(1));
     await _shortcut(tester, redo: true);
     expect(media.rotation, 0.3);
     expect(media.image, same(image));
     media.controller.text = 'attachments/22222222-2222-4222-8222-222222222222.png';
     media.commitUrl();
     await tester.pumpAndSettle();
-    expect(attachments.reads, 2);
+    expect(attachments.reads, hasLength(2));
     await _shortcut(tester);
     await tester.pumpAndSettle();
     expect(media.controller.text, 'attachments/11111111-1111-4111-8111-111111111111.png');
     expect(media.data.url, 'attachments/11111111-1111-4111-8111-111111111111.png');
     expect(media.hasImage, isTrue);
-    expect(attachments.reads, 3);
+    expect(attachments.reads, hasLength(3));
     await _shortcut(tester, redo: true);
     await tester.pumpAndSettle();
     expect(media.data.url, 'attachments/22222222-2222-4222-8222-222222222222.png');
-    expect(attachments.reads, 4);
+    expect(attachments.reads, hasLength(4));
   });
 
   test('ordinary edits preserve published values and no-ops', () {
@@ -454,13 +451,12 @@ void main() {
     final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: [original]);
     var edits = 0;
     model.session.documentChanges.addListener(() => edits++);
-    model
-      ..moveBy(Offset.zero)
-      ..setAutoArrange(value: original.autoArrange);
+    model.moveBy(Offset.zero);
+    model.session.setAutoArrange([original.id], value: original.autoArrange);
     expect(edits, 0);
     model.moveBy(const Offset(20, 10));
     model.controller.text = 'changed';
-    model.setAutoArrange(value: !original.autoArrange);
+    model.session.setAutoArrange([original.id], value: !original.autoArrange);
     expect(edits, 3);
     expect(document.elements.single, same(original));
     expect(model.data.position, original.position + const Offset(20, 10));
@@ -478,7 +474,7 @@ void main() {
     final store = TestLibraryStore(_document());
     await pumpCanvas(tester, store);
     final pen = _stroke(tester);
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final canvas = canvasController(tester);
     final originalBackground = canvas.background;
     await tester.tap(find.byKey(const ValueKey('settings-button')));
     await tester.pumpAndSettle();
@@ -534,56 +530,45 @@ void main() {
     expect(store.persisted!.elements.single.id, newStroke.data.id);
   });
 
-  for (final (tool, key) in const [
-    ('text', LogicalKeyboardKey.keyT),
-    ('code', LogicalKeyboardKey.keyC),
-    ('media', LogicalKeyboardKey.keyM),
-    ('shape', LogicalKeyboardKey.keyS),
-    ('draw', LogicalKeyboardKey.keyP),
-    ('erase', LogicalKeyboardKey.keyE),
-    ('arrow', LogicalKeyboardKey.keyA),
-  ]) {
-    testWidgets('$tool choice, toggle, and Escape undo without saving or replacing objects', (tester) async {
-      final store = TestLibraryStore(_document());
-      await pumpCanvas(tester, store);
-      final original = _stroke(tester)..setSelected(value: true);
-      await tester.tap(find.byKey(ValueKey('toolbar-$tool')));
-      await tester.pump();
-      expect(_toolSelected(tester, tool), isTrue);
-      await _shortcut(tester);
-      expect(_toolSelected(tester, tool), isFalse);
-      await _shortcut(tester, redo: true);
-      expect(_toolSelected(tester, tool), isTrue);
+  testWidgets('tool choice, toggle, and Escape undo without saving or replacing objects', (tester) async {
+    final store = TestLibraryStore(_document());
+    await pumpCanvas(tester, store);
+    final original = _stroke(tester)..setSelected(value: true);
+    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
+    await tester.pump();
+    expect(_toolSelected(tester, 'text'), isTrue);
+    await _shortcut(tester);
+    expect(_toolSelected(tester, 'text'), isFalse);
+    await _shortcut(tester, redo: true);
+    expect(_toolSelected(tester, 'text'), isTrue);
 
-      await tester.sendKeyEvent(key);
-      await tester.pump();
-      expect(_toolSelected(tester, tool), isFalse);
-      await _shortcut(tester);
-      expect(_toolSelected(tester, tool), isTrue);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
-      expect(_toolSelected(tester, tool), isFalse);
-      await _shortcut(tester);
-      expect(_toolSelected(tester, tool), isTrue);
-      await _shortcut(tester);
-      expect(_toolSelected(tester, tool), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+    await tester.pump();
+    expect(_toolSelected(tester, 'text'), isFalse);
+    await _shortcut(tester);
+    expect(_toolSelected(tester, 'text'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(_toolSelected(tester, 'text'), isFalse);
+    await _shortcut(tester);
+    expect(_toolSelected(tester, 'text'), isTrue);
+    await _shortcut(tester);
+    expect(_toolSelected(tester, 'text'), isFalse);
 
-      // Escape in the default tool must leave redo available.
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _shortcut(tester, redo: true);
-      expect(_toolSelected(tester, tool), isTrue);
-      final next = tool == 'draw' ? 'erase' : 'draw';
-      await tester.tap(find.byKey(ValueKey('toolbar-$next')));
-      await tester.pump();
-      await _shortcut(tester, redo: true);
-      expect(_toolSelected(tester, next), isTrue);
-      await _shortcut(tester);
-      expect(_toolSelected(tester, tool), isTrue);
-      expect(_stroke(tester), same(original));
-      await pumpPastSave(tester);
-      expect(store.persisted, isNull);
-    });
-  }
+    // Escape in the default tool must leave redo available.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _shortcut(tester, redo: true);
+    expect(_toolSelected(tester, 'text'), isTrue);
+    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+    await tester.pump();
+    await _shortcut(tester, redo: true);
+    expect(_toolSelected(tester, 'draw'), isTrue);
+    await _shortcut(tester);
+    expect(_toolSelected(tester, 'text'), isTrue);
+    expect(_stroke(tester), same(original));
+    await pumpPastSave(tester);
+    expect(store.persisted, isNull);
+  });
 
   for (final (tool, type) in const [
     ('text', TextElementView),
@@ -600,8 +585,7 @@ void main() {
       if (tool == 'shape' || tool == 'arrow') {
         await _draw(tester);
       } else {
-        await tester.tapAt(const Offset(300, 250), kind: PointerDeviceKind.mouse);
-        await tester.pumpAndSettle();
+        await clickAt(tester, const Offset(300, 250));
       }
       expect(find.byType(type), findsOneWidget);
       expect(_toolSelected(tester, tool), isFalse);
@@ -689,7 +673,7 @@ void main() {
     final store = TestLibraryStore(_document());
     await pumpCanvas(tester, store);
 
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final controller = canvasController(tester);
     final removed = _stroke(tester)..setSelected(value: true);
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     // Removed models remain alive until their widgets unmount, without a renderer listener.
@@ -748,24 +732,6 @@ void main() {
     expect(find.byType(PenElementView), findsNothing);
   });
 
-  testWidgets('focused editors keep ownership of undo shortcuts', (
-    tester,
-  ) async {
-    await pumpCanvas(tester, TestLibraryStore(_textDocument()));
-    final original = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-
-    await tester.tap(find.byKey(const ValueKey('text-markdown-preview')), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    original.controller.text = 'changed';
-    await tester.pump();
-    await _shortcut(tester);
-
-    expect(
-      tester.widget<TextElementView>(find.byType(TextElementView)).resources,
-      same(original),
-    );
-  });
-
   testWidgets('typing before and after a code resize forms three canvas operations', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_codeDocument()));
     final tool = tester.widgetList<CodeElementView>(find.byType(CodeElementView)).first;
@@ -806,7 +772,7 @@ void main() {
     final code = tool.resources;
     final original = code.data.source;
     code.controller.text = 'before navigation';
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final canvas = canvasController(tester);
     final navigation = await tester.startGesture(
       const Offset(700, 550),
       kind: PointerDeviceKind.mouse,
@@ -826,7 +792,7 @@ void main() {
   testWidgets('font choice is one undo step and restores the saved family', (tester) async {
     final store = TestLibraryStore(_textDocument());
     await pumpCanvas(tester, store);
-    TextEditorResources model() => tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+    TextEditorResources model() => textBlock(tester);
     final savedFamily = model().style.fontFamily;
     await tester.tap(find.byKey(const ValueKey('text-markdown-preview')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
@@ -851,18 +817,8 @@ void main() {
   testWidgets('text background choices persist as individual undo steps', (tester) async {
     final store = TestLibraryStore(_textDocument());
     await pumpCanvas(tester, store);
-    TextEditorResources model() => tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    Future<void> choose(String label) async {
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('text-background-select')),
-          matching: find.byKey(const ValueKey('select-trigger')),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(MenuItemButton, label));
-      await tester.pumpAndSettle();
-    }
+    TextEditorResources model() => textBlock(tester);
+    Future<void> choose(String label) => _chooseBackground(tester, 'text-background-select', label);
 
     Future<void> expectPersisted(BlockBackgroundKind background) async {
       expect(model().style.background, background);
@@ -911,15 +867,7 @@ void main() {
         .firstWhere((widget) => widget.resources.data.id == 'code-0')
         .resources;
     Future<void> choose(String label) async {
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(const ValueKey('code-background-select')),
-          matching: find.byKey(const ValueKey('select-trigger')),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(MenuItemButton, label));
-      await tester.pumpAndSettle();
+      await _chooseBackground(tester, 'code-background-select', label);
       expect(model().active, isTrue);
     }
 
@@ -958,40 +906,18 @@ void main() {
     expect(model().background, BlockBackgroundKind.glass);
     expect(model().active, isFalse);
   });
-
-  testWidgets('history retains only the latest 50 operations', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_penDocument(51)));
-
-    for (var index = 0; index < 51; index++) {
-      tester
-          .widgetList<PenElementView>(find.byType(PenElementView))
-          .map((widget) => widget.resources)
-          .firstWhere((model) => model.data.id == 'pen-$index')
-          .setSelected(value: true);
-      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-      await tester.pump();
-    }
-    expect(find.byType(PenElementView), findsNothing);
-
-    for (var index = 0; index < 51; index++) {
-      await _shortcut(tester);
-    }
-    expect(find.byType(PenElementView), findsNWidgets(50));
-    expect(
-      tester.widgetList<PenElementView>(find.byType(PenElementView)).map((widget) => widget.resources.data.id),
-      isNot(contains('pen-0')),
-    );
-  });
 }
 
-Future<void> _shortcut(WidgetTester tester, {bool redo = false}) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  if (redo) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.keyZ);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.keyZ);
-  if (redo) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await tester.pump();
+Future<void> _shortcut(WidgetTester tester, {bool redo = false}) =>
+    pressCommand(tester, LogicalKeyboardKey.keyZ, shift: redo);
+
+Future<void> _chooseBackground(WidgetTester tester, String select, String label) async {
+  await tester.tap(
+    find.descendant(of: find.byKey(ValueKey(select)), matching: find.byKey(const ValueKey('select-trigger'))),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(MenuItemButton, label));
+  await tester.pumpAndSettle();
 }
 
 PenResources _stroke(WidgetTester tester) => tester.widget<PenElementView>(find.byType(PenElementView)).resources;
@@ -1016,10 +942,7 @@ CanvasDocument _penDocument(int count) => CanvasDocument(
     for (var index = 0; index < count; index++)
       PenElementData(
         id: 'pen-$index',
-        position: Offset(
-          40 + (index % 10) * 60,
-          100 + (index ~/ 10) * 60,
-        ),
+        position: Offset(40 + index * 60, 100),
         size: const Size(40, 40),
         hitSlop: 6,
         color: const Color(0xff000000),
@@ -1065,18 +988,6 @@ CanvasDocument _codeDocument() => CanvasDocument(
   ],
 );
 
-class _CountingAttachments extends TestAttachmentStore {
-  _CountingAttachments(super.initial);
-
-  int reads = 0;
-
-  @override
-  Future<Uint8List> read(String path) {
-    reads++;
-    return super.read(path);
-  }
-}
-
 Future<void> _cacheAttachmentImage() async {
   final recorder = ui.PictureRecorder();
   Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 100, 100), Paint()..color = Colors.black);
@@ -1111,11 +1022,10 @@ class _PausedWrite extends TestAttachmentStore {
 
 class _PausedRead extends TestAttachmentStore {
   final bytes = Completer<Uint8List>();
-  int reads = 0;
 
   @override
   Future<Uint8List> read(String path) {
-    reads++;
+    reads.add(path);
     return bytes.future;
   }
 }

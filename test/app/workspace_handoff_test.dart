@@ -15,8 +15,8 @@ import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart'
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
+import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/ui/common/notifications.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,8 +32,9 @@ void main() {
       testWidgets(
         '${media ? 'media' : 'text'} upload ${failed ? 'failure' : 'completion'} cannot update a switched-out target',
         (tester) async {
-          final store = _Store(_document(media: media));
-          final attachments = (await tester.runAsync(() async => _PausedAttachments()))!;
+          final store = _twoCanvases(_document(media: media));
+          final attachments = TestAttachmentStore();
+          final write = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
           await pumpCanvas(tester, store, attachmentStore: attachments);
           late Future<void> upload;
           await tester.runAsync(() async {
@@ -46,20 +47,15 @@ void main() {
                       .widget<TextElementView>(find.byType(TextElementView))
                       .resources
                       .insertPastedImage(onePixelPngBytes, 'png', attachments, canvasDirectory: '');
-            await attachments.started.future;
+            await write.started.future;
           });
-          await tester.tap(find.byType(CanvasTitle));
-          await tester.pumpAndSettle();
-          expect(find.byType(CanvasFilePicker), findsOneWidget);
-          expect(find.byType(CircularProgressIndicator), findsNothing);
-          await tester.tap(find.byKey(const ValueKey('file-tree-node-b')));
-          await tester.pumpAndSettle();
+          await _switchToB(tester);
           expect(store.library.currentId, 'b');
           await tester.runAsync(() async {
             if (failed) {
-              attachments.release.completeError(StateError('write failed'));
+              write.release.completeError(StateError('write failed'));
             } else {
-              attachments.release.complete();
+              write.release.complete();
             }
             await upload;
           });
@@ -75,8 +71,9 @@ void main() {
   }
 
   testWidgets('a media upload survives temporary browser focus loss in its original context', (tester) async {
-    final store = _Store(_document(media: true));
-    final attachments = (await tester.runAsync(() async => _PausedAttachments()))!;
+    final store = _twoCanvases(_document(media: true));
+    final attachments = TestAttachmentStore();
+    final write = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
     await pumpCanvas(tester, store, attachmentStore: attachments);
     await tester.tap(find.byKey(const ValueKey('media-url-panel')));
     await tester.pumpAndSettle();
@@ -84,14 +81,14 @@ void main() {
     late Future<void> upload;
     await tester.runAsync(() async {
       upload = model.setDeviceImage(onePixelPngBytes, 'png', canvasDirectory: '');
-      await attachments.started.future;
+      await write.started.future;
     });
     model.focusNode.unfocus();
     await tester.pump();
     model.focusNode.requestFocus();
     await tester.pump();
     await tester.runAsync(() async {
-      attachments.release.complete();
+      write.release.complete();
       await upload;
     });
     await tester.pumpAndSettle();
@@ -101,12 +98,12 @@ void main() {
   });
 
   testWidgets('a completed upload remains dirty after a failed save and saves on retry', (tester) async {
-    final store = _Store(_document());
+    final store = _twoCanvases(_document());
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, store, attachmentStore: attachments);
     final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
     await tester.runAsync(() => model.insertPastedImage(onePixelPngBytes, 'png', attachments, canvasDirectory: ''));
-    store.fail = true;
+    store.failSaves = true;
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();
     expect(find.byType(CanvasFilePicker), findsNothing);
@@ -118,7 +115,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    store.fail = false;
+    store.failSaves = false;
     await tester.tap(find.byType(CanvasTitle));
     await tester.pump();
     final picker = find.byType(CanvasFilePicker);
@@ -134,8 +131,9 @@ void main() {
   });
 
   testWidgets('a canvas image upload cleans up after navigation without blocking the picker', (tester) async {
-    final store = _Store(CanvasLibrary.emptyDocument);
-    final attachments = (await tester.runAsync(() async => _PausedAttachments()))!;
+    final store = _twoCanvases(CanvasLibrary.emptyDocument);
+    final attachments = TestAttachmentStore();
+    final write = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
     await pumpCanvas(
       tester,
       store,
@@ -143,16 +141,12 @@ void main() {
       readClipboard: () async => (text: null, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
     );
     await tester.runAsync(() async {
-      await _clipboardShortcut(tester, LogicalKeyboardKey.keyV);
-      await attachments.started.future;
+      await pressCommand(tester, LogicalKeyboardKey.keyV);
+      await write.started.future;
     });
-    await tester.tap(find.byType(CanvasTitle));
-    await tester.pumpAndSettle();
-    expect(find.byType(CanvasFilePicker), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('file-tree-node-b')));
-    await tester.pumpAndSettle();
+    await _switchToB(tester);
     await tester.runAsync(() async {
-      attachments.release.complete();
+      write.release.complete();
       await Future<void>.delayed(Duration.zero);
     });
     await tester.pumpAndSettle();
@@ -167,15 +161,11 @@ void main() {
       (tester) async {
         final read = Completer<Map<String, Object>>();
         _mockClipboard(tester, () => read.future);
-        final store = _Store(_codeDocument());
+        final store = _twoCanvases(_codeDocument());
         await pumpCanvas(tester, store);
         final model = await _focusCode(tester, intoTitle: intoTitle);
         await _pasteCode(tester, intoTitle: intoTitle);
-        await tester.tap(find.byType(CanvasTitle));
-        await tester.pumpAndSettle();
-        expect(find.byType(CanvasFilePicker), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('file-tree-node-b')));
-        await tester.pumpAndSettle();
+        await _switchToB(tester);
         read.complete({'text': 'NEW'});
         await tester.pumpAndSettle();
         final saved = store.library.file('a').document!.elements.single as CodeElementData;
@@ -193,7 +183,7 @@ void main() {
     ) async {
       final read = Completer<Map<String, Object>>();
       _mockClipboard(tester, () => read.future);
-      await pumpCanvas(tester, _Store(_codeDocument()));
+      await pumpCanvas(tester, _twoCanvases(_codeDocument()));
       final model = await _focusCode(tester, intoTitle: intoTitle);
       await _pasteCode(tester, intoTitle: intoTitle);
       tester.widget<CodeElementView>(find.byType(CodeElementView)).onMove(const Offset(20, 10));
@@ -219,7 +209,7 @@ void main() {
   }
 
   testWidgets('temporary browser blur keeps a code field in one canvas undo group', (tester) async {
-    await pumpCanvas(tester, _Store(_codeDocument()));
+    await pumpCanvas(tester, _twoCanvases(_codeDocument()));
     final model = await _focusCode(tester, intoTitle: false);
     model.controller.text = 'first';
     model.focusNode.unfocus();
@@ -228,12 +218,12 @@ void main() {
     await tester.pump();
     model.controller.text = 'second';
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _clipboardShortcut(tester, LogicalKeyboardKey.keyZ);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(model.data.source, 'old source');
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('focused code fields keep their logical edit history', (tester) async {
-    await pumpCanvas(tester, _Store(_codeDocument()));
+    await pumpCanvas(tester, _twoCanvases(_codeDocument()));
     final model = await _focusCode(tester, intoTitle: false);
     expect(model.session.editing, (id: 'code', field: EditorField.source));
 
@@ -247,16 +237,12 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('delayed Cut does not delete after its session is replaced', (tester) async {
-    final store = _Store(_document());
+    final store = _twoCanvases(_document());
     final write = Completer<void>();
     await pumpCanvas(tester, store, writeClipboardText: (_) => write.future);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.setSelected(value: true);
-    await _clipboardShortcut(tester, LogicalKeyboardKey.keyX);
-    await tester.tap(find.byType(CanvasTitle));
-    await tester.pumpAndSettle();
-    expect(find.byType(CanvasFilePicker), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('file-tree-node-b')));
-    await tester.pumpAndSettle();
+    await pressCommand(tester, LogicalKeyboardKey.keyX);
+    await _switchToB(tester);
     write.complete();
     await tester.pumpAndSettle();
     expect(store.library.file('a').document!.elements, hasLength(1));
@@ -272,16 +258,16 @@ void main() {
         var reads = 0;
         await pumpCanvas(
           tester,
-          _Store(CanvasLibrary.emptyDocument),
+          _twoCanvases(CanvasLibrary.emptyDocument),
           readClipboard: () {
             reads++;
             return read.future;
           },
         );
-        await _clipboardShortcut(tester, LogicalKeyboardKey.keyV);
+        await pressCommand(tester, LogicalKeyboardKey.keyV);
         await tester.tap(find.byKey(const ValueKey('settings-button')));
         await tester.pumpAndSettle();
-        await _clipboardShortcut(tester, LogicalKeyboardKey.keyV);
+        await pressCommand(tester, LogicalKeyboardKey.keyV);
         expect(reads, 1);
 
         read.complete((
@@ -309,6 +295,17 @@ void main() {
 
 // ---------- Fixtures ----------
 
+/// Opens [document] as canvas A, beside an empty canvas B.
+TestLibraryStore _twoCanvases(CanvasDocument document) => TestLibraryStore.withLibrary(
+  CanvasLibrary(
+    currentId: 'a',
+    files: [
+      CanvasFile(id: 'a', name: 'A', document: document),
+      CanvasFile(id: 'b', name: 'B', document: CanvasLibrary.emptyDocument),
+    ],
+  ),
+);
+
 CanvasDocument _document({bool media = false}) => CanvasDocument(
   background: CanvasBackgroundKind.plain,
   elements: [
@@ -321,7 +318,7 @@ CanvasDocument _document({bool media = false}) => CanvasDocument(
         width: 280,
         height: null,
         markdown: 'Original',
-        style: const TextNodeStyle(fontFamily: 'Inter'),
+        style: const TextNodeStyle(fontFamily: defaultFontFamily),
       ),
   ],
 );
@@ -340,6 +337,15 @@ CanvasDocument _codeDocument() => CanvasDocument(
     ),
   ],
 );
+
+Future<void> _switchToB(WidgetTester tester) async {
+  await tester.tap(find.byType(CanvasTitle));
+  await tester.pumpAndSettle();
+  expect(find.byType(CanvasFilePicker), findsOneWidget);
+  expect(find.byType(CircularProgressIndicator), findsNothing);
+  await tester.tap(find.byKey(const ValueKey('file-tree-node-b')));
+  await tester.pumpAndSettle();
+}
 
 Future<CodeEditorResources> _focusCode(WidgetTester tester, {required bool intoTitle}) async {
   final tool = tester.widget<CodeElementView>(find.byType(CodeElementView));
@@ -364,14 +370,8 @@ Future<void> _pasteCode(WidgetTester tester, {required bool intoTitle}) async {
     );
     Actions.invoke(tester.element(field), const PasteTextIntent(SelectionChangedCause.keyboard));
   } else {
-    await _clipboardShortcut(tester, LogicalKeyboardKey.keyV);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
   }
-}
-
-Future<void> _clipboardShortcut(WidgetTester tester, LogicalKeyboardKey key) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  await tester.sendKeyEvent(key);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
 }
 
 void _mockClipboard(WidgetTester tester, Future<Map<String, Object>> Function() read) {
@@ -380,36 +380,4 @@ void _mockClipboard(WidgetTester tester, Future<Map<String, Object>> Function() 
     (call) async => call.method == 'Clipboard.getData' ? await read() : null,
   );
   addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-}
-
-class _Store extends TestLibraryStore {
-  _Store(CanvasDocument document) {
-    library = CanvasLibrary(
-      currentId: 'a',
-      files: [
-        CanvasFile(id: 'a', name: 'A', document: document),
-        CanvasFile(id: 'b', name: 'B', document: CanvasLibrary.emptyDocument),
-      ],
-    );
-  }
-
-  bool fail = false;
-
-  @override
-  Future<void> save(CanvasLibrary snapshot, {required CanvasLibrary? previous}) async {
-    if (fail) throw StateError('save failed');
-    await super.save(snapshot, previous: previous);
-  }
-}
-
-class _PausedAttachments extends TestAttachmentStore {
-  final started = Completer<void>();
-  final release = Completer<void>();
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    await super.write(path, bytes);
-    started.complete();
-    await release.future;
-  }
 }

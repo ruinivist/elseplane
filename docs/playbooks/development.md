@@ -59,7 +59,9 @@ and `make build` remain unchanged.
 | `make build` | Build the web app with the current Git SHA. |
 | `make test-vm` | Run portable and native tests on the Flutter VM. |
 | `make test-web` | Run files marked `@TestOn('browser')` in Chrome. |
-| `make test` | Run both suites locally. CI runs them in parallel. |
+| `make test-js` | Test the inline script in `web/index.html`. Needs Node. |
+| `make test` | Run all three suites locally. CI runs them in parallel. |
+| `make test-tools` | Test the `elseplane-debug` scripts. Not part of `make test` or CI. |
 | `make workers` | Generate Squadron bindings and compile the worker assets for JavaScript and WebAssembly. |
 | `make deploy` | Build, then run `wrangler deploy`. |
 | `make fmt` | Format Dart files under `lib/`, excluding generated files. |

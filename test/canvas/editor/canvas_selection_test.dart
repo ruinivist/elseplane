@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:flutter/gestures.dart';
@@ -23,47 +22,30 @@ void main() {
     final store = TestLibraryStore();
     await pumpElseplaneApp(tester, libraryStore: store);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(40, 520), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
-    final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+    await placeTextBlock(tester, const Offset(40, 520));
+    final text = textBlock(tester);
     final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas));
     text.moveBy(const Offset(10000, 10000) - text.canvasPosition);
     await tester.pump();
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await tester.dragFrom(
-      const Offset(350, 540),
-      const Offset(50, 20),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+    await _drawStroke(tester);
     await placeCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
 
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
+    final code = codeBlock(tester);
     final stroke = tester.widget<PenElementView>(find.byType(PenElementView)).resources;
     final visibleIds = canvas.controller.widgetsWithScreenPositions().map((child) => child.id).toList();
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.keyA);
 
     expect(text.selected, isTrue);
     expect(code.selected, isTrue);
     expect(stroke.selected, isTrue);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.delete);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.delete);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.pump();
     await tester.pump();
 
@@ -74,37 +56,26 @@ void main() {
     for (final id in visibleIds) {
       expect(canvas.controller.hasChild(id), isFalse);
     }
-    await tester.pump(const Duration(milliseconds: 320));
-    await tester.pump();
-    final savedNodes = store.persisted!.elements;
-    expect(savedNodes, hasLength(0));
+    await pumpPastSave(tester);
+    expect(store.persisted!.elements, isEmpty);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.delete);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.delete);
+    // Deleting again with nothing left must not fail.
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.pump();
   });
 
   testWidgets('ctrl-click multi-selects without activating blocks', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(40, 350), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
+    await placeTextBlock(tester, const Offset(40, 350));
     await placeCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
 
-    final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
-    final textTapPosition =
-        tester.getTopLeft(
-          find.byKey(const ValueKey('text-markdown-preview-surface')),
-        ) +
-        const Offset(32, 32);
+    final text = textBlock(tester);
+    final code = codeBlock(tester);
+    final textTapPosition = _exposedText(tester);
     final codeSurfaceCenter = tester.getCenter(
       find.byKey(const ValueKey('code-block-surface')),
     );
@@ -181,10 +152,9 @@ void main() {
         ],
       );
       await pumpCanvas(tester, TestLibraryStore(document));
-      final media = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-      final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-      final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-        ..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
+      final media = mediaBlock(tester);
+      final text = textBlock(tester);
+      final controller = canvasController(tester)..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
       media.session.setSelection(['media', 'text']);
       await tester.pump();
 
@@ -217,23 +187,10 @@ void main() {
   testWidgets('dragging a selected mixed group moves once under zoom', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(40, 520), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await tester.dragFrom(
-      const Offset(350, 540),
-      const Offset(50, 20),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+    await placeTextBlock(tester, const Offset(40, 520));
+    await _drawStroke(tester);
     await placeCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -243,8 +200,7 @@ void main() {
     final text = tester.widget<TextElementView>(textFinder).resources;
     final code = tester.widget<CodeElementView>(codeFinder).resources;
     final stroke = tester.widget<PenElementView>(strokeFinder).resources;
-    final controller = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-      ..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
+    final controller = canvasController(tester)..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
     text.rotate(math.pi / 6);
     await tester.pump();
     final originalPositions = [text.canvasPosition, code.canvasPosition, stroke.canvasPosition];
@@ -252,24 +208,9 @@ void main() {
     final codePosition = tester.getTopLeft(codeFinder);
     final strokePosition = tester.getTopLeft(strokeFinder);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    await tester.tapAt(
-      tester.getCenter(
-        find.byKey(const ValueKey('text-markdown-preview-surface')),
-      ),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.tapAt(
-      tester.getCenter(find.byKey(const ValueKey('code-block-surface'))),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.tapAt(tester.getCenter(strokeFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('text-markdown-preview-surface'))));
+    await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-surface'))));
+    await controlClickAt(tester, tester.getCenter(strokeFinder));
 
     expect(text.selected, isTrue);
     expect(code.selected, isTrue);
@@ -300,36 +241,16 @@ void main() {
   testWidgets('resizing a selected widget clears the rest of the selection', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(40, 350), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
+    await placeTextBlock(tester, const Offset(40, 350));
     await placeCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
 
-    final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    await tester.tapAt(
-      tester.getTopLeft(
-            find.byKey(const ValueKey('text-markdown-preview-surface')),
-          ) +
-          const Offset(32, 32),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.tapAt(
-      tester.getCenter(find.byKey(const ValueKey('code-block-surface'))),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    final text = textBlock(tester);
+    final code = codeBlock(tester);
+    await controlClickAt(tester, _exposedText(tester));
+    await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-surface'))));
 
     expect(text.selected, isTrue);
     expect(code.selected, isTrue);
@@ -352,14 +273,9 @@ void main() {
   testWidgets('dragging an unselected child clears selection and moves alone', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(40, 350), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
+    await placeTextBlock(tester, const Offset(40, 350));
     await placeCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -371,17 +287,7 @@ void main() {
     final code = tester.widget<CodeElementView>(codeFinder).resources;
     final preview = find.byKey(const ValueKey('code-block-preview-surface'));
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    await tester.tapAt(
-      tester.getTopLeft(
-            find.byKey(const ValueKey('text-markdown-preview-surface')),
-          ) +
-          const Offset(32, 32),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    await controlClickAt(tester, _exposedText(tester));
     expect(text.selected, isTrue);
     expect(code.selected, isFalse);
 
@@ -403,26 +309,11 @@ void main() {
   testWidgets('drag marquee selects overlaps and ctrl toggles hits', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(40, 520), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(500, 520), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await tester.dragFrom(
-      const Offset(350, 540),
-      const Offset(50, 20),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+    await placeTextBlock(tester, const Offset(40, 520));
+    await placeTextBlock(tester, const Offset(500, 520));
+    await _drawStroke(tester);
     await placeCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -436,7 +327,7 @@ void main() {
     final outsideText = texts.singleWhere(
       (model) => model.node.position.dx == 500,
     );
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
+    final code = codeBlock(tester);
     final stroke = tester.widget<PenElementView>(find.byType(PenElementView)).resources;
 
     final marquee = await tester.startGesture(
@@ -491,11 +382,10 @@ void main() {
   testWidgets('marquee uses rotated bounds after pointer drag threshold', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
+    await pumpElseplaneApp(tester);
     await placeCodeBlock(tester, const Offset(200, 200));
 
-    final model = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources
+    final model = codeBlock(tester)
       ..setSize(const Size(400, 200))
       ..rotate(math.pi / 4);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -535,18 +425,12 @@ void main() {
   testWidgets('deleting code keeps unrelated text editing open', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester);
     await placeCodeBlock(tester, const Offset(300, 200));
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources..setSelected(value: true);
+    final code = codeBlock(tester)..setSelected(value: true);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
-    final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+    await placeTextBlock(tester, const Offset(120, 200));
+    final text = textBlock(tester);
     expect(text.editing, isTrue);
     expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
 
@@ -564,4 +448,16 @@ void main() {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
   });
+}
+
+/// A point on the text block that the overlapping code block leaves exposed.
+Offset _exposedText(WidgetTester tester) =>
+    tester.getTopLeft(find.byKey(const ValueKey('text-markdown-preview-surface'))) + const Offset(32, 32);
+
+Future<void> _drawStroke(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+  await tester.pump();
+  await tester.dragFrom(const Offset(350, 540), const Offset(50, 20), kind: PointerDeviceKind.mouse);
+  await tester.pump();
+  await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
 }

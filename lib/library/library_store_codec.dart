@@ -22,7 +22,7 @@ final class LibraryStoreWriteSet {
 }
 
 abstract final class LibraryStoreCodec {
-  static const metadataVersion = 1;
+  static const metadataVersion = 2;
 
   static LibraryStoreWriteSet calculateWrites(CanvasLibrary? previous, CanvasLibrary next) {
     next.validate();
@@ -62,7 +62,6 @@ abstract final class LibraryStoreCodec {
       'version': metadataVersion,
       'currentId': library.currentId,
       'githubDestination': library.githubDestination?.toJson(),
-      'githubImportPromptPending': library.githubImportPromptPending,
       'entries': [
         for (final file in library.files)
           {
@@ -82,15 +81,12 @@ abstract final class LibraryStoreCodec {
       'version',
       'currentId',
       'githubDestination',
-      'githubImportPromptPending',
       'entries',
     ]);
     if (metadata['version'] is! int || metadata['version'] != metadataVersion) {
       throw const FormatException('Invalid library metadata version');
     }
     final currentId = _string(metadata['currentId'], 'currentId');
-    final importPromptPending = metadata['githubImportPromptPending'];
-    if (importPromptPending is! bool) throw const FormatException('Invalid GitHub import prompt state');
     final rawEntries = metadata['entries'];
     if (rawEntries is! List) throw const FormatException('Library entries must be a list');
 
@@ -147,7 +143,6 @@ abstract final class LibraryStoreCodec {
       files: files,
       currentId: currentId,
       githubDestination: destination == null ? null : GitHubDestination.fromJson(destination),
-      githubImportPromptPending: importPromptPending,
     )..validate();
     return library;
   }
@@ -156,7 +151,6 @@ abstract final class LibraryStoreCodec {
 
   static bool _sameMetadata(CanvasLibrary left, CanvasLibrary right) {
     if (left.currentId != right.currentId ||
-        left.githubImportPromptPending != right.githubImportPromptPending ||
         !_sameDestination(left.githubDestination, right.githubDestination) ||
         left.files.length != right.files.length) {
       return false;

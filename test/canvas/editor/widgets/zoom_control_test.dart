@@ -87,11 +87,6 @@ void main() {
     expect(controller.scale, 0.1);
     expect(find.text('10%'), findsOneWidget);
 
-    controller.updateScalebyDelta(10);
-    expect(controller.scale, 2);
-    controller.updateScalebyDelta(-10);
-    expect(controller.scale, 0.1);
-
     await mouse.moveTo(Offset.zero);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();

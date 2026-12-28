@@ -1,13 +1,18 @@
 // Verifies workspace reopening and unreadable library preservation.
 
+import 'dart:convert';
+
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/ui/common/select.dart';
+import 'package:elseplane/theme/fonts.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
@@ -16,150 +21,33 @@ import 'package:material_ui/material_ui.dart';
 import '../canvas/test_helpers.dart';
 
 void main() {
-  testWidgets('all element types restore in document order', (tester) async {
-    final store = TestLibraryStore();
+  testWidgets('a saved canvas reopens with every element type, in order and unselected', (tester) async {
+    setViewSize(tester, const Size(1600, 1200));
+    final saved = _everyElementType();
+    final store = TestLibraryStore(CanvasDocument.fromJson(jsonDecode(jsonEncode(saved.toJson()))));
     await pumpElseplaneApp(tester, libraryStore: store);
+    await tester.pumpAndSettle();
+    await pumpPastSave(tester);
 
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(40, 160), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
-    final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    final textPosition = text.data.position;
-    await tester.enterText(
-      find.byKey(const ValueKey('text-markdown-editor')),
-      'saved text',
-    );
-
-    await placeCodeBlock(tester, const Offset(120, 140));
-    final code = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources
-      ..setLanguage(CodeLanguage.json)
-      ..controller.text = '{"saved": true}';
-    final codePosition = code.data.position;
-    await tester.pump();
-
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await tester.dragFrom(
-      const Offset(40, 520),
-      const Offset(100, 40),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    final pen = tester.widget<PenElementView>(find.byType(PenElementView)).resources;
-    final penPosition = pen.data.position;
-    final penSize = pen.data.size;
-    final penPoints = pen.data.toJson()['points'];
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-
-    await tester.tap(find.byKey(const ValueKey('toolbar-arrow')));
-    await tester.pump();
-    final arrowDrag = await tester.startGesture(
-      const Offset(520, 520),
-      kind: PointerDeviceKind.mouse,
-    );
-    await arrowDrag.moveTo(const Offset(700, 560));
-    await arrowDrag.up();
-    await tester.pump();
-    final arrow = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-    final arrowGeometry = arrow.geometry;
-
-    await tester.tap(find.byKey(const ValueKey('settings-button')));
-    await tester.pump();
-    await tester.tap(find.text('Canvas'));
-    await tester.pump();
-    tester
-        .widget<Select<CanvasBackgroundKind>>(
-          find.byKey(const ValueKey('canvas-background-select')),
-        )
-        .onChanged!
-        .call(CanvasBackgroundKind.plain);
-    await tester.pump();
-    await tester.tap(find.byTooltip('Close'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 320));
-    await tester.pump();
-
-    final document = (await store.load())!.current.document!;
-    final ids = document.elements.map((element) => element.id).toList();
-    expect(document.background, CanvasBackgroundKind.plain);
-    expect(document.elements, hasLength(4));
-    expect(document.elements.map((element) => element.type), [
-      'text',
-      'code',
-      'pen',
-      'arrow',
-    ]);
-    expect((document.elements[0] as TextElementData).markdown, 'saved text');
-    expect((document.elements[0] as TextElementData).position, textPosition);
-    expect(
-      (document.elements[1] as CodeElementData).language,
-      CodeLanguage.json,
-    );
-    expect((document.elements[1] as CodeElementData).position, codePosition);
-    expect((document.elements[2] as PenElementData).position, penPosition);
-    expect((document.elements[2] as PenElementData).size, penSize);
-    expect(
-      (document.elements[2] as PenElementData).toJson()['points'],
-      penPoints,
-    );
-    expect(
-      (document.elements[3] as ArrowElementData).start,
-      arrowGeometry.start,
-    );
-    expect(
-      (document.elements[3] as ArrowElementData).controls.single,
-      arrowGeometry.controls.single,
-    );
-    expect((document.elements[3] as ArrowElementData).end, arrowGeometry.end);
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump();
-    await pumpElseplaneApp(tester, libraryStore: store);
-
-    final restored = (await store.load())!.current.document!;
-    expect(restored.elements.map((element) => element.id), ids);
-    expect(find.byType(TextElementView), findsOneWidget);
-    expect(find.byType(CodeElementView), findsOneWidget);
+    final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!;
+    expect(session.document, saved);
+    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    expect(canvas.widgetsWithScreenPositions().map((child) => child.id), saved.elements.map((element) => element.id));
+    expect(find.text('Map area'), findsOneWidget);
+    expect(find.text('Saved heading', findRichText: true), findsOneWidget);
+    expect(tester.widget<CodeElementView>(find.byType(CodeElementView)).resources.controller.text, '{"saved": true}');
+    expect(find.text('Shape label'), findsOneWidget);
     expect(find.byType(PenElementView), findsOneWidget);
     expect(find.byType(ArrowElementView), findsOneWidget);
-    final restoredCanvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas));
-    expect(
-      restoredCanvas.controller.widgetsWithScreenPositions().map(
-        (child) => child.id,
-      ),
-      ids,
-    );
-    for (final block in tester.widgetList<TextElementView>(find.byType(TextElementView))) {
-      expect(block.resources.selected, isFalse);
-      expect(block.resources.focusNode.hasFocus, isFalse);
-    }
-    for (final block in tester.widgetList<CodeElementView>(find.byType(CodeElementView))) {
-      expect(block.resources.selected, isFalse);
-      expect(block.resources.focusNode.hasFocus, isFalse);
-    }
-    expect(
-      tester.widget<CodeElementView>(find.byType(CodeElementView)).resources.data.source,
-      '{"saved": true}',
-    );
-    expect(
-      tester.widget<TextElementView>(find.byType(TextElementView)).resources.data.position,
-      textPosition,
-    );
-    expect(
-      tester.widget<CodeElementView>(find.byType(CodeElementView)).resources.data.position,
-      codePosition,
-    );
-    final restoredPen = tester.widget<PenElementView>(find.byType(PenElementView)).resources;
-    expect(restoredPen.data.position, penPosition);
-    expect(restoredPen.data.size, penSize);
-    expect(restoredPen.data.toJson()['points'], penPoints);
-    final restoredArrow = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-    expect(restoredArrow.geometry.start, arrowGeometry.start);
-    expect(restoredArrow.geometry.controls.single, arrowGeometry.controls.single);
-    expect(restoredArrow.geometry.end, arrowGeometry.end);
+    expect(find.byType(MediaElementView), findsOneWidget);
+
+    expect(session.selectedIds, isEmpty);
+    expect(session.activeId, isNull);
+    expect(session.editing, isNull);
+    expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
+    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.focusNode.hasFocus, isFalse);
+    expect(tester.widget<CodeElementView>(find.byType(CodeElementView)).resources.focusNode.hasFocus, isFalse);
+    expect(store.persisted, isNull, reason: 'Opening a canvas must not rewrite it.');
   });
 
   testWidgets('unreadable saved libraries are reported without replacement', (
@@ -171,7 +59,6 @@ void main() {
 
     expect(find.byType(TextElementView), findsNothing);
     expect(find.text('Could not load saved canvas'), findsOneWidget);
-    expect(find.byType(SnackBar), findsNothing);
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.pump();
     await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
@@ -181,7 +68,7 @@ void main() {
   });
 
   testWidgets('workspace save failures appear as notification cards', (tester) async {
-    final store = _FailingWorkspaceStore(
+    final store = TestLibraryStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [
@@ -191,43 +78,94 @@ void main() {
             width: 280,
             height: 100,
             markdown: 'saved',
-            style: const TextNodeStyle(fontFamily: 'Inter'),
+            style: const TextNodeStyle(fontFamily: defaultFontFamily),
           ),
         ],
       ),
     );
     await pumpCanvas(tester, store);
-    store.failSaves = true;
+    final error = StateError('storage unavailable');
+    store
+      ..failSaves = true
+      ..saveError = () => error;
 
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' changed');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();
 
-    expect(find.text('Could not save canvas'), findsOneWidget);
-    expect(find.byType(SnackBar), findsNothing);
+    final card = find.descendant(of: find.byType(NotificationHost), matching: find.text('Could not save canvas'));
+    expect(card, findsOneWidget);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' again');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();
-    expect(find.text('Could not save canvas'), findsOneWidget);
+    expect(card, findsOneWidget);
     expect(tester.takeException(), isNull);
     store.failSaves = false;
   });
 }
 
-class _FailingWorkspaceStore extends TestLibraryStore {
-  _FailingWorkspaceStore(super.initial);
-
-  final _error = StateError('storage unavailable');
-  bool failSaves = false;
-
-  @override
-  Future<void> save(CanvasLibrary snapshot, {required CanvasLibrary? previous}) async {
-    if (failSaves) throw _error;
-    await super.save(snapshot, previous: previous);
-  }
-}
+CanvasDocument _everyElementType() => CanvasDocument(
+  background: CanvasBackgroundKind.plain,
+  elements: [
+    const FrameElementData(
+      id: 'frame',
+      name: 'Map area',
+      position: Offset(40, 120),
+      size: Size(500, 400),
+      color: Color(0xffabcdef),
+    ),
+    TextElementData(
+      id: 'text',
+      position: const Offset(80, 180),
+      width: 280,
+      height: null,
+      markdown: '# Saved heading',
+      style: const TextNodeStyle(fontFamily: defaultFontFamily),
+      frameId: 'frame',
+    ),
+    CodeElementData(
+      id: 'code',
+      position: const Offset(600, 120),
+      size: const Size(280, 240),
+      language: CodeLanguage.json,
+      source: '{"saved": true}',
+      title: 'saved.json',
+      showLineNumbers: true,
+    ),
+    ShapeElementData(
+      id: 'shape',
+      kind: ShapeKind.rectangle,
+      position: const Offset(950, 120),
+      size: const Size(200, 120),
+      strokeColor: const Color(0xffabcdef),
+      fillColor: null,
+      strokeWidth: 2,
+      text: 'Shape label',
+    ),
+    PenElementData(
+      id: 'pen',
+      position: const Offset(600, 450),
+      size: const Size(100, 40),
+      hitSlop: 8,
+      points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(100, 40), pressure: 0.5)],
+      color: const Color(0xffabcdef),
+      width: 4,
+    ),
+    ArrowElementData(
+      id: 'arrow',
+      start: const Offset(600, 560),
+      controls: const [Offset(700, 600)],
+      end: const Offset(800, 560),
+      color: const Color(0xffabcdef),
+      strokeStyle: ArrowStrokeStyle.dashed,
+      strokeWidth: 2,
+    ),
+    // An unresolvable URL keeps the test off the network.
+    MediaElementData(id: 'media', position: const Offset(950, 450), width: 280, url: 'https:///missing-host'),
+  ],
+);
 
 class _UnreadableWorkspaceStore implements LibraryStore {
   int saveCalls = 0;

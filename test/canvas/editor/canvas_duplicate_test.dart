@@ -1,5 +1,4 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_cloning.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
@@ -40,7 +39,7 @@ Future<EditorSession> _mount(WidgetTester tester, List<CanvasElementData> elemen
     TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
   );
   await tester.pumpAndSettle();
-  return tester.widget<CanvasView>(find.byType(CanvasView)).session;
+  return canvasSession(tester);
 }
 
 Future<TestGesture> _start(WidgetTester tester, Offset at) async {
@@ -104,7 +103,7 @@ void main() {
         writeClipboardText: (_) async => fail('unexpected clipboard write'),
       );
       await tester.pumpAndSettle();
-      final session = tester.widget<CanvasView>(find.byType(CanvasView)).session;
+      final session = canvasSession(tester);
       final command = platform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
       await tester.sendKeyDownEvent(command);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
@@ -144,12 +143,10 @@ void main() {
     final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: [_frame, media]);
     final store = TestAttachmentStore({path: onePixelPngBytes});
     await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: store);
-    final session = tester.widget<CanvasView>(find.byType(CanvasView)).session
+    final session = canvasSession(tester)
       ..setActive('frame')
       ..setSelection(['media']);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await pressCommand(tester, LogicalKeyboardKey.keyD);
     await tester.pumpAndSettle();
     final id = session.selectedIds.single;
     expect(session.document.elements, [
@@ -175,10 +172,7 @@ void main() {
         expect(find.text('Copy'), findsOneWidget);
         expect(find.text('Duplicate'), findsNothing);
       }
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-      await tester.pump();
+      await pressCommand(tester, LogicalKeyboardKey.keyD);
       expect(session.document.elements, [_shape]);
     }
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

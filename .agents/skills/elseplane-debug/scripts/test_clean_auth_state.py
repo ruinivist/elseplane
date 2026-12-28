@@ -55,6 +55,21 @@ class CleanAuthStateTests(unittest.TestCase):
             clean_auth_state.normalize_checkpoint(self.path)
         self.assertEqual(self.path.read_bytes(), contents)
 
+    def assert_cli_fails_without_details(self):
+        env = os.environ.copy()
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.path)],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr, "clean-auth-state: failed\n")
+        self.assertNotIn("synthetic-private-marker", result.stderr)
+
     def test_filters_everything_except_cookie_and_discards_origins(self):
         retained = oauth_cookie()
         source = checkpoint(
@@ -176,38 +191,13 @@ class CleanAuthStateTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), contents)
         self.assertEqual(list(Path(self.directory.name).iterdir()), [self.path])
 
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.path)],
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr, "clean-auth-state: failed\n")
-        self.assertNotIn("synthetic-private-marker", result.stderr)
+        self.assert_cli_fails_without_details()
         self.assertEqual(self.path.read_bytes(), contents)
         self.assertEqual(list(Path(self.directory.name).iterdir()), [self.path])
 
     def test_cli_failure_is_generic_and_does_not_echo_checkpoint_contents(self):
         self.path.write_text("synthetic-private-marker", encoding="utf-8")
-        env = os.environ.copy()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.path)],
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
-        )
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(result.stderr, "clean-auth-state: failed\n")
-        self.assertNotIn("synthetic-private-marker", result.stderr)
+        self.assert_cli_fails_without_details()
 
 
 if __name__ == "__main__":

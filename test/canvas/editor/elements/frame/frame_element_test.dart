@@ -1,5 +1,4 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
@@ -13,7 +12,6 @@ import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../test_helpers.dart';
@@ -34,19 +32,12 @@ Future<EditorSession> mount(WidgetTester tester, List<CanvasElementData> element
     TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
   );
   await tester.pumpAndSettle();
-  return tester.widget<CanvasPage>(find.byType(CanvasPage)).session!;
+  return canvasSession(tester);
 }
 
-Future<void> command(WidgetTester tester, LogicalKeyboardKey key, {bool shift = false}) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-  await tester.sendKeyEvent(key);
-  if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-  await tester.pumpAndSettle();
-}
+bool highlighted(WidgetTester tester) => tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight;
 
-Future<void> doubleClickHeader(WidgetTester tester, Offset position) async {
+Future<void> doubleClickAt(WidgetTester tester, Offset position) async {
   for (var i = 0; i < 2; i++) {
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.down(position, timeStamp: Duration(milliseconds: 100 + i * 100));
@@ -112,7 +103,7 @@ void main() {
     expect(tester.getSize(tab).width, lessThan(frame.size.width));
     expect(tester.state<EditableTextState>(field).renderEditable.maxScrollExtent, 0);
 
-    await doubleClickHeader(tester, const Offset(285, 180));
+    await doubleClickAt(tester, const Offset(285, 180));
     await tester.pumpAndSettle();
     expect(session.editing, (id: 'f', field: EditorField.frameName));
     expect(tester.getSize(tab), currentGeometry().tab.size);
@@ -141,7 +132,7 @@ void main() {
     final session = await mount(tester, [frame])
       ..setActive('f');
     await tester.pumpAndSettle();
-    await doubleClickHeader(tester, const Offset(285, 180));
+    await doubleClickAt(tester, const Offset(285, 180));
     await tester.pumpAndSettle();
     const value = TextEditingValue(text: '地図', selection: TextSelection.collapsed(offset: 2));
     tester.testTextInput.updateEditingValue(value.copyWith(composing: const TextRange(start: 0, end: 2)));
@@ -256,8 +247,7 @@ void main() {
     testWidgets('frame and member move by one canvas delta at zoom $zoom', (tester) async {
       final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
       final session = await mount(tester, [frame, member]);
-      final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
-        ..updateScalebyDelta(zoom - 1, focalPoint: const Offset(260, 300));
+      final grid = canvasController(tester)..updateScalebyDelta(zoom - 1, focalPoint: const Offset(260, 300));
       await tester.pumpAndSettle();
       expect(grid.scale, zoom);
       const delta = Offset(40, 20);
@@ -319,7 +309,7 @@ void main() {
   testWidgets('large frame keeps its far border after pan, zoom and culling', (tester) async {
     final large = frame.copyWith(position: Offset.zero, size: const Size(1600, 1200));
     final session = await mount(tester, [large]);
-    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller..scrollBy(const Offset(3000, 3000));
+    final grid = canvasController(tester)..scrollBy(const Offset(3000, 3000));
     await tester.pumpAndSettle();
     grid
       ..scrollBy(const Offset(-1800, -2100))
@@ -334,6 +324,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.activeId, isNull);
   });
+
   testWidgets('eraser ignores interior and pinned members, then releases survivors on edge hit', (tester) async {
     final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260), autoFrame: false);
     final session = await mount(tester, [frame.copyWith(locked: true), member]);
@@ -353,6 +344,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.document.elements.single, member.copyWith(clearFrameId: true, autoFrame: true));
   });
+
   testWidgets('canceling a Move handle drag discards the pending drop', (tester) async {
     final session = await mount(tester, [frame, shape])
       ..setActive('s');
@@ -361,10 +353,10 @@ void main() {
     final drag = await tester.startGesture(tester.getCenter(handle), kind: PointerDeviceKind.mouse);
     await drag.moveBy(const Offset(230, 0));
     await tester.pump();
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isTrue);
+    expect(highlighted(tester), isTrue);
     await drag.cancel();
     await tester.pumpAndSettle();
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isFalse);
+    expect(highlighted(tester), isFalse);
     expect(session.element('s'), shape.copyWith(position: const Offset(310, 250)));
     session.undo();
     expect(session.element('s'), shape);
@@ -378,10 +370,11 @@ void main() {
     await drag.cancel();
     await tester.pumpAndSettle();
     expect((session.element('s')! as ShapeElementData).frameId, isNull);
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isFalse);
+    expect(highlighted(tester), isFalse);
     session.undo();
     expect(session.element('s'), shape);
   });
+
   testWidgets('secondary click distinguishes an empty body from its named border', (tester) async {
     await mount(tester, [frame]);
     Future<void> menu(Offset point) async {
@@ -418,20 +411,22 @@ void main() {
     expect(session.document.outline.single.elementId, f.id);
     expect((session.element('s')! as ShapeElementData).frameId, f.id);
     expect(find.descendant(of: find.byType(FrameElementView), matching: find.text('Untitled')), findsOneWidget);
-    await doubleClickHeader(tester, const Offset(80, 185));
+    await doubleClickAt(tester, const Offset(80, 185));
     final field = find.byKey(const ValueKey('frame-name'));
     expect(field, findsOneWidget);
     await tester.enterText(field, 'Section');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect((session.element(f.id)! as FrameElementData).name, 'Section');
-    await command(tester, LogicalKeyboardKey.keyL, shift: true);
+    await pressCommand(tester, LogicalKeyboardKey.keyL, shift: true);
+    await tester.pumpAndSettle();
     expect(session.isLocked('s'), isTrue);
     expect(find.byKey(const ValueKey('frame-resize-handle')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('frame-block-delete-control')));
     await tester.pumpAndSettle();
     expect(session.document.elements.single, shape);
   });
+
   testWidgets('empty body passes marquee and quick text while border moves the wrapper', (tester) async {
     final session = await mount(tester, [frame]);
     await tester.dragFrom(const Offset(300, 250), const Offset(80, 80), kind: PointerDeviceKind.mouse);
@@ -442,20 +437,16 @@ void main() {
     await tester.pumpAndSettle();
     expect((session.element('f')! as FrameElementData).position, const Offset(300, 200));
     expect(session.activeId, isNull);
-    for (var i = 0; i < 2; i++) {
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.down(const Offset(370, 290), timeStamp: Duration(milliseconds: 100 + i * 100));
-      await mouse.up(timeStamp: Duration(milliseconds: 120 + i * 100));
-      await tester.pump();
-    }
+    await doubleClickAt(tester, const Offset(370, 290));
     expect(session.document.elements.whereType<TextElementData>().single.frameId, 'f');
   });
+
   testWidgets('drop preview is transient, release joins with movement in one undo', (tester) async {
     final session = await mount(tester, [frame, shape]);
     final drag = await tester.startGesture(const Offset(110, 280), kind: PointerDeviceKind.mouse);
     await drag.moveBy(const Offset(230, 0));
     await tester.pump();
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isTrue);
+    expect(highlighted(tester), isTrue);
     expect((session.element('s')! as ShapeElementData).frameId, isNull);
     await drag.up();
     await tester.pumpAndSettle();
@@ -464,12 +455,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.element('s'), shape);
     session.setSelection(['s']);
-    await command(tester, LogicalKeyboardKey.keyG);
+    await pressCommand(tester, LogicalKeyboardKey.keyG);
+    await tester.pumpAndSettle();
     expect((session.element('s')! as ShapeElementData).autoFrame, isFalse);
     expect(session.document.elements.whereType<FrameElementData>(), hasLength(2));
-    await command(tester, LogicalKeyboardKey.keyG, shift: true);
+    await pressCommand(tester, LogicalKeyboardKey.keyG, shift: true);
+    await tester.pumpAndSettle();
     expect(session.element('s'), shape);
   });
+
   testWidgets('locking a frame notifies member resources of inherited lock change', (tester) async {
     final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
     final session = await mount(tester, [frame, member]);
@@ -483,6 +477,7 @@ void main() {
     expect(resources.locked, isFalse);
     expect(notifications, 2);
   });
+
   testWidgets('arrow endpoint no-op and canceled drags clear frame drop highlight', (tester) async {
     final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
     final arrow = ArrowElementData(
@@ -504,16 +499,17 @@ void main() {
       final drag = await tester.startGesture(startCenter, kind: PointerDeviceKind.mouse);
       await drag.moveBy(const Offset(2, 0));
       await tester.pump();
-      expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isTrue);
+      expect(highlighted(tester), isTrue);
       if (cancel) {
         await drag.cancel();
       } else {
         await drag.up();
       }
       await tester.pumpAndSettle();
-      expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isFalse);
+      expect(highlighted(tester), isFalse);
     }
   });
+
   testWidgets('modified arrow endpoint release skips endpoint edit and frame drop', (tester) async {
     final arrow = ArrowElementData(
       id: 'a',
@@ -533,26 +529,27 @@ void main() {
     final unmodified = await tester.startGesture(endCenter, kind: PointerDeviceKind.mouse);
     await unmodified.moveBy(const Offset(10, 0));
     await tester.pump();
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isTrue);
+    expect(highlighted(tester), isTrue);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await unmodified.up();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(session.element('a'), arrow);
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isFalse);
+    expect(highlighted(tester), isFalse);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     final modified = await tester.startGesture(endCenter, kind: PointerDeviceKind.mouse);
     await modified.moveBy(const Offset(10, 0));
     await tester.pump();
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isFalse);
+    expect(highlighted(tester), isFalse);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await modified.moveBy(const Offset(10, 0));
     await modified.up();
     await tester.pumpAndSettle();
     expect(session.element('a'), arrow);
-    expect(tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight, isFalse);
+    expect(highlighted(tester), isFalse);
   });
+
   testWidgets('Arrange Auto toggle reads live member state across back-to-back calls', (tester) async {
     final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
     final session = await mount(tester, [frame, member]);

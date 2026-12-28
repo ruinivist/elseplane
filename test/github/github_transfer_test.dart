@@ -30,6 +30,10 @@ GitHubDestination _destination({String branch = 'main', int accountId = 1}) => G
   branch: branch,
 );
 
+final Matcher _invalidData = throwsA(
+  isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.invalidData),
+);
+
 GitHubRepository _selectedRepository({String owner = 'owner', String name = 'repo', String branch = 'main'}) =>
     GitHubRepository(
       installationId: 10,
@@ -113,11 +117,12 @@ GitHubApi _api(Future<http.Response> Function(http.Request) github) => GitHubApi
   githubClient: MockClient(github),
 );
 
-http.Response _emptySnapshot(http.Request request) {
+/// Answers the account, branch and tree lookups that start every transfer.
+http.Response _snapshot(http.Request request, [List<Map<String, Object?>> tree = const []]) {
   if (request.url.path == '/user') return _user();
   if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
   if (request.url.path.endsWith('/git/trees/$_headSha')) {
-    return _json({'sha': _treeSha, 'truncated': false, 'tree': <Map<String, Object?>>[]});
+    return _json({'sha': _treeSha, 'truncated': false, 'tree': tree});
   }
   return _json({'error': 'unexpected request'}, status: 404);
 }
@@ -183,7 +188,7 @@ void main() {
       final documentBytes = await source.read('Folder/Map.canvas.json');
       expect(documentBytes, document);
       expect(() => documentBytes[0] = 9, throwsUnsupportedError);
-      await expectLater(source.read('README.md'), throwsA(isA<GitHubApiException>()));
+      await expectLater(source.read('README.md'), _invalidData);
       expect(blobReads, [_documentSha]);
       expect(rawRequests.single.headers['Accept'], 'application/vnd.github.raw+json');
       expect(rawRequests.single.headers['Authorization'], 'Bearer secret-token');
@@ -212,18 +217,21 @@ void main() {
     });
 
     test('selection rejects missing membership, renamed repositories and changed branches', () async {
-      for (final response in [
-        _membership(id: 9),
-        _membership(name: 'renamed'),
-        _membership(branch: 'next'),
-        _membership(canPull: false),
+      for (final (response, explanation) in [
+        (_membership(id: 9), 'no longer available'),
+        (_membership(name: 'renamed'), 'Repository identity changed'),
+        (_membership(branch: 'next'), 'default branch changed'),
+        (_membership(canPull: false), 'do not have permission to read'),
       ]) {
         final requests = <String>[];
         final api = _api((request) async {
           requests.add(request.url.path);
           return request.url.path == '/user' ? _user() : response;
         });
-        await expectLater(api.resolveRepository(_selectedRepository()), throwsA(isA<GitHubApiException>()));
+        await expectLater(
+          api.resolveRepository(_selectedRepository()),
+          throwsA(isA<GitHubApiException>().having((error) => error.message, 'message', contains(explanation))),
+        );
         expect(requests, ['/user', '/user/installations/10/repositories']);
       }
     });
@@ -305,24 +313,18 @@ void main() {
       const bytes = [4, 5];
       final blobReads = <String>[];
       final api = _api((request) async {
-        if (request.url.path == '/user') return _user();
-        if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/trees/$_headSha')) {
-          return _json({
-            'sha': _treeSha,
-            'truncated': false,
-            'tree': _entries([
-              (path: _imagePath, sha: _imageSha.toUpperCase(), type: 'blob', mode: '100644', size: 2),
-              (path: _secondImagePath, sha: _imageSha, type: 'blob', mode: '100644', size: 2),
-              (path: '.git/config', sha: _imageSha, type: 'blob', mode: '100644', size: null),
-            ]),
-          });
-        }
         if (request.url.path.contains('/git/blobs/')) {
           blobReads.add(request.url.path.split('/').last);
           return http.Response.bytes(bytes, 200);
         }
-        return _json({'error': 'unexpected request'}, status: 404);
+        return _snapshot(
+          request,
+          _entries([
+            (path: _imagePath, sha: _imageSha.toUpperCase(), type: 'blob', mode: '100644', size: 2),
+            (path: _secondImagePath, sha: _imageSha, type: 'blob', mode: '100644', size: 2),
+            (path: '.git/config', sha: _imageSha, type: 'blob', mode: '100644', size: null),
+          ]),
+        );
       });
       final source = await api.readRepository(_destination());
       final results = await Future.wait([source.read(_imagePath), source.read(_secondImagePath)]);
@@ -336,25 +338,16 @@ void main() {
     test('rejects inconsistent known sizes for a blob before any blob GET', () async {
       var blobReads = 0;
       final api = _api((request) async {
-        if (request.url.path == '/user') return _user();
-        if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/trees/$_headSha')) {
-          return _json({
-            'sha': _treeSha,
-            'truncated': false,
-            'tree': [
-              _blobEntry('Map.canvas.json', _documentSha, 3),
-              _blobEntry('Copy.canvas.json', _documentSha.toUpperCase(), 4),
-            ],
-          });
-        }
         if (request.url.path.contains('/git/blobs/')) blobReads++;
-        return _json({'error': 'unexpected request'}, status: 404);
+        return _snapshot(request, [
+          _blobEntry('Map.canvas.json', _documentSha, 3),
+          _blobEntry('Copy.canvas.json', _documentSha.toUpperCase(), 4),
+        ]);
       });
 
       await expectLater(
         api.readRepository(_destination()),
-        throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.invalidData)),
+        _invalidData,
       );
       expect(blobReads, 0);
     });
@@ -366,25 +359,16 @@ void main() {
         (name: 'wrong-content', bytes: <int>[3, 2, 1]),
       ]) {
         final api = _api((request) async {
-          if (request.url.path == '/user') return _user();
-          if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/trees/$_headSha')) {
-            return _json({
-              'sha': _treeSha,
-              'truncated': false,
-              'tree': [_blobEntry('Map.canvas.json', _documentSha, 3)],
-            });
-          }
           if (request.url.path.endsWith('/git/blobs/$_documentSha')) {
             return http.Response.bytes(failure.bytes, 200);
           }
-          return _json({'error': 'unexpected request'}, status: 404);
+          return _snapshot(request, [_blobEntry('Map.canvas.json', _documentSha, 3)]);
         });
         final source = await api.readRepository(_destination());
 
         await expectLater(
           source.read('Map.canvas.json'),
-          throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.invalidData)),
+          _invalidData,
           reason: failure.name,
         );
       }
@@ -392,18 +376,9 @@ void main() {
 
     test('classifies a nonempty zero-byte 429 without waiting for body cleanup', () async {
       var cleanupCalled = false;
-      final normalClient = MockClient((request) async {
-        if (request.url.path == '/user') return _user();
-        if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/trees/$_headSha')) {
-          return _json({
-            'sha': _treeSha,
-            'truncated': false,
-            'tree': [_blobEntry('Map.canvas.json', _documentSha, 0)],
-          });
-        }
-        return _json({'error': 'unexpected request'}, status: 404);
-      });
+      final normalClient = MockClient(
+        (request) async => _snapshot(request, [_blobEntry('Map.canvas.json', _documentSha, 0)]),
+      );
       final client = _StreamingClient((request) async {
         if (request.url.path.endsWith('/git/blobs/$_documentSha')) {
           late final StreamController<List<int>> body;
@@ -445,50 +420,25 @@ void main() {
     });
 
     test('rejects unsafe tree paths and oversized declared images before blob reads', () async {
-      for (final path in [
-        '/Map.canvas.json',
-        'Folder//Map.canvas.json',
-        '../Map.canvas.json',
-        r'Folder\Map.canvas.json',
+      for (final entry in [
+        for (final path in [
+          '/Map.canvas.json',
+          'Folder//Map.canvas.json',
+          '../Map.canvas.json',
+          r'Folder\Map.canvas.json',
+        ])
+          _blobEntry(path, _documentSha, 1),
+        _blobEntry(_imagePath, _imageSha, 10 * 1024 * 1024 + 1),
       ]) {
         var blobReads = 0;
         final api = _api((request) async {
-          if (request.url.path == '/user') return _user();
-          if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/trees/$_headSha')) {
-            return _json({
-              'sha': _treeSha,
-              'truncated': false,
-              'tree': [_blobEntry(path, _documentSha, 1)],
-            });
-          }
           if (request.url.path.contains('/git/blobs/')) blobReads++;
-          return _json({'error': 'unexpected request'}, status: 404);
+          return _snapshot(request, [entry]);
         });
 
-        await expectLater(api.readRepository(_destination()), throwsA(isA<GitHubApiException>()));
-        expect(blobReads, 0, reason: path);
+        await expectLater(api.readRepository(_destination()), _invalidData, reason: '${entry['path']}');
+        expect(blobReads, 0, reason: '${entry['path']}');
       }
-
-      var blobReads = 0;
-      final imageApi = _api((request) async {
-        if (request.url.path == '/user') return _user();
-        if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/trees/$_headSha')) {
-          return _json({
-            'sha': _treeSha,
-            'truncated': false,
-            'tree': [_blobEntry(_imagePath, _imageSha, 10 * 1024 * 1024 + 1)],
-          });
-        }
-        if (request.url.path.contains('/git/blobs/')) blobReads++;
-        return _json({'error': 'unexpected request'}, status: 404);
-      });
-      await expectLater(
-        imageApi.readRepository(_destination()),
-        throwsA(isA<GitHubApiException>()),
-      );
-      expect(blobReads, 0);
     });
 
     test('rejects truncated, unsupported, and over-budget tree metadata before blob reads', () async {
@@ -513,13 +463,11 @@ void main() {
       ]) {
         var blobReads = 0;
         final api = _api((request) async {
-          if (request.url.path == '/user') return _user();
-          if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
           if (request.url.path.endsWith('/git/trees/$_headSha')) return _json(body);
           if (request.url.path.contains('/git/blobs/')) blobReads++;
-          return _json({'error': 'unexpected request'}, status: 404);
+          return _snapshot(request);
         });
-        await expectLater(api.readRepository(_destination()), throwsA(isA<GitHubApiException>()));
+        await expectLater(api.readRepository(_destination()), _invalidData);
         expect(blobReads, 0);
       }
     });
@@ -540,13 +488,13 @@ void main() {
         final api = _api((request) async {
           requestOrder.add('${request.method} ${request.url.path}');
           if (request.url.path.endsWith('/git/trees/$_headSha')) expect(request.url.query, 'recursive=1');
-          if (request.url.path == '/user') return _user();
-          if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/trees/$_headSha')) {
-            return _json({
-              'sha': _treeSha,
-              'truncated': false,
-              'tree': _entries([
+          if (request.url.path.contains('/git/blobs/')) {
+            fail('Commit must not read existing blob content');
+          }
+          if (request.method == 'GET') {
+            return _snapshot(
+              request,
+              _entries([
                 (path: 'README.md', sha: _commitSha, type: 'blob', mode: '100644', size: 12),
                 (path: 'Folder', sha: _treeSha, type: 'tree', mode: '040000', size: null),
                 (path: 'Folder/attachments', sha: _nextTreeSha, type: 'tree', mode: '040000', size: null),
@@ -559,7 +507,7 @@ void main() {
                 ),
                 (path: _imagePath, sha: imageBlobId.toUpperCase(), type: 'blob', mode: '100644', size: 2),
               ]),
-            });
+            );
           }
           if (request.method == 'POST' && request.url.path.endsWith('/git/blobs')) {
             blobBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
@@ -576,9 +524,6 @@ void main() {
           if (request.method == 'PATCH') {
             refBody = jsonDecode(request.body) as Map<String, dynamic>;
             return _json({'ref': 'refs/heads/main'});
-          }
-          if (request.url.path.contains('/git/blobs/')) {
-            fail('Commit must not read existing blob content');
           }
           return _json({'error': 'unexpected request'}, status: 404);
         });
@@ -622,7 +567,7 @@ void main() {
       final document = jsonEncode(framedDocument.toJson());
       late Map<String, dynamic> tree;
       final api = _api((request) async {
-        if (request.method == 'GET') return _emptySnapshot(request);
+        if (request.method == 'GET') return _snapshot(request);
         if (request.url.path.endsWith('/git/blobs')) {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           uploads.add(base64Decode(body['content'] as String));
@@ -666,7 +611,7 @@ void main() {
         }),
         githubClient: MockClient((request) async {
           githubRequests++;
-          return _emptySnapshot(request);
+          return _snapshot(request);
         }),
       );
 
@@ -700,16 +645,8 @@ void main() {
         var blobPosts = 0;
         final conflictPath = entry['path']! as String;
         final api = _api((request) async {
-          if (request.url.path == '/user') return _user();
-          if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-          if (request.url.path.endsWith('/git/trees/$_headSha')) {
-            return _json({
-              'sha': _treeSha,
-              'truncated': false,
-              'tree': [entry],
-            });
-          }
-          if (request.method == 'POST' && request.url.path.endsWith('/git/blobs')) blobPosts++;
+          if (request.method == 'GET') return _snapshot(request, [entry]);
+          if (request.url.path.endsWith('/git/blobs')) blobPosts++;
           return _json({'sha': _commitSha});
         });
 
@@ -724,21 +661,13 @@ void main() {
     test('reports uncertain branch updates with the commit link', () async {
       var blobPosts = 0;
       final api = _api((request) async {
-        if (request.url.path == '/user') return _user();
-        if (request.url.path.endsWith('/git/ref/heads/main')) return _ref();
-        if (request.url.path.endsWith('/git/trees/$_headSha')) {
-          return _json({'sha': _treeSha, 'truncated': false, 'tree': <Map<String, Object?>>[]});
-        }
-        if (request.method == 'POST' && request.url.path.endsWith('/git/blobs')) {
+        if (request.method == 'GET') return _snapshot(request);
+        if (request.method == 'PATCH') return _json({'error': 'temporary'}, status: 500);
+        if (request.url.path.endsWith('/git/blobs')) {
           blobPosts++;
           return _json({'sha': _imageSha});
         }
-        if (request.method == 'POST' && request.url.path.endsWith('/git/trees')) return _json({'sha': _nextTreeSha});
-        if (request.method == 'POST' && request.url.path.endsWith('/git/commits')) {
-          return _json({'sha': _secondCommitSha});
-        }
-        if (request.method == 'PATCH') return _json({'error': 'temporary'}, status: 500);
-        return _json({'error': 'unexpected request'}, status: 404);
+        return _json({'sha': request.url.path.endsWith('/git/trees') ? _nextTreeSha : _secondCommitSha});
       });
 
       await expectLater(
@@ -756,7 +685,7 @@ void main() {
       var requests = 0;
       final api = _api((request) async {
         requests++;
-        return _emptySnapshot(request);
+        return _snapshot(request);
       });
       await expectLater(
         api.commitTransfer(
@@ -768,7 +697,7 @@ void main() {
           ),
           message: 'docs: save transfer',
         ),
-        throwsA(isA<GitHubApiException>()),
+        _invalidData,
       );
       expect(requests, 0);
     });

@@ -33,15 +33,18 @@ void main() {
       'Folder\u0085/attachments/123e4567-e89b-42d3-a456-426614174000.png',
       'C:/Folder/attachments/123e4567-e89b-42d3-a456-426614174000.png',
       'Folder/C:/attachments/123e4567-e89b-42d3-a456-426614174000.png',
+      'https://example.com/attachments/123e4567-e89b-42d3-a456-426614174000.png',
       'file:attachments/123e4567-e89b-42d3-a456-426614174000.png',
       '//host/attachments/123e4567-e89b-42d3-a456-426614174000.png',
       'attachments/123E4567-e89b-42d3-a456-426614174000.png',
       'attachments/123e4567-e89b-42d3-a456-426614174000.PNG',
       'attachments/123e4567-e89b-42d3-a456-426614174000.svg',
+      'attachments/not-a-uuid.png',
       'Folder/attachments/123e4567-e89b-42d3-a456-426614174000.png/more',
     ]) {
       expect(() => validateAttachmentPath(path), throwsFormatException, reason: path);
     }
+    expect(() => attachmentFileName('../$reference'), throwsFormatException);
   });
 
   test('resolver validates relative references and directory spelling', () {

@@ -19,8 +19,8 @@ same behavior and failure cases covered. Measure deployment separately.
 
 The local figures come from one run of each suite for `6293912`. The
 [Makefile](../../Makefile) selected 8 VM files (32 passed) and 80 Chrome
-files (947 passed, 4 skipped). The four skips cover disabled theme and surface
-style settings, now in `test/app/app_web_test.dart`.
+files (947 passed, 4 skipped). The four skips covered disabled theme and surface
+style settings. Those tests have since been deleted.
 
 The CI figures come from six successful pushes on 2026-12-03 and 2026-12-07,
 before native storage and the suite split. Chrome took 11m 13s to 17m 08s.
@@ -60,9 +60,9 @@ Splitting mixed files added five test files. No file ran in both suites.
 | Native desktop | Tests that exercise real desktop storage or lifecycle behavior | SQLite reopen and recovery, attachment files, workspace close and retry |
 | Chrome | Tests that depend on browser behavior or verify critical web integration | IndexedDB, JavaScript interop, browser file selection, web rendering and workspace startup |
 
-Keep `make test-vm` and `make test-web` as the two required Ubuntu jobs on
-pull requests and pushes to `main`. The VM job includes native tests on Linux.
-Keep `make test` for both locally. Deployment waits for both jobs.
+Keep `make test-vm`, `make test-web` and `make test-js` as the required Ubuntu
+jobs on pull requests and pushes to `main`. The VM job includes native tests on
+Linux. Keep `make test` for all three locally. Deployment waits for every job.
 
 Use `@TestOn('browser')` for the Chrome suite and keep `@TestOn('vm')` for
 genuine VM restrictions. Unannotated files

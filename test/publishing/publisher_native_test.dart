@@ -16,25 +16,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../canvas/test_helpers.dart';
-
-class _Store extends TestLibraryStore {
-  bool fail = false;
-
-  @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    if (fail) throw StateError('Metadata unavailable');
-    await super.save(next, previous: previous);
-  }
-}
+import '../support/git_fixture.dart';
 
 class _Images extends TestAttachmentStore {
   final reading = Completer<void>();
   Completer<void>? gate;
-  int reads = 0;
 
   @override
   Future<Uint8List?> readIfExists(String path) async {
-    reads++;
     if (!reading.isCompleted) reading.complete();
     await gate?.future;
     return await super.readIfExists(path);
@@ -63,7 +52,7 @@ void main() {
   late LibraryController library;
   late NativePublisher publisher;
   late _Images images;
-  late _Store store;
+  late TestLibraryStore store;
   late List<String> errors;
   late bool interlocked;
 
@@ -93,7 +82,7 @@ void main() {
     images = _Images();
     errors = [];
     interlocked = false;
-    store = _Store();
+    store = TestLibraryStore();
     library = LibraryController(
       store: store,
       attachments: images,
@@ -151,7 +140,7 @@ void main() {
     gate.complete();
     await enabling;
     await _until(publisher, () => !publisher.busy);
-    expect(images.reads, 2, reason: 'One preparation and one write, even with selection during capture.');
+    expect(images.reads, hasLength(2), reason: 'One preparation and one write, even with selection during capture.');
     var notifications = 0;
     publisher.addListener(() => notifications++);
     await library.select('map');
@@ -168,7 +157,7 @@ void main() {
         skippedCanvases: [],
       ),
     );
-    store.fail = true;
+    store.failSaves = true;
     final result = await library.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
     expect(result.failure, isNotNull);
     await _until(publisher, () => !publisher.busy);
@@ -178,23 +167,11 @@ void main() {
     expect(errors, isEmpty);
   });
 
-  String git(List<String> args) {
-    final result = Process.runSync('git', args, workingDirectory: root);
-    expect(result.exitCode, 0, reason: result.stderr.toString());
-    return (result.stdout as String).trim();
-  }
+  String git(List<String> args) => runGit(root, args);
 
   Future<String> setupGit() async {
     final remote = '${temp.path}/remote.git';
-    git(['init', '--bare', '-b', 'main', remote]);
-    git(['init', '-b', 'main']);
-    git(['config', 'user.name', 'Test']);
-    git(['config', 'user.email', 'test@example.invalid']);
-    git(['config', 'commit.gpgsign', 'false']);
-    git(['config', 'core.hooksPath', '$root/.git/hooks']);
-    git(['commit', '--allow-empty', '-m', 'init']);
-    git(['remote', 'add', 'origin', remote]);
-    git(['push', '-u', 'origin', 'main']);
+    createGitRepository(root, remote);
     await enable(git: true);
     return remote;
   }
@@ -202,11 +179,10 @@ void main() {
   test('a hook-modified commit cannot be published after restart or as outgoing history', () async {
     final remote = await setupGit();
     final before = git(['rev-parse', 'HEAD']);
-    final hook = File('$root/.git/hooks/pre-commit')
-      ..writeAsStringSync(
-        '#!/bin/sh\ncp "$support/publishing.json" "$support/interrupted"\necho extra > outside\ngit add outside\n',
-      );
-    Process.runSync('chmod', ['+x', hook.path]);
+    final hook = writeExecutable(
+      '$root/.git/hooks/pre-commit',
+      'cp "$support/publishing.json" "$support/interrupted"\necho extra > outside\ngit add outside',
+    );
     await publisher.publish((_) async => 'Test');
     expect(publisher.message, contains('differs from the preview'));
     final rejected = git(['rev-parse', 'HEAD']);
@@ -267,8 +243,7 @@ void main() {
 
   test('retry checks checkout identity and can be cleared without changing history', () async {
     final remote = await setupGit();
-    final hook = File('$remote/hooks/pre-receive')..writeAsStringSync('#!/bin/sh\nexit 1\n');
-    Process.runSync('chmod', ['+x', hook.path]);
+    final hook = writeExecutable('$remote/hooks/pre-receive', 'exit 1');
     await publisher.publish((_) async => 'library');
     final oid = publisher.pending!;
     hook.deleteSync();
@@ -292,8 +267,7 @@ void main() {
 
   test('release workspace before push, mirror newer saves, restart and retry exact commit', () async {
     final remote = await setupGit();
-    final hook = File('$remote/hooks/pre-receive')..writeAsStringSync('#!/bin/sh\nexit 1\n');
-    Process.runSync('chmod', ['+x', hook.path]);
+    final hook = writeExecutable('$remote/hooks/pre-receive', 'exit 1');
     final publishing = publisher.publish((preview) async {
       expect(preview.changes.join(), contains('Untitled'));
       return 'Publish library';

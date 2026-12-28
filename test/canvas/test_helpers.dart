@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/workspace.dart';
@@ -7,12 +6,15 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
+import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
+import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
-import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
@@ -24,61 +26,17 @@ import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
-class TestLibraryStore implements LibraryStore {
-  TestLibraryStore([this.initial]) : library = CanvasLibrary.initial(initial);
+import '../support/library_fixtures.dart';
 
-  CanvasLibrary library;
-  CanvasDocument? persisted;
-
-  CanvasDocument? initial;
-
-  @override
-  Future<CanvasLibrary?> load() async => library;
-
-  @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    library = next;
-    persisted = next.current.document;
-  }
-}
-
-class TestAttachmentStore implements AttachmentStore {
-  TestAttachmentStore([Map<String, Uint8List>? initial]) : files = {...?initial};
-
-  final Map<String, Uint8List> files;
-
-  @override
-  Future<void> delete(String path) async {
-    files.remove(path);
-  }
-
-  @override
-  Future<Uint8List> read(String path) async {
-    final bytes = files[path];
-    if (bytes == null) throw StateError('Missing attachment: $path');
-    return bytes;
-  }
-
-  @override
-  Future<Uint8List?> readIfExists(String path) async => files[path];
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    files[path] = bytes;
-  }
-}
-
-class TestProjectFiles implements CanvasProjectFiles {
-  @override
-  Future<({String name, Uint8List bytes})?> open() async => null;
-
-  @override
-  Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async => false;
-}
+export '../support/library_fixtures.dart' show TestAttachmentStore, TestLibraryStore, TestProjectFiles;
 
 final onePixelPngBytes = Uint8List.fromList(
   base64Decode(
@@ -155,9 +113,109 @@ Future<void> placeCodeBlock(WidgetTester tester, Offset position) async {
   await tester.pump();
 }
 
+Future<void> placeTextBlock(WidgetTester tester, Offset position) async {
+  await tester.tap(find.byKey(const ValueKey('toolbar-text')));
+  await tester.pump();
+  await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+  await tester.pump();
+  await tester.pump();
+}
+
 Future<void> pumpPastSave(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 320));
   await tester.pump();
+}
+
+// ---------- Canvas access and input ----------
+
+EditorSession canvasSession(WidgetTester tester) => tester.widget<CanvasView>(find.byType(CanvasView)).session;
+
+LazyCanvasController canvasController(WidgetTester tester) =>
+    tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+
+TextEditorResources textBlock(WidgetTester tester) =>
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+
+CodeEditorResources codeBlock(WidgetTester tester) =>
+    tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
+
+MediaResources mediaBlock(WidgetTester tester) =>
+    tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
+
+Future<void> clickAt(WidgetTester tester, Offset position) async {
+  await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+  await tester.pumpAndSettle();
+}
+
+Future<void> controlClickAt(WidgetTester tester, Offset position) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+  await tester.pump();
+  await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  await tester.pumpAndSettle();
+}
+
+/// Presses [key] with Cmd on macOS or Ctrl elsewhere.
+Future<void> pressCommand(
+  WidgetTester tester,
+  LogicalKeyboardKey key, {
+  TargetPlatform platform = TargetPlatform.linux,
+  bool shift = false,
+  bool repeat = false,
+}) async {
+  final modifier = platform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
+  await tester.sendKeyDownEvent(modifier);
+  if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+  final physicalKey = switch (key) {
+    LogicalKeyboardKey.braceLeft => PhysicalKeyboardKey.bracketLeft,
+    LogicalKeyboardKey.braceRight => PhysicalKeyboardKey.bracketRight,
+    _ => null,
+  };
+  // Flutter's default Android key map has no logical braces.
+  await tester.sendKeyDownEvent(key, physicalKey: physicalKey, platform: 'web');
+  if (repeat) await tester.sendKeyRepeatEvent(key, physicalKey: physicalKey, platform: 'web');
+  await tester.sendKeyUpEvent(key, physicalKey: physicalKey, platform: 'web');
+  if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+  await tester.sendKeyUpEvent(modifier);
+  await tester.pump();
+}
+
+/// Sets the test window size in logical pixels until the test ends.
+void setViewSize(WidgetTester tester, Size size) {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+}
+
+// ---------- Link launching ----------
+
+/// Replaces the platform URL launcher until the test ends.
+FakeUrlLauncher installUrlLauncher() {
+  final original = UrlLauncherPlatform.instance;
+  final launcher = FakeUrlLauncher();
+  UrlLauncherPlatform.instance = launcher;
+  addTearDown(() => UrlLauncherPlatform.instance = original);
+  return launcher;
+}
+
+/// Records opened links. Set [successful] or [error] to make later launches fail.
+class FakeUrlLauncher extends UrlLauncherPlatform {
+  final launched = <String>[];
+  final options = <LaunchOptions>[];
+  bool successful = true;
+  Exception? error;
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched.add(url);
+    this.options.add(options);
+    if (error case final value?) throw value;
+    return successful;
+  }
 }
 
 // ---------- Document fixtures ----------
@@ -192,12 +250,8 @@ TextMarkdownImages testMarkdownImages([String source = '']) {
   return images;
 }
 
-CodeEditorResources testCodeModel(CodeElementData data) => CodeEditorResources(_elementSession(data), data);
 MediaResources testMediaModel(MediaElementData data, AttachmentStore store, {http.Client? previewClient}) =>
     MediaResources(_elementSession(data), data, store, previewClient: previewClient);
-ElementFixture<ShapeElementData> testShapeFixture(ShapeElementData data) =>
-    ElementFixture(_elementSession(data), data.id);
-PenResources testPenModel(PenElementData data) => PenResources(_elementSession(data), data);
 ElementFixture<ArrowElementData> testArrowFixture(ArrowElementData data) =>
     ElementFixture(_elementSession(data), data.id);
 
@@ -207,32 +261,14 @@ extension CanvasModelFixture on ElementResources {
   void setSelected({required bool value}) =>
       session.setSelection(value ? {...session.selectedIds, data.id} : ({...session.selectedIds}..remove(data.id)));
   void setActive({required bool value}) => session.setActive(value ? data.id : null);
-  void setEditing({required bool value}) =>
-      session.editField(value ? (id: data.id, field: EditorField.markdown) : null);
-  void setAutoArrange({required bool value}) => session.setAutoArrange([data.id], value: value);
   void moveBy(Offset delta) {
     if (session.element(data.id) != null) session.move([data.id], delta);
   }
 
   void rotate(double angle) => session.rotate(data.id, angle);
   void setTitle(String title) => session.setCodeTitle(data.id, title);
-  void resize(Size rendered, Offset delta) => session.resizeText(data.id, rendered, delta);
   void setStyle(TextNodeStyle style) => session.setTextStyle(data.id, style);
-  void setLanguage(CodeLanguage language) => session.setCodeLanguage(data.id, language);
-  void setBackground(BlockBackgroundKind background) => session.setCodeBackground(data.id, background);
-  void setShowLineNumbers({required bool value}) => session.setLineNumbers(data.id, value: value);
   void setSize(Size size) => session.resizeCode(data.id, size);
-  void setStrokeWidth(double width) => session.setArrowOptions(data.id, strokeWidth: width);
-  bool setPoint(int index, Offset point) {
-    final previous = data;
-    session.setArrowPoint(data.id, index, point);
-    return previous != data;
-  }
-
-  void resizeBy(Offset delta) {
-    final model = this as MediaResources;
-    session.resizeMedia(data.id, delta, model.aspectRatio!);
-  }
 }
 
 Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) async {
@@ -291,7 +327,6 @@ class ElementFixture<T extends CanvasElementData> {
 }
 
 extension ArrowFixtureGeometry on ElementFixture<ArrowElementData> {
-  void setStrokeWidth(double width) => session.setArrowOptions(id, strokeWidth: width);
   ArrowGeometry get geometry => data.geometry;
   ArrowGeometry get localGeometry => data.localGeometry;
   Rect get bounds => data.bounds;
@@ -299,7 +334,6 @@ extension ArrowFixtureGeometry on ElementFixture<ArrowElementData> {
   Offset get end => data.end;
   List<Offset> get controls => data.controls;
   int get pointCount => data.pointCount;
-  Offset point(int index) => data.point(index);
   bool setPoint(int index, Offset point) {
     final previous = data;
     session.setArrowPoint(id, index, point);

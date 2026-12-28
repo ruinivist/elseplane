@@ -5,7 +5,6 @@ import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 
 import '../canvas/test_helpers.dart';
 
@@ -44,7 +43,7 @@ void main() {
   for (final zoomIn in [false, true]) {
     testWidgets('clamps saved zoom at the ${zoomIn ? 'upper' : 'lower'} limit without changing pan', (tester) async {
       await pumpCanvas(tester, _savedLibrary(first: (offset: const Offset(40, -20), scale: zoomIn ? 10 : 0.01)));
-      final grid = _grid(tester);
+      final grid = canvasController(tester);
       _expectView(tester, const Offset(40, -20), (zoomIn ? grid.maxScale : grid.minScale)!);
     });
   }
@@ -52,7 +51,7 @@ void main() {
   testWidgets('checkpoints the settled viewport in the document and restores it on reload', (tester) async {
     final store = _savedLibrary();
     await pumpCanvas(tester, store);
-    final grid = _grid(tester)..scrollBy(const Offset(40, -20));
+    final grid = canvasController(tester)..scrollBy(const Offset(40, -20));
     await tester.pump(const Duration(milliseconds: 200));
     expect(store.persisted, isNull);
 
@@ -73,7 +72,7 @@ void main() {
   testWidgets('a switch before debounce flushes only the outgoing canvas', (tester) async {
     final store = _savedLibrary();
     await pumpCanvas(tester, store);
-    _grid(tester).scrollBy(const Offset(40, -20));
+    canvasController(tester).scrollBy(const Offset(40, -20));
     await _openPicker(tester);
     expect(store.library.file(_a).document!.viewport, (offset: const Offset(40, -20), scale: 1.0));
 
@@ -100,9 +99,9 @@ void main() {
   });
 
   testWidgets('navigation does not save the temporary first-launch canvas or its viewport', (tester) async {
-    final store = _EmptyLibraryStore();
+    final store = TestLibraryStore.empty();
     await pumpCanvas(tester, store);
-    _grid(tester)
+    canvasController(tester)
       ..scrollBy(const Offset(40, -20))
       ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
     _expectView(tester, const Offset(40, -20), 1.5);
@@ -111,9 +110,9 @@ void main() {
   });
 
   testWidgets('deleting the temporary blank does not save its pending view', (tester) async {
-    final store = _EmptyLibraryStore();
+    final store = TestLibraryStore.empty();
     await pumpCanvas(tester, store);
-    _grid(tester).scrollBy(const Offset(40, -20));
+    canvasController(tester).scrollBy(const Offset(40, -20));
     await tester.pump(_debounce);
     await _openPicker(tester);
     final picker = tester.widget<CanvasFilePicker>(find.byType(CanvasFilePicker));
@@ -136,8 +135,8 @@ void main() {
 TestLibraryStore _savedLibrary({
   CanvasViewport first = defaultCanvasViewport,
   CanvasViewport second = defaultCanvasViewport,
-}) => TestLibraryStore()
-  ..library = CanvasLibrary(
+}) => TestLibraryStore.withLibrary(
+  CanvasLibrary(
     currentId: _a,
     files: [
       CanvasFile(
@@ -151,12 +150,11 @@ TestLibraryStore _savedLibrary({
         document: CanvasLibrary.emptyDocument.copyWith(viewport: second),
       ),
     ],
-  );
-
-LazyCanvasController _grid(WidgetTester tester) => tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+  ),
+);
 
 void _expectView(WidgetTester tester, Offset offset, double scale) {
-  final grid = _grid(tester);
+  final grid = canvasController(tester);
   expect(grid.offset.dx, closeTo(offset.dx, 1e-9));
   expect(grid.offset.dy, closeTo(offset.dy, 1e-9));
   expect(grid.scale, closeTo(scale, 1e-9));
@@ -171,9 +169,4 @@ Future<void> _select(WidgetTester tester, String id) async {
   await tester.tap(find.byKey(ValueKey('file-tree-node-$id')));
   await tester.pump();
   await tester.pump();
-}
-
-class _EmptyLibraryStore extends TestLibraryStore {
-  @override
-  Future<CanvasLibrary?> load() async => null;
 }

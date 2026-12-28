@@ -1810,7 +1810,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   void _startArrowPointEdit() {
-    if (_canvasInputBlocked) return;
+    if (_canvasInputBlocked || _input.modifierPressed.value) return;
     _finishHistoryOperation();
     _clearSelection();
   }
@@ -2349,7 +2349,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
               child: ListenableBuilder(
                 listenable: Listenable.merge([_session, _canvasController, _arrowLayout]),
                 builder: (context, _) => Listener(
-                  onPointerDown: _handleObjectControlPointerDown,
+                  // Ctrl/Cmd-click toggles selection here, as it does on every other resize handle.
+                  onPointerDown: (event) =>
+                      _target(activeArrow).pointerDown(event, control: !_input.modifierPressed.value),
                   child: CanvasPressScope(
                     entry: _target(activeArrow),
                     child: ArrowEditor(

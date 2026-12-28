@@ -86,7 +86,7 @@ void main() {
     expect(committed.single.strokeWidth, 3);
     final resource = testArrowFixture(committed.single);
     final bounds = resource.bounds;
-    resource.setStrokeWidth(arrowStrokeWidthMaximum);
+    resource.session.setArrowOptions(resource.id, strokeWidth: arrowStrokeWidthMaximum);
     expect(resource.bounds, bounds);
 
     expect(tool.preview, isNull);

@@ -20,10 +20,7 @@ import '../test_helpers.dart';
 
 void main() {
   testWidgets('outside dismissal in a short Solid dialog does not press the underlying control', (tester) async {
-    tester.view.physicalSize = const Size(600, 240);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(600, 240));
     final session = _session([]);
     final worker = _Worker();
     final search = CanvasSearchClient(session, worker: worker)..start();
@@ -146,6 +143,42 @@ void main() {
     expect(choice?.row.excerpt, 'Label 13');
   });
 
+  for (final failure in ['cannot start', 'fails during a search']) {
+    testWidgets('a worker that $failure reports Search unavailable, never No matches', (tester) async {
+      final startup = Completer<Channel>();
+      final worker = _Worker(startup: startup.future);
+      final search = CanvasSearchClient(_session([_shape('shape', Offset.zero)]), worker: worker)..start();
+      addTearDown(search.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: starlessLightThemeData,
+          home: Scaffold(
+            body: CanvasFindDialog(search: search, rank: (_) => []),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), 'missing');
+      await tester.pump();
+      expect(find.text('Search unavailable'), findsNothing);
+
+      if (failure == 'cannot start') {
+        startup.completeError(StateError('Worker did not start'));
+      } else {
+        startup.complete(_Channel());
+        await tester.pumpAndSettle();
+        worker.pending.completeError(StateError('Worker failed'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Search unavailable'), findsOneWidget);
+      expect(find.text('No matches'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'another phrase');
+      await tester.pumpAndSettle();
+      expect(find.text('Search unavailable'), findsOneWidget);
+      expect(find.text('No matches'), findsNothing);
+    });
+  }
+
   testWidgets('keeps pending rows visible but inactive and removes results when the canvas retires', (tester) async {
     final session = _session([_shape('shape', Offset.zero)]);
     final worker = _Worker();
@@ -221,35 +254,25 @@ void main() {
     final session = _session([code, _shape('near', const Offset(40, 40))])..setSelection(['near']);
     final document = session.document;
     List<String>? ids;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
-        home: Scaffold(
-          body: CanvasView(
-            session: session,
-            attachmentStore: TestAttachmentStore(),
-            chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
-            onOpenLibrary: (_) async {},
-            onOpenFind: (_, rank) async {
-              final rows = rank((
-                document: document,
-                hits: {
-                  'far': ['codeTitle', 'Needle', 'Needle'],
-                  'near': ['shapeLabel', '', 'Needle'],
-                },
-              ));
-              ids = rows.map((row) => row.element.id).toList();
-              return (row: rows.last, query: 'Needle');
-            },
-          ),
-        ),
-      ),
+    final grid = await _pumpCanvas(
+      tester,
+      session,
+      onOpenFind: (_, rank) async {
+        final rows = rank((
+          document: document,
+          hits: {
+            'far': ['codeTitle', 'Needle', 'Needle'],
+            'near': ['shapeLabel', '', 'Needle'],
+          },
+        ));
+        ids = rows.map((row) => row.element.id).toList();
+        return (row: rows.last, query: 'Needle');
+      },
     );
-    await tester.pump();
-    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller..updateScalebyDelta(-0.9);
+    grid.updateScalebyDelta(-0.9);
     await tester.pump();
     final zoom = grid.scale;
-    await _find(tester);
+    await pressCommand(tester, LogicalKeyboardKey.keyF);
     await tester.pumpAndSettle();
     expect(ids, ['near', 'far']);
     final layout = grid.getInfo('far');
@@ -274,42 +297,28 @@ void main() {
         style: const TextNodeStyle(fontFamily: 'JetBrains Mono', background: BlockBackgroundKind.transparent),
       );
       final session = _session([note]);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(disableAnimations: true),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: CanvasView(
-              session: session,
-              attachmentStore: TestAttachmentStore(),
-              chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
-              onOpenLibrary: (_) async {},
-              onOpenFind: (_, rank) async {
-                final row = rank((
-                  document: session.document,
-                  hits: {
-                    id: ['markdown', '', 'Needle'],
-                  },
-                )).single;
-                if (reuseId) {
-                  session
-                    ..remove([id])
-                    ..insert([note]);
-                }
-                return (row: row, query: 'Needle');
-              },
-            ),
-          ),
-        ),
+      final grid = await _pumpCanvas(
+        tester,
+        session,
+        disableAnimations: true,
+        onOpenFind: (_, rank) async {
+          final row = rank((
+            document: session.document,
+            hits: {
+              id: ['markdown', '', 'Needle'],
+            },
+          )).single;
+          if (reuseId) {
+            session
+              ..remove([id])
+              ..insert([note]);
+          }
+          return (row: row, query: 'Needle');
+        },
       );
-      await tester.pump();
-      final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
       final before = grid.offset;
       final declared = grid.getInfo(id).childSize!.height;
-      await _find(tester);
+      await pressCommand(tester, LogicalKeyboardKey.keyF);
       await tester.pumpAndSettle();
       if (reuseId) {
         expect(grid.offset, before);
@@ -324,10 +333,33 @@ void main() {
   }
 }
 
-Future<void> _find(WidgetTester tester) async {
-  await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-  await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-  await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+Future<LazyCanvasController> _pumpCanvas(
+  WidgetTester tester,
+  EditorSession session, {
+  required Future<CanvasFindChoice?> Function(CanvasSearchClient, List<CanvasFindRow> Function(CanvasSearchResults))
+  onOpenFind,
+  bool disableAnimations = false,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: disableAnimations),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: CanvasView(
+          session: session,
+          attachmentStore: TestAttachmentStore(),
+          chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
+          onOpenLibrary: (_) async {},
+          onOpenFind: onOpenFind,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  return tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
 }
 
 EditorSession _session(List<CanvasElementData> elements) {

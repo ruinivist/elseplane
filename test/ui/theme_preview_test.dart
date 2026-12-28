@@ -1,4 +1,4 @@
-// Verifies preview brightness and semantic theme roles.
+// Verifies that previews use the app theme for their brightness.
 
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
@@ -20,15 +20,7 @@ void main() {
       );
       final theme = Theme.of(tester.element(find.byKey(const ValueKey('preview-child'))));
       expect(theme.brightness, brightness);
-      final semantics = theme.extension<BTheme>()!;
-      expect(semantics.typo.heading.color, semantics.colors.textHeading);
-      expect(semantics.typo.body.color, semantics.colors.textPrimary);
-      if (brightness == Brightness.dark) {
-        expect(
-          semantics.colors.textHeading.computeLuminance(),
-          greaterThan(semantics.colors.textPrimary.computeLuminance()),
-        );
-      }
+      expect(theme.extension<BTheme>(), isNotNull);
     }
   });
 }

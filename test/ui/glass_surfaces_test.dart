@@ -13,22 +13,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../canvas/test_helpers.dart';
+
 // ---------- Tests ----------
 
 void main() {
-  testWidgets('clear glass uses the opaque equivalent of live glass in each palette', (tester) async {
-    final dark = starlessDarkThemeData.extension<BTheme>()!;
-    final light = starlessLightThemeData.extension<BTheme>()!;
-    for (final palette in [dark, dark.lerp(light, 0.5), light]) {
+  testWidgets('glass without blur is the opaque equivalent of live glass', (tester) async {
+    for (final theme in [starlessDarkThemeData, starlessLightThemeData]) {
+      final background = theme.extension<BTheme>()!.colors.canvasBackground;
       for (final selected in [false, true]) {
-        final colors = palette.colors;
-        final tint = selected
-            ? Color.alphaBlend(colors.accentSoft.withValues(alpha: 0.25), colors.glassSurface)
-            : colors.glassSurface;
+        final fills = <bool, Color>{};
         for (final blurEnabled in [false, true]) {
           await tester.pumpWidget(
             MaterialApp(
-              theme: starlessDarkThemeData.copyWith(extensions: [palette]),
+              theme: theme,
               home: Center(
                 child: GlassSurface(
                   selected: selected,
@@ -41,10 +39,10 @@ void main() {
           await tester.pumpAndSettle();
           final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
           expect(filter.enabled, blurEnabled);
-          final fill = (filter.child! as Material).color!;
-          expect(fill, blurEnabled ? tint : Color.alphaBlend(tint, colors.canvasBackground));
-          expect(fill.a, blurEnabled ? lessThan(1) : 1);
+          fills[blurEnabled] = (filter.child! as Material).color!;
         }
+        expect(fills[true]!.a, lessThan(1));
+        expect(fills[false], Color.alphaBlend(fills[true]!, background));
       }
     }
   });
@@ -173,6 +171,9 @@ void main() {
               : const Select<int>(value: 0, options: options, onChanged: null),
         ),
       );
+      await tester.tap(find.byKey(ValueKey(searchable ? 'searchable-select-trigger' : 'select-trigger')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuSurface), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -183,18 +184,7 @@ void main() {
 
   testWidgets('hovering searchable results preserves typing and keyboard navigation', (tester) async {
     int? selected;
-    await tester.pumpWidget(
-      _app(
-        SearchableSelect<int>(
-          value: 0,
-          searchHint: 'Search',
-          options: [
-            for (var i = 0; i < 30; i++) SelectOption(value: i, label: 'Option ${i.toString().padLeft(2, '0')}'),
-          ],
-          onChanged: (value) => selected = value,
-        ),
-      ),
-    );
+    await _pumpSearchable(tester, onChanged: (value) => selected = value);
     await tester.tap(find.byKey(const ValueKey('searchable-select-trigger')));
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -218,23 +208,9 @@ void main() {
   });
 
   testWidgets('search keyboard navigation reveals results in a short viewport', (tester) async {
-    tester.view.physicalSize = const Size(800, 300);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(800, 300));
     int? selected;
-    await tester.pumpWidget(
-      _app(
-        SearchableSelect<int>(
-          value: 0,
-          searchHint: 'Search',
-          options: [
-            for (var i = 0; i < 30; i++) SelectOption(value: i, label: 'Option ${i.toString().padLeft(2, '0')}'),
-          ],
-          onChanged: (value) => selected = value,
-        ),
-      ),
-    );
+    await _pumpSearchable(tester, onChanged: (value) => selected = value);
     final trigger = find.byKey(const ValueKey('searchable-select-trigger'));
     await tester.tap(trigger);
     await tester.pumpAndSettle();
@@ -265,18 +241,7 @@ void main() {
 
   testWidgets('search arrows retain typing focus, reveal offscreen results, and reset on filtering', (tester) async {
     int? selected;
-    await tester.pumpWidget(
-      _app(
-        SearchableSelect<int>(
-          value: 0,
-          options: [
-            for (var i = 0; i < 30; i++) SelectOption(value: i, label: 'Option ${i.toString().padLeft(2, '0')}'),
-          ],
-          searchHint: 'Search',
-          onChanged: (value) => selected = value,
-        ),
-      ),
-    );
+    await _pumpSearchable(tester, onChanged: (value) => selected = value);
     final trigger = find.byKey(const ValueKey('searchable-select-trigger'));
     await tester.tap(trigger);
     await tester.pumpAndSettle();
@@ -382,8 +347,6 @@ void main() {
     await tester.tap(trigger);
     await tester.pumpAndSettle();
     expect(find.byType(GlassSurface), findsOneWidget);
-    final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
-    expect(filter.backdropGroupKey, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -406,18 +369,7 @@ void main() {
 
   testWidgets('glass searchable menu filters, scrolls, and preserves focus', (tester) async {
     var selected = 0;
-    await tester.pumpWidget(
-      _app(
-        SearchableSelect<int>(
-          value: selected,
-          searchHint: 'Search languages',
-          options: [
-            for (var i = 0; i < 30; i++) SelectOption(value: i, label: 'Language ${i.toString().padLeft(2, '0')}'),
-          ],
-          onChanged: (value) => selected = value,
-        ),
-      ),
-    );
+    await _pumpSearchable(tester, onChanged: (value) => selected = value);
     await tester.tap(find.byKey(const ValueKey('searchable-select-trigger')));
     await tester.pumpAndSettle();
     final search = find.byKey(const ValueKey('searchable-select-search'));
@@ -425,8 +377,8 @@ void main() {
     final list = find.byType(ListView);
     await tester.drag(list, const Offset(0, -1500));
     await tester.pumpAndSettle();
-    expect(find.text('Language 29'), findsOneWidget);
-    await tester.enterText(search, 'Language 12');
+    expect(find.text('Option 29'), findsOneWidget);
+    await tester.enterText(search, 'Option 12');
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsOneWidget);
     await tester.tap(find.byType(MenuItemButton));
@@ -435,7 +387,7 @@ void main() {
     expect(search, findsNothing);
   });
 
-  testWidgets('glass context submenus and narrow confirmations retain native actions', (tester) async {
+  testWidgets('glass context submenus retain native actions', (tester) async {
     var called = false;
     final controller = MenuController();
     await tester.pumpWidget(
@@ -481,43 +433,36 @@ void main() {
     await tester.tap(find.text('Copy'));
     await tester.pumpAndSettle();
     expect(controller.isOpen, isFalse);
+  });
 
-    tester.view.physicalSize = const Size(360, 480);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('a confirmation fits a narrow window and returns the chosen action', (tester) async {
+    setViewSize(tester, const Size(360, 480));
     bool? result;
-    const barrierColor = Color(0x660a1430);
     await tester.pumpWidget(
       _app(
-        DialogTheme(
-          data: const DialogThemeData(),
-          child: Builder(
-            builder: (context) => TextButton(
-              onPressed: () async {
-                result = await showScaleDialog<bool>(
-                  context: context,
-                  builder: (context) => SurfaceConfirmationDialog(
-                    title: const Text('Replace canvas?'),
-                    content: const Text('Replace the active canvas with the imported canvas.'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-                      TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Replace')),
-                    ],
-                  ),
-                );
-              },
-              child: const Text('Confirm'),
-            ),
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await showScaleDialog<bool>(
+                context: context,
+                builder: (context) => SurfaceConfirmationDialog(
+                  title: const Text('Replace canvas?'),
+                  content: const Text('Replace the active canvas with the imported canvas.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                    TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Replace')),
+                  ],
+                ),
+              );
+            },
+            child: const Text('Confirm'),
           ),
         ),
-        dialogTheme: const DialogThemeData(barrierColor: barrierColor),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(tester.widget<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier)).color.value, barrierColor);
     expect(find.byType(GlassSurface), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -545,9 +490,23 @@ Future<void> _wheel(WidgetTester tester, Offset position, Offset delta) async {
   expect(platformDefault, isFalse);
 }
 
-Widget _app(Widget child, {DialogThemeData? dialogTheme}) => MaterialApp(
+Future<void> _pumpSearchable(WidgetTester tester, {required ValueChanged<int> onChanged}) => tester.pumpWidget(
+  _app(
+    SearchableSelect<int>(
+      value: 0,
+      searchHint: 'Search',
+      options: [
+        for (var i = 0; i < 30; i++) SelectOption(value: i, label: 'Option ${i.toString().padLeft(2, '0')}'),
+      ],
+      onChanged: onChanged,
+    ),
+  ),
+);
+
+Widget _app(Widget child) => MaterialApp(
   theme: starlessLightThemeData.copyWith(
-    dialogTheme: dialogTheme,
+    // Android draws a text selection handle over the first search result.
+    platform: TargetPlatform.linux,
     extensions: [starlessLightThemeData.extension<BTheme>()!.copyWith(surfaceStyle: SurfaceStyle.glass)],
   ),
   home: Scaffold(

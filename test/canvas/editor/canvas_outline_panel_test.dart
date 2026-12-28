@@ -8,7 +8,6 @@ import 'package:elseplane/theme/starless.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test_helpers.dart';
@@ -18,7 +17,7 @@ void main() {
   final dismiss = find.byTooltip('Close outline');
 
   testWidgets('frame rows use live names and jump to body center without activation', (tester) async {
-    _setViewport(tester);
+    setViewSize(tester, const Size(1000, 540));
     const frame = FrameElementData(
       id: 'frame',
       position: Offset(8000, 3500),
@@ -35,7 +34,7 @@ void main() {
     await _show(tester, session);
     expect(_row('Untitled frame'), findsOneWidget);
     session.setFrameName('frame', 'Overview');
-    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller..updateScalebyDelta(-0.25);
+    final grid = canvasController(tester)..updateScalebyDelta(-0.25);
     await tester.pumpAndSettle();
     await tester.tap(_row('Overview'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
@@ -73,10 +72,7 @@ void main() {
   });
 
   testWidgets('gates the panel by width and input, and resets on canvas change', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(899, 200);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(899, 200));
     final session = _session();
     await _show(tester, session);
     expect(trigger, findsNothing);
@@ -132,7 +128,7 @@ void main() {
   });
 
   testWidgets('root labels align with the title and only descendants indent', (tester) async {
-    _setViewport(tester);
+    setViewSize(tester, const Size(1000, 540));
     await _show(tester, _session(withThird: true));
 
     final titleX = tester.getTopLeft(_row('Outline')).dx;
@@ -145,7 +141,7 @@ void main() {
   });
 
   testWidgets('keyboard activation hands off focus; Escape preserves the panel and selection', (tester) async {
-    _setViewport(tester);
+    setViewSize(tester, const Size(1000, 540));
     final session = _session()..setSelection(['a']);
     await _show(tester, session);
     final closeFocus = _buttonFocus(tester, dismiss);
@@ -196,7 +192,7 @@ void main() {
   });
 
   testWidgets('fixed header stays below notifications and wheel input stays inside Outline', (tester) async {
-    _setViewport(tester, height: 180);
+    setViewSize(tester, const Size(1000, 180));
     final session = _session(withThird: true);
     const notification = SizedBox(key: ValueKey('notification'), width: 200, height: 12);
     await _show(tester, session, notification: notification);
@@ -208,7 +204,7 @@ void main() {
     final rows = find.descendant(of: find.byType(CanvasOutlinePanel), matching: find.byType(Scrollable));
     final position = tester.state<ScrollableState>(rows).position;
     expect(position.maxScrollExtent, greaterThan(0));
-    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final grid = canvasController(tester);
     final offset = grid.offset;
     final zoom = grid.scale;
     for (final delta in [-100.0, 1000.0, 100.0]) {
@@ -235,7 +231,7 @@ void main() {
   });
 
   testWidgets('a drop blocked in flight cannot move or expand its target; an accepted inside drop can', (tester) async {
-    _setViewport(tester);
+    setViewSize(tester, const Size(1000, 540));
     final session = _session(withThird: true);
     await _show(tester, session);
     await tester.tap(find.byTooltip('Collapse First'));
@@ -294,7 +290,7 @@ void main() {
 
   for (final media in [false, true]) {
     testWidgets('pointer use preserves the focused ${media ? 'media URL' : 'Markdown'} editor', (tester) async {
-      _setViewport(tester);
+      setViewSize(tester, const Size(1000, 540));
       const id = 'editor';
       const position = Offset(480, 180);
       final session = _session(
@@ -335,16 +331,13 @@ void main() {
   }
 
   testWidgets('moves a subtree by dragging and jumps without ending canvas editing or changing zoom', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1000, 540);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(1000, 540));
     final session = _session()
       ..setActive('editor')
       ..editField((id: 'editor', field: EditorField.shapeText))
       ..setSelection(['editor']);
     await _show(tester, session);
-    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller..updateScalebyDelta(-0.25);
+    final grid = canvasController(tester)..updateScalebyDelta(-0.25);
     await tester.pumpAndSettle();
     final oldOffset = grid.offset;
     final wheelPosition = tester.getCenter(_row('First'));
@@ -380,10 +373,7 @@ void main() {
   });
 
   testWidgets('a pointer jump keeps the focused shape editor usable', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1000, 540);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(1000, 540));
     final session = _session(secondPosition: const Offset(300, 140))
       ..setActive('editor')
       ..editField((id: 'editor', field: EditorField.shapeText));
@@ -402,10 +392,7 @@ void main() {
   });
 
   testWidgets('does not recenter a Markdown target measured before the jump', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1000, 540);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(1000, 540));
     final session = testSession(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
@@ -423,7 +410,7 @@ void main() {
       ),
     );
     await _show(tester, session);
-    final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final grid = canvasController(tester);
     final initial = grid.getInfo('note');
     final center = initial.gsPosition + initial.childSize!.center(Offset.zero);
     await tester.tap(_row('Short note'));
@@ -438,13 +425,10 @@ void main() {
     testWidgets('stops an in-flight jump when ${replace ? 'the canvas switches' : 'the target is deleted'}', (
       tester,
     ) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(1000, 540);
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+      setViewSize(tester, const Size(1000, 540));
       final session = _session();
       await _show(tester, session);
-      final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+      final grid = canvasController(tester);
       final origin = grid.offset;
       await tester.tap(_row('Second'));
       await tester.pump();
@@ -469,13 +453,6 @@ Finder _row(String label) => find.descendant(of: find.byType(CanvasOutlinePanel)
 
 FocusNode _buttonFocus(WidgetTester tester, Finder tooltip) =>
     tester.widget<IconButton>(find.ancestor(of: tooltip, matching: find.byType(IconButton)).first).focusNode!;
-
-void _setViewport(WidgetTester tester, {double height = 540}) {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = Size(1000, height);
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-}
 
 EditorSession _session({
   Offset secondPosition = const Offset(5000, 3000),

@@ -1,8 +1,6 @@
 // Verifies tool shortcuts and editing handoff.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_view.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
@@ -32,7 +30,7 @@ void main() {
           return (text: null, image: null);
         },
       );
-      final session = tester.widget<CanvasView>(find.byType(CanvasView)).session;
+      final session = canvasSession(tester);
       final mac = platform == TargetPlatform.macOS;
       final command = mac ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
       final opposite = mac ? LogicalKeyboardKey.controlLeft : LogicalKeyboardKey.metaLeft;
@@ -88,13 +86,12 @@ void main() {
   testWidgets('keyboard shortcuts toggle tools and escape disables them', (
     tester,
   ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester);
 
     const shortcuts = [
       (LogicalKeyboardKey.keyT, 'text'),
       (LogicalKeyboardKey.keyC, 'code'),
+      (LogicalKeyboardKey.keyM, 'media'),
       (LogicalKeyboardKey.keyS, 'shape'),
       (LogicalKeyboardKey.keyF, 'frame'),
       (LogicalKeyboardKey.keyP, 'draw'),
@@ -120,9 +117,7 @@ void main() {
       isFalse,
     );
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await pressCommand(tester, LogicalKeyboardKey.keyP);
     await tester.pumpAndSettle();
     expect(
       tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-draw'))).selected,
@@ -147,15 +142,10 @@ void main() {
   });
 
   testWidgets('enabling pen stops text editing', (tester) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
+    await pumpElseplaneApp(tester);
+    await placeTextBlock(tester, const Offset(120, 200));
 
-    final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
+    final model = textBlock(tester);
     expect(model.editing, isTrue);
     expect(find.byType(ElementTransformControls), findsOneWidget);
 

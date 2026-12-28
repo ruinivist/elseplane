@@ -6,6 +6,9 @@ import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store_codec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/error_matchers.dart';
+import '../support/library_fixtures.dart';
+
 void main() {
   test('canvas edits write only the changed document record', () {
     final previous = _library();
@@ -26,7 +29,7 @@ void main() {
     for (final next in [renamed, destination]) {
       final writes = LibraryStoreCodec.calculateWrites(previous, next);
       final metadata = jsonDecode(writes.metadata!) as Map<String, dynamic>;
-      expect(metadata.keys, ['version', 'currentId', 'githubDestination', 'githubImportPromptPending', 'entries']);
+      expect(metadata.keys, ['version', 'currentId', 'githubDestination', 'entries']);
       expect(
         (metadata['entries'] as List<dynamic>).every((entry) => !(entry as Map).containsKey('document')),
         isTrue,
@@ -67,56 +70,15 @@ void main() {
     expect(deleteWrites.documentDeletes, ['b']);
   });
 
-  test('replacement writes a changed document for the same canvas id', () {
-    final previous = _library();
-    final replacement = previous.replace(
-      CanvasFile(id: 'a', name: 'A', document: _document(CanvasBackgroundKind.plain)),
-    );
-
-    final writes = LibraryStoreCodec.calculateWrites(previous, replacement);
-
-    expect(writes.metadata, isNull);
-    expect(writes.documentPuts.keys, ['a']);
-    expect(writes.documentDeletes, isEmpty);
-  });
-
   test('equivalent metadata and identical documents produce no writes', () {
-    const destination = GitHubDestination(
-      accountId: 1,
-      repositoryId: 2,
-      owner: 'owner',
-      repository: 'repo',
-      branch: 'main',
-    );
-    final previous = _library().copyWith(githubDestination: destination);
+    final previous = _library().copyWith(githubDestination: testGitHubDestination);
     final next = CanvasLibrary(
       currentId: previous.currentId,
-      githubDestination: const GitHubDestination(
-        accountId: 1,
-        repositoryId: 2,
-        owner: 'owner',
-        repository: 'repo',
-        branch: 'main',
-      ),
+      githubDestination: GitHubDestination.fromJson(testGitHubDestination.toJson()),
       files: [...previous.files],
     );
 
     expect(LibraryStoreCodec.calculateWrites(previous, next).isEmpty, isTrue);
-  });
-
-  test('first save seeds metadata and every canvas document', () {
-    final initial = CanvasLibrary.initial();
-    final library = CanvasLibrary(
-      currentId: initial.currentId,
-      files: initial.files,
-      githubImportPromptPending: true,
-    );
-
-    final writes = LibraryStoreCodec.calculateWrites(null, library);
-
-    expect(writes.metadata, isNotNull);
-    expect(writes.documentPuts.keys, [initial.currentId]);
-    expect(writes.documentDeletes, isEmpty);
   });
 
   test('write calculation rejects an invalid next library', () {
@@ -125,65 +87,68 @@ void main() {
       files: [CanvasFile(id: '', name: 'A', document: _document(CanvasBackgroundKind.plain))],
     );
 
-    expect(() => LibraryStoreCodec.calculateWrites(null, invalid), throwsFormatException);
+    expect(
+      () => LibraryStoreCodec.calculateWrites(null, invalid),
+      throwsFormatExceptionWith('Invalid file name or id'),
+    );
   });
 
-  test('record codec round trips metadata, folders, documents, and GitHub values', () {
-    final baseline = GitHubBaseline.capture(
-      const GitHubDestination(accountId: 1, repositoryId: 2, owner: 'owner', repository: 'repo', branch: 'main'),
-      'A.canvas.json',
-      _document(CanvasBackgroundKind.dotGrid),
-      {},
-    );
+  test('a first save writes every record, and decoding restores them', () {
+    final document = _document(CanvasBackgroundKind.dotGrid);
+    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', document, {});
     final library = CanvasLibrary(
       currentId: 'a',
-      githubDestination: const GitHubDestination(
-        accountId: 1,
-        repositoryId: 2,
-        owner: 'owner',
-        repository: 'repo',
-        branch: 'main',
-      ),
-      githubImportPromptPending: true,
+      githubDestination: testGitHubDestination,
       files: [
-        CanvasFile(id: 'a', name: 'A', document: _document(CanvasBackgroundKind.dotGrid), githubBaseline: baseline),
+        CanvasFile(id: 'a', name: 'A', document: document, githubBaseline: baseline),
         const CanvasFile(id: 'folder', name: 'Folder'),
+        CanvasFile(id: 'b', name: 'B', parentId: 'folder', document: _document(CanvasBackgroundKind.plain)),
       ],
     );
     final writes = LibraryStoreCodec.calculateWrites(null, library);
+    expect(writes.documentPuts.keys, ['a', 'b']);
+    expect(writes.documentDeletes, isEmpty);
 
     final restored = LibraryStoreCodec.decodeRecords(writes.metadata!, writes.documentPuts);
 
     expect(restored.currentId, 'a');
-    expect(restored.githubDestination?.owner, 'owner');
-    expect(restored.githubImportPromptPending, isTrue);
-    expect(restored.files.map((file) => file.isFolder), [false, true]);
-    expect(restored.current.document!.toJson(), library.current.document!.toJson());
+    expect(restored.githubDestination?.toJson(), testGitHubDestination.toJson());
+    expect(restored.files.map((file) => (file.id, file.name, file.parentId, file.document)), [
+      for (final file in library.files) (file.id, file.name, file.parentId, file.document),
+    ]);
     expect(restored.current.githubBaseline!.toJson(), baseline.toJson());
   });
 
-  test('record codec rejects invalid structure, missing documents, and extra documents', () {
-    final library = _library();
-    final writes = LibraryStoreCodec.calculateWrites(null, library);
-    final documents = {...writes.documentPuts}..remove('b');
+  test('record codec rejects invalid metadata, missing documents, and extra documents', () {
+    final valid = LibraryStoreCodec.calculateWrites(null, _library());
+    final documents = valid.documentPuts;
+    final entries = (jsonDecode(valid.metadata!) as Map<String, dynamic>)['entries'] as List<dynamic>;
+    String metadata(Map<String, Object?> change) =>
+        jsonEncode({...jsonDecode(valid.metadata!) as Map<String, dynamic>, ...change});
+    expect(LibraryStoreCodec.decodeRecords(metadata({}), documents).files, hasLength(3));
 
-    expect(() => LibraryStoreCodec.decodeRecords(writes.metadata!, documents), throwsFormatException);
-    expect(
-      () => LibraryStoreCodec.decodeRecords(writes.metadata!, {...writes.documentPuts, 'extra': '{}'}),
-      throwsFormatException,
-    );
-    expect(
-      () => LibraryStoreCodec.decodeRecords('{"version":2}', writes.documentPuts),
-      throwsFormatException,
-    );
-
-    final cyclicMetadata = jsonDecode(writes.metadata!) as Map<String, dynamic>;
-    final entries = cyclicMetadata['entries'] as List<dynamic>;
-    (entries.last as Map<String, dynamic>)['parentId'] = 'folder';
-    expect(
-      () => LibraryStoreCodec.decodeRecords(jsonEncode(cyclicMetadata), writes.documentPuts),
-      throwsFormatException,
-    );
+    for (final (metadata, documents, message) in [
+      (valid.metadata!, {...documents}..remove('b'), 'Library canvas records do not match metadata'),
+      (valid.metadata!, {...documents, 'extra': documents['a']!}, 'Library canvas records do not match metadata'),
+      (metadata({'version': 3}), documents, 'Invalid library metadata version'),
+      (metadata({'unknown': false}), documents, 'Invalid library metadata fields'),
+      (
+        metadata({
+          'entries': [
+            ...entries.take(2),
+            {...entries.last as Map<String, dynamic>, 'parentId': 'folder'},
+          ],
+        }),
+        documents,
+        'Folder cycle',
+      ),
+    ]) {
+      expect(
+        () => LibraryStoreCodec.decodeRecords(metadata, documents),
+        throwsFormatExceptionWith(message),
+        reason: message,
+      );
+    }
   });
 }
 

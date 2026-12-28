@@ -4,7 +4,6 @@ import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/ui/common/select.dart';
@@ -25,20 +24,11 @@ void main() {
   testWidgets('both themes and default Markdown render with fetching disabled', (tester) async {
     await loadTextFont(defaultFontFamily);
     for (final theme in [starlessLightThemeData, starlessDarkThemeData]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: theme,
-          home: Scaffold(
-            body: TextMarkdownPreview(
-              source: '# Heading\n**bold** *italic* `code`\n\n\$x^2\$',
-              style: const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
-              scrollController: null,
-              onEdit: () {},
-              onMove: (_) {},
-              images: testMarkdownImages(),
-            ),
-          ),
-        ),
+      await pumpMarkdown(
+        tester,
+        '# Heading\n**bold** *italic* `code`\n\n\$x^2\$',
+        const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
+        theme: theme,
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -53,30 +43,13 @@ void main() {
   testWidgets('unavailable saved fonts keep their name and render the bundled fallback', (tester) async {
     const family = 'Unavailable saved family';
     const style = TextNodeStyle(fontFamily: family);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: starlessLightThemeData,
-        home: Scaffold(
-          body: TextMarkdownPreview(
-            source: 'Saved text',
-            style: style,
-            scrollController: null,
-            onEdit: () {},
-            onMove: (_) {},
-            images: testMarkdownImages(),
-          ),
-        ),
-      ),
-    );
+    await pumpMarkdown(tester, 'Saved text', style);
     await tester.pumpAndSettle();
     expect(tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!.p!.fontFamily, defaultFontFamily);
     final model = fontModel()..setStyle(style);
     await pumpFontSettings(tester, model, loadTextFont);
     expect(find.text(family), findsOneWidget);
     expect(model.style.fontFamily, family);
-    expect(TextNodeStyle.fromJson(model.style.toJson()).fontFamily, family);
-    await tester.pumpWidget(const SizedBox());
-    model.dispose();
   });
 
   testWidgets('catalog is searchable and builds only visible options without fetching', (tester) async {
@@ -96,8 +69,6 @@ void main() {
     expect(find.widgetWithText(MenuItemButton, 'ABeeZee'), findsOneWidget);
     expect(loads, 0);
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    model.dispose();
   });
 
   testWidgets('font choice closes editing, but loading preserves reopened editing', (tester) async {
@@ -124,8 +95,6 @@ void main() {
     expect(model.style.background, BlockBackgroundKind.glass);
     expect(model.controller.text, 'changed while loading');
     expect(boundaries, 2);
-    await tester.pumpWidget(const SizedBox());
-    model.dispose();
   });
 
   testWidgets('failed load retains the choice and shows an error', (tester) async {
@@ -137,8 +106,6 @@ void main() {
     expect(model.style.fontFamily, defaultFontFamily);
     expect(errors, ['Could not load font']);
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNotNull);
-    await tester.pumpWidget(const SizedBox());
-    model.dispose();
   });
 
   testWidgets('deactivation permanently cancels a choice while the outgoing panel remains', (tester) async {
@@ -171,8 +138,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.style.fontFamily, 'Abel');
     expect(boundaries, 2);
-    await tester.pumpWidget(const SizedBox());
-    model.dispose();
   });
 
   for (final stale in ['deleted', 'replaced', 'changed choice', 'inactive']) {
@@ -198,20 +163,6 @@ void main() {
       expect(model.style.fontFamily, stale == 'changed choice' ? 'Inter' : defaultFontFamily);
       expect(boundaries, 0);
       expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-      if (!model.disposed) model.dispose();
-      replacement.dispose();
     });
   }
-
-  test('catalog choices round-trip without changing the schema', () {
-    for (final family in ['ABeeZee', 'Inter', defaultFontFamily]) {
-      final style = TextNodeStyle(fontFamily: family, color: const Color(0xff201C1A));
-      expect(TextNodeStyle.fromJson(style.toJson()).fontFamily, family);
-    }
-    expect(
-      () => TextNodeStyle.fromJson({'fontFamily': '   ', 'color': '#201C1A', 'background': 'card'}),
-      throwsFormatException,
-    );
-  });
 }

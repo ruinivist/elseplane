@@ -1,33 +1,36 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/debug/demo_canvas.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/transfer/canvas_project_files.dart';
+import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'demo_asset_fixture.dart';
+import '../support/library_fixtures.dart';
+
+const _demoImagePath = 'attachments/00000000-0000-4000-8000-000000000001.jpg';
+final _demoImageBytes = Uint8List.fromList([1, 2, 3]);
+int _demoAssetReadCount = 0;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(installDemoAssetFixture);
+  setUp(_installDemoAssetFixture);
 
-  late _Store store;
-  late _Attachments attachments;
+  late TestLibraryStore store;
+  late TestAttachmentStore attachments;
   late LibraryController controller;
   final invalidations = <Set<String>>[];
 
   setUp(() async {
-    store = _Store();
-    attachments = _Attachments();
+    store = TestLibraryStore.empty();
+    attachments = TestAttachmentStore();
     invalidations.clear();
     controller = LibraryController(
       store: store,
       attachments: attachments,
-      files: _Files(),
+      files: TestProjectFiles(),
       onAttachmentPathsChanged: invalidations.add,
     );
     await controller.load();
@@ -35,7 +38,7 @@ void main() {
   tearDown(() => controller.dispose());
 
   test('does not read the demo during library load', () {
-    expect(demoAssetReadCount, 0);
+    expect(_demoAssetReadCount, 0);
   });
 
   test('creates and opens uniquely named demos with exact image keys', () async {
@@ -43,92 +46,71 @@ void main() {
     expect(controller.library.file(firstId).name, 'Demo');
     expect(controller.library.currentId, firstId);
     expect(store.writes, hasLength(1));
-    expect(attachments.attempted, [demoImagePath]);
+    expect(attachments.writes, [_demoImagePath]);
     expect(invalidations, [
-      {demoImagePath},
+      {_demoImagePath},
     ]);
 
     final secondId = await controller.createDemo();
     expect(controller.library.file(secondId).name, 'Demo 2');
     expect(controller.library.currentId, secondId);
     expect(store.writes, hasLength(2));
-    expect(controller.library.current.document!.elements.whereType<MediaElementData>().single.url, demoImagePath);
+    expect(controller.library.current.document!.elements.whereType<MediaElementData>().single.url, _demoImagePath);
 
     final source = await loadDemoCanvas();
-    expect(attachments.bytes[demoImagePath], source.attachments[demoImagePath]);
+    expect(attachments.files[_demoImagePath], source.attachments[_demoImagePath]);
   });
 
   test('failed image close keeps library unpublished and invalidates attempted key', () async {
     final before = controller.library;
-    attachments.fail = true;
+    attachments.failWrite = (_) => true;
 
     await expectLater(controller.createDemo(), throwsStateError);
 
     expect(controller.library, same(before));
     expect(store.writes, isEmpty);
-    expect(attachments.attempted, [demoImagePath]);
+    expect(attachments.writes, [_demoImagePath]);
     expect(invalidations, [
-      {demoImagePath},
+      {_demoImagePath},
     ]);
-    expect((await loadDemoCanvas()).attachments[demoImagePath], demoImageBytes);
+    expect((await loadDemoCanvas()).attachments[_demoImagePath], _demoImageBytes);
   });
 
   test('failed metadata save leaves demo bytes but does not publish the canvas', () async {
     final before = controller.library;
-    store.fail = true;
+    store.failSaves = true;
 
     await expectLater(controller.createDemo(), throwsStateError);
 
     expect(controller.library, same(before));
     expect(store.writes, hasLength(1));
-    expect(attachments.attempted, [demoImagePath]);
-    expect(attachments.bytes[demoImagePath], demoImageBytes);
+    expect(attachments.writes, [_demoImagePath]);
+    expect(attachments.files[_demoImagePath], _demoImageBytes);
     expect(invalidations, [
-      {demoImagePath},
+      {_demoImagePath},
     ]);
   });
 }
 
-class _Store implements LibraryStore {
-  final writes = <CanvasLibrary>[];
-  bool fail = false;
-
-  @override
-  Future<CanvasLibrary?> load() async => null;
-
-  @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    writes.add(next);
-    if (fail) throw StateError('save failed');
-  }
-}
-
-class _Attachments implements AttachmentStore {
-  final bytes = <String, Uint8List>{};
-  final attempted = <String>[];
-  bool fail = false;
-
-  @override
-  Future<void> write(String path, Uint8List value) async {
-    attempted.add(path);
-    bytes[path] = Uint8List.fromList(value);
-    if (fail) throw StateError('write failed');
-  }
-
-  @override
-  Future<Uint8List> read(String path) async => bytes[path]!;
-
-  @override
-  Future<Uint8List?> readIfExists(String path) async => bytes[path];
-
-  @override
-  Future<void> delete(String path) async => bytes.remove(path);
-}
-
-class _Files implements CanvasProjectFiles {
-  @override
-  Future<({String name, Uint8List bytes})?> open() async => null;
-
-  @override
-  Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async => false;
+void _installDemoAssetFixture() {
+  _demoAssetReadCount = 0;
+  final document = CanvasDocument(
+    background: CanvasBackgroundKind.plain,
+    elements: [MediaElementData(id: 'demo-image', position: Offset.zero, width: 120, url: _demoImagePath)],
+  );
+  final bytes = encodeTransferZip(
+    TransferTree(
+      files: {
+        'Demo.canvas.json': Uint8List.fromList(
+          utf8.encode(const JsonEncoder.withIndent('  ').convert(document.toJson())),
+        ),
+        _demoImagePath: _demoImageBytes,
+      },
+    ),
+  );
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler('flutter/assets', (message) {
+    if (utf8.decode(message!.buffer.asUint8List()) != 'assets/demo/canvas.elseplane.zip') return null;
+    _demoAssetReadCount++;
+    return Future.value(ByteData.sublistView(bytes));
+  });
 }

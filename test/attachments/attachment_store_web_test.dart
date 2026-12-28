@@ -11,17 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
 import '../canvas/test_helpers.dart' show onePixelPngBytes;
+import '../support/dom_matchers.dart';
 
 void main() {
-  test('web attachment bytes survive a new store instance', () async {
-    const path = 'attachments/00000000-0000-4000-8000-000000000000.webp';
-    final bytes = Uint8List.fromList(<int>[4, 5, 6]);
-
-    await PlatformAttachmentStore().write(path, bytes);
-
-    expect(await PlatformAttachmentStore().read(path), bytes);
-  });
-
   test('a nested PDF survives reopening and has its own key', () async {
     const path = 'Notes/attachments/00000000-0000-4000-8000-000000000000.pdf';
     final bytes = Uint8List.fromList([37, 80, 68, 70]);
@@ -46,17 +38,6 @@ void main() {
     await store.delete(otherPath);
   });
 
-  test('attachment deletion rejects invalid paths', () async {
-    await expectLater(PlatformAttachmentStore().delete('../attachments/image.png'), throwsFormatException);
-  });
-
-  test('optional attachment reads still validate paths', () async {
-    await expectLater(
-      PlatformAttachmentStore().readIfExists('not-an-attachment'),
-      throwsFormatException,
-    );
-  });
-
   test('all operations reject unsafe paths before root lookup', () async {
     var lookups = 0;
     final store = PlatformAttachmentStore(
@@ -66,26 +47,13 @@ void main() {
       },
     );
 
+    // attachment_paths_test.dart covers every unsafe form.
     for (final path in <String>[
       '',
-      '/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      'attachments/123e4567-e89b-42d3-a456-426614174000.png/',
-      'Folder//attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      './attachments/123e4567-e89b-42d3-a456-426614174000.png',
       '../attachments/123e4567-e89b-42d3-a456-426614174000.png',
       r'Folder\attachments\123e4567-e89b-42d3-a456-426614174000.png',
-      'Folder\u0000/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      'Folder\u007f/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      'Folder\u0085/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      'C:/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      'Folder/C:/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      'file:attachments/123e4567-e89b-42d3-a456-426614174000.png',
       'https://example.com/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      '//host/attachments/123e4567-e89b-42d3-a456-426614174000.png',
-      'attachments/123E4567-e89b-42d3-a456-426614174000.png',
-      'attachments/123e4567-e89b-42d3-a456-426614174000.PNG',
-      'attachments/123e4567-e89b-42d3-a456-426614174000.svg',
-      'Folder/attachments/123e4567-e89b-42d3-a456-426614174000.png/more',
+      'attachments/not-a-uuid.png',
     ]) {
       await expectLater(store.write(path, Uint8List(1)), throwsFormatException, reason: path);
       await expectLater(store.read(path), throwsFormatException, reason: path);
@@ -179,12 +147,12 @@ void main() {
     final store = PlatformAttachmentStore();
     final root = await web.window.navigator.storage.getDirectory().toDart;
 
-    await expectLater(store.read(path), throwsA(isA<web.DOMException>()));
+    await expectLater(store.read(path), throwsDomException('NotFoundError'));
     expect(await store.readIfExists(path), isNull);
     await store.delete(path);
     await expectLater(
       root.getDirectoryHandle(directory).toDart,
-      throwsA(isA<web.DOMException>()),
+      throwsDomException('NotFoundError'),
     );
   });
 
@@ -199,15 +167,11 @@ void main() {
 
     await expectLater(
       store.readIfExists(missing),
-      throwsA(
-        predicate((error) => error.isA<web.DOMException>() && (error! as web.DOMException).name == 'SecurityError'),
-      ),
+      throwsDomException('SecurityError'),
     );
     await expectLater(
       store.delete(missing),
-      throwsA(
-        predicate((error) => error.isA<web.DOMException>() && (error! as web.DOMException).name == 'SecurityError'),
-      ),
+      throwsDomException('SecurityError'),
     );
   });
 

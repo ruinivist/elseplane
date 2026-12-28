@@ -223,15 +223,7 @@ void main() {
       _encodedMedia(),
       _encodedPen(),
       _encodedArrow(),
-      ShapeElementData(
-        id: 'shape',
-        kind: ShapeKind.rectangle,
-        position: Offset.zero,
-        size: const Size.square(80),
-        strokeColor: const Color(0xff000000),
-        fillColor: null,
-        strokeWidth: 2,
-      ).toJson(),
+      _encodedShape(),
     ];
     for (final fixture in fixtures) {
       var element = CanvasElementData.fromJson(fixture);
@@ -328,13 +320,6 @@ void main() {
       'media-1',
       'shape-1',
     ]);
-    expect(elements[0], isA<ArrowElementData>());
-    expect(elements[1], isA<TextElementData>());
-    expect(elements[2], isA<PenElementData>());
-    expect(elements[3], isA<CodeElementData>());
-    expect(elements[4], isA<MediaElementData>());
-    expect(elements[5], isA<ShapeElementData>());
-
     final node = elements[1] as TextElementData;
     expect(node.position, const Offset(-120, 200));
     expect(node.width, 320);
@@ -382,34 +367,6 @@ void main() {
     expect(arrow.color, const Color(0xffdc3f3f));
     expect(arrow.strokeStyle, ArrowStrokeStyle.dashed);
     expect(arrow.strokeWidth, 3);
-
-    final snapshot = document.copyWith();
-    final copiedArrow = snapshot.elements.first as ArrowElementData;
-    expect(copiedArrow, same(document.elements.first));
-    expect(() => copiedArrow.controls[0] = Offset.zero, throwsUnsupportedError);
-    expect(snapshot.elements.clear, throwsUnsupportedError);
-    expect(
-      (snapshot.elements[2] as PenElementData).points,
-      same((document.elements[2] as PenElementData).points),
-    );
-  });
-
-  test('media serialization stores only source and geometry', () {
-    final media = _encodedMedia();
-    expect(media, isNot(contains('kind')));
-    expect(() => MediaElementData.fromJson({...media, 'kind': 'link'}), throwsFormatException);
-  });
-
-  test('canvas documents keep saved media at the 120px minimum width', () {
-    final document = CanvasDocument(
-      background: CanvasBackgroundKind.plain,
-      elements: [
-        MediaElementData(id: 'media-120', position: Offset.zero, width: 120, url: 'https://example.com'),
-      ],
-    );
-
-    final restored = CanvasDocument.fromJson(jsonDecode(jsonEncode(document.toJson())));
-    expect((restored.elements.single as MediaElementData).width, 120);
   });
 
   test('snapshots freeze incoming collections and share unchanged immutable values', () {
@@ -441,7 +398,10 @@ void main() {
     expect(document.elements, [arrow, pen]);
     expect(arrow.controls, [const Offset(40, 5)]);
     expect(pen.points, hasLength(1));
+    expect(document.elements.clear, throwsUnsupportedError);
+    expect(arrow.controls.clear, throwsUnsupportedError);
     expect(pen.points.clear, throwsUnsupportedError);
+    expect(document.copyWith().elements.first, same(arrow));
     expect(arrow.copyWith(color: const Color(0xffabcdef)).controls, same(arrow.controls));
     expect(pen.copyWith(position: const Offset(10, 10)).points, same(pen.points));
     final replacement = [const Offset(20, 20)];
@@ -495,13 +455,13 @@ void main() {
   });
 
   test('unknown document versions are rejected', () {
-    for (final version in [9, CanvasDocument.version + 1]) {
-      expect(() => CanvasDocument.fromJson(_document(version: version)), throwsFormatException);
+    for (final (version, message) in [
+      (9, 'Unsupported document version'),
+      (CanvasDocument.version + 1, 'Unsupported document version'),
+      (2.5, 'value must be an integer'),
+    ]) {
+      expect(() => CanvasDocument.fromJson({..._document(), 'version': version}), _rejects(message));
     }
-    expect(
-      () => CanvasDocument.fromJson(_document()..['version'] = 2.5),
-      throwsA(isA<FormatException>()),
-    );
   });
 
   test('theme-default text colors round-trip, copy, and retain explicit overrides', () {
@@ -532,31 +492,21 @@ void main() {
       expect(restored.fontFamily, defaultStyle.fontFamily);
       expect(restored.color, defaultStyle.color);
     }
-    for (final background in ['unsupported', null, true]) {
-      expect(
-        () => TextNodeStyle.fromJson(defaultStyle.toJson()..['background'] = background),
-        throwsFormatException,
-      );
+    final json = defaultStyle.toJson();
+    for (final (invalid, message) in [
+      ({...json, 'background': 'unsupported'}, '`unsupported` is not one of the supported values'),
+      ({...json, 'background': true}, '`true` is not one of the supported values'),
+      ({...json, 'background': null}, 'A value must be provided'),
+      ({...json}..remove('background'), 'A value must be provided'),
+      ({...json, 'noFill': false}, 'Unrecognized keys: [noFill]'),
+    ]) {
+      expect(() => TextNodeStyle.fromJson(invalid), _rejects(message), reason: '$invalid');
     }
-    expect(
-      () => TextNodeStyle.fromJson(
-        defaultStyle.toJson()
-          ..remove('background')
-          ..['noFill'] = false,
-      ),
-      throwsFormatException,
-    );
   });
 
-  test('code rotation defaults to zero when omitted', () {
-    final code = _encodedCode()..remove('rotation');
-    final restored =
-        CanvasDocument.fromJson(
-              _document(elements: [code]),
-            ).elements.single
-            as CodeElementData;
-
-    expect(restored.rotation, 0);
+  test('code and media rotation default to zero when omitted', () {
+    expect(CodeElementData.fromJson(_encodedCode()..remove('rotation')).rotation, 0);
+    expect(MediaElementData.fromJson(_encodedMedia()..remove('rotation')).rotation, 0);
   });
 
   test('code backgrounds default to card and survive serialization and copying', () {
@@ -574,65 +524,6 @@ void main() {
         throwsFormatException,
       );
     }
-  });
-
-  test('media rotation defaults to zero when omitted', () {
-    final media = _encodedMedia()..remove('rotation');
-    final restored =
-        CanvasDocument.fromJson(
-              _document(elements: [media]),
-            ).elements.single
-            as MediaElementData;
-
-    expect(restored.rotation, 0);
-  });
-
-  test('shape kinds and minimum dimensions are validated', () {
-    Map<String, Object?> shape({
-      Object kind = 'diamond',
-      double width = 32,
-      Object strokeColor = 0xff000000,
-      Object strokeWidth = 2.0,
-    }) => {
-      'id': 'shape',
-      'type': 'shape',
-      'kind': kind,
-      'position': {'x': 0.0, 'y': 0.0},
-      'size': {'width': width, 'height': 32.0},
-      'strokeColor': strokeColor,
-      'strokeWidth': strokeWidth,
-    };
-
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [shape(kind: 'star')]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [shape(width: 31)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [shape(strokeColor: -1)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [shape(strokeColor: 1.5)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [shape(strokeWidth: 0)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
   });
 
   test('Text size is optional, strict, and only normalized when chosen', () {
@@ -706,53 +597,26 @@ void main() {
     }
   });
 
-  test('unknown document keys are rejected', () {
-    final document = _document()..['extra'] = true;
-
+  test('unknown keys are rejected at every level', () {
+    final text = _encodedText();
+    Map<String, Object?> withExtra(String key) => {
+      ...text,
+      key: {...text[key]! as Map<String, Object?>, 'extra': true},
+    };
+    for (final invalid in [
+      {..._document(), 'extra': true},
+      _document(
+        elements: [
+          {...text, 'extra': true},
+        ],
+      ),
+      for (final key in ['position', 'size', 'style']) _document(elements: [withExtra(key)]),
+    ]) {
+      expect(() => CanvasDocument.fromJson(invalid), _rejects('Unrecognized keys: [extra]'), reason: '$invalid');
+    }
     expect(
-      () => CanvasDocument.fromJson(document),
-      throwsA(isA<FormatException>()),
-    );
-  });
-
-  test('unknown element keys are rejected', () {
-    final document = _document(elements: [_encodedText()..['extra'] = true]);
-
-    expect(
-      () => CanvasDocument.fromJson(document),
-      throwsA(isA<FormatException>()),
-    );
-  });
-
-  test('unknown position keys are rejected', () {
-    final document = _document(
-      elements: [
-        _encodedText(position: {'x': 0.0, 'y': 0.0, 'extra': true}),
-      ],
-    );
-
-    expect(
-      () => CanvasDocument.fromJson(document),
-      throwsA(isA<FormatException>()),
-    );
-  });
-
-  test('unknown style keys are rejected', () {
-    final document = _document(
-      elements: [
-        _encodedText(
-          style: {
-            'fontFamily': 'Source Serif 4',
-            'color': '#201C1A',
-            'extra': true,
-          },
-        ),
-      ],
-    );
-
-    expect(
-      () => CanvasDocument.fromJson(document),
-      throwsA(isA<FormatException>()),
+      () => MediaElementData.fromJson({..._encodedMedia(), 'kind': 'link'}),
+      _rejects('Unrecognized keys: [kind]'),
     );
   });
 
@@ -766,84 +630,107 @@ void main() {
           ],
         ),
       ),
-      throwsA(isA<FormatException>()),
+      _rejects('Duplicate canvas element id: same'),
     );
   });
 
-  test('non-finite text values are rejected', () {
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(
-          elements: [
-            _encodedText(position: {'x': double.infinity, 'y': 0}),
-          ],
-        ),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [_encodedText(width: double.nan)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [_encodedText(height: double.nan)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [_encodedText(rotation: double.infinity)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [_encodedCode(rotation: double.infinity)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [_encodedMedia(rotation: double.infinity)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
+  test('minimum dimensions are accepted', () {
+    for (final element in [
+      {
+        ..._encodedText(),
+        'size': {'width': textNodeMinimumWidth, 'height': textNodeMinimumHeight},
+      },
+      {
+        ..._encodedShape(),
+        'size': {'width': 32.0, 'height': 32.0},
+      },
+      {..._encodedMedia(), 'width': 120.0},
+    ]) {
+      final document = CanvasDocument.fromJson(_document(elements: [element]));
+      expect(CanvasDocument.fromJson(document.toJson()), document);
+    }
   });
 
-  test('text dimensions and styles are validated', () {
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(
-          elements: [_encodedText(width: textNodeMinimumWidth - 1)],
-        ),
+  test('invalid element geometry is rejected', () {
+    const belowMinimum = 'Element size is below the minimum';
+    const invalidArrow = 'Invalid arrow geometry';
+    for (final (element, key, value, message) in [
+      (_encodedText(), 'position', {'x': double.infinity, 'y': 0}, 'offset.x must be finite'),
+      (_encodedText(), 'size', {'width': double.nan}, 'element.size.width must be finite'),
+      (_encodedText(), 'size', {'width': 420.0, 'height': double.nan}, 'element.size.height must be finite'),
+      (_encodedText(), 'size', {'width': textNodeMinimumWidth - 1}, belowMinimum),
+      (_encodedText(), 'size', {'width': 420.0, 'height': textNodeMinimumHeight - 1}, belowMinimum),
+      (_encodedText(), 'rotation', double.infinity, 'rotation must be finite'),
+      (_encodedCode(), 'rotation', double.infinity, 'rotation must be finite'),
+      (_encodedMedia(), 'rotation', double.infinity, 'rotation must be finite'),
+      (_encodedMedia(), 'width', mediaNodeMinimumWidth - 1, belowMinimum),
+      (_encodedShape(), 'size', {'width': 31.0, 'height': 32.0}, belowMinimum),
+      (_encodedShape(), 'strokeWidth', 0.0, 'strokeWidth must be positive'),
+      (_encodedPen(), 'points', <Object?>[], 'Invalid stroke geometry'),
+      (_encodedPen(), 'streamline', -0.25, 'Invalid stroke geometry'),
+      (_encodedPen(), 'streamline', 1.25, 'Invalid stroke geometry'),
+      (_encodedPen(), 'streamline', double.nan, 'streamline must be finite'),
+      (_encodedArrow(), 'controls', <Object?>[], invalidArrow),
+      (
+        _encodedArrow(),
+        'controls',
+        [
+          {'x': double.nan, 'y': 0},
+        ],
+        'offset.x must be finite',
       ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(
-          elements: [_encodedText(height: textNodeMinimumHeight - 1)],
-        ),
+      (
+        _encodedArrow(),
+        'controls',
+        [
+          {'x': 1},
+        ],
+        'Required keys are missing: y',
       ),
-      throwsA(isA<FormatException>()),
-    );
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [_encodedText(fontFamily: '   ')]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-
-    for (final color in ['#201c1a', '#21A', '#80201C1A', '201C1A']) {
+      (_encodedArrow(), 'controls', null, 'There is a problem with "controls"'),
+      (_encodedArrow(), 'strokeWidth', arrowStrokeWidthMinimum - 0.25, invalidArrow),
+      (_encodedArrow(), 'strokeWidth', arrowStrokeWidthMaximum + 0.25, invalidArrow),
+    ]) {
       expect(
         () => CanvasDocument.fromJson(
-          _document(elements: [_encodedText(color: color)]),
+          _document(
+            elements: [
+              {...element, key: value},
+            ],
+          ),
         ),
-        throwsA(isA<FormatException>()),
-        reason: color,
+        _rejects(message),
+        reason: '${element['type']} $key: $value',
+      );
+    }
+  });
+
+  test('invalid element kinds, languages, colors and fonts are rejected', () {
+    Map<String, Object?> textStyle(String key, String value) => {
+      ..._encodedText()['style']! as Map<String, Object?>,
+      key: value,
+    };
+    for (final (element, key, value, message) in [
+      (_encodedShape(), 'kind', 'star', '`star` is not one of the supported values'),
+      (_encodedShape(), 'strokeColor', -1, 'color must be an ARGB integer'),
+      (_encodedShape(), 'strokeColor', 1.5, 'value must be an integer'),
+      (_encodedCode(), 'language', 'unknown', '`unknown` is not one of the supported values'),
+      (_encodedArrow(), 'color', -1, 'color must be an ARGB integer'),
+      (_encodedArrow(), 'strokeStyle', 'dotted', '`dotted` is not one of the supported values'),
+      (_encodedText(), 'style', textStyle('fontFamily', '   '), 'style.fontFamily must not be blank'),
+      for (final color in ['#201c1a', '#21A', '#80201C1A', '201C1A'])
+        (_encodedText(), 'style', textStyle('color', color), 'style.color must be uppercase #RRGGBB'),
+    ]) {
+      expect(
+        () => CanvasDocument.fromJson(
+          _document(
+            elements: [
+              {...element, key: value},
+            ],
+          ),
+        ),
+        _rejects(message),
+        reason: '${element['type']} $key: $value',
       );
     }
   });
@@ -950,62 +837,12 @@ void main() {
       throwsFormatException,
     );
   });
-
-  test('malformed non-text elements are rejected', () {
-    final code = _encodedCode();
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [code..['language'] = 'unknown']),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-
-    final pen = _encodedPen();
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [pen..['points'] = <Object?>[]]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-    for (final streamline in [-0.25, 1.25, double.nan]) {
-      expect(
-        () => CanvasDocument.fromJson(
-          _document(elements: [_encodedPen()..['streamline'] = streamline]),
-        ),
-        throwsA(isA<FormatException>()),
-      );
-    }
-
-    for (final invalid in [
-      _encodedArrow()..['controls'] = [],
-      _encodedArrow()
-        ..['controls'] = [
-          {'x': double.nan, 'y': 0},
-        ],
-      _encodedArrow()
-        ..['controls'] = [
-          {'x': 1},
-        ],
-      _encodedArrow()..['controls'] = null,
-      _encodedArrow()..['color'] = -1,
-      _encodedArrow()..['strokeStyle'] = 'dotted',
-      _encodedArrow()..['strokeWidth'] = arrowStrokeWidthMinimum - 0.25,
-      _encodedArrow()..['strokeWidth'] = arrowStrokeWidthMaximum + 0.25,
-    ]) {
-      expect(
-        () => CanvasDocument.fromJson(_document(elements: [invalid])),
-        throwsA(isA<FormatException>()),
-      );
-    }
-
-    expect(
-      () => CanvasDocument.fromJson(
-        _document(elements: [_encodedMedia(width: mediaNodeMinimumWidth - 1)]),
-      ),
-      throwsA(isA<FormatException>()),
-    );
-  });
 }
+
+// ---------- Helpers ----------
+
+Matcher _rejects(String message) =>
+    throwsA(isA<FormatException>().having((error) => error.message, 'message', contains(message)));
 
 // ---------- Fixtures ----------
 
@@ -1025,34 +862,17 @@ Map<String, Object?> _outlineEntry(String id, [List<Object?>? children]) => {
   'children': ?children,
 };
 
-Map<String, Object?> _encodedText({
-  String id = 'text-1',
-  Map<String, Object?> position = const {'x': 0.0, 'y': 0.0},
-  Object width = 420.0,
-  Object? height,
-  Object rotation = 0.0,
-  String fontFamily = 'Source Serif 4',
-  String color = '#201C1A',
-  Map<String, Object?>? style,
-}) {
-  return {
-    'id': id,
-    'type': 'text',
-    'position': position,
-    'size': <String, Object?>{'width': width, 'height': ?height},
-    'rotation': rotation,
-    'markdown': '',
-    'style':
-        style ??
-        {
-          'fontFamily': fontFamily,
-          'color': color,
-          'background': 'card',
-        },
-  };
-}
+Map<String, Object?> _encodedText({String id = 'text-1'}) => {
+  'id': id,
+  'type': 'text',
+  'position': {'x': 0.0, 'y': 0.0},
+  'size': <String, Object?>{'width': 420.0},
+  'rotation': 0.0,
+  'markdown': '',
+  'style': <String, Object?>{'fontFamily': 'Source Serif 4', 'color': '#201C1A', 'background': 'card'},
+};
 
-Map<String, Object?> _encodedCode({String id = 'code-1', Object rotation = 0.0}) => {
+Map<String, Object?> _encodedCode({String id = 'code-1'}) => {
   'id': id,
   'type': 'code',
   'position': {'x': 0.0, 'y': 0.0},
@@ -1061,7 +881,7 @@ Map<String, Object?> _encodedCode({String id = 'code-1', Object rotation = 0.0})
   'source': '',
   'title': '',
   'showLineNumbers': true,
-  'rotation': rotation,
+  'rotation': 0.0,
 };
 
 Map<String, Object?> _encodedShape() => {
@@ -1075,17 +895,17 @@ Map<String, Object?> _encodedShape() => {
   'strokeWidth': 2.0,
 };
 
-Map<String, Object?> _encodedMedia({Object width = 480.0, Object rotation = 0.0}) => {
+Map<String, Object?> _encodedMedia() => {
   'id': 'media',
   'type': 'media',
   'position': {'x': 0.0, 'y': 0.0},
-  'width': width,
+  'width': 480.0,
   'url': '',
-  'rotation': rotation,
+  'rotation': 0.0,
 };
 
-Map<String, Object?> _encodedPen({String id = 'pen-1'}) => {
-  'id': id,
+Map<String, Object?> _encodedPen() => {
+  'id': 'pen-1',
   'type': 'pen',
   'position': {'x': 0.0, 'y': 0.0},
   'size': {'width': 10.0, 'height': 10.0},
@@ -1098,8 +918,8 @@ Map<String, Object?> _encodedPen({String id = 'pen-1'}) => {
   ],
 };
 
-Map<String, Object?> _encodedArrow({String id = 'arrow-1'}) => {
-  'id': id,
+Map<String, Object?> _encodedArrow() => {
+  'id': 'arrow-1',
   'type': 'arrow',
   'start': {'x': 0.0, 'y': 0.0},
   'controls': [

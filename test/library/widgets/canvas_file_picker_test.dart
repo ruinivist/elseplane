@@ -24,21 +24,7 @@ void main() {
   for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
     for (final releaseModifier in [true, false]) {
       testWidgets('$platform picker dismissal tracks modifier release: $releaseModifier', (tester) async {
-        final store = TestLibraryStore(
-          CanvasDocument(
-            background: CanvasBackgroundKind.plain,
-            elements: [
-              TextElementData(
-                id: 'text',
-                position: const Offset(100, 150),
-                width: 280,
-                height: null,
-                markdown: 'Original',
-                style: const TextNodeStyle(fontFamily: defaultFontFamily),
-              ),
-            ],
-          ),
-        );
+        final store = TestLibraryStore(_textDocument('Original'));
         await pumpCanvas(tester, store, platform: platform);
         final modifier = platform == TargetPlatform.macOS
             ? LogicalKeyboardKey.metaLeft
@@ -61,41 +47,16 @@ void main() {
     }
 
     testWidgets('$platform shortcut opens while editing and Enter switches canvases', (tester) async {
-      final store = TestLibraryStore(
-        CanvasDocument(
-          background: CanvasBackgroundKind.plain,
-          elements: [
-            TextElementData(
-              id: 'text',
-              position: const Offset(100, 150),
-              width: 280,
-              height: null,
-              markdown: 'Original',
-              style: const TextNodeStyle(fontFamily: defaultFontFamily),
-            ),
-          ],
-        ),
-      );
+      final store = TestLibraryStore(_textDocument('Original'));
       final originalId = store.library.currentId;
-      store.library = CanvasLibrary(
-        files: [
-          ...store.library.files,
-          CanvasFile(id: 'next', name: 'Next', document: CanvasLibrary.emptyDocument),
-        ],
-        currentId: originalId,
-      );
+      _addCanvas(store, id: 'next', name: 'Next');
       await pumpCanvas(tester, store, platform: platform);
       final text = tester.widget<TextElementView>(find.byType(TextElementView));
       text.onEdit();
       await tester.pumpAndSettle();
       expect(text.resources.focusNode.hasFocus, isTrue);
       text.resources.insertPastedText(' edited');
-      final modifier = platform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
-      await tester.sendKeyDownEvent(modifier);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyP);
-      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.keyP);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyP);
-      await tester.sendKeyUpEvent(modifier);
+      await pressCommand(tester, LogicalKeyboardKey.keyP, platform: platform, repeat: true);
       await tester.pumpAndSettle();
       expect(find.byType(CanvasFilePicker), findsOneWidget);
       expect(
@@ -116,15 +77,9 @@ void main() {
   }
 
   testWidgets('keyboard open failure retains current file and picker for retry', (tester) async {
-    final store = _FailingLibraryStore();
+    final store = TestLibraryStore();
     final originalId = store.library.currentId;
-    store.library = CanvasLibrary(
-      files: [
-        ...store.library.files,
-        CanvasFile(id: 'next', name: 'Next', document: CanvasLibrary.emptyDocument),
-      ],
-      currentId: originalId,
-    );
+    _addCanvas(store, id: 'next', name: 'Next');
     await pumpCanvas(tester, store);
     await _open(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -137,7 +92,7 @@ void main() {
     addTearDown(() {
       debugPrint = originalDebugPrint;
     });
-    store.fail = true;
+    store.failSaves = true;
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(store.library.currentId, originalId);
@@ -145,13 +100,13 @@ void main() {
     expect(find.text('Could not save changes. Please try again.'), findsOneWidget);
     final diagnostics = diagnosticOutput.join('\n');
     expect(diagnostics, contains('Canvas file picker save failed:'));
-    expect(diagnostics, contains('Storage full'));
+    expect(diagnostics, contains('storage unavailable'));
     final stackTrace = diagnosticOutput.singleWhere(
       (message) => message.startsWith('Canvas file picker save stack:\n'),
     );
-    expect(stackTrace, contains('canvas_file_picker_test.dart'));
+    expect(stackTrace, contains('library_fixtures.dart'));
     final diagnosticCount = diagnosticOutput.length;
-    store.fail = false;
+    store.failSaves = false;
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(store.library.currentId, 'next');
@@ -161,18 +116,18 @@ void main() {
   });
 
   testWidgets('failed outgoing flush keeps the editor open and retries its latest content', (tester) async {
-    final store = _FailingLibraryStore();
+    final store = TestLibraryStore();
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.tapAt(const Offset(100, 180), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText('Unsaved');
-    store.fail = true;
+    store.failSaves = true;
     await _open(tester);
     expect(find.byType(CanvasFilePicker), findsNothing);
     expect(find.text('Could not open canvas. Your current canvas is still open.'), findsOneWidget);
     expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.node.markdown, 'Unsaved');
-    store.fail = false;
+    store.failSaves = false;
     await _open(tester);
     expect(find.byType(CanvasFilePicker), findsOneWidget);
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, 'Unsaved');
@@ -180,13 +135,7 @@ void main() {
 
   testWidgets('switching identical documents still resets tool choice and undo', (tester) async {
     final store = TestLibraryStore();
-    store.library = CanvasLibrary(
-      currentId: store.library.currentId,
-      files: [
-        ...store.library.files,
-        CanvasFile(id: 'other', name: 'Other', document: CanvasLibrary.emptyDocument),
-      ],
-    );
+    _addCanvas(store, id: 'other', name: 'Other');
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
     await tester.pump();
@@ -196,10 +145,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.library.currentId, 'other');
     expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-draw'))).selected, isFalse);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-draw'))).selected, isFalse);
   });
 
@@ -231,21 +177,7 @@ void main() {
   });
 
   testWidgets('creates nested canvases, renames, switches, and isolates undo', (tester) async {
-    final store = TestLibraryStore(
-      CanvasDocument(
-        background: CanvasBackgroundKind.plain,
-        elements: [
-          TextElementData(
-            id: 'original-text',
-            position: const Offset(100, 150),
-            width: 280,
-            height: null,
-            markdown: 'Original contents',
-            style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201C1A)),
-          ),
-        ],
-      ),
-    );
+    final store = TestLibraryStore(_textDocument('Original contents'));
     await pumpCanvas(tester, store);
     final originalId = store.library.currentId;
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' edited');
@@ -267,10 +199,7 @@ void main() {
     expect(store.library.current.parentId, folder.id);
     expect(tester.widget<CanvasTitle>(find.byType(CanvasTitle)).path, ['Notes', 'Brainstorm']);
 
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(find.byType(TextElementView), findsNothing);
 
     await _open(tester);
@@ -289,7 +218,7 @@ void main() {
   });
 
   testWidgets('rejects duplicate names, cancels drafts, and retains failed changes', (tester) async {
-    final store = _FailingLibraryStore();
+    final store = TestLibraryStore();
     await pumpCanvas(tester, store);
     await _open(tester);
     await tester.tap(find.byTooltip('New canvas'));
@@ -320,7 +249,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(store.library.files, hasLength(1));
 
-    store.fail = true;
+    store.failSaves = true;
     await tester.tap(find.byTooltip('New folder'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Unsaved');
@@ -329,7 +258,7 @@ void main() {
     expect(find.text('Could not save changes. Please try again.'), findsOneWidget);
     expect(store.library.files, hasLength(1));
     expect(find.byType(TextField), findsOneWidget);
-    store.fail = false;
+    store.failSaves = false;
     await _name(tester, 'Saved');
     expect(store.library.files, hasLength(2));
     await tester.tap(find.text('Saved'), buttons: kSecondaryMouseButton);
@@ -395,15 +324,16 @@ void main() {
   });
 
   testWidgets('drag moves save and failed moves keep the original tree', (tester) async {
-    final store = _FailingLibraryStore()
-      ..library = CanvasLibrary(
+    final store = TestLibraryStore.withLibrary(
+      CanvasLibrary(
         currentId: 'a',
         files: [
           CanvasFile(id: 'a', name: 'A', document: CanvasLibrary.emptyDocument),
           CanvasFile(id: 'b', name: 'B', document: CanvasLibrary.emptyDocument),
           const CanvasFile(id: 'folder', name: 'Folder'),
         ],
-      );
+      ),
+    );
     final controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
     await controller.load();
     addTearDown(controller.dispose);
@@ -444,7 +374,7 @@ void main() {
     expect(store.library.files.where((file) => file.parentId == null).map((file) => file.id), ['b', 'a', 'folder']);
     await drag('b', 'folder', inside: true);
 
-    store.fail = true;
+    store.failSaves = true;
     await drag('a', 'folder', inside: true);
     expect(store.library.file('a').parentId, isNull);
     expect(find.text('Could not save changes. Please try again.'), findsOneWidget);
@@ -453,6 +383,29 @@ void main() {
 }
 
 // ---------- Helpers ----------
+
+CanvasDocument _textDocument(String markdown) => CanvasDocument(
+  background: CanvasBackgroundKind.plain,
+  elements: [
+    TextElementData(
+      id: 'text',
+      position: const Offset(100, 150),
+      width: 280,
+      height: null,
+      markdown: markdown,
+      style: const TextNodeStyle(fontFamily: defaultFontFamily),
+    ),
+  ],
+);
+
+void _addCanvas(TestLibraryStore store, {required String id, required String name}) {
+  store.library = store.library.copyWith(
+    files: [
+      ...store.library.files,
+      CanvasFile(id: id, name: name, document: CanvasLibrary.emptyDocument),
+    ],
+  );
+}
 
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(find.byType(CanvasTitle));
@@ -464,14 +417,4 @@ Future<void> _name(WidgetTester tester, String value) async {
   await tester.enterText(find.byType(TextField), value);
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle();
-}
-
-class _FailingLibraryStore extends TestLibraryStore {
-  bool fail = false;
-
-  @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    if (fail) throw StateError('Storage full');
-    await super.save(next, previous: previous);
-  }
 }

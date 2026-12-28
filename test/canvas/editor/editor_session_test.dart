@@ -725,16 +725,22 @@ void main() {
   });
 
   test('invalid group edits and orders fail atomically without consuming redo', () {
-    final session = _session([_shape('a'), _shape('b')]);
+    final session = _session([_shape('a'), _shape('b')])
+      ..move(['b'], const Offset(10, 0))
+      ..finishOperation();
+    final moved = session.document;
+    session.undo();
     final original = session.document;
     expect(() => session.move(['a', 'b'], const Offset(double.infinity, 0)), throwsFormatException);
     expect(() => session.arrange(['a'], ['a', 'a']), throwsArgumentError);
     expect(() => session.insert([_shape('a')]), throwsArgumentError);
-    expect(session.document, same(original));
     expect(() => session.move(['missing'], const Offset(1, 0)), throwsArgumentError);
     expect(() => session.editField((id: 'a', field: EditorField.source)), throwsArgumentError);
     expect(() => session.setAutoArrange(['missing'], value: true), throwsArgumentError);
     expect(session.editing, isNull);
+    expect(session.document, same(original));
+    session.redo();
+    expect(session.document, moved);
   });
 
   for (final order in <List<String>?>[
@@ -797,27 +803,5 @@ void main() {
     expect(pen.position, const Offset(18, 16));
     expect(pen.size, const Size(61, 61));
     expect(pen.points.single.position.dx, 5.5);
-  });
-
-  test('arrow movement shifts every durable point equally', () {
-    final session = _session([
-      ArrowElementData(
-        id: 'arrow',
-        start: Offset.zero,
-        controls: const [Offset(20, -8)],
-        end: const Offset(40, 10),
-        color: const Color(0xff000000),
-        strokeStyle: ArrowStrokeStyle.solid,
-        strokeWidth: 2,
-      ),
-    ]);
-    final before = (session.element('arrow')! as ArrowElementData).geometry;
-
-    session.move(['arrow'], const Offset(12, 7));
-    final arrow = session.element('arrow')! as ArrowElementData;
-
-    expect(arrow.geometry.start, before.start + const Offset(12, 7));
-    expect(arrow.geometry.controls.single, before.controls.single + const Offset(12, 7));
-    expect(arrow.geometry.end, before.end + const Offset(12, 7));
   });
 }

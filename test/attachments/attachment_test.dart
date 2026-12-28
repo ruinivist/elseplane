@@ -34,10 +34,10 @@ void main() {
   });
 
   test('image import rejects unsupported, oversized and corrupt images before writing', () async {
-    final store = _TrackingAttachmentStore();
+    final store = TestAttachmentStore();
     for (final (bytes, extension) in [
       (onePixelPngBytes, 'svg'),
-      (Uint8List(attachmentMaximumBytes + 1), 'png'),
+      (_oversizedPng, 'png'),
       (Uint8List(3), 'jpg'),
     ]) {
       await expectLater(
@@ -45,20 +45,20 @@ void main() {
         throwsFormatException,
       );
     }
-    expect(store.writes, 0);
+    expect(store.writes, isEmpty);
   });
 
   test('image import removes an unpublished write when the target disappears', () async {
-    final store = _TrackingAttachmentStore();
+    final store = TestAttachmentStore();
     final result = await importCanvasImage(
       onePixelPngBytes,
       'png',
       store,
       canvasDirectory: '',
-      isLive: () => store.writes == 0,
+      isLive: () => store.writes.isEmpty,
     );
     expect(result, isNull);
-    expect(store.writes, 1);
+    expect(store.writes, hasLength(1));
     expect(store.files, isEmpty);
   });
 
@@ -149,54 +149,26 @@ void main() {
     },
   );
 
-  test('oversized and failed image writes leave markdown unchanged', () async {
-    final model = _model('unchanged');
+  for (final (name, bytes, failWrites, error) in [
+    ('oversized', _oversizedPng, false, isFormatException),
+    ('corrupt', Uint8List.fromList([1, 2, 3]), false, isFormatException),
+    ('unwritable', onePixelPngBytes, true, isStateError),
+  ]) {
+    test('$name pasted image leaves no file and keeps the text and selection', () async {
+      final store = TestAttachmentStore()..failWrite = (_) => failWrites;
+      final model = _model('before after')..controller.selection = const TextSelection(baseOffset: 7, extentOffset: 12);
+      addTearDown(model.dispose);
+      final value = model.controller.value;
+      final document = model.session.document;
 
-    await expectLater(
-      model.insertPastedImage(
-        Uint8List(attachmentMaximumBytes + 1),
-        'png',
-        TestAttachmentStore(),
-        canvasDirectory: '',
-      ),
-      throwsFormatException,
-    );
-    expect(model.node.markdown, 'unchanged');
+      await expectLater(model.insertPastedImage(bytes, 'png', store, canvasDirectory: ''), throwsA(error));
 
-    await expectLater(
-      model.insertPastedImage(
-        onePixelPngBytes,
-        'png',
-        _FailingAttachmentStore(failWrites: true),
-        canvasDirectory: '',
-      ),
-      throwsStateError,
-    );
-    expect(model.node.markdown, 'unchanged');
-  });
-
-  test('corrupt pasted images fail before writing or changing text and selection', () async {
-    final store = _TrackingAttachmentStore();
-    final model = _model('before after')..controller.selection = const TextSelection(baseOffset: 7, extentOffset: 12);
-    addTearDown(model.dispose);
-    final value = model.controller.value;
-    final document = model.session.document;
-
-    await expectLater(
-      model.insertPastedImage(
-        Uint8List.fromList([1, 2, 3]),
-        'png',
-        store,
-        canvasDirectory: '',
-      ),
-      throwsFormatException,
-    );
-
-    expect(store.writes, 0);
-    expect(store.files, isEmpty);
-    expect(model.controller.value, value);
-    expect(model.session.document, same(document));
-  });
+      expect(store.writes, hasLength(failWrites ? 1 : 0));
+      expect(store.files, isEmpty);
+      expect(model.controller.value, value);
+      expect(model.session.document, same(document));
+    });
+  }
 
   test('plain text paste replaces the current selection', () {
     final model = _model('before after')
@@ -212,32 +184,10 @@ void main() {
       const TextSelection.collapsed(offset: 11),
     );
   });
-
-  test('attachment paths reject traversal and unsupported sources', () {
-    for (final path in <String>[
-      '../attachments/123.png',
-      'attachments/not-a-uuid.png',
-      'attachments/00000000-0000-4000-8000-000000000000.svg',
-      'file:///attachments/00000000-0000-4000-8000-000000000000.png',
-    ]) {
-      expect(() => attachmentFileName(path), throwsFormatException);
-    }
-  });
-
-  test('optional attachment reads return present bytes or null', () async {
-    const path = 'attachments/00000000-0000-4000-8000-000000000000.png';
-    final bytes = Uint8List.fromList(<int>[7, 8, 9]);
-    final store = TestAttachmentStore()..files[path] = bytes;
-
-    expect(await store.readIfExists(path), bytes);
-    expect(
-      await store.readIfExists(
-        'attachments/11111111-1111-4111-8111-111111111111.png',
-      ),
-      isNull,
-    );
-  });
 }
+
+/// Decodes as an image, so only the size limit can reject it.
+final _oversizedPng = Uint8List(attachmentMaximumBytes + 1)..setAll(0, onePixelPngBytes);
 
 TextEditorResources _model(String markdown) => testTextModel(
   TextElementData(
@@ -255,42 +205,16 @@ TextEditorResources _model(String markdown) => testTextModel(
 
 // ---------- Test doubles ----------
 
-class _TrackingAttachmentStore extends TestAttachmentStore {
-  int writes = 0;
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    writes++;
-    await super.write(path, bytes);
-  }
-}
-
-class _FailingAttachmentStore extends TestAttachmentStore {
-  _FailingAttachmentStore({required this.failWrites});
-
-  final bool failWrites;
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    if (failWrites) throw StateError('write failed');
-    await super.write(path, bytes);
-  }
-}
-
 class _TextReader extends ClipboardReader {
   _TextReader(this.value) : super([]);
 
   final Future<String> value;
-  final started = Completer<void>();
 
   @override
   bool canProvide(DataFormat format) => format == Formats.plainText;
 
   @override
-  Future<T?> readValue<T extends Object>(ValueFormat<T> format) async {
-    started.complete();
-    return await value as T;
-  }
+  Future<T?> readValue<T extends Object>(ValueFormat<T> format) async => await value as T;
 }
 
 class _PartialWriteStore extends TestAttachmentStore {

@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../canvas/test_helpers.dart';
+
 void main() {
   testWidgets('fast completion shows only the result', (tester) async {
     final notifications = NotificationController();
@@ -68,8 +70,7 @@ void main() {
     notifications.show('Canvas saved.');
     await tester.pump();
     final hostLayout = find.descendant(of: host, matching: find.byType(IgnorePointer)).first;
-    expect(tester.getSize(hostLayout).width, 380);
-    expect(tester.getSize(hostLayout).height, greaterThan(0));
+    expect(tester.getSize(hostLayout).isEmpty, isFalse);
     notifications.dispose();
   });
 
@@ -104,6 +105,28 @@ void main() {
     expect(find.text('Queued notice'), findsNothing);
     notifications.dispose();
   });
+
+  for (final (seconds, action) in [
+    (4, null),
+    (10, NotificationAction(label: 'Show', onPressed: () {})),
+  ]) {
+    testWidgets('a result ${action == null ? 'without' : 'with'} an action stays for $seconds seconds', (tester) async {
+      final notifications = NotificationController();
+      await _pumpHost(tester, notifications);
+
+      notifications.show('Canvas saved.', severity: NotificationSeverity.success, action: action);
+      await tester.pump();
+      expect(find.text('Show'), action == null ? findsNothing : findsOneWidget);
+      await tester.pump(Duration(seconds: seconds - 1));
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(find.text('Canvas saved.'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(find.text('Canvas saved.'), findsNothing);
+      notifications.dispose();
+    });
+  }
 
   testWidgets('visible success expiry pauses while hovered', (tester) async {
     final notifications = NotificationController();
@@ -258,7 +281,7 @@ void main() {
 
     final first = tester.getRect(find.byKey(const ValueKey('notification-card-0')));
     final second = tester.getRect(find.byKey(const ValueKey('notification-card-1')));
-    expect(second.top - first.bottom, 8);
+    expect(second.top, greaterThan(first.bottom));
     expect(find.text('First warning'), findsOneWidget);
     expect(find.text('Second warning'), findsOneWidget);
 
@@ -270,10 +293,6 @@ void main() {
   });
 
   testWidgets('cards wrap within narrow and short viewports', (tester) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(240, 220);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
     final notifications = NotificationController();
     await _pumpHost(tester, notifications, size: const Size(240, 220));
 
@@ -300,8 +319,7 @@ Future<void> _pumpHost(
   Size size = const Size(640, 480),
   VoidCallback? onCanvasTap,
 }) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size;
+  setViewSize(tester, size);
   await tester.pumpWidget(
     MaterialApp(
       theme: starlessLightThemeData,

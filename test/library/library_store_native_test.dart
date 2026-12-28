@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../canvas/frame_fixture.dart';
+import '../support/error_matchers.dart';
 
 void main() {
   late String path;
@@ -100,7 +101,10 @@ void main() {
         CanvasFile(id: 'a', name: 'New', document: initial.file('b').document),
       ],
     );
-    await expectLater(store.save(next, previous: initial), throwsA(isA<SqliteException>()));
+    await expectLater(
+      store.save(next, previous: initial),
+      throwsA(isA<SqliteException>().having((error) => error.message, 'message', 'failed delete')),
+    );
     final restored = (await store.load())!;
     expect(restored.file('a').name, 'A');
     expect(restored.file('a').document, initial.file('a').document);
@@ -114,29 +118,29 @@ void main() {
     final store = open();
     final initial = _library();
     await store.save(initial, previous: null);
-    await expectLater(store.save(initial, previous: null), throwsStateError);
+    await expectLater(store.save(initial, previous: null), throwsStateErrorWith('Library database is not empty'));
     final moved = initial.move('a', parentId: 'folder');
     await store.save(moved, previous: initial);
-    await expectLater(store.save(moved, previous: initial), throwsStateError);
+    await expectLater(store.save(moved, previous: initial), throwsStateErrorWith('Library metadata changed'));
     final db = inspect();
     final reduced = CanvasLibrary(currentId: 'a', files: [moved.file('folder'), moved.file('a')]);
     db.execute("DELETE FROM documents WHERE id = 'b'");
-    await expectLater(store.load(), throwsFormatException);
-    await expectLater(store.save(reduced, previous: moved), throwsStateError);
+    await expectLater(store.load(), throwsFormatExceptionWith('Library canvas records do not match metadata'));
+    await expectLater(store.save(reduced, previous: moved), throwsStateErrorWith('Stale canvas record: b'));
     final edited = moved.replace(CanvasFile(id: 'b', name: 'B', document: moved.file('a').document));
-    await expectLater(store.save(edited, previous: moved), throwsStateError);
+    await expectLater(store.save(edited, previous: moved), throwsStateErrorWith('Stale canvas record: b'));
     db.execute("INSERT INTO documents SELECT 'b', json FROM documents WHERE id = 'a'");
     await store.save(reduced, previous: moved);
     db.execute("INSERT INTO documents SELECT 'b', json FROM documents WHERE id = 'a'");
-    await expectLater(store.save(moved, previous: reduced), throwsStateError);
-    await expectLater(store.load(), throwsFormatException);
+    await expectLater(store.save(moved, previous: reduced), throwsStateErrorWith('Stale canvas record: b'));
+    await expectLater(store.load(), throwsFormatExceptionWith('Library canvas records do not match metadata'));
   });
 
   test('orphan documents and malformed metadata never load as empty', () async {
     final store = open();
     final db = inspect()..execute("INSERT INTO documents VALUES ('a', '{}')");
-    await expectLater(store.load(), throwsFormatException);
-    await expectLater(store.save(_library(), previous: null), throwsStateError);
+    await expectLater(store.load(), throwsFormatExceptionWith('Invalid library metadata record'));
+    await expectLater(store.save(_library(), previous: null), throwsStateErrorWith('Library database is not empty'));
     db.execute("INSERT INTO metadata VALUES (1, 'not json')");
     await expectLater(store.load(), throwsFormatException);
     expect(db.select('SELECT json FROM metadata').single['json'], 'not json');
@@ -156,6 +160,20 @@ void main() {
     expect(() => SqliteLibraryStore.open(path), throwsFormatException);
     expect(db.select("SELECT name FROM sqlite_schema WHERE type = 'table'").single['name'], 'metadata');
   });
+
+  for (final change in [
+    'ALTER TABLE documents ADD COLUMN extra TEXT',
+    'CREATE TABLE extra (id TEXT)',
+  ]) {
+    test('refuses a valid library after: $change', () async {
+      final store = SqliteLibraryStore.open(path);
+      await store.save(_library(), previous: null);
+      store.close();
+      final db = inspect()..execute(change);
+      expect(() => SqliteLibraryStore.open(path), throwsFormatExceptionWith('Invalid library database'));
+      expect(db.select('SELECT id FROM documents').map((row) => row['id']), ['a', 'b']);
+    });
+  }
 
   test('does not replace a corrupt file', () {
     final file = File(path)..writeAsStringSync('not a database');

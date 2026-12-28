@@ -38,10 +38,7 @@ void main() {
   });
 
   testWidgets('toolbar and settings island avoid overlap', (tester) async {
-    tester.view.physicalSize = const Size(550, 700);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    setViewSize(tester, const Size(550, 700));
     await tester.pumpWidget(testElseplaneApp());
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));

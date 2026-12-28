@@ -3,7 +3,6 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
-import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
@@ -13,7 +12,6 @@ import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 
 import '../test_helpers.dart';
 
@@ -203,6 +201,7 @@ void main() {
   });
 
   for (final rejection in [
+    null,
     'drag',
     'cancel',
     'navigation',
@@ -213,7 +212,9 @@ void main() {
     'focused',
     'control',
   ]) {
-    testWidgets('quick text rejects $rejection', (tester) async {
+    testWidgets(rejection == null ? 'quick text accepts a double-click' : 'quick text rejects $rejection', (
+      tester,
+    ) async {
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
       const position = Offset(500, 300);
       focusedEditor = rejection == 'focused';
@@ -241,7 +242,7 @@ void main() {
       input
         ..pointerDown(pointer.down(secondPosition, timeStamp: Duration(milliseconds: time)))
         ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
-      expect(quickText, isEmpty);
+      expect(quickText, rejection == null ? [position] : isEmpty);
     });
   }
 
@@ -318,8 +319,8 @@ void main() {
           ),
         ),
       );
-      final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session;
-      final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
+      final editor = canvasSession(tester);
+      final canvas = canvasController(tester)
         ..updateScalebyDelta(0.25, focalPoint: Offset.zero)
         ..scrollBy(const Offset(-160, -180));
       await tester.pumpAndSettle();
@@ -392,8 +393,8 @@ void main() {
           ),
         ),
       );
-      final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session;
-      final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
+      final editor = canvasSession(tester);
+      final canvas = canvasController(tester)
         ..updateScalebyDelta(0.25, focalPoint: Offset.zero)
         ..scrollBy(const Offset(-160, -180));
       await tester.pumpAndSettle();
@@ -417,7 +418,7 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore());
     await _doubleClick(tester, const Offset(120, 200), PointerDeviceKind.mouse);
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'hello world');
-    final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session;
+    final editor = canvasSession(tester);
     final field = find.byKey(const ValueKey('text-markdown-editor'));
     await _doubleClick(tester, tester.getTopLeft(field) + const Offset(45, 36), PointerDeviceKind.mouse, start: 1000);
     expect(editor.document.elements, hasLength(1));
@@ -429,10 +430,8 @@ void main() {
   for (final field in ['code', 'title', 'media']) {
     testWidgets('focused $field field keeps double-click gestures', (tester) async {
       await pumpCanvas(tester, TestLibraryStore());
-      final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session
-        ..chooseTool(field == 'media' ? CanvasTool.media : CanvasTool.code);
-      await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
+      final editor = canvasSession(tester)..chooseTool(field == 'media' ? CanvasTool.media : CanvasTool.code);
+      await clickAt(tester, const Offset(120, 200));
       final finder = find.byKey(
         ValueKey(switch (field) {
           'code' => 'code-block-preview-surface',
@@ -441,8 +440,7 @@ void main() {
         }),
       );
       final position = field == 'title' ? tester.getCenter(finder) : tester.getTopLeft(finder) + const Offset(45, 20);
-      await tester.tapAt(position, kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
+      await clickAt(tester, position);
       final focus = FocusManager.instance.primaryFocus;
       await _doubleClick(tester, position, PointerDeviceKind.mouse, start: 1000);
       expect(editor.document.elements, hasLength(1));
@@ -491,7 +489,7 @@ void main() {
           'attachments/00000000-0000-4000-8000-000000000000.png': onePixelPngBytes,
         }),
       );
-      final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session..setActive('existing');
+      final editor = canvasSession(tester)..setActive('existing');
       await tester.pumpAndSettle();
       if (type == 'media') {
         await pumpUntil(tester, () => find.byKey(const ValueKey('media-resize-handle')).evaluate().isNotEmpty);
@@ -816,8 +814,8 @@ void main() {
       ],
     );
     await pumpCanvas(tester, TestLibraryStore(document));
-    final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session;
-    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
+    final editor = canvasSession(tester);
+    final canvas = canvasController(tester);
     const touch = PointerDeviceKind.touch;
 
     final navigation = await tester.startGesture(const Offset(650, 450));
@@ -876,7 +874,7 @@ void main() {
 
   testWidgets('mouse and stylus still draw strokes', (tester) async {
     await pumpCanvas(tester, TestLibraryStore());
-    final editor = tester.widget<CanvasView>(find.byType(CanvasView)).session..chooseTool(CanvasTool.pen);
+    final editor = canvasSession(tester)..chooseTool(CanvasTool.pen);
 
     for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
       final start = Offset(200 + editor.document.elements.length * 100, 300);

@@ -14,9 +14,10 @@ import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/library_store_native.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
+import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../canvas/test_helpers.dart';
 
@@ -99,7 +100,7 @@ void main() {
   });
 
   testWidgets('failed close keeps the live editor and retries its unsaved change', (tester) async {
-    final store = _FailingStore();
+    final store = TestLibraryStore()..failSaves = true;
     await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
     await tester.pumpAndSettle();
     final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!
@@ -109,16 +110,17 @@ void main() {
     expect(session.isLive, isTrue);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
     expect(store.persisted, isNull);
-    store.fail = false;
+    store.failSaves = false;
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
     expect(store.persisted!.background, CanvasBackgroundKind.plain);
     expect(session.isLive, isFalse);
   });
 
   testWidgets('Linux shows the Sync notice without configuring GitHub or offering actions', (tester) async {
+    final store = TestLibraryStore();
     await tester.pumpWidget(
       ElseplaneApp(
-        libraryStore: TestLibraryStore(),
+        libraryStore: store,
         attachmentStore: TestAttachmentStore(),
         githubMediatorUrl: Uri.parse('https://mediator.example'),
         githubAppSlug: 'test-app',
@@ -136,9 +138,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('GitHub Sync is not supported on Linux yet.'), findsOneWidget);
     expect(find.byType(GitHubSyncSettings), findsNothing);
-    for (final action in ['Sign in with GitHub', 'Repository', 'Import from GitHub', 'Commit', 'Copy share link']) {
+    for (final action in ['Connect GitHub', 'Import from GitHub', 'Commit']) {
       expect(find.text(action), findsNothing);
     }
+    await tester.tap(find.byKey(const ValueKey('settings-close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CanvasTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('file-tree-node-${store.library.currentId}')),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<MenuItemButton>(find.widgetWithText(MenuItemButton, 'Copy link')).onPressed, isNull);
   });
 }
 
@@ -150,15 +163,5 @@ class _ExportFiles extends TestProjectFiles {
     expect(suggestedName, 'library.elseplane.zip');
     this.bytes = bytes;
     return true;
-  }
-}
-
-class _FailingStore extends TestLibraryStore {
-  bool fail = true;
-
-  @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    if (fail) throw StateError('Write failed');
-    await super.save(next, previous: previous);
   }
 }

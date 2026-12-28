@@ -1,32 +1,29 @@
-import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
-import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/library_fixtures.dart';
 
 const _referenceA = 'attachments/00000000-0000-4000-8000-000000000001.png';
 const _referenceB = 'attachments/00000000-0000-4000-8000-000000000002.png';
 const _referenceC = 'attachments/00000000-0000-4000-8000-000000000003.png';
 
 void main() {
-  late _Store store;
-  late _Attachments attachments;
-  late _Files files;
+  late TestLibraryStore store;
+  late TestAttachmentStore attachments;
+  late TestProjectFiles files;
   late LibraryController controller;
   final attachmentNotifications = <Set<String>>[];
 
   setUp(() async {
-    store = _Store();
-    attachments = _Attachments();
-    files = _Files();
+    store = TestLibraryStore.empty();
+    attachments = TestAttachmentStore();
+    files = TestProjectFiles();
     attachmentNotifications.clear();
     controller = LibraryController(
       store: store,
@@ -55,14 +52,7 @@ void main() {
     await controller.create(
       CanvasFile(id: 'local-map', name: 'Map', parentId: 'local-folder', document: _document()),
     );
-    const destination = GitHubDestination(
-      accountId: 1,
-      repositoryId: 2,
-      owner: 'owner',
-      repository: 'repo',
-      branch: 'main',
-    );
-    await controller.setGitHubDestination(destination);
+    await controller.setGitHubDestination(testGitHubDestination);
     final selectedId = controller.library.currentId;
     final token = controller.documentToken;
     store.writes.clear();
@@ -87,13 +77,13 @@ void main() {
     expect(result.failure, isNull);
     expect(result.metadataSaved, isTrue);
     expect(result.writtenImagePaths, ['Archive/$_referenceB', 'Local/$_referenceA']);
-    expect(attachments.attempted, result.writtenImagePaths);
+    expect(attachments.writes, result.writtenImagePaths);
     expect(attachmentNotifications, [
       {...result.writtenImagePaths},
     ]);
     expect(store.writes, hasLength(1));
     expect(controller.library.currentId, selectedId);
-    expect(controller.library.githubDestination?.toJson(), destination.toJson());
+    expect(controller.library.githubDestination?.toJson(), testGitHubDestination.toJson());
     expect(controller.library.file('local-map').document, same(candidate.canvases['Local/Map.canvas.json']));
     expect(controller.library.file('local-folder').id, 'local-folder');
     expect(
@@ -117,15 +107,17 @@ void main() {
     final merge = await controller.previewTransferImport(candidate);
     final wrong = await controller.importTransfer(merge, confirmedOverwritePaths: {'unexpected.canvas.json'});
     expect(wrong.failure?.stage, TransferFailureStage.preparation);
-    expect(attachments.attempted, isEmpty);
+    expect(wrong.failure?.reason, 'Overwrite confirmation does not match preview');
+    expect(attachments.writes, isEmpty);
     expect(store.writes, isEmpty);
 
     final staleMerge = await controller.previewTransferImport(candidate);
     controller.updateDocument(controller.library.currentId, _document(CanvasBackgroundKind.dotGrid));
     final stale = await controller.importTransfer(staleMerge, confirmedOverwritePaths: const {});
     expect(stale.failure?.stage, TransferFailureStage.preparation);
+    expect(stale.failure?.reason, 'Library changed since preview');
     expect(stale.writtenImagePaths, isEmpty);
-    expect(attachments.attempted, isEmpty);
+    expect(attachments.writes, isEmpty);
     expect(controller.library.files.any((file) => file.name == 'Imported'), isFalse);
   });
 
@@ -141,11 +133,11 @@ void main() {
       },
     );
     final merge = await controller.previewTransferImport(candidate);
-    attachments.failPaths.add(_referenceB);
+    attachments.failWrite = (path) => path == _referenceB;
 
     final result = await controller.importTransfer(merge, confirmedOverwritePaths: const {});
 
-    expect(attachments.attempted, [_referenceA, _referenceB]);
+    expect(attachments.writes, [_referenceA, _referenceB]);
     expect(result.writtenImagePaths, [_referenceA]);
     expect(result.metadataSaved, isFalse);
     expect(result.failure?.stage, TransferFailureStage.imageWrite);
@@ -167,18 +159,16 @@ void main() {
       },
     );
     final merge = await controller.previewTransferImport(candidate);
-    final gate = Completer<void>();
-    attachments
-      ..writeGate = gate
-      ..writeStarted = Completer<void>();
+    final write = attachments.pauseNextWrite();
 
     final importing = controller.importTransfer(merge, confirmedOverwritePaths: const {});
-    await attachments.writeStarted!.future;
+    await write.started.future;
     controller.updateDocument(controller.library.currentId, _document(CanvasBackgroundKind.dotGrid));
-    gate.complete();
+    write.release.complete();
     final result = await importing;
 
     expect(result.failure?.stage, TransferFailureStage.publication);
+    expect(result.failure?.reason, 'Library changed during import');
     expect(result.writtenImagePaths, [_referenceA]);
     expect(result.metadataSaved, isFalse);
     expect(store.writes, isEmpty);
@@ -201,16 +191,13 @@ void main() {
       },
     );
     final merge = await controller.previewTransferImport(candidate);
-    final gate = Completer<void>();
-    store
-      ..saveGate = gate
-      ..saveStarted = Completer<void>()
-      ..fail = true;
+    final save = store.pauseNextSave();
+    store.failSaves = true;
 
     final importing = controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
-    await store.saveStarted!.future;
+    await save.started.future;
     controller.updateDocument(currentId, _document(CanvasBackgroundKind.dotGrid));
-    gate.complete();
+    save.release.complete();
     final result = await importing;
 
     expect(result.failure?.stage, TransferFailureStage.publication);
@@ -222,7 +209,7 @@ void main() {
     expect(attachmentNotifications, [
       {_referenceA},
     ]);
-    store.fail = false;
+    store.failSaves = false;
     await controller.flush();
     expect(controller.isDirty, isFalse);
     expect(controller.library.file(currentId).document?.background, CanvasBackgroundKind.dotGrid);
@@ -236,21 +223,21 @@ void main() {
     );
     const sourcePath = 'Source/$_referenceA';
     const destinationPath = 'Destination/$_referenceA';
-    attachments.bytes[sourcePath] = Uint8List.fromList([9]);
-    attachments.attempted.clear();
+    attachments.files[sourcePath] = Uint8List.fromList([9]);
+    attachments.writes.clear();
     store.writes.clear();
 
     await controller.move('map', parentId: 'destination');
-    expect(attachments.bytes[sourcePath], [9]);
-    expect(attachments.bytes[destinationPath], [9]);
-    expect(attachments.attempted, [destinationPath]);
+    expect(attachments.files[sourcePath], [9]);
+    expect(attachments.files[destinationPath], [9]);
+    expect(attachments.writes, [destinationPath]);
     expect(attachmentNotifications, [
       {destinationPath},
     ]);
     expect(controller.library.parentDirectory('map'), 'Destination');
 
     await controller.rename('map', 'Renamed');
-    expect(attachments.attempted, [destinationPath]);
+    expect(attachments.writes, [destinationPath]);
     expect(attachmentNotifications, [
       {destinationPath},
     ]);
@@ -261,19 +248,19 @@ void main() {
     await controller.create(
       CanvasFile(id: 'map', name: 'Map', parentId: 'projects', document: _imageDocument([_referenceA])),
     );
-    attachments.bytes['Projects/$_referenceA'] = Uint8List.fromList([7]);
+    attachments.files['Projects/$_referenceA'] = Uint8List.fromList([7]);
 
     expect(await controller.exportCanvas('map'), isFalse);
-    expect(files.suggestedName, 'canvas.elseplane.zip');
-    expect(files.mimeType, 'application/zip');
-    final current = await decodeTransfer(ZipTransferSource(files.savedBytes!));
+    expect(files.saved?.name, 'canvas.elseplane.zip');
+    expect(files.saved?.mimeType, 'application/zip');
+    final current = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(current.canvases.keys.toSet(), {'Projects/Map.canvas.json'});
     expect(current.directories, {'Projects'});
     expect(current.attachments.keys, {'Projects/$_referenceA'});
 
     expect(await controller.exportLibrary(), isFalse);
-    expect(files.suggestedName, 'library.elseplane.zip');
-    final whole = await decodeTransfer(ZipTransferSource(files.savedBytes!));
+    expect(files.saved?.name, 'library.elseplane.zip');
+    final whole = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(whole.canvases.keys.toSet(), {'Untitled.canvas.json', 'Projects/Map.canvas.json'});
     expect(whole.attachments.keys, {'Projects/$_referenceA'});
   });
@@ -285,14 +272,14 @@ void main() {
     );
     const sourcePath = 'Projects/$_referenceA';
     const destinationPath = 'Work/$_referenceA';
-    attachments.bytes[sourcePath] = Uint8List.fromList([8]);
-    store.fail = true;
+    attachments.files[sourcePath] = Uint8List.fromList([8]);
+    store.failSaves = true;
 
     await expectLater(controller.rename('projects', 'Work'), throwsStateError);
 
     expect(controller.library.file('projects').name, 'Projects');
-    expect(attachments.bytes[sourcePath], [8]);
-    expect(attachments.bytes[destinationPath], [8]);
+    expect(attachments.files[sourcePath], [8]);
+    expect(attachments.files[destinationPath], [8]);
     expect(attachmentNotifications, [
       {destinationPath},
     ]);
@@ -304,12 +291,12 @@ void main() {
     await controller.create(
       CanvasFile(id: 'map', name: 'Map', parentId: 'source', document: _imageDocument([_referenceA])),
     );
-    attachments.bytes['Source/$_referenceA'] = Uint8List.fromList([1]);
-    attachments.bytes['Destination/$_referenceA'] = Uint8List.fromList([2]);
+    attachments.files['Source/$_referenceA'] = Uint8List.fromList([1]);
+    attachments.files['Destination/$_referenceA'] = Uint8List.fromList([2]);
 
     await expectLater(controller.move('map', parentId: 'destination'), throwsFormatException);
 
-    expect(attachments.attempted, isEmpty);
+    expect(attachments.writes, isEmpty);
     expect(controller.library.parentDirectory('map'), 'Source');
     expect(attachmentNotifications, isEmpty);
   });
@@ -336,76 +323,3 @@ CanvasDocument _imageDocument(List<String> references) => CanvasDocument(
       MediaElementData(id: 'image-$index', position: Offset.zero, width: 120, url: references[index]),
   ],
 );
-
-class _Store implements LibraryStore {
-  final writes = <CanvasLibrary>[];
-  Completer<void>? saveGate;
-  Completer<void>? saveStarted;
-  bool fail = false;
-
-  @override
-  Future<CanvasLibrary?> load() async => null;
-
-  @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    writes.add(next);
-    final gate = saveGate;
-    saveGate = null;
-    if (gate != null) {
-      saveStarted?.complete();
-      await gate.future;
-    }
-    if (fail) throw StateError('save failed');
-  }
-}
-
-class _Attachments implements AttachmentStore {
-  final bytes = <String, Uint8List>{};
-  final attempted = <String>[];
-  final completed = <String>[];
-  final failPaths = <String>{};
-  Completer<void>? writeGate;
-  Completer<void>? writeStarted;
-
-  @override
-  Future<void> write(String path, Uint8List value) async {
-    attempted.add(path);
-    bytes[path] = Uint8List.fromList(value);
-    final gate = writeGate;
-    writeGate = null;
-    if (gate != null) {
-      writeStarted?.complete();
-      await gate.future;
-    }
-    if (failPaths.contains(path)) throw StateError('write failed');
-    completed.add(path);
-  }
-
-  @override
-  Future<void> delete(String path) async {
-    bytes.remove(path);
-  }
-
-  @override
-  Future<Uint8List> read(String path) async => bytes[path]!;
-
-  @override
-  Future<Uint8List?> readIfExists(String path) async => bytes[path];
-}
-
-class _Files implements CanvasProjectFiles {
-  Uint8List? savedBytes;
-  String? suggestedName;
-  String? mimeType;
-
-  @override
-  Future<({String name, Uint8List bytes})?> open() async => null;
-
-  @override
-  Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async {
-    savedBytes = bytes;
-    this.suggestedName = suggestedName;
-    this.mimeType = mimeType;
-    return false;
-  }
-}

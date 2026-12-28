@@ -8,6 +8,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 const _mediator = 'https://mediator.example';
+final _start = DateTime.utc(2026);
+
+String _resetAfter(Duration delay) => '${_start.add(delay).millisecondsSinceEpoch ~/ 1000}';
+
+/// Each attempt asks the session service for a token before it calls GitHub.
+const _twoAttempts = ['mediator.example', 'api.github.com', 'mediator.example', 'api.github.com'];
+
+Matcher _fails(GitHubErrorKind kind) => throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', kind));
 
 http.Response _json(Object? value, {int status = 200, Map<String, String> headers = const {}}) => http.Response(
   jsonEncode(value),
@@ -58,11 +66,20 @@ Future<http.Response> _defaultMediator(http.Request request) async {
 GitHubApi _api({
   required Future<http.Response> Function(http.Request request) github,
   Future<http.Response> Function(http.Request request)? mediator,
-}) => GitHubApi(
-  mediatorUrl: Uri.parse(_mediator),
-  mediatorClient: MockClient(mediator ?? _defaultMediator),
-  githubClient: MockClient(github),
-);
+  List<String>? hosts,
+  DateTime Function() now = DateTime.now,
+}) {
+  http.Client recording(Future<http.Response> Function(http.Request request) respond) => MockClient((request) {
+    hosts?.add(request.url.host);
+    return respond(request);
+  });
+  return GitHubApi(
+    mediatorUrl: Uri.parse(_mediator),
+    mediatorClient: recording(mediator ?? _defaultMediator),
+    githubClient: recording(github),
+    now: now,
+  );
+}
 
 void main() {
   test('GitHub App installation URL validates the configured slug', () {
@@ -97,12 +114,17 @@ void main() {
 
     test('renews when the remaining lifetime reaches the safety margin', () async {
       var tokens = 0;
+      var now = _start;
       final api = _api(
         mediator: (_) async => _json({'access_token': 'token-${++tokens}', 'expires_in': 61}),
         github: (_) async => _user(),
+        now: () => now,
       );
       await api.account();
-      await Future<void>.delayed(const Duration(seconds: 1));
+      now = _start.add(const Duration(milliseconds: 999));
+      await api.account();
+      expect(tokens, 1);
+      now = _start.add(const Duration(seconds: 1));
       await api.account();
       expect(tokens, 2);
     });
@@ -117,9 +139,7 @@ void main() {
         },
         github: (request) async => request.url.path == '/user' ? _user() : http.Response('', 401),
       );
-      final reconnect = throwsA(
-        isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.reconnect),
-      );
+      final reconnect = _fails(GitHubErrorKind.reconnect);
       await api.account();
       await api.logout();
       await api.account();
@@ -160,7 +180,7 @@ void main() {
       staleInstallations.complete(http.Response('', 401));
       await expectLater(
         staleDiscovery,
-        throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.reconnect)),
+        _fails(GitHubErrorKind.reconnect),
       );
       await api.account();
       expect(tokens, 2);
@@ -203,7 +223,7 @@ void main() {
         mediator: (request) async => _json({'authorization_url': 'https://github.com.evil.test/login/oauth/authorize'}),
         github: (_) async => _user(),
       );
-      await expectLater(unsafe.startAuthorization(), throwsA(isA<GitHubApiException>()));
+      await expectLater(unsafe.startAuthorization(), _fails(GitHubErrorKind.invalidData));
 
       for (final response in [
         _api(
@@ -224,7 +244,7 @@ void main() {
       );
       await expectLater(
         malformed.account(),
-        throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.invalidData)),
+        _fails(GitHubErrorKind.invalidData),
       );
     });
 
@@ -386,7 +406,7 @@ void main() {
 
       await expectLater(
         api.discoverRepositories(),
-        throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.invalidData)),
+        _fails(GitHubErrorKind.invalidData),
       );
       expect(requests.map((request) => request.url.host), ['api.github.com', 'api.github.com']);
     });
@@ -428,34 +448,30 @@ void main() {
             return _json({'error': 'unexpected request'}, status: 404);
           },
         );
-        await expectLater(api.discoverRepositories(), throwsA(isA<GitHubApiException>()));
+        await expectLater(
+          api.discoverRepositories(),
+          _fails(failSecondPage ? GitHubErrorKind.server : GitHubErrorKind.invalidData),
+        );
       }
     });
   });
 
   group('GitHub failures', () {
     test('403 scope and reset headers do not override permission denial', () async {
-      final reset = ((DateTime.now().millisecondsSinceEpoch ~/ 1000) + 60).toString();
-      var mediatorRequests = 0;
-      var githubRequests = 0;
+      final hosts = <String>[];
       final api = _api(
-        mediator: (request) async {
-          mediatorRequests++;
-          return await _defaultMediator(request);
-        },
-        github: (_) async {
-          githubRequests++;
-          return _json(
-            {'message': 'forbidden'},
-            status: 403,
-            headers: {
-              'x-ratelimit-remaining': '10',
-              'x-ratelimit-reset': reset,
-              'x-accepted-oauth-scopes': 'repo',
-              'x-oauth-scopes': '',
-            },
-          );
-        },
+        hosts: hosts,
+        github: (_) async => _json(
+          {'message': 'forbidden'},
+          status: 403,
+          headers: {
+            'x-ratelimit-remaining': '10',
+            'x-ratelimit-reset': _resetAfter(const Duration(minutes: 1)),
+            'x-accepted-oauth-scopes': 'repo',
+            'x-oauth-scopes': '',
+          },
+        ),
+        now: () => _start,
       );
 
       for (var attempt = 0; attempt < 2; attempt++) {
@@ -469,18 +485,17 @@ void main() {
           ),
         );
       }
-      expect(mediatorRequests, 2);
-      expect(githubRequests, 2);
+      expect(hosts, _twoAttempts);
     });
 
     test('403 with exhausted rate limit uses reset timing', () async {
-      final reset = ((DateTime.now().millisecondsSinceEpoch ~/ 1000) + 30).toString();
       final api = _api(
         github: (_) async => _json(
           {'message': 'rate limited'},
           status: 403,
-          headers: {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset},
+          headers: {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': _resetAfter(const Duration(seconds: 30))},
         ),
+        now: () => _start,
       );
 
       await expectLater(
@@ -488,32 +503,19 @@ void main() {
         throwsA(
           isA<GitHubApiException>()
               .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having(
-                (error) => error.retryAfter,
-                'retryAfter',
-                predicate<Duration?>(
-                  (delay) => delay != null && delay > Duration.zero && delay <= const Duration(seconds: 30),
-                ),
-              )
-              .having((error) => error.toString(), 'message', contains('Try again in')),
+              .having((error) => error.retryAfter, 'retryAfter', const Duration(seconds: 30))
+              .having((error) => error.toString(), 'message', contains('Try again in 30 seconds')),
         ),
       );
     });
 
     test('a later explicit request reaches GitHub after a rate limit', () async {
-      var mediatorRequests = 0;
-      var githubRequests = 0;
+      final hosts = <String>[];
       final api = _api(
-        mediator: (request) async {
-          mediatorRequests++;
-          return await _defaultMediator(request);
-        },
-        github: (_) async {
-          githubRequests++;
-          return githubRequests == 1
-              ? _json({'message': 'rate limited'}, status: 429, headers: {'retry-after': '60'})
-              : _user();
-        },
+        hosts: hosts,
+        github: (_) async => hosts.length > 2
+            ? _user()
+            : _json({'message': 'rate limited'}, status: 429, headers: {'retry-after': '60'}),
       );
 
       await expectLater(
@@ -521,15 +523,11 @@ void main() {
         throwsA(
           isA<GitHubApiException>()
               .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having(
-                (error) => error.retryAfter,
-                'retryAfter',
-                const Duration(seconds: 60),
-              ),
+              .having((error) => error.retryAfter, 'retryAfter', const Duration(seconds: 60)),
         ),
       );
       expect((await api.account()).id, 1);
-      expect((mediatorRequests, githubRequests), (2, 2));
+      expect(hosts, _twoAttempts);
     });
 
     test('uses a 60-second default when rate-limit timing is absent', () async {
@@ -539,33 +537,18 @@ void main() {
         api.account(),
         throwsA(
           isA<GitHubApiException>()
-              .having(
-                (error) => error.retryAfter,
-                'retryAfter',
-                predicate<Duration?>(
-                  (delay) =>
-                      delay != null && delay >= const Duration(seconds: 59) && delay <= const Duration(seconds: 60),
-                ),
-              )
+              .having((error) => error.retryAfter, 'retryAfter', const Duration(seconds: 60))
               .having((error) => error.message, 'message', contains('Try again in a minute')),
         ),
       );
     });
 
     test('allows a manual request after retry-after zero', () async {
-      var mediatorRequests = 0;
-      var githubRequests = 0;
+      final hosts = <String>[];
       final api = _api(
-        mediator: (request) async {
-          mediatorRequests++;
-          return await _defaultMediator(request);
-        },
-        github: (_) async {
-          githubRequests++;
-          return githubRequests == 1
-              ? _json({'message': 'rate limited'}, status: 429, headers: {'retry-after': '0'})
-              : _user();
-        },
+        hosts: hosts,
+        github: (_) async =>
+            hosts.length > 2 ? _user() : _json({'message': 'rate limited'}, status: 429, headers: {'retry-after': '0'}),
       );
 
       await expectLater(
@@ -578,8 +561,7 @@ void main() {
         ),
       );
       expect((await api.account()).id, 1);
-      expect(mediatorRequests, 2);
-      expect(githubRequests, 2);
+      expect(hosts, _twoAttempts);
     });
   });
 

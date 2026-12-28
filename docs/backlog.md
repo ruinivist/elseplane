@@ -8,6 +8,22 @@ confirmed behavior.
 
 ## Bugs
 
+- **Reproduced — import can fail without a report:** If saving the open canvas
+  fails with a `StateError` before an import, the import stops with an unhandled
+  error and no Import result dialog. `_import` and `_importTransfer` in
+  `lib/app/workspace.dart` catch only `Exception`, while both library stores
+  throw `StateError` for stale records. Browser `DOMException`s may escape too;
+  that is not tested. Seen in a widget test with a failing store. When fixed,
+  drop the `Exception` override in `test/app/workspace_transfer_test.dart`,
+  "failed dirty flush stops import before any transfer writes".
+- **Reproduced — repeated save failures stack error cards:** While storage keeps
+  failing, each failed save adds another "Could not save canvas" card, and error
+  cards stay until dismissed. `_libraryChanged` in `lib/app/workspace.dart` skips
+  a repeat only for the identical error object, which real stores never reuse.
+  Decide whether a continuing failure is one event under the
+  [notification rules](specs/notifications.md). When fixed, drop the reused error
+  in `test/app/workspace_loading_test.dart`, "workspace save failures appear as
+  notification cards".
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.

@@ -8,6 +8,8 @@ then read the authority relevant to the work. Do not create a separate
 
 - [Test performance](plans/test-performance.md) records the VM and Chrome
   split, local timings, and the remaining CI measurements.
+  The [completed test cleanup](archive/test-cleanup.md) records what the suite
+  dropped, strengthened and added.
 - [Architecture](arch/README.md) is the accepted ownership and
   dependency contract. Its detail is split into
   [ownership](arch/ownership.md), [editor lifecycles](arch/editor-lifecycles.md),

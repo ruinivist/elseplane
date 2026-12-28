@@ -35,7 +35,7 @@ void main() {
           ),
         ),
       );
-      final model = tester.widget<CodeElementView>(find.byType(CodeElementView)).resources;
+      final model = codeBlock(tester);
       final trigger = find.byKey(const ValueKey('searchable-select-trigger'));
       final search = find.byKey(const ValueKey('searchable-select-search'));
 

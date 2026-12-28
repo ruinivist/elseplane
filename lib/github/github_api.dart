@@ -166,15 +166,21 @@ typedef _Session = ({String token, GitHubAccount account, int reuseUntil});
 
 /// GitHub operations with memory-only session state. Clients remain caller-owned.
 final class GitHubApi {
-  GitHubApi({required Uri mediatorUrl, required http.Client mediatorClient, required http.Client githubClient})
-    : _mediatorUrl = _validateMediatorUrl(mediatorUrl) {
+  GitHubApi({
+    required Uri mediatorUrl,
+    required http.Client mediatorClient,
+    required http.Client githubClient,
+    DateTime Function() now = DateTime.now,
+  }) : _mediatorUrl = _validateMediatorUrl(mediatorUrl) {
     _mediatorClient = mediatorClient;
     _githubClient = githubClient;
+    _now = now;
   }
 
   final Uri _mediatorUrl;
   late final http.Client _mediatorClient;
   late final http.Client _githubClient;
+  late final DateTime Function() _now;
   Future<_Session>? _pendingSession;
   _Session? _cachedSession;
 
@@ -817,14 +823,14 @@ final class GitHubApi {
 
   Future<_Session> _session({_DiscoveryDeadline? deadline}) async {
     final cached = _cachedSession;
-    if (cached != null && DateTime.now().millisecondsSinceEpoch < cached.reuseUntil) return cached;
+    if (cached != null && _now().millisecondsSinceEpoch < cached.reuseUntil) return cached;
     _cachedSession = null;
     final pending = _pendingSession;
     if (pending != null) return await pending;
     final fetch = _pendingSession = _fetchSession(deadline);
     try {
       final session = await fetch;
-      if (identical(_pendingSession, fetch) && session.reuseUntil > DateTime.now().millisecondsSinceEpoch) {
+      if (identical(_pendingSession, fetch) && session.reuseUntil > _now().millisecondsSinceEpoch) {
         _cachedSession = session;
       }
       return session;
@@ -834,7 +840,7 @@ final class GitHubApi {
   }
 
   Future<_Session> _fetchSession(_DiscoveryDeadline? deadline) async {
-    final started = DateTime.now().millisecondsSinceEpoch;
+    final started = _now().millisecondsSinceEpoch;
     final response = await _mediatorPost('/oauth/github/token', deadline: deadline);
     final object = _decodeObject(response.bodyBytes, 'Invalid session response');
     final value = object['access_token'];
@@ -1275,7 +1281,7 @@ final class GitHubApi {
     if (seconds != null && seconds >= 0) return Duration(seconds: seconds);
     final reset = int.tryParse((headers['x-ratelimit-reset'] ?? '').trim());
     if (reset == null) return null;
-    final delay = DateTime.fromMillisecondsSinceEpoch(reset * 1000).difference(DateTime.now());
+    final delay = DateTime.fromMillisecondsSinceEpoch(reset * 1000).difference(_now());
     return delay.isNegative ? Duration.zero : delay;
   }
 

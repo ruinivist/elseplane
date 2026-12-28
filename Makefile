@@ -1,4 +1,4 @@
-.PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop test test-vm test-web
+.PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop test test-vm test-web test-js test-tools
 
 GIT_SHA ?= $(shell git rev-parse HEAD)
 GITHUB_MEDIATOR_URL ?=
@@ -18,7 +18,7 @@ export TASK
 fmt:
 	find lib -type f -name '*.dart' ! -name '*.g.dart' ! -name '*.freezed.dart' -exec dart format {} +
 
-test: test-vm test-web
+test: test-vm test-web test-js
 
 # Select browser tests before compilation. Everything else runs on the VM.
 test-vm test-web:
@@ -26,6 +26,14 @@ test-vm test-web:
 	files=$$(grep -r $(if $(filter test-web,$@),-l,-L) --include='*_test.dart' "^@TestOn('browser')" test); \
 	test -n "$$files"; \
 	flutter test $(if $(filter test-web,$@),--platform chrome) $$files
+
+# Checks the inline script in web/index.html, which Dart tests do not load.
+test-js:
+	node --test test/web/middle_mouse_defaults_test.cjs
+
+# Covers the elseplane-debug scripts, not the app, so `make test` leaves it out.
+test-tools:
+	python3 -m unittest discover -s .agents/skills/elseplane-debug/scripts
 
 workers:
 	dart run build_runner build

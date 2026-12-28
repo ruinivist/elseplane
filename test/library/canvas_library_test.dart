@@ -35,50 +35,59 @@ void main() {
   });
 
   test('path validation preserves literal imported whitespace while local names trim', () {
-    final literalLibrary = CanvasLibrary(
-      currentId: 'canvas',
-      files: [CanvasFile(id: 'canvas', name: '  Map  ', document: CanvasLibrary.emptyDocument)],
-    );
-    final localLibrary = CanvasLibrary(
-      currentId: 'canvas',
-      files: [CanvasFile(id: 'canvas', name: 'Map', document: CanvasLibrary.emptyDocument)],
-    );
+    final literalLibrary = _library(name: '  Map  ')..validatePaths();
 
-    literalLibrary.validatePaths();
     expect(literalLibrary.serializedPath('canvas'), '  Map  .canvas.json');
-    expect(localLibrary.nameError('  Map  ', null), 'This name is already in use');
+    expect(_library(name: 'Map').nameError('  Map  ', null), 'This name is already in use');
   });
 
-  test('rejects unsafe literal names and serialized file-directory collisions', () {
-    final library = CanvasLibrary(
-      currentId: 'canvas',
-      files: [CanvasFile(id: 'canvas', name: 'Map', document: CanvasLibrary.emptyDocument)],
-    );
-
+  test('rejects unsafe literal names', () {
+    final library = _library(name: 'Map');
+    expect(library.nameError('Room 2', null), isNull);
     for (final name in ['', '.', '..', 'School/Room', r'School\Room', 'https:Map', 'C:Map']) {
       expect(library.nameError(name, null), isNotNull, reason: name);
+      expect(_library(name: name).validatePaths, throwsFormatException, reason: name);
     }
-    expect(library.nameError('Map.canvas.json', null, isFolder: true), isNotNull);
+  });
+
+  test('a folder cannot take the serialized path of a canvas', () {
+    expect(_library(name: 'Map').nameError('Map.canvas.json', null, isFolder: true), isNotNull);
     expect(
-      () => CanvasLibrary(
-        currentId: 'map',
+      CanvasLibrary(
+        currentId: 'canvas',
         files: [
-          CanvasFile(id: 'map', name: 'Map', document: CanvasLibrary.emptyDocument),
+          ..._library(name: 'Map').files,
           const CanvasFile(id: 'folder', name: 'Map.canvas.json'),
         ],
-      ).validatePaths(),
+      ).validatePaths,
       throwsFormatException,
     );
   });
 
-  test('rejects slashes in directly constructed names', () {
+  test('sibling names must differ exactly, in creation, renames and moves', () {
     final library = CanvasLibrary(
-      currentId: 'canvas',
-      files: [CanvasFile(id: 'canvas', name: 'School/Room', document: CanvasLibrary.emptyDocument)],
+      currentId: 'map',
+      files: [
+        CanvasFile(id: 'map', name: 'Map', document: CanvasLibrary.emptyDocument),
+        const CanvasFile(id: 'folder', name: 'Folder'),
+        CanvasFile(id: 'nested-map', name: 'Map', parentId: 'folder', document: CanvasLibrary.emptyDocument),
+        CanvasFile(id: 'nested-lower', name: 'map', parentId: 'folder', document: CanvasLibrary.emptyDocument),
+      ],
     );
+    expect(library.nameError('Map', null), 'This name is already in use');
+    expect(library.nameError('map', null), isNull);
+    expect(library.nameError('Map', null, exceptId: 'map'), isNull);
+    expect(library.nameError('Map', 'folder', exceptId: 'nested-lower'), 'This name is already in use');
+    expect(library.move('nested-lower', parentId: null).file('nested-lower').parentId, isNull);
+    expect(() => library.move('nested-map', parentId: null), throwsFormatException);
+  });
 
-    expect(library.nameError('School/Room', null), isNotNull);
-    expect(library.validatePaths, throwsFormatException);
+  test('files are an unmodifiable copy of the given list', () {
+    final files = [CanvasFile(id: 'canvas', name: 'Map', document: CanvasLibrary.emptyDocument)];
+    final library = CanvasLibrary(files: files, currentId: 'canvas');
+    files.clear();
+    expect(library.files, hasLength(1));
+    expect(library.files.clear, throwsUnsupportedError);
   });
 
   test('rejects reserved folders anywhere in a hierarchy and canvas path prefixes', () {
@@ -105,3 +114,8 @@ void main() {
     expect(() => library.move('canvas', parentId: 'folder'), throwsFormatException);
   });
 }
+
+CanvasLibrary _library({required String name}) => CanvasLibrary(
+  currentId: 'canvas',
+  files: [CanvasFile(id: 'canvas', name: name, document: CanvasLibrary.emptyDocument)],
+);
