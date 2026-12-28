@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
+import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -191,11 +192,15 @@ class _CodeElementViewState extends State<CodeElementView> {
         final card = widget.data.background == BlockBackgroundKind.card;
         final editing = widget.active;
         final showTitle = editing || widget.data.title.trim().isNotEmpty;
-        final titleTab = _CodeTitleTab(
-          resources: model,
-          data: widget.data,
+        final titleTab = BlockTitleTab(
+          kind: 'code',
+          controller: model.titleController,
+          focusNode: model.titleFocusNode,
+          size: widget.data.size,
+          glass: widget.data.background == BlockBackgroundKind.glass,
           selected: widget.selected,
-          active: widget.active,
+          color: background,
+          border: _codeSurfaceBorder(colors, widget.data, widget.selected, widget.active),
           editing: editing,
           onInteract: widget.onInteract,
           onPaste: () => unawaited(_paste(intoTitle: true)),
@@ -320,7 +325,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                   height: codeTitleHeight,
                   child: IgnorePointer(
                     ignoring: !showTitle,
-                    child: _CodeTitleBlur(
+                    child: BlockTitleBlur(
                       enabled: widget.blurEnabled,
                       child: AnimatedSwitcher(
                         duration: widget.data.title.trim().isEmpty ? _codeControlAnimationDuration : Duration.zero,
@@ -417,147 +422,6 @@ BorderSide _codeSurfaceBorder(BColors colors, CodeElementData data, bool selecte
   return BorderSide(
     color: colors.borderSubtle,
   );
-}
-
-// ---------- Title ----------
-
-// AnimatedSwitcher retains outgoing titles, which still need the current blur decision.
-class _CodeTitleBlur extends InheritedWidget {
-  const _CodeTitleBlur({required this.enabled, required super.child});
-
-  final bool enabled;
-
-  @override
-  bool updateShouldNotify(_CodeTitleBlur oldWidget) => enabled != oldWidget.enabled;
-}
-
-class _CodeTitleTab extends StatelessWidget {
-  const _CodeTitleTab({
-    required this.resources,
-    required this.data,
-    required this.selected,
-    required this.active,
-    required this.editing,
-    required this.onPaste,
-    this.onInteract,
-  });
-
-  final CodeEditorResources resources;
-  final CodeElementData data;
-  final bool selected;
-  final bool active;
-  final bool editing;
-  final VoidCallback onPaste;
-  final VoidCallback? onInteract;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = BTheme.of(context);
-    final colors = theme.colors;
-    final style = theme.typo.body.copyWith(color: colors.textHeading);
-    final border = _codeSurfaceBorder(colors, data, selected, active);
-    final borderRadius = BorderRadius.only(
-      topLeft: theme.geo.radiusMedium.topLeft,
-      topRight: theme.geo.radiusMedium.topRight,
-    );
-    return IntrinsicWidth(
-      child: Stack(
-        key: ValueKey(editing ? 'code-title-input-tab' : 'code-title-tab'),
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            bottom: -theme.geo.radiusMedium.topLeft.y,
-            child: data.background == BlockBackgroundKind.glass
-                ? GlassSurface(
-                    key: ValueKey(editing ? 'code-title-input-tab-surface' : 'code-title-tab-surface'),
-                    selected: selected,
-                    blurEnabled: context.dependOnInheritedWidgetOfExactType<_CodeTitleBlur>()!.enabled,
-                    borderRadius: borderRadius,
-                    clipper: _CodeTitleSurfaceClipper(
-                      theme.geo.radiusMedium.toRRect(const Offset(0, codeTitleHeight) & data.size),
-                    ),
-                    child: const SizedBox.expand(),
-                  )
-                : ClipPath(
-                    clipper: _CodeTitleSurfaceClipper(
-                      theme.geo.radiusMedium.toRRect(const Offset(0, codeTitleHeight) & data.size),
-                    ),
-                    child: Container(
-                      key: ValueKey(editing ? 'code-title-input-tab-surface' : 'code-title-tab-surface'),
-                      decoration: BoxDecoration(
-                        color: _codeSurfaceColor(colors, data, selected, active),
-                        border: Border(top: border, left: border, right: border),
-                        borderRadius: borderRadius,
-                      ),
-                    ),
-                  ),
-          ),
-          Container(
-            constraints: BoxConstraints(minWidth: 76, maxWidth: data.size.width),
-            height: codeTitleHeight,
-            alignment: Alignment.centerLeft,
-            padding: EdgeInsets.fromLTRB(12 + border.width, border.width, 12 + border.width, 0),
-            child: Semantics(
-              label: editing ? null : data.title,
-              child: ExcludeSemantics(
-                excluding: !editing,
-                child: IgnorePointer(
-                  ignoring: !editing,
-                  child: Actions(
-                    actions: {
-                      PasteTextIntent: CallbackAction<PasteTextIntent>(
-                        onInvoke: (_) {
-                          if (editing) onPaste();
-                          return null;
-                        },
-                      ),
-                    },
-                    child: TextFormField(
-                      key: ValueKey(editing ? 'code-title-input' : 'code-title-text'),
-                      contextMenuBuilder: null,
-                      onTap: onInteract,
-                      onTapAlwaysCalled: true,
-                      controller: resources.titleController,
-                      focusNode: resources.titleFocusNode,
-                      style: style,
-                      cursorColor: colors.accent,
-                      readOnly: !editing,
-                      canRequestFocus: editing,
-                      showCursor: editing,
-                      enableInteractiveSelection: editing,
-                      decoration: InputDecoration(
-                        hintText: 'Untitled',
-                        hintStyle: style.copyWith(color: colors.textMuted),
-                        border: InputBorder.none,
-                        isCollapsed: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Keeps the extended title surface outside the body's rounded outline.
-class _CodeTitleSurfaceClipper extends CustomClipper<Path> {
-  const _CodeTitleSurfaceClipper(this.body);
-
-  final RRect body;
-
-  @override
-  Path getClip(Size size) => Path.combine(
-    PathOperation.difference,
-    Path()..addRect(Offset.zero & size),
-    Path()..addRRect(body),
-  );
-
-  @override
-  bool shouldReclip(_CodeTitleSurfaceClipper oldClipper) => body != oldClipper.body;
 }
 
 // ---------- Clipboard edits ----------

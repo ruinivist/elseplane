@@ -18,7 +18,7 @@ void main() {
     expect(member.toJson().keys, isNot(contains('autoFrame')));
     expect(f.toJson().keys, isNot(contains('locked')));
     expect(FrameElementData.fromJson(f.toJson()..remove('autoArrange')).autoArrange, isFalse);
-    expect(CanvasDocument.version, 11);
+    expect(CanvasDocument.version, 12);
     final owned = member.copyWith(frameId: 'f', autoFrame: false, locked: true);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,

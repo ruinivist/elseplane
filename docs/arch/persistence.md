@@ -68,6 +68,12 @@ defines save and load behavior. Old `localStorage` libraries are not migrated.
   save path as other document values. ZIP exports and GitHub commits use that
   document snapshot. See the [viewport restoration specification](../specs/canvas-viewport-restoration.md).
 
+For [PDF viewing](../specs/interaction-model.md#pdf-viewing), update the
+reading position as the user scrolls. The existing autosave delay groups
+these changes. A file switch or export captures the latest position even
+while scrolling. Reading creates no history entries. PDF bytes stay in the
+attachment store.
+
 ## Linux publishing
 
 The optional [mirror](../specs/native-git-publishing.md) observes the durable
@@ -83,7 +89,7 @@ outside the transfer interlock and is never required for application exit.
 The accepted [transfer specification](../specs/folder-based-canvas-transfers.md)
 and [ADR 0005](../adr/0005-folder-based-canvas-transfers.md) define local and
 GitHub transfer formats, validation, and failure behavior. Portable trees contain
-direct versioned `CanvasDocument` JSON and referenced image bytes at
+direct versioned `CanvasDocument` JSON and referenced attachment bytes at
 canvas-parent-relative paths; document references stay relative and media bytes
 remain separate. ZIP is a container, not a document format. Base64 JSON canvas
 transfers remain unsupported. Remote media persists only its source URL and
@@ -92,9 +98,9 @@ geometry; provider metadata and thumbnails remain runtime-only. See the accepted
 
 `LibraryController` owns additive import publication through the existing queue.
 After complete validation and one collision confirmation outside the queue, it
-writes referenced available images to exact full keys, stops on the first image
-write failure, and saves merged metadata once only after all image writes
-succeed. Failure can leave image bytes changed while the previously published
+writes available referenced attachments to exact full keys, stops on the first
+write failure, and saves merged metadata once only after all attachment writes
+succeed. Failure can leave attachment bytes changed while the previously published
 library remains unchanged; no rollback or multi-file atomicity is promised.
 Local extras and current selection remain. Import and export sizes, ZIP
 integrity, path validation, skips, and UI behavior are specified in the accepted

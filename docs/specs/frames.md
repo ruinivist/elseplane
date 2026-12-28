@@ -248,7 +248,7 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
   - Every non-null `frameId` references a live `FrameElementData`.
   - Outline nodes reference a live `TextElementData` or `FrameElementData`, at
     most once, with depth at most `canvasOutlineMaxDepth` (3).
-- ZIP export/import and GitHub transfers carry v11 JSON directly with no
+- ZIP export/import and GitHub transfers carry the current document JSON directly with no
   container or attachment-path changes.
 
 ## Contract updates before implementation

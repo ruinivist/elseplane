@@ -21,7 +21,27 @@ class EditorHistory {
   final _undo = <EditorSnapshot>[];
   final _redo = <EditorSnapshot>[];
 
+  // Reading survives unrelated edits while deleted blocks keep their last saved passage.
+  EditorSnapshot _withLivePositions(EditorSnapshot snapshot, EditorSnapshot live) {
+    final positions = {
+      for (final element in live.document.elements.whereType<MediaElementData>())
+        if (element.pdf case final pdf?) (element.id, element.url): pdf.position,
+    };
+    if (positions.isEmpty) return snapshot;
+    List<CanvasElementData>? updated;
+    final elements = snapshot.document.elements;
+    for (final (index, value) in elements.indexed) {
+      if (value is! MediaElementData || value.pdf == null) continue;
+      final position = positions[(value.id, value.url)];
+      if (position == null || position == value.pdf!.position) continue;
+      (updated ??= elements.toList())[index] = value.withPdfPosition(position);
+    }
+    return updated == null ? snapshot : (document: snapshot.document.copyWith(elements: updated), tool: snapshot.tool);
+  }
+
   void finish(EditorSnapshot next) {
+    if (next == current) return;
+    current = _withLivePositions(current, next);
     if (next == current) return;
     _undo.add(current);
     if (_undo.length > limit) _undo.removeAt(0);
@@ -33,13 +53,13 @@ class EditorHistory {
     finish(next);
     if (_undo.isEmpty) return null;
     _redo.add(current);
-    return current = _undo.removeLast();
+    return current = _withLivePositions(_undo.removeLast(), next);
   }
 
   EditorSnapshot? redo(EditorSnapshot next) {
     finish(next);
     if (_redo.isEmpty) return null;
     _undo.add(current);
-    return current = _redo.removeLast();
+    return current = _withLivePositions(_redo.removeLast(), next);
   }
 }

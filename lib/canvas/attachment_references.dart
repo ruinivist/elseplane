@@ -1,7 +1,7 @@
 // Discovers local attachment references without document or storage mutation.
 // Used by clipboard selections and document transfer flows.
 
-import 'package:elseplane/attachments/attachment_store.dart' show isCanvasAttachmentReference;
+import 'package:elseplane/attachments/attachment_reference.dart' show isCanvasAttachmentReference, isImageReference;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:flutter_markdown_plus/latex.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -12,7 +12,7 @@ Set<String> canvasAttachmentPaths(Iterable<CanvasElementData> elements) {
     if (element case TextElementData(:final markdown)) {
       for (final image in _markdownImages(markdown)) {
         final path = image.attributes['src']!;
-        if (isCanvasAttachmentReference(path)) paths.add(path);
+        if (isImageReference(path)) paths.add(path);
       }
     } else if (element case MediaElementData(:final url)) {
       final path = url.trim();

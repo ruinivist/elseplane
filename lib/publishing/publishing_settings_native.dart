@@ -128,7 +128,7 @@ class PublishingSettings extends StatelessWidget {
         return await _confirm(
           context,
           'Mirror the whole library?',
-          'All saved canvases and referenced images, including future additions, will be copied to:\n\n$output'
+          'All saved canvases and referenced attachments, including future additions, will be copied to:\n\n$output'
               '${target == null ? '' : '\n\n$target\nOnly use a trusted repository. Git can run hooks and use your system credentials.'}',
           'Enable mirror',
         );

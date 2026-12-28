@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
@@ -13,6 +14,7 @@ import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
+import 'package:pdfrx/pdfrx.dart';
 
 // ---------- Resources ----------
 
@@ -33,7 +35,7 @@ class MediaResources extends ElementResources<MediaElementData> {
     validateAttachmentDirectory(canvasDirectory);
     controller = TextEditingController(text: data.url);
     focusNode.addListener(_commitOnFocusLost);
-    _loadImage();
+    _loadMedia();
   }
 
   final AttachmentStore attachmentStore;
@@ -50,7 +52,7 @@ class MediaResources extends ElementResources<MediaElementData> {
   double? _aspectRatio;
   bool _applyingDeviceImage = false;
   Object? _imageIdentity;
-  String? _imageAttachmentKey;
+  String? _attachmentKey;
   Object _previewIdentity = Object();
   bool _previewStarted = false;
   bool _previewFailed = false;
@@ -68,7 +70,11 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   bool get isLink => isLinkMediaSource(data.url);
 
-  bool get canRotate => isLink || hasImage;
+  bool get canRotate => data.pdf != null || isLink || hasImage;
+
+  PdfDocumentRef? pdfDocument;
+  final titleController = TextEditingController();
+  final titleFocusNode = FocusNode();
 
   MediaLinkTarget? get linkTarget => isLink ? recognizeMediaLink(data.url) : null;
 
@@ -91,13 +97,15 @@ class MediaResources extends ElementResources<MediaElementData> {
   Offset get canvasPosition => data.position;
 
   @override
-  Size get canvasSize => isLink
+  Size get canvasSize => data.pdf != null
+      ? Size(data.width, data.pdf!.height)
+      : isLink
       ? mediaLinkCardSize(data.url, data.width)
       : hasImage
       ? Size(data.width, data.width / _aspectRatio!)
       : Size(urlPanelWidth, mediaUrlPanelCanvasHeight);
 
-  double? get aspectRatio => isLink ? canvasSize.width / canvasSize.height : _aspectRatio;
+  double? get aspectRatio => data.pdf != null || isLink ? canvasSize.width / canvasSize.height : _aspectRatio;
 
   // ---------- Image updates ----------
 
@@ -120,7 +128,7 @@ class MediaResources extends ElementResources<MediaElementData> {
     _detachImage();
     _image = MemoryImage(bytes);
     _imageProvider = _image;
-    _imageAttachmentKey = resolveAttachmentPath(canvasDirectory, path);
+    _attachmentKey = resolveAttachmentPath(canvasDirectory, path);
     _aspectRatio = ratio;
     _applyingDeviceImage = true;
     try {
@@ -134,12 +142,12 @@ class MediaResources extends ElementResources<MediaElementData> {
     validateAttachmentDirectory(directory);
     if (canvasDirectory == directory) return;
     canvasDirectory = directory;
-    if (isCanvasAttachmentReference(data.url)) _loadImage(evictCurrent: true);
+    if (isCanvasAttachmentReference(data.url)) _loadMedia(evictCurrent: true);
   }
 
   void invalidateAttachmentPaths(Set<String> paths) {
-    final key = _imageAttachmentKey;
-    if (key != null && paths.contains(key)) _loadImage(evictCurrent: true);
+    final key = _attachmentKey;
+    if (key != null && paths.contains(key)) _loadMedia(evictCurrent: true);
   }
 
   // ---------- Private helpers ----------
@@ -157,9 +165,12 @@ class MediaResources extends ElementResources<MediaElementData> {
   @override
   void synchronizeData(MediaElementData previous, {required bool restored}) {
     if ((restored || previous.url != data.url) && controller.text != data.url) controller.text = data.url;
+    if (data.pdf case final pdf?) {
+      if (titleController.text != pdf.title) titleController.text = pdf.title;
+    }
     if (previous.url != data.url) {
       _resetLinkPreview();
-      if (!_applyingDeviceImage) _loadImage();
+      if (!_applyingDeviceImage) _loadMedia();
     }
   }
 
@@ -167,15 +178,27 @@ class MediaResources extends ElementResources<MediaElementData> {
     if (!focusNode.hasFocus) commitUrl();
   }
 
-  void _loadImage({bool evictCurrent = false}) {
+  void _loadMedia({bool evictCurrent = false}) {
     _detachImage(evict: evictCurrent);
     final source = data.url;
+    pdfDocument = null;
+    if (data.pdf case final pdf?) {
+      titleController.text = pdf.title;
+      final path = resolveAttachmentPath(canvasDirectory, source);
+      _attachmentKey = path;
+      pdfDocument = PdfDocumentRefByLoader(
+        (_) async => await openCanvasPdf(await attachmentStore.read(path)),
+        key: PdfDocumentRefKey(path, [Object()]),
+      );
+      if (evictCurrent) notifyListeners();
+      return;
+    }
     if (!isImageMediaSource(source)) return;
     final identity = Object();
     _imageIdentity = identity;
     if (isCanvasAttachmentReference(source)) {
       final fullPath = resolveAttachmentPath(canvasDirectory, source);
-      _imageAttachmentKey = fullPath;
+      _attachmentKey = fullPath;
       unawaited(_loadAttachment(fullPath, identity));
       return;
     }
@@ -276,7 +299,7 @@ class MediaResources extends ElementResources<MediaElementData> {
     _imageStream = null;
     _imageListener = null;
     _imageIdentity = null;
-    _imageAttachmentKey = null;
+    _attachmentKey = null;
     _image = null;
     _imageProvider = null;
     _aspectRatio = null;
@@ -301,6 +324,9 @@ class MediaResources extends ElementResources<MediaElementData> {
       ..removeListener(_commitOnFocusLost)
       ..dispose();
     cardFocusNode.dispose();
+    titleController.dispose();
+    titleFocusNode.dispose();
+
     _ownedPreviewClient?.close();
     super.dispose();
   }

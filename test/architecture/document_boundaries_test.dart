@@ -15,7 +15,7 @@ void main() {
     final source = File('lib/canvas/attachment_references.dart').readAsStringSync();
     final directives = RegExp(r'^\s*(?:import|export|part)\s+[^;]+;', multiLine: true);
     const allowed = {
-      "import 'package:elseplane/attachments/attachment_store.dart' show isCanvasAttachmentReference;",
+      "import 'package:elseplane/attachments/attachment_reference.dart' show isCanvasAttachmentReference, isImageReference;",
       "import 'package:elseplane/canvas/document/canvas_document.dart';",
       "import 'package:flutter_markdown_plus/latex.dart';",
       "import 'package:markdown/markdown.dart' as md;",
@@ -42,7 +42,8 @@ void main() {
                 import.path.startsWith('elseplane/canvas/document/') ||
                     (directory == geometry && import.path.startsWith('elseplane/canvas/geometry/')) ||
                     (directory == document
-                        ? import.path == 'json_annotation/json_annotation.dart'
+                        ? import.path == 'json_annotation/json_annotation.dart' ||
+                              import.path == 'elseplane/attachments/attachment_reference.dart'
                         : import.path == 'perfect_freehand/perfect_freehand.dart'),
               '' => file.absolute.uri.resolveUri(import).toString().startsWith(directory.toString()),
               _ => false,

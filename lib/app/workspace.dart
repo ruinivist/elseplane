@@ -466,7 +466,7 @@ class _WorkspaceState extends State<Workspace> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'The following canvas paths already exist. Shared images may also change in other canvases.',
+                  'The following canvas paths already exist. Shared attachments may also change in other canvases.',
                 ),
                 const SizedBox(height: 12),
                 for (final path in paths.toList()..sort()) Text(path),
@@ -496,7 +496,7 @@ class _WorkspaceState extends State<Workspace> {
       if (result.failure case final failure?) ...[
         if (failure.stage == TransferFailureStage.imageWrite ||
             (failure.stage == TransferFailureStage.publication && result.writtenImagePaths.isNotEmpty))
-          'Images may have changed; imported canvases were not saved.',
+          'Attachments may have changed. Imported canvases were not saved.',
         '${failure.reason}${failure.path == null ? '' : ': ${failure.path}'}',
       ],
       if (result.skippedCanvases.isNotEmpty) 'Skipped canvases:',

@@ -69,6 +69,7 @@ results differ. Windows and macOS are outside this release.
 | Native startup | Supported | 1 | Start offline without setup or sign-in. |
 | Library, autosave and recovery | Supported | 1 | Pass the persistence checks below. |
 | Core editing and navigation | Supported | 1 | Create and edit text, undo, redo, pan and zoom. |
+| [Local PDFs](interaction-model.md#pdf-viewing) | Implemented | — | Pick and drop a PDF, scroll, resize, close and reopen at the same passage. |
 | Local images | Supported | 1 | Upload, move and reopen an image. |
 | Whole-library ZIP export | Supported | 1 | Save and inspect an archive; cancel a separate export. |
 | Browser GitHub Sync | Unsupported | 1 | No mediator session or GitHub API client. |

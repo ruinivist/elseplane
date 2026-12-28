@@ -18,7 +18,7 @@ hover action.
 | Git repository | Root of an existing non-bare working tree | Mirror to `<repository>/Elseplane/` and enable manual publishing. |
 
 Show the resolved output path and explain that **all canvases and referenced
-local images** will be copied there, including future additions. Confirm
+local attachments** (images and [PDFs](interaction-model.md#pdf-viewing)) will be copied there, including future additions. Confirm
 before writing. For Git, show the current branch, remote name and target
 branch. Explain that Git may run repository hooks and use system credentials.
 Never display embedded credentials. Canceling setup leaves the previous
@@ -44,7 +44,7 @@ as resuming it.
 Refresh on setup, successful library load and durable changes to exported
 content. Switching canvases alone does not trigger a scan. Never publish
 the temporary first canvas, pending edits or failed document changes.
-In both modes, refresh changed image bytes referenced by the saved library
+In both modes, refresh changed attachment bytes referenced by the saved library
 even if a related metadata save failed. Keep reporting the save failure.
 Coalesce saves while a refresh runs. Local saving
 does not wait for copying, Git or the network. Resume unfinished work on
@@ -62,9 +62,9 @@ Elseplane/
     Empty/
 ```
 
-Keep the hierarchy, empty directories, literal names and relative image
-references. Apply export's path, missing-image, read-error and 10 MiB
-per-image rules. The 140 MiB aggregate transfer limit does not apply to
+Keep the hierarchy, empty directories, literal names and relative attachment
+references. Apply export's path, missing-attachment, read-error and 10 MiB
+per-attachment rules. The 140 MiB aggregate transfer limit does not apply to
 mirroring. ZIP and import limits remain unchanged. Do not add placeholders
 for empty directories in Git. Do not copy unreferenced media, local IDs,
 preferences, publishing records or

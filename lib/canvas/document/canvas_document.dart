@@ -6,6 +6,7 @@
 
 import 'dart:ui';
 
+import 'package:elseplane/attachments/attachment_reference.dart' show isPdfReference;
 import 'package:json_annotation/json_annotation.dart';
 
 part 'canvas_document.g.dart';
@@ -22,6 +23,8 @@ const defaultShapeLabelFontSize = 13.0;
 
 const codeBlockMinimumSize = Size(280, 240);
 const mediaNodeMinimumWidth = 120.0;
+const pdfDefaultSize = Size(480, 640);
+const pdfMinimumSize = Size(280, 160);
 const arrowMinimumLength = 4.0;
 const arrowStrokeWidthMinimum = 1.0;
 const arrowStrokeWidthMaximum = 5.75;
@@ -91,7 +94,7 @@ final class CanvasDocument {
 
   // ---------- Constants ----------
 
-  static const version = 11;
+  static const version = 12;
 
   static bool supportsVersion(int value) => value >= 10 && value <= version;
 

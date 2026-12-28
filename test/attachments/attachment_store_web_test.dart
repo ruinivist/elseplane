@@ -22,6 +22,16 @@ void main() {
     expect(await PlatformAttachmentStore().read(path), bytes);
   });
 
+  test('a nested PDF survives reopening and has its own key', () async {
+    const path = 'Notes/attachments/00000000-0000-4000-8000-000000000000.pdf';
+    final bytes = Uint8List.fromList([37, 80, 68, 70]);
+    await PlatformAttachmentStore().write(path, bytes);
+    final reopened = PlatformAttachmentStore();
+    expect(await reopened.read(path), bytes);
+    await reopened.delete(path);
+    expect(await reopened.readIfExists(path), isNull);
+  });
+
   test('web deletion removes only its attachment and tolerates missing files', () async {
     const path = 'attachments/22222222-2222-4222-8222-222222222222.png';
     const otherPath = 'attachments/33333333-3333-4333-8333-333333333333.png';

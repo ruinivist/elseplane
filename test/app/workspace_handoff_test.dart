@@ -140,7 +140,7 @@ void main() {
       tester,
       store,
       attachmentStore: attachments,
-      readClipboard: () async => (text: null, image: (bytes: onePixelPngBytes, extension: 'png')),
+      readClipboard: () async => (text: null, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
     );
     await tester.runAsync(() async {
       await _clipboardShortcut(tester, LogicalKeyboardKey.keyV);

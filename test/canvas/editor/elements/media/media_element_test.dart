@@ -107,6 +107,7 @@ void main() {
 
   for (final source in [
     'https://example.com/article',
+    'https://example.com/report.pdf',
     'https://example.com/extensionless?format=image',
     'http://example.com/image.png',
     'http://youtu.be/M7lc1UVf-VE',
@@ -1075,7 +1076,7 @@ void main() {
       attachmentStore: attachments,
       readClipboard: () async => (
         text: null,
-        image: (bytes: onePixelPngBytes, extension: 'png'),
+        image: (name: null, bytes: onePixelPngBytes, extension: 'png'),
       ),
     );
 

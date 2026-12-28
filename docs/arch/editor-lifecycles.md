@@ -50,9 +50,13 @@ values and grant no mutation rights.
   widgets only render those resources. Local media and Markdown image loads resolve
   relative references against the owning canvas directory; the resolved full
   storage key identifies the retained read and cache entry. Context changes
-  refresh only local-image loads, not history, controllers, or unrelated
-  resources. Media may also load external HTTPS image sources resolved at use
-  time; raw saved strings remain unchanged. Unsupported or unusable external
+  refresh affected local attachments and preserve history and controllers.
+  Media resources own the PDF document reference and title controller.
+  Visible readers acquire the document and release it on unmount. The saved
+  page and fractional offset restore the passage when the reader remounts.
+  Undo and redo retain live reading positions for matching IDs and sources.
+  Media may also load external HTTPS image sources resolved at use time.
+  Raw saved strings remain unchanged. Unsupported or unusable external
   sources remain unresolved and are never requested or opened. Provider metadata
   and thumbnail requests start when visible and retain
   source-keyed runtime results across culling. Source changes, removal, and

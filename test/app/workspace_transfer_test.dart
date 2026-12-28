@@ -194,7 +194,7 @@ void main() {
     await _waitForOverwrite(tester);
     expect(find.text('Current.canvas.json'), findsOneWidget);
     expect(find.text('Other.canvas.json'), findsOneWidget);
-    expect(find.textContaining('Shared images may also change in other canvases.'), findsOneWidget);
+    expect(find.textContaining('Shared attachments may also change in other canvases.'), findsOneWidget);
     await tester.tap(find.text('Cancel').last);
     await _waitForReport(tester);
 
@@ -296,7 +296,7 @@ void main() {
     await tester.tap(find.text('Overwrite and import'));
     await _waitForReport(tester);
 
-    expect(find.textContaining('Images may have changed; imported canvases were not saved.'), findsOneWidget);
+    expect(find.textContaining('Attachments may have changed. Imported canvases were not saved.'), findsOneWidget);
     expect(find.textContaining('Library save failed'), findsOneWidget);
     expect(attachments.files[_path0], orderedEquals(_newBytes));
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, contains('Current'));
@@ -320,7 +320,7 @@ void main() {
     await tester.tap(find.text('Overwrite and import'));
     await _waitForReport(tester);
 
-    expect(find.textContaining('Images may have changed; imported canvases were not saved.'), findsOneWidget);
+    expect(find.textContaining('Attachments may have changed. Imported canvases were not saved.'), findsOneWidget);
     expect(find.textContaining('Image write failed: $_path0'), findsOneWidget);
     expect(attachments.files[_path0], orderedEquals(_newBytes));
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, 'Current');

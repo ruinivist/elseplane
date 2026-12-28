@@ -71,6 +71,32 @@ void main() {
     expect(store.reads, unorderedEquals([imageB, imageA, imageB]));
   });
 
+  test('nested PDF transfers preserve reading state and bytes without decoding', () async {
+    const path = 'attachments/123e4567-e89b-42d3-a456-426614174000.pdf';
+    final pdf = MediaElementData(
+      id: 'pdf',
+      position: Offset.zero,
+      width: 480,
+      url: path,
+      pdf: newPdfView('Notes.pdf'),
+    ).withPdfPosition((page: 5, offset: 0.2, zoom: 1.5));
+    final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: [pdf]);
+    final library = CanvasLibrary(
+      currentId: 'notes',
+      files: [
+        const CanvasFile(id: 'folder', name: 'Work'),
+        CanvasFile(id: 'notes', name: 'Notes', parentId: 'folder', document: document),
+      ],
+    );
+    final store = _MemoryAttachments({
+      'Work/$path': [1, 2, 3],
+    });
+    final tree = await encodeTransfer(library, store, TransferScope.currentCanvas);
+    final restored = await decodeTransfer(ZipTransferSource(encodeTransferZip(tree)));
+    expect(restored.canvases['Work/Notes.canvas.json'], document);
+    expect(restored.attachments['Work/$path'], [1, 2, 3]);
+  });
+
   test('missing attachments remain references and storage failures propagate', () async {
     final tree = await encodeTransfer(
       CanvasLibrary.initial(_document(imageReference, 'one')),

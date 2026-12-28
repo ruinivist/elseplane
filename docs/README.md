@@ -33,6 +33,9 @@ then read the authority relevant to the work. Do not create a separate
 - **Proposed:** [ADR 0012: use raw GitHub URLs for public shareable canvas links](adr/0012-github-raw-shareable-links.md),
   with a [draft specification](specs/github-shareable-links.md) and
   [implementation plan](plans/github-shareable-links.md).
+- **Implemented:** [PDF viewing in Media](specs/interaction-model.md#pdf-viewing)
+  covers local PDFs on web and Linux. The [verification record](archive/pdf-media.md)
+  covers rendering, reading position, transfers and desktop checks.
 - [Frames](specs/frames.md) defines
   flat named frames, `autoFrame` membership, locking, and Outline navigation.
   The [implementation plan](plans/frames.md) covers editor changes, the v11

@@ -371,7 +371,7 @@ class GitHubSync extends ChangeNotifier {
     } else if (result.failure case final failure?) {
       if (failure.stage == TransferFailureStage.imageWrite ||
           (failure.stage == TransferFailureStage.publication && result.writtenImagePaths.isNotEmpty)) {
-        lines.add('Images may have changed; imported canvases were not saved.');
+        lines.add('Attachments may have changed. Imported canvases were not saved.');
       }
       lines.add('${failure.reason}${failure.path == null ? '' : ': ${failure.path}'}');
     } else if (result.writtenImagePaths.isNotEmpty) {

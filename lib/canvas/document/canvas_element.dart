@@ -318,6 +318,16 @@ final class ShapeElementData extends FrameMemberData {
   );
 }
 
+typedef PdfPosition = ({int page, double offset, double zoom});
+const PdfPosition initialPdfPosition = (page: 1, offset: 0.0, zoom: 1.0);
+typedef PdfView = ({String title, double height, PdfPosition position});
+
+PdfView newPdfView(String fileName) => (
+  title: fileName.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
+  height: pdfDefaultSize.height,
+  position: initialPdfPosition,
+);
+
 /// Stores the position, width, rotation, and source URL of a media element.
 /// Used by media nodes and document attachment handling.
 @_strictJson
@@ -329,6 +339,7 @@ final class MediaElementData extends FrameMemberData {
     required this.position,
     required this.width,
     required this.url,
+    this.pdf,
     super.autoArrange,
     super.locked,
     super.frameId,
@@ -343,6 +354,7 @@ final class MediaElementData extends FrameMemberData {
     required this.width,
     required this.url,
     required this.rotation,
+    this.pdf,
     super.autoArrange,
     super.locked,
     super.frameId,
@@ -359,6 +371,8 @@ final class MediaElementData extends FrameMemberData {
   final Offset position;
   final double width;
   final String url;
+  @JsonKey(fromJson: _pdfFromJson, toJson: _pdfToJson)
+  final PdfView? pdf;
   @JsonKey(defaultValue: 0.0)
   final double rotation;
 
@@ -368,6 +382,10 @@ final class MediaElementData extends FrameMemberData {
   Map<String, Object?> toJson() => _$MediaElementDataToJson(this);
 
   // ---------- Copying ----------
+
+  MediaElementData withPdfPosition(PdfPosition position) => copyWith(
+    pdf: (height: pdf!.height, title: pdf!.title, position: position),
+  );
 
   @override
   MediaElementData copyWith({
@@ -380,18 +398,30 @@ final class MediaElementData extends FrameMemberData {
     Offset? position,
     double? width,
     String? url,
+    PdfView? pdf,
     double? rotation,
-  }) => MediaElementData(
-    autoArrange: autoArrange ?? this.autoArrange,
-    locked: locked ?? this.locked,
-    frameId: clearFrameId ? null : frameId ?? this.frameId,
-    autoFrame: autoFrame ?? this.autoFrame,
-    id: id ?? this.id,
-    position: position ?? this.position,
-    width: width ?? this.width,
-    url: url ?? this.url,
-    rotation: rotation ?? this.rotation,
-  );
+  }) {
+    final changedSource = url != null && url != this.url;
+    final newPdf = changedSource && isPdfReference(url);
+    return MediaElementData(
+      autoArrange: autoArrange ?? this.autoArrange,
+      locked: locked ?? this.locked,
+      frameId: clearFrameId ? null : frameId ?? this.frameId,
+      autoFrame: autoFrame ?? this.autoFrame,
+      id: id ?? this.id,
+      position: position ?? this.position,
+      width: width ?? (newPdf ? pdfDefaultSize.width : this.width),
+      url: url ?? this.url,
+      pdf:
+          pdf ??
+          (newPdf
+              ? newPdfView('')
+              : changedSource
+              ? null
+              : this.pdf),
+      rotation: rotation ?? this.rotation,
+    );
+  }
 }
 
 /// Stores the font, color, and background settings applied to a text element.
@@ -1036,7 +1066,7 @@ bool _sameElement(CanvasElementData first, CanvasElementData second) => switch (
           b.labelColor,
         ),
   (final MediaElementData a, final MediaElementData b) =>
-    (a.position, a.width, a.url, a.rotation) == (b.position, b.width, b.url, b.rotation),
+    (a.position, a.width, a.url, a.rotation, a.pdf) == (b.position, b.width, b.url, b.rotation, b.pdf),
   (final TextElementData a, final TextElementData b) =>
     (a.position, a.textSize, a.markdown, a.style, a.rotation) ==
         (b.position, b.textSize, b.markdown, b.style, b.rotation),
@@ -1068,7 +1098,7 @@ int _elementHash(CanvasElementData value) => switch (value) {
     a.labelFontFamily,
     a.labelColor,
   ),
-  final MediaElementData a => Object.hash(a.position, a.width, a.url, a.rotation),
+  final MediaElementData a => Object.hash(a.position, a.width, a.url, a.rotation, a.pdf),
   final TextElementData a => Object.hash(a.position, a.textSize, a.markdown, a.style, a.rotation),
   final CodeElementData a => Object.hash(
     a.position,
@@ -1129,7 +1159,16 @@ void _validateElement(CanvasElementData value) {
       _validateFontFamily(a.labelFontFamily, 'shape.labelFontFamily');
     case final MediaElementData a:
       position(a.position);
-      size(Size(a.width, 0), const Size(mediaNodeMinimumWidth, 0));
+      if (isPdfReference(a.url) != (a.pdf != null)) throw const FormatException('Invalid PDF source');
+      if (a.pdf case final pdf?) {
+        size(Size(a.width, pdf.height), pdfMinimumSize);
+        final view = pdf.position;
+        if (view.page < 1 || !(view.offset >= 0 && view.offset < 1) || !(view.zoom >= 0.5 && view.zoom <= 4)) {
+          throw const FormatException('Invalid PDF position');
+        }
+      } else {
+        size(Size(a.width, 0), const Size(mediaNodeMinimumWidth, 0));
+      }
       _validateFinite(a.rotation, 'rotation');
     case final TextElementData a:
       position(a.position);

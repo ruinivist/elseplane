@@ -27,19 +27,32 @@ CanvasElementData moveElement(CanvasElementData value, Offset delta, {bool keepA
 Rect elementBounds(CanvasElementData value, {required double codeTitleHeight, required Size mediaSize}) =>
     switch (value) {
       final TextElementData a => a.position & Size(a.width, a.height ?? textNodeMinimumHeight),
-      final CodeElementData a =>
-        (a.position +
-                Offset(
-                  math.sin(a.rotation) * codeTitleHeight / 2,
-                  -codeTitleHeight / 2 - math.cos(a.rotation) * codeTitleHeight / 2,
-                )) &
-            Size(a.size.width, a.size.height + codeTitleHeight),
+      CodeElementData(:final position, :final rotation, :final size) => _titledBounds(
+        position,
+        rotation,
+        size,
+        codeTitleHeight,
+      ),
+      MediaElementData(:final position, :final rotation, :final width, pdf: final pdf?) => _titledBounds(
+        position,
+        rotation,
+        Size(width, pdf.height),
+        codeTitleHeight,
+      ),
       final MediaElementData a => a.position & mediaSize,
       final FrameElementData a => a.position & a.size,
       final ShapeElementData a => a.position & a.size,
       final PenElementData a => a.position & a.size,
       final ArrowElementData a => ArrowGeometry(start: a.start, controls: a.controls, end: a.end).bounds,
     };
+
+Rect _titledBounds(Offset position, double rotation, Size size, double codeTitleHeight) =>
+    (position +
+        Offset(
+          math.sin(rotation) * codeTitleHeight / 2,
+          -codeTitleHeight / 2 - math.cos(rotation) * codeTitleHeight / 2,
+        )) &
+    Size(size.width, size.height + codeTitleHeight);
 
 // ---------- Resizing and arrow editing ----------
 
@@ -55,6 +68,12 @@ CodeElementData resizeCodeElement(CodeElementData value, Size size) => value.cop
 );
 
 MediaElementData resizeMediaElement(MediaElementData value, Offset delta, double aspectRatio) {
+  if (value.pdf case final pdf?) {
+    return value.copyWith(
+      width: math.max(pdfMinimumSize.width, value.width + delta.dx),
+      pdf: (height: math.max(pdfMinimumSize.height, pdf.height + delta.dy), position: pdf.position, title: pdf.title),
+    );
+  }
   final inverseRatio = 1 / aspectRatio;
   final widthDelta = (delta.dx + delta.dy * inverseRatio) / (1 + inverseRatio * inverseRatio);
   return value.copyWith(width: math.max(_mediaResizeMinimumWidth, value.width + widthDelta));

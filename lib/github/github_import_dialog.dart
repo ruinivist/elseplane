@@ -156,7 +156,7 @@ class _GitHubImportDialog extends StatelessWidget {
           const SizedBox(height: 8),
           for (final path in paths) Text(path, style: theme.typo.body),
           const SizedBox(height: 8),
-          Text('Shared images may also change in other canvases.', style: theme.typo.body),
+          Text('Shared attachments may also change in other canvases.', style: theme.typo.body),
         ],
       ],
     );

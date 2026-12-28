@@ -29,10 +29,10 @@ class TextMarkdownImages extends ChangeNotifier {
     final source = uri.toString();
     if (_retired || !_sources.contains(source)) return (provider: null, failed: true);
     final identity = _identityForSource(source);
-    if (isCanvasAttachmentReference(source)) _localImages.add(identity);
+    if (isImageReference(source)) _localImages.add(identity);
     final image = _images.putIfAbsent(identity, () {
       final image = _RetainedImage(notifyListeners);
-      if (isCanvasAttachmentReference(source)) {
+      if (isImageReference(source)) {
         unawaited(_loadAttachment(identity, image));
       } else {
         image.attach(NetworkImage(identity));
@@ -68,12 +68,12 @@ class TextMarkdownImages extends ChangeNotifier {
       _images.remove(identity)?.retire(evict: true);
     }
     _localImages.clear();
-    if (_sources.any(isCanvasAttachmentReference)) notifyListeners();
+    if (_sources.any(isImageReference)) notifyListeners();
   }
 
   void invalidateAttachmentPaths(Set<String> paths) {
     var changed = false;
-    for (final source in _sources.where(isCanvasAttachmentReference)) {
+    for (final source in _sources.where(isImageReference)) {
       final key = resolveAttachmentPath(canvasDirectory, source);
       if (!paths.contains(key)) continue;
       _images.remove(key)?.retire(evict: true);
@@ -84,7 +84,7 @@ class TextMarkdownImages extends ChangeNotifier {
   }
 
   String _identityForSource(String source) =>
-      isCanvasAttachmentReference(source) ? resolveAttachmentPath(canvasDirectory, source) : source;
+      isImageReference(source) ? resolveAttachmentPath(canvasDirectory, source) : source;
 
   Future<void> _loadAttachment(String source, _RetainedImage image) async {
     try {
@@ -164,7 +164,7 @@ Iterable<String> _imageSources(List<md.Node> nodes) sync* {
     if (node.tag == 'img') {
       final uri = Uri.tryParse(node.attributes['src'] ?? '');
       if (uri != null &&
-          (attachmentPathPattern.hasMatch(uri.toString()) ||
+          (isImageReference(uri.toString()) ||
               uri.scheme == 'https' && uri.host.isNotEmpty && !uri.host.contains('%'))) {
         yield uri.toString();
       }

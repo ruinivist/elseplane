@@ -10,18 +10,23 @@ The accepted [folder-based transfer specification](folder-based-canvas-transfers
 adopts parent-aware keys in callers, and that adoption is implemented. This
 specification remains limited to the byte-store foundation.
 
+For [PDF viewing](interaction-model.md#pdf-viewing), web and Linux accept
+lowercase `.pdf` in both grammars below. The same
+10 MiB per-file checks apply. Only Media may use PDF references. Inline
+Markdown images retain their image-only allowlist.
+
 ## Scope
 
-This specification lets the byte-only `AttachmentStore` address image files
+This specification lets the byte-only `AttachmentStore` address attachments
 beneath their canvas folders in the browser's Origin Private File System (OPFS). It
-retains each existing UUID-based image filename and keeps document references
-relative to their canvas. It changes storage addressing, not image formats or
-document schema. Caller and import behavior is defined by the accepted
+retains each existing UUID-based filename and keeps document references
+relative to their canvas. Caller and import behavior is defined by the accepted
 [folder-based transfer specification](folder-based-canvas-transfers.md); source
 callers adopted nested keys after the recorded pre-implementation baseline
 `1c4839a`.
 
-Current storage and image validation live in
+Storage and validation live in
+[`attachment_reference.dart`](../../lib/attachments/attachment_reference.dart),
 [`attachment_store.dart`](../../lib/attachments/attachment_store.dart),
 [`attachment_store_web.dart`](../../lib/attachments/attachment_store_web.dart),
 and [`image_import.dart`](../../lib/attachments/image_import.dart).
@@ -29,16 +34,14 @@ and [`image_import.dart`](../../lib/attachments/image_import.dart).
 The storage key grammar is:
 
 ```text
-(<safe canvas-directory-segment>/)*attachments/<uuid-v4>.<png|jpg|gif|webp>
+(<safe canvas-directory-segment>/)*attachments/<uuid-v4>.<png|jpg|gif|webp|pdf>
 ```
 
 The prefix may be empty, so existing root keys such as
 `attachments/123e4567-e89b-42d3-a456-426614174000.png` remain valid and keep
 their current location. `School/attachments/123e4567-e89b-42d3-a456-426614174000.png`
 and `Work/attachments/123e4567-e89b-42d3-a456-426614174000.png` are different
-keys even though their leaf filenames match. UUID and extension rules remain
-the existing lowercase version-4 UUID and `.png`, `.jpg`, `.gif`, or `.webp`
-rules.
+keys even though their leaf filenames match. Use lowercase version-4 UUIDs and lowercase extensions.
 
 ## Behavior
 
@@ -60,7 +63,7 @@ storage keys from explicit canvas-directory context; see
 ### Reference recognition and resolution
 
 `isCanvasAttachmentReference(value)` recognizes the existing relative
-`attachments/<uuid-v4>.<png|jpg|gif|webp>` reference pattern, separately from
+`attachments/<uuid-v4>.<png|jpg|gif|webp|pdf>` reference pattern, separately from
 full storage-key validation. `validateAttachmentPath(rootRelativePath)`
 validates a complete root-relative storage key against the grammar above.
 `resolveAttachmentPath(canvasDirectory, reference)` is a pure operation: it
@@ -106,7 +109,7 @@ errors propagate. `delete` is idempotent for a missing file and removes only
 the exact leaf. It never recursively deletes directories or tries a basename
 fallback. Empty parent directories may remain.
 
-The 10 MiB image limit remains in force and applies at the byte-store boundary
+The 10 MiB attachment limit remains in force and applies at the byte-store boundary
 as well as image import validation: reject an oversized write before creating
 directories, check file metadata before reading its bytes, and check the actual
 read length afterward. Keep image decoding and format validation at the

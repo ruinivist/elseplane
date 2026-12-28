@@ -37,8 +37,10 @@ const canvasImageFormats = <FileFormat, String>{
 
 // ---------- Types ----------
 
-typedef ClipboardImage = ({Uint8List bytes, String extension});
-typedef CanvasClipboardSnapshot = ({String? text, ClipboardImage? image});
+const Map<FileFormat, String> canvasMediaFormats = {...canvasImageFormats, Formats.pdf: 'pdf'};
+
+typedef MediaFile = ({Uint8List bytes, String extension, String? name});
+typedef CanvasClipboardSnapshot = ({String? text, MediaFile? image});
 
 // ---------- Clipboard reading ----------
 
@@ -47,7 +49,7 @@ typedef CanvasClipboardSnapshot = ({String? text, ClipboardImage? image});
 Future<CanvasClipboardSnapshot> readCanvasClipboard(
   ClipboardReader reader,
 ) async {
-  final image = await readCanvasImage(reader);
+  final image = await readCanvasFile(reader, canvasImageFormats);
   final text = reader.canProvide(Formats.plainText) ? await reader.readValue(Formats.plainText) : null;
   return (text: text, image: image);
 }
@@ -98,21 +100,21 @@ String encodeCanvasClipboard(
 
 // ---------- Private helpers ----------
 
-Future<ClipboardImage?> readCanvasImage(DataReader? reader) async {
+Future<MediaFile?> readCanvasFile(DataReader? reader, Map<FileFormat, String> types) async {
   if (reader == null) return null;
-  final formats = reader.getFormats(canvasImageFormats.keys.toList());
+  final formats = reader.getFormats(types.keys.toList());
   if (formats.isEmpty) return null;
   final format = formats.first as FileFormat;
-  final result = Completer<ClipboardImage?>();
+  final result = Completer<MediaFile?>();
   // getFile synthesizes files from desktop file:// URIs by default.
   final progress = reader.getFile(
     format,
     (file) async {
       try {
-        validateAttachmentSize(file.fileSize ?? 0, 'Image exceeds 10 MiB');
+        validateAttachmentSize(file.fileSize ?? 0, 'File exceeds 10 MiB');
         final bytes = await file.readAll();
-        validateAttachmentSize(bytes.length, 'Image exceeds 10 MiB');
-        if (!result.isCompleted) result.complete((bytes: bytes, extension: canvasImageFormats[format]!));
+        validateAttachmentSize(bytes.length, 'File exceeds 10 MiB');
+        if (!result.isCompleted) result.complete((bytes: bytes, extension: types[format]!, name: file.fileName));
       } on Object catch (error, stackTrace) {
         if (!result.isCompleted) result.completeError(error, stackTrace);
       }
@@ -322,7 +324,7 @@ class CanvasClipboard {
     if (written.isNotEmpty) invalidateAttachments?.call(written.toSet());
   }
 
-  Future<void> _pasteImage(ClipboardImage image, Offset position, String destinationDirectory) async {
+  Future<void> _pasteImage(MediaFile image, Offset position, String destinationDirectory) async {
     final imported = await importCanvasImage(
       image.bytes,
       image.extension,
@@ -338,8 +340,8 @@ class CanvasClipboard {
     );
   }
 
-  Future<void> dropImages(
-    Iterable<Future<ClipboardImage?> Function()> readers,
+  Future<void> dropMedia(
+    Iterable<Future<MediaFile?> Function()> readers,
     Offset position, {
     required bool Function() attached,
   }) async {
@@ -353,31 +355,41 @@ class CanvasClipboard {
     for (final read in readers) {
       if (!live()) break;
       try {
-        final image = await read();
+        final file = await read();
         if (!live()) break;
-        if (image == null) {
+        if (file == null) {
           failed = true;
           continue;
         }
-        final imported = await importCanvasImage(
-          image.bytes,
-          image.extension,
-          attachments,
-          canvasDirectory: directory,
-          isLive: live,
-        );
-        if (imported == null) break;
-        final size = Size(mediaWidth, mediaWidth / imported.size.aspectRatio);
-        placed.add(_newMediaData(imported.reference).copyWith(position: center - size.center(Offset.zero)));
+        if (file.extension == 'pdf') {
+          final reference = await importCanvasPdf(file.bytes, attachments, canvasDirectory: directory, isLive: live);
+          if (reference == null) break;
+          final pdf = newPdfView(file.name ?? '');
+          placed.add(
+            _newMediaData(reference)
+                .copyWith(width: pdfDefaultSize.width, pdf: pdf, position: center - pdfDefaultSize.center(Offset.zero)),
+          );
+        } else {
+          final imported = await importCanvasImage(
+            file.bytes,
+            file.extension,
+            attachments,
+            canvasDirectory: directory,
+            isLive: live,
+          );
+          if (imported == null) break;
+          final size = Size(mediaWidth, mediaWidth / imported.size.aspectRatio);
+          placed.add(_newMediaData(imported.reference).copyWith(position: center - size.center(Offset.zero)));
+        }
         center += step;
       } on Object {
         failed = true;
       }
     }
     if (!live()) {
-      for (final image in placed) {
+      for (final file in placed) {
         try {
-          await attachments.delete(resolveAttachmentPath(directory, image.url));
+          await attachments.delete(resolveAttachmentPath(directory, file.url));
         } on Object {
           // Continue cleaning up the rest of the unpublished batch.
         }
@@ -389,13 +401,13 @@ class CanvasClipboard {
       clearEditing();
       session
         ..insert([
-          for (final (i, image) in placed.indexed)
-            image.copyWith(frameId: session.frameAt(position + step * i.toDouble())),
+          for (final (i, file) in placed.indexed)
+            file.copyWith(frameId: session.frameAt(position + step * i.toDouble())),
         ])
-        ..setSelection(placed.map((image) => image.id))
+        ..setSelection(placed.map((file) => file.id))
         ..finishOperation();
     }
-    if (failed) onError('Some images could not be added');
+    if (failed) onError('Some files could not be added');
   }
 
   MediaElementData _newMediaData(String url) => MediaElementData(

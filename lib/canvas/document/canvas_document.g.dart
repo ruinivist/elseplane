@@ -206,6 +206,7 @@ MediaElementData _$MediaElementDataFromJson(Map<String, dynamic> json) =>
           'position',
           'width',
           'url',
+          'pdf',
           'rotation',
         ],
         disallowNullValues: const [
@@ -228,6 +229,7 @@ MediaElementData _$MediaElementDataFromJson(Map<String, dynamic> json) =>
           'rotation',
           (v) => (v as num?)?.toDouble() ?? 0.0,
         ),
+        pdf: $checkedConvert('pdf', (v) => _pdfFromJson(v)),
         autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
         locked: $checkedConvert('locked', (v) => v as bool? ?? false),
         frameId: $checkedConvert('frameId', (v) => v as String?),
@@ -247,6 +249,7 @@ Map<String, dynamic> _$MediaElementDataToJson(MediaElementData instance) =>
       'position': const _OffsetConverter().toJson(instance.position),
       'width': instance.width,
       'url': instance.url,
+      'pdf': ?_pdfToJson(instance.pdf),
       'rotation': instance.rotation,
     };
 

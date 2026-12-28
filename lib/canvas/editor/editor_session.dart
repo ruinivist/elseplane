@@ -168,7 +168,8 @@ class EditorSession extends ChangeNotifier {
       final target = element(value.id);
       final valid = switch (value.field) {
         EditorField.markdown => target is TextElementData,
-        EditorField.source || EditorField.title => target is CodeElementData,
+        EditorField.source => target is CodeElementData,
+        EditorField.title => target is CodeElementData || target is MediaElementData && target.pdf != null,
         EditorField.mediaUrl => target is MediaElementData,
         EditorField.frameName => target is FrameElementData,
         EditorField.shapeText => target is ShapeElementData,
@@ -695,11 +696,23 @@ class EditorSession extends ChangeNotifier {
       _change([id], (a) => (a as CodeElementData).copyWith(background: background));
   void setLineNumbers(String id, {required bool value}) =>
       _change([id], (a) => (a as CodeElementData).copyWith(showLineNumbers: value));
-  bool setMediaUrl(String id, String url) {
+  void setPdfTitle(String id, String title) => _change([id], (value) {
+    final media = value as MediaElementData;
+    final pdf = media.pdf!;
+    return media.copyWith(pdf: (title: title, height: pdf.height, position: pdf.position));
+  }, promote: true);
+
+  void setPdfPosition(String id, PdfPosition position) {
+    final media = element(id);
+    if (!_live || media is! MediaElementData || media.pdf == null || media.pdf!.position == position) return;
+    _change([id], (value) => (value as MediaElementData).withPdfPosition(position));
+  }
+
+  bool setMediaUrl(String id, String url, {PdfView? pdf}) {
     if (!_live) return false;
     _change(
       [id],
-      (a) => (a as MediaElementData).copyWith(url: url),
+      (a) => (a as MediaElementData).copyWith(url: url, pdf: pdf),
       promote: true,
     );
     return true;

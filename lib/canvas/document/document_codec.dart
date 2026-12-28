@@ -198,3 +198,29 @@ final class _TextColorConverter extends JsonConverter<Color, String> {
 
 bool? _writeTrue(bool value) => value ? true : null;
 bool? _writeFalse(bool value) => value ? null : false;
+
+PdfView? _pdfFromJson(Object? value) {
+  if (value == null) return null;
+  final json = _jsonMap(value, 'pdf');
+  const keys = ['title', 'height', 'page', 'offset', 'zoom'];
+  $checkKeys(json, allowedKeys: keys, requiredKeys: keys);
+  return (
+    title: json['title'] as String,
+    height: (json['height'] as num).toDouble(),
+    position: (
+      page: _jsonInt(json['page']),
+      offset: (json['offset'] as num).toDouble(),
+      zoom: (json['zoom'] as num).toDouble(),
+    ),
+  );
+}
+
+Map<String, Object>? _pdfToJson(PdfView? pdf) => pdf == null
+    ? null
+    : {
+        'title': pdf.title,
+        'height': pdf.height,
+        'page': pdf.position.page,
+        'offset': pdf.position.offset,
+        'zoom': pdf.position.zoom,
+      };

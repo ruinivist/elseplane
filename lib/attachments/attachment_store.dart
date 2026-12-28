@@ -3,6 +3,10 @@
 
 import 'dart:typed_data';
 
+import 'package:elseplane/attachments/attachment_reference.dart';
+
+export 'attachment_reference.dart';
+
 // ---------- Limits ----------
 
 const int attachmentMaximumBytes = 10 * 1024 * 1024;
@@ -97,16 +101,10 @@ bool _sameBytes(Uint8List first, Uint8List second) {
 
 // ---------- Path validation ----------
 
-final attachmentPathPattern = RegExp(
-  r'^attachments/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:png|jpg|gif|webp)$',
-);
-
 String attachmentFileName(String path) {
   validateAttachmentPath(path);
   return path.split('/').last;
 }
-
-bool isCanvasAttachmentReference(String value) => attachmentPathPattern.hasMatch(value);
 
 void validateAttachmentPath(String rootRelativePath) {
   final segments = _validateDirectoryPath(rootRelativePath, allowEmpty: false);
@@ -132,9 +130,7 @@ void validateAttachmentDirectory(String canvasDirectory) {
   _validateDirectoryPath(canvasDirectory, allowEmpty: true);
 }
 
-final _attachmentFilePattern = RegExp(
-  r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:png|jpg|gif|webp)$',
-);
+final _attachmentFilePattern = RegExp('^$attachmentLeafPattern\$');
 final _uriSchemePattern = RegExp('^[A-Za-z][A-Za-z0-9+.-]*:');
 final _drivePrefixPattern = RegExp('^[A-Za-z]:');
 final _controlCharactersPattern = RegExp(r'[\u0000-\u001F\u007F-\u009F]');

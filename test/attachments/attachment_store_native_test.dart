@@ -51,6 +51,15 @@ void main() {
     expect(await reopened.read(key), bytes);
   });
 
+  test('a nested PDF survives reopening and has its own key', () async {
+    final path = 'Notes/${key.replaceFirst('.png', '.pdf')}';
+    await store.write(path, bytes);
+    final reopened = FileAttachmentStore(root);
+    expect(await reopened.read(path), bytes);
+    await reopened.delete(path);
+    expect(await reopened.readIfExists(path), isNull);
+  });
+
   test('missing reads and deletes never create directories', () async {
     await expectLater(store.read(key), throwsA(isA<PathNotFoundException>()));
     expect(await store.readIfExists(key), isNull);

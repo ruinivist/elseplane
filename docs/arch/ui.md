@@ -49,6 +49,10 @@ it reserves no viewport clearance. GitHub supplies notification copy and its
   scheme, query, or fragment; raw text is only the fallback when resolution
   fails. Media resources stay with their existing resource owner. Do not add
   provider-specific widgets or a generic media framework.
+- Local PDFs reuse the Code title tab and the shared Media body. The
+  [reader](../specs/interaction-model.md#pdf-viewing) uses a lazy Flutter list
+  of PDFium pages so ordinary scroll routing still applies. Use an opaque
+  toolbar fill to preserve contrast over arbitrary document colors.
 - Isolate platform implementations and reuse installed dependencies.
 
 ## Previews and tests

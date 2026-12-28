@@ -57,7 +57,7 @@ bool isCanvasLinkPasteCandidate(String source) {
 }
 
 bool isImageMediaSource(String source) {
-  if (attachmentPathPattern.hasMatch(source)) return true;
+  if (isCanvasAttachmentReference(source)) return isImageReference(source);
   final uri = resolveMediaUri(source);
   return uri != null &&
       uri.scheme == 'https' &&

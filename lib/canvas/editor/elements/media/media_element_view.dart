@@ -8,9 +8,12 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
+import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
+import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
+import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -23,15 +26,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const _imageTypes = XTypeGroup(
-  label: 'images',
-  extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'],
-  mimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
+const _mediaTypes = XTypeGroup(
+  label: 'Media',
+  extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'],
+  mimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'],
   uniformTypeIdentifiers: [
     'public.png',
     'public.jpeg',
     'com.compuserve.gif',
     'org.webmproject.webp',
+    'com.adobe.pdf',
   ],
 );
 
@@ -180,28 +184,52 @@ class _MediaElementViewState extends State<MediaElementView> {
     widget.onError?.call('Could not open link');
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickFile() async {
     final model = widget.resources;
     final canvasDirectory = model.canvasDirectory;
     widget.onActivate();
     try {
-      final file = await openFile(acceptedTypeGroups: const [_imageTypes]);
+      final file = await openFile(acceptedTypeGroups: const [_mediaTypes]);
       if (file == null || !model.attached) return;
       final separator = file.name.lastIndexOf('.');
-      if (separator < 0) throw const FormatException('Missing image type');
+      if (separator < 0) throw const FormatException('Missing file type');
       final length = await file.length();
       if (!model.attached) return;
-      validateAttachmentSize(length, 'Image exceeds 10 MiB');
+      validateAttachmentSize(length, 'File exceeds 10 MiB');
       final bytes = await file.readAsBytes();
       if (!model.attached) return;
+      final extension = file.name.substring(separator + 1).toLowerCase();
+      if (extension == 'pdf') {
+        final reference = await importCanvasPdf(
+          bytes,
+          model.attachmentStore,
+          canvasDirectory: canvasDirectory,
+          isLive: () => model.attached,
+        );
+        if (reference != null && model.attached) {
+          model.session.setMediaUrl(model.data.id, reference, pdf: newPdfView(file.name));
+          model.session.finishOperation();
+        }
+        return;
+      }
       await model.setDeviceImage(
         bytes,
-        file.name.substring(separator + 1),
+        extension,
         canvasDirectory: canvasDirectory,
       );
+    } on FormatException catch (error) {
+      if (!mounted || !model.attached) return;
+      final message = switch (error.message) {
+        'File exceeds 10 MiB' ||
+        'PDF exceeds 10 MiB' ||
+        'Image exceeds 10 MiB' ||
+        'Invalid or encrypted PDF' => error.message,
+        _ => 'Could not open media',
+      };
+      widget.onError?.call(message);
     } on Object {
       if (!mounted || !model.attached) return;
-      widget.onError?.call('Could not open image');
+      widget.onError?.call('Could not open media');
     }
   }
 
@@ -223,7 +251,9 @@ class _MediaElementViewState extends State<MediaElementView> {
               ? 'Link card'
               : model.hasImage
               ? 'Image media'
-              : 'Image URL',
+              : model.data.pdf != null
+              ? 'PDF'
+              : 'Media',
           child: OverlayPortal.overlayChildLayoutBuilder(
             controller: _portalController,
             overlayChildBuilder: (context, layout) {
@@ -260,7 +290,7 @@ class _MediaElementViewState extends State<MediaElementView> {
                                       active: widget.active,
                                       onActivate: widget.onActivate,
                                       onOpenLink: _openLink,
-                                      onPickImage: _pickImage,
+                                      onPickFile: _pickFile,
                                       onPaste: _pasteFromClipboard,
                                     ),
                                   ),
@@ -275,7 +305,7 @@ class _MediaElementViewState extends State<MediaElementView> {
                 ),
               );
             },
-            child: model.hasImage || model.isLink
+            child: showUrlPanel || model.data.pdf != null
                 ? TapRegion(
                     groupId: model,
                     onTapOutside: (_) => widget.onDeactivate(),
@@ -302,7 +332,7 @@ class _MediaElementViewState extends State<MediaElementView> {
                     onOpenLink: _openLink,
                     onMove: widget.onMove,
                     onChangeEnd: widget.onChangeEnd,
-                    onPickImage: _pickImage,
+                    onPickFile: _pickFile,
                     onPaste: _pasteFromClipboard,
                     onControlPointerDown: widget.onControlPointerDown,
                   ),
@@ -372,7 +402,18 @@ class _MediaBodyState extends State<_MediaBody> {
     final theme = BTheme.of(context);
     final colors = theme.colors;
     final model = widget.resources;
-    final content = model.hasImage
+    final pdf = model.data.pdf;
+    final content = pdf != null
+        ? ClipRRect(
+            borderRadius: theme.geo.radiusMedium,
+            child: PdfReader(
+              key: ObjectKey(model.pdfDocument),
+              resources: model,
+              active: widget.active,
+              onControlPointerDown: widget.onControlPointerDown,
+            ),
+          )
+        : model.hasImage
         ? Positioned.fill(
             child: ClipRRect(
               borderRadius: theme.geo.radiusSmall,
@@ -398,71 +439,77 @@ class _MediaBodyState extends State<_MediaBody> {
               blurEnabled: widget.blurEnabled,
             ),
           );
+    Widget gestures(Widget child, {VoidCallback? onTap}) => Listener(
+      onPointerDown: (_) => _tapSource = model.isLink ? model.data.url : null,
+      child: CanvasBodyGesture(
+        excludeSemanticTap: model.isLink,
+        onTap: onTap ?? _activateBody,
+        onTapCancel: () => _tapSource = null,
+        onPanStart: (details) => _dragPosition = details.globalPosition,
+        onPanUpdate: (details) {
+          final position = details.globalPosition;
+          widget.onMove(position - _dragPosition!);
+          _dragPosition = position;
+        },
+        onPanEnd: (_) {
+          _dragPosition = null;
+          widget.onChangeEnd?.call();
+        },
+        onPanCancel: () => _dragPosition = null,
+        child: child,
+      ),
+    );
     Widget body = SizedBox.fromSize(
       size: model.canvasSize,
-      child: Listener(
-        onPointerDown: (_) => _tapSource = model.isLink ? model.data.url : null,
-        child: CanvasBodyGesture(
-          excludeSemanticTap: model.isLink,
-          onTap: _activateBody,
-          onTapCancel: () => _tapSource = null,
-          onPanStart: (details) => _dragPosition = details.globalPosition,
-          onPanUpdate: (details) {
-            final position = details.globalPosition;
-            widget.onMove(position - _dragPosition!);
-            _dragPosition = position;
-          },
-          onPanEnd: (_) {
-            _dragPosition = null;
-            widget.onChangeEnd?.call();
-          },
-          onPanCancel: () => _dragPosition = null,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              content,
-              if (model.hasImage && widget.selected)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: theme.geo.radiusSmall,
-                        border: Border.all(color: colors.accent, width: 2),
+      child: gestures(
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            content,
+            if (pdf != null || (model.hasImage && widget.selected))
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: pdf != null ? theme.geo.radiusMedium : theme.geo.radiusSmall,
+                      border: Border.all(
+                        color: widget.selected ? colors.accent : colors.borderSubtle,
+                        width: widget.selected ? 2 : 1,
                       ),
                     ),
                   ),
                 ),
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  ignoring: !widget.active || widget.resources.locked,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
-                    reverseDuration: const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeOutCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: _mediaScaleTransition(child, animation, Alignment.bottomRight),
-                    ),
-                    child: widget.active && !widget.resources.locked
-                        ? ResizeHandle(
-                            key: const ValueKey('media-resize-handle'),
-                            semanticLabel: 'Resize media',
-                            onPointerDown: widget.onControlPointerDown,
-                            showCornerSurface: true,
-                            gestures: canvasDragGestures(
-                              context,
-                              (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
-                            ),
-                          )
-                        : const SizedBox(key: ValueKey('media-resize-handle-hidden')),
+              ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                ignoring: !widget.active || widget.resources.locked,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  reverseDuration: const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: _mediaScaleTransition(child, animation, Alignment.bottomRight),
                   ),
+                  child: widget.active && !widget.resources.locked
+                      ? ResizeHandle(
+                          key: const ValueKey('media-resize-handle'),
+                          semanticLabel: 'Resize media',
+                          onPointerDown: widget.onControlPointerDown,
+                          showCornerSurface: true,
+                          gestures: canvasDragGestures(
+                            context,
+                            (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
+                          ),
+                        )
+                      : const SizedBox(key: ValueKey('media-resize-handle-hidden')),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -490,6 +537,47 @@ class _MediaBodyState extends State<_MediaBody> {
         ),
       );
     }
+    if (pdf != null) {
+      final editing = widget.active && !model.locked;
+      final title = BlockTitleTab(
+        kind: 'pdf',
+        controller: model.titleController,
+        focusNode: model.titleFocusNode,
+        size: model.canvasSize,
+        glass: theme.surfaceStyle == SurfaceStyle.glass,
+        color: widget.selected ? colors.accentSoft : colors.surface,
+        border: widget.selected ? BorderSide(color: colors.accent, width: 2) : BorderSide(color: colors.borderSubtle),
+        selected: widget.selected,
+        editing: editing,
+        onChanged: (text) => model.session.setPdfTitle(model.data.id, text),
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: codeTitleHeight,
+            child: BlockTitleBlur(
+              enabled: widget.blurEnabled,
+              child: editing
+                  ? Listener(onPointerDown: widget.onControlPointerDown, child: title)
+                  : pdf.title.trim().isEmpty
+                  ? const SizedBox.shrink()
+                  : gestures(
+                      title,
+                      onTap: () {
+                        widget.onActivate();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted && model.active && !model.locked) model.titleFocusNode.requestFocus();
+                        });
+                      },
+                    ),
+            ),
+          ),
+          body,
+        ],
+      );
+    }
     return body;
   }
 }
@@ -506,7 +594,7 @@ class _MediaUrlPanel extends StatefulWidget {
     required this.active,
     required this.onActivate,
     required this.onOpenLink,
-    required this.onPickImage,
+    required this.onPickFile,
     required this.onPaste,
     this.blurEnabled = true,
     this.onMove,
@@ -524,7 +612,7 @@ class _MediaUrlPanel extends StatefulWidget {
   final bool blurEnabled;
   final VoidCallback onActivate;
   final VoidCallback onOpenLink;
-  final VoidCallback onPickImage;
+  final VoidCallback onPickFile;
   final VoidCallback onPaste;
   final ValueChanged<Offset>? onMove;
   final VoidCallback? onChangeEnd;
@@ -555,6 +643,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final colors = theme.colors;
+    final compact = widget.onMove == null || MediaQuery.textScalerOf(context).scale(theme.typo.body.fontSize!) > 24;
     final panel = SizedBox(
       key: const ValueKey('media-url-panel'),
       width: widget.resources.urlPanelWidth,
@@ -566,6 +655,11 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
           children: [
             Row(
               children: [
+                if (!compact)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Text('Media', style: theme.typo.body.copyWith(color: colors.textHeading)),
+                  ),
                 Expanded(
                   child: IgnorePointer(
                     ignoring: !widget.active,
@@ -621,11 +715,20 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                   ),
                 TextFieldTapRegion(
                   groupId: widget.resources,
-                  child: IconButton(
-                    key: const ValueKey('media-device-picker'),
-                    tooltip: 'Choose image from device',
-                    onPressed: widget.onPickImage,
-                    icon: const Icon(LucideIcons.imageUp, size: 20),
+                  child: Tooltip(
+                    message: 'Choose file or drop here',
+                    child: compact
+                        ? IconButton(
+                            key: const ValueKey('media-device-picker'),
+                            onPressed: widget.onPickFile,
+                            icon: const Icon(LucideIcons.upload, size: 18),
+                          )
+                        : TextButton.icon(
+                            key: const ValueKey('media-device-picker'),
+                            onPressed: widget.onPickFile,
+                            icon: const Icon(LucideIcons.upload, size: 18),
+                            label: const Text('Choose file'),
+                          ),
                   ),
                 ),
               ],

@@ -361,7 +361,7 @@ void main() {
     );
     expect(requests.where((request) => request.contains('/git/blobs/')), hasLength(1));
     expect(_importText('Will replace'), findsNothing);
-    expect(_importText('Shared images may also change'), findsNothing);
+    expect(_importText('Shared attachments may also change'), findsNothing);
     expect(_importConfirm.hitTestable(), findsOneWidget);
     expect(store.library, same(beforeImport));
     expect(store.persisted, isNull);
@@ -441,7 +441,7 @@ void main() {
       );
       expect(_importText('Will replace 1 local canvas:').hitTestable(), findsOneWidget);
       expect(_importText('Physics.canvas.json').hitTestable(), findsOneWidget);
-      expect(_importText('Shared images may also change in other canvases.').hitTestable(), findsOneWidget);
+      expect(_importText('Shared attachments may also change in other canvases.').hitTestable(), findsOneWidget);
       await _tapImportBarrier(tester);
       expect(_importDialog, findsOneWidget);
       expect(store.library, same(beforeImport));

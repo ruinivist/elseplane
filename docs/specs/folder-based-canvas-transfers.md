@@ -5,6 +5,15 @@ Status: accepted.
 Related accepted decision and design: [ADR 0005](../adr/0005-folder-based-canvas-transfers.md)
 and [architecture design](../arch/folder-based-canvas-transfers-design.md).
 
+## PDF attachments
+
+All local image transfer rules below also apply to referenced
+[PDFs](interaction-model.md#pdf-viewing). This includes discovery, byte budgets, missing files, shared-file
+warnings, partial failures, invalidation, folder moves, clipboard and GitHub
+checkpoints. Preserve PDF bytes without opening them during transfer. Keep
+inline Markdown image discovery image-only. Include the title and reading
+position in the document snapshot.
+
 ## Scope
 
 Folder-based canvas transfers support manual import, export, and GitHub
@@ -107,11 +116,11 @@ and add recognized content to the local library.
 The format is a directory tree whose paths are relative to one explicit root.
 Each canvas is a pretty-printed, versioned `CanvasDocument` JSON file named
 `<full canvas name>.canvas.json`. The file contains the document JSON directly,
-not a wrapper. Its local image references stay relative to its parent and point
+not a wrapper. Its local attachment references stay relative to its parent and point
 to sibling files under `attachments/<uuid>.<ext>`.
 
 Keep the existing lowercase version-4 UUID filename and `.png`, `.jpg`, `.gif`,
-or `.webp` extension rules from the accepted
+`.webp`, or `.pdf` extension rules from the accepted
 [attachment path specification](attachment-paths.md). A full transfer path is
 that relative reference joined to the canvas's parent path.
 
@@ -436,7 +445,7 @@ client cooldown. Portable data never contains credentials.
   Preserve unresolved image references; do not create a missing-node document
   type. Image upload validation outside transfers is unchanged.
 - Keep the current 140 MiB maximum for compressed ZIP input/output and total
-  uncompressed transfer content, the 10 MiB image limit, and the 100 MiB
+  uncompressed transfer content, the 10 MiB attachment limit, and the 100 MiB
   GitHub blob limit. Enforce declared metadata limits before allocation and
   actual byte limits after reads, counting shared files once per tree path.
   Keep existing bounded GitHub JSON/tree responses and 15-second request

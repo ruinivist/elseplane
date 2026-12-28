@@ -529,6 +529,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
         final CodeEditorResources code when identical(node, code.focusNode) => EditorField.source,
         final CodeEditorResources code when identical(node, code.titleFocusNode) => EditorField.title,
         final MediaResources media when identical(node, media.focusNode) => EditorField.mediaUrl,
+        final MediaResources media when identical(node, media.titleFocusNode) => EditorField.title,
         final FrameEditorResources frame when identical(node, frame.focusNode) => EditorField.frameName,
         final ShapeEditorResources shape when identical(node, shape.focusNode) => EditorField.shapeText,
         _ => null,
@@ -1117,9 +1118,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       model,
     ).currentContext?.findRenderObject();
     if (renderObject is! RenderBox) return Offset.zero;
-    final center = model is CodeElementData
-        ? Offset(model.size.width / 2, _bounds(model).size.height - model.size.height / 2)
-        : renderObject.size.center(Offset.zero);
+    final center =
+        renderObject.size.center(Offset.zero) +
+        (model is CodeElementData || model is MediaElementData && model.pdf != null
+            ? const Offset(0, codeTitleHeight / 2)
+            : Offset.zero);
     return renderObject.localToGlobal(center);
   }
 
@@ -1422,6 +1425,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
         ? _canvasController.getInfo(value.id).childSize ?? bounds.size
         : bounds.size;
     return switch (value) {
+      MediaElementData(:final position, :final width, :final rotation, pdf: final pdf?) => ArrowAnchorFrame(
+        body: position & Size(width, pdf.height),
+        rotation: rotation,
+      ),
       ShapeElementData(:final kind) => ArrowAnchorFrame(body: bounds, shape: kind),
       CodeElementData(:final position, :final size, :final rotation) => ArrowAnchorFrame(
         body: position & size,
@@ -1588,6 +1595,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     final glass = background == BlockBackgroundKind.glass || mediaHasSurface && _mediaUsesGlass;
     final bounds = switch (value) {
       TextElementData(height: null) => null,
+      MediaElementData(pdf: != null) => _bounds(value),
       MediaElementData(:final position) =>
         media == null
             ? null
@@ -1736,7 +1744,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     if (v is ArrowElementData) return _resolveArrow(v).paintBounds(v.strokeWidth);
     if (v is PenElementData) return _penPaintBounds(v, _resources[v.id]! as PenResources);
     if (v is ShapeElementData) return _bounds(v).inflate(v.strokeWidth / 2);
-    return rotatedBounds(v is CodeElementData ? _bounds(v) : _anchorFrame(v).body, _rotation(v));
+    return rotatedBounds(
+      v is CodeElementData || v is MediaElementData && v.pdf != null ? _bounds(v) : _anchorFrame(v).body,
+      _rotation(v),
+    );
   }
 
   void _placeMember(FrameMemberData v, {bool returnToSelect = true}) {
@@ -1868,7 +1879,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     _session.setSelection(_session.document.elements.map((value) => value.id));
   }
 
-  // ---------- Image drops ----------
+  // ---------- Media drops ----------
 
   bool get _dropBlocked => _outlineBlocked() || _contextMenuController.isOpen;
 
@@ -1881,8 +1892,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     if (_dropBlocked) return;
     final session = _session;
     final position = screenToCanvas(globalToScreen(event.position.global));
-    await _clipboard.dropImages(
-      [for (final item in event.session.items) () => readCanvasImage(item.dataReader)],
+    await _clipboard.dropMedia(
+      [for (final item in event.session.items) () => readCanvasFile(item.dataReader, canvasMediaFormats)],
       position,
       attached: () => mounted && identical(session, _session),
     );
@@ -2174,6 +2185,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       final locked = _session.isLocked(anchor.id);
       final bodyOffset = switch (anchor) {
         FrameElementData() => FrameGeometry.bodyOffset(scale, codeTitleHeight),
+        MediaElementData(pdf: != null) => const Offset(0, codeTitleHeight),
         CodeElementData() => Offset(0, layout.childSize.height - anchor.size.height),
         _ => Offset.zero,
       };
@@ -2368,10 +2380,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     return Stack(
       children: [
         DropRegion(
-          formats: [...canvasImageFormats.keys, Formats.fileUri],
+          formats: [...canvasMediaFormats.keys, Formats.fileUri],
           onDropOver: (event) {
-            final hasImage = event.session.items.any((item) => canvasImageFormats.keys.any(item.canProvide));
-            final accept = !_dropBlocked && hasImage;
+            final hasMedia = event.session.items.any((item) => canvasMediaFormats.keys.any(item.canProvide));
+            final accept = !_dropBlocked && hasMedia;
             _setDropHover(accept);
             return accept ? DropOperation.copy : DropOperation.none;
           },
@@ -2417,7 +2429,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(24)),
-                    child: Text('Drop images to add', style: TextStyle(color: colors.textPrimary)),
+                    child: Text('Drop media to add', style: TextStyle(color: colors.textPrimary)),
                   ),
                 ),
               ),

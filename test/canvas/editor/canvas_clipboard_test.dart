@@ -27,10 +27,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../frame_fixture.dart';
 import '../test_helpers.dart';
+import 'elements/media/media_element_fixtures.dart';
 
 // ---------- Tests ----------
 
@@ -128,11 +130,13 @@ void main() {
     expect(lone.autoFrame, isFalse);
   });
 
-  testWidgets('canvas highlights image drops until leave and rejects non-images or blocked menus', (tester) async {
+  testWidgets('canvas highlights media drops until leave and rejects unsupported drops or blocked menus', (
+    tester,
+  ) async {
     await pumpCanvas(tester, TestLibraryStore(_emptyDocument));
     DropRegion region() => tester.widget<DropRegion>(find.byType(DropRegion));
     const point = Offset(300, 200);
-    final hint = find.text('Drop images to add');
+    final hint = find.text('Drop media to add');
     final textOver = DropOverEvent(
       session: _DropSession([
         _DropItem(const {Formats.plainText, Formats.fileUri}),
@@ -144,7 +148,7 @@ void main() {
     expect(hint, findsNothing);
 
     final session = _DropSession([
-      _DropItem(const {Formats.png}),
+      _DropItem(const {Formats.pdf}),
     ]);
     final over = DropOverEvent(
       session: session,
@@ -162,9 +166,9 @@ void main() {
     expect(hint, findsNothing);
   });
 
-  group('canvas image drops', () {
+  group('canvas media drops', () {
     const point = Offset(300, 200);
-    final image = (bytes: onePixelPngBytes, extension: 'png');
+    final image = (name: null, bytes: onePixelPngBytes, extension: 'png');
     late EditorSession session;
     late CanvasClipboard clipboard;
     late TestAttachmentStore store;
@@ -196,9 +200,33 @@ void main() {
       );
     });
 
+    test('mixed drops keep the filename, original PDF bytes and one undo step', () async {
+      Pdfrx.cacheDirectoryPath = '.';
+      final bytes = samplePdf();
+      await clipboard.dropMedia(
+        [
+          () async => image,
+          () async => (name: 'Research.v2.PDF', bytes: bytes, extension: 'pdf'),
+          () async => (name: 'Bad.pdf', bytes: onePixelPngBytes, extension: 'pdf'),
+        ],
+        point,
+        attached: () => true,
+      );
+      final blocks = session.document.elements.cast<MediaElementData>();
+      expect(blocks, hasLength(2));
+      expect(blocks.first.pdf, isNull);
+      expect(blocks.last.pdf!.title, 'Research.v2');
+      expect(blocks.last.position + const Offset(240, 320), point + const Offset(12, 12));
+      expect(store.files['Notes/${blocks.last.url}'], bytes);
+      expect(store.files, hasLength(2));
+      expect(errors, hasLength(1));
+      session.undo();
+      expect(session.document.elements, isEmpty);
+    });
+
     for (final count in [1, 3]) {
       test('centers and selects $count images in one undo step at the captured zoom', () async {
-        final pending = clipboard.dropImages(
+        final pending = clipboard.dropMedia(
           [for (var i = 0; i < count; i++) () async => image],
           point,
           attached: () => true,
@@ -222,13 +250,13 @@ void main() {
     }
 
     test('skips bad items, reports once and keeps valid images together', () async {
-      await clipboard.dropImages(
+      await clipboard.dropMedia(
         [
           () async => image,
           () async => null,
           () async => throw StateError('unreadable'),
-          () async => (bytes: Uint8List(attachmentMaximumBytes + 1), extension: 'png'),
-          () async => (bytes: Uint8List(1), extension: 'gif'),
+          () async => (name: null, bytes: Uint8List(attachmentMaximumBytes + 1), extension: 'png'),
+          () async => (name: null, bytes: Uint8List(1), extension: 'gif'),
           () async => image,
         ],
         point,
@@ -246,8 +274,8 @@ void main() {
 
     test('session end discards the entire unpublished batch', () async {
       final started = Completer<void>();
-      final last = Completer<ClipboardImage?>();
-      final pending = clipboard.dropImages(
+      final last = Completer<MediaFile?>();
+      final pending = clipboard.dropMedia(
         [
           () async => image,
           () async => image,
@@ -272,7 +300,7 @@ void main() {
     test('blocked canvas rejects drops before reading', () async {
       blocked = true;
       var read = false;
-      await clipboard.dropImages(
+      await clipboard.dropMedia(
         [
           () async {
             read = true;
@@ -1140,7 +1168,7 @@ void main() {
         canvas.updateScalebyDelta(0.5);
         read.complete((
           text: image ? 'ordinary text' : 'https://example.com/image.png',
-          image: image ? (bytes: onePixelPngBytes, extension: 'png') : null,
+          image: image ? (name: null, bytes: onePixelPngBytes, extension: 'png') : null,
         ));
         await Future.doWhile(() async {
           await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -1326,7 +1354,7 @@ void main() {
           tester,
           store,
           attachmentStore: attachments,
-          readClipboard: () async => (text: null, image: (bytes: onePixelPngBytes, extension: 'png')),
+          readClipboard: () async => (text: null, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
         );
         await tester.runAsync(() async {
           await _shortcut(tester, LogicalKeyboardKey.keyV);
@@ -1657,7 +1685,7 @@ void main() {
 
     clipboard = (
       text: 'https://example.com/ignored.png',
-      image: (bytes: onePixelPngBytes, extension: 'png'),
+      image: (name: null, bytes: onePixelPngBytes, extension: 'png'),
     );
     await tester.runAsync(
       () async {
@@ -1672,7 +1700,7 @@ void main() {
     expect(attachments.files[pasted.data.url], onePixelPngBytes);
     clipboard = (
       text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''),
-      image: (bytes: onePixelPngBytes, extension: 'png'),
+      image: (name: null, bytes: onePixelPngBytes, extension: 'png'),
     );
     await _shortcut(tester, LogicalKeyboardKey.keyV);
     await tester.pumpAndSettle();
