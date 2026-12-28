@@ -49,7 +49,8 @@ saved, and there is no notification history or system-level delivery.
 
 Start progress after the user submits the commit dialog. Canceling the dialog
 shows no notification. Confirmed success shows `Canvas committed to GitHub.`
-without an action and auto-dismisses after four seconds. If GitHub confirmed
+without an action and auto-dismisses after four seconds. `Already up to date on
+GitHub.` replaces it when no commit was needed. If GitHub confirmed
 the commit but the local sync baseline did not save, show both facts in the
 existing warning without an action; it stays until dismissed. If the remote
 result is uncertain, keep the uncommitted-changes marker and offer **Check

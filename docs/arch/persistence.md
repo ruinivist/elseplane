@@ -111,14 +111,20 @@ transfer specification.
 
 The local library snapshot stores the selected GitHub destination. Each canvas
 can store one baseline with its account, repository, branch, canvas path,
-SHA-256 of the canonical document, and hashes of the referenced attachment
-bytes present in the transfer. A missing baseline represents an uncommitted
+committed document, and hashes of the referenced attachment bytes present in
+the transfer. The committed document has its own record beside the canvas
+document, so edits and renames do not rewrite it. Baselines saved before this
+held only a document hash. Loading replaces a hash that still matches with the
+document; otherwise the canvas stays uncommitted until its next commit or
+import. A missing baseline represents an uncommitted
 canvas once a destination is selected. Portable transfers contain no GitHub
 metadata.
 
-GitHub compares the local path and document before reading attachments and
-discards an asynchronous comparison when its canvas, destination, or bytes
-change. GitHub import publishes baselines with the merged library after
+GitHub compares the path and document content on every document change. Edits
+share unchanged elements with the committed document, so this must stay a
+direct value comparison without serialization or hashing. Attachments are read
+once per baseline and again only when their bytes change. A new baseline or
+changed bytes discard a comparison still in progress. GitHub import publishes baselines with the merged library after
 attachment writes succeed. Commit records its captured version through the
 library queue after the remote branch update is confirmed. A local save
 failure leaves the previous baseline and reports the remote success and local

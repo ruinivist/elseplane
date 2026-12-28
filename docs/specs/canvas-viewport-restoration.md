@@ -25,5 +25,5 @@ Status: accepted
   checkpoint can restore an older view.
 - Export and Commit capture the current view without waiting for navigation
   autosave. Navigation after capture cannot change the package being written.
-  View changes count toward GitHub's uncommitted-changes marker, but do not
+  View changes do not count toward GitHub's uncommitted-changes marker,
   create undo steps, clear redo, or change the view on undo or redo.

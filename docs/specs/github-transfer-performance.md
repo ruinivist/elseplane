@@ -50,9 +50,9 @@ on later explicit operations.
   alone is not evidence of a match. Unchanged attachments are still part of
   the resulting checkpoint; they do not need to be uploaded again.
 - Publish the complete output mapping in one commit on the captured head.
-  Preserve unrelated paths and existing rename or move behavior. Do not
-  change whether the app creates a commit merely because it reused all the
-  blobs. Do not force the ref update or retry remote writes. A failed or
+  Preserve unrelated paths and existing rename or move behavior. Skip the
+  commit only when every output path already holds the same regular blob;
+  reusing blobs from other paths still needs one. Do not force the ref update or retry remote writes. A failed or
   uncertain ref update does not advance the local baseline.
 
 ## Acceptance criteria

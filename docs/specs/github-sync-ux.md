@@ -111,7 +111,7 @@ This flow applies to GitHub import only. Local import follows the
 
 Append `*` to the current canvas title when the signed-in account has a selected repository and the canvas differs from its baseline or has no baseline for that account, repository, and branch. This includes existing canvases on first connection. The title's accessible label includes **Uncommitted changes**.
 
-The app compares the canvas path, canonical document, and referenced attachment contents using local data. Successful GitHub imports establish baselines for the imported versions. Local autosave keeps the marker visible while the canvas differs from its baseline. A confirmed commit clears it when the commit includes the current changes. Keep the marker visible if you cancel, the commit fails or remains unconfirmed, or you edit the canvas after the snapshot is taken.
+The app compares the canvas path, document content, and referenced attachment contents using local data. Content includes stacking order, background, and outline. Panning or zooming alone does not show the marker, though a commit still saves the current view. Undoing or otherwise returning to the committed content clears it, including after a reload. Successful GitHub imports establish baselines for the imported versions. Local autosave keeps the marker visible while the canvas differs from its baseline. A confirmed commit clears it when the commit includes the current changes. Keep the marker visible if you cancel, the commit fails or remains unconfirmed, or you edit the canvas after the snapshot is taken.
 
 ## Commit the current canvas
 
@@ -126,6 +126,9 @@ Hover/focus   some new*  [ Commit ]
 - Use a single-line commit message field. Long messages scroll horizontally to
   keep the caret visible, and pasted line breaks are removed.
 - In the commit dialog, emphasize the submit **Commit** action and keep Cancel secondary.
+
+If the branch already holds the exact files, the app creates no commit, shows
+**Already up to date on GitHub.** and records the baseline.
 
 Confirmed commits show a success notification without an action. If saving the
 local baseline fails, show both outcomes in a persistent warning without

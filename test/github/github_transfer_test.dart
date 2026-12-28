@@ -477,6 +477,33 @@ void main() {
     const documentBlobId = 'aed2973e4b8a7ff1b30ff5c4751e5a2b38989e74';
     const imageBlobId = '1ccd5817b2e1e7c3adefd77769a761a207e1bc91';
 
+    for (final (label, mode, unchanged) in [
+      ('nothing when the branch already has every file', '100644', true),
+      ('when only a file mode differs', '100755', false),
+    ]) {
+      test('writes $label', () async {
+        final writes = <String>[];
+        final api = _api((request) async {
+          if (request.method == 'GET') {
+            return _snapshot(
+              request,
+              _entries([
+                (path: 'Folder', sha: _treeSha, type: 'tree', mode: '040000', size: null),
+                (path: 'Folder/attachments', sha: _nextTreeSha, type: 'tree', mode: '040000', size: null),
+                (path: 'Folder/Map.canvas.json', sha: documentBlobId, type: 'blob', mode: mode, size: 3),
+                (path: _imagePath, sha: imageBlobId.toUpperCase(), type: 'blob', mode: '100644', size: 2),
+              ]),
+            );
+          }
+          writes.add(request.method);
+          return _json({'sha': _commitSha});
+        });
+        final result = await api.commitTransfer(_destination(), _tree(), message: 'save');
+        expect(result, unchanged ? isNull : isNotNull);
+        expect(writes, unchanged ? isEmpty : ['POST', 'POST', 'PATCH']);
+      });
+    }
+
     for (final exactCopy in [false, true]) {
       test('publishes ${exactCopy ? 'an exact copy without uploads' : 'a text edit without blob uploads'}', () async {
         final requestOrder = <String>[];
@@ -536,7 +563,7 @@ void main() {
           message: message,
         );
 
-        expect(result.commitSha, _commitSha);
+        expect(result!.commitSha, _commitSha);
         expect(result.url, 'https://github.com/owner/repo/commit/$_commitSha');
         expect(blobBodies, isEmpty);
         expect(treeBody['base_tree'], _treeSha);

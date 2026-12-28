@@ -6,19 +6,32 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/github_metadata.dart';
 
+/// Changes to one kind of canvas record, keyed by canvas ID.
+final class LibraryRecordWrites {
+  const LibraryRecordWrites({required this.puts, required this.deletes, required this.existing});
+
+  final Map<String, String> puts;
+  final List<String> deletes;
+
+  /// IDs stored before these writes.
+  final Set<String> existing;
+
+  bool get isEmpty => puts.isEmpty && deletes.isEmpty;
+}
+
 final class LibraryStoreWriteSet {
   const LibraryStoreWriteSet({
     required this.metadata,
-    required this.documentPuts,
-    required this.documentDeletes,
+    required this.documents,
+    required this.committedDocuments,
   });
 
   /// The replacement metadata record, or null when metadata is unchanged.
   final String? metadata;
-  final Map<String, String> documentPuts;
-  final List<String> documentDeletes;
+  final LibraryRecordWrites documents;
+  final LibraryRecordWrites committedDocuments;
 
-  bool get isEmpty => metadata == null && documentPuts.isEmpty && documentDeletes.isEmpty;
+  bool get isEmpty => metadata == null && documents.isEmpty && committedDocuments.isEmpty;
 }
 
 abstract final class LibraryStoreCodec {
@@ -26,33 +39,33 @@ abstract final class LibraryStoreCodec {
 
   static LibraryStoreWriteSet calculateWrites(CanvasLibrary? previous, CanvasLibrary next) {
     next.validate();
-
-    final oldCanvases = {
-      if (previous != null)
-        for (final file in previous.files)
-          if (!file.isFolder) file.id: file,
-    };
-    final newCanvases = {
-      for (final file in next.files)
-        if (!file.isFolder) file.id: file,
-    };
-    final documentPuts = <String, String>{};
-    for (final entry in newCanvases.entries) {
-      final oldDocument = oldCanvases[entry.key]?.document;
-      final document = entry.value.document!;
-      if (previous == null || !identical(oldDocument, document)) {
-        documentPuts[entry.key] = jsonEncode(document.toJson());
-      }
-    }
-
-    final documentDeletes = [
-      for (final id in oldCanvases.keys)
-        if (!newCanvases.containsKey(id)) id,
-    ];
     return LibraryStoreWriteSet(
       metadata: previous == null || !_sameMetadata(previous, next) ? encodeMetadata(next) : null,
-      documentPuts: Map.unmodifiable(documentPuts),
-      documentDeletes: List.unmodifiable(documentDeletes),
+      documents: _recordWrites(previous, next, (file) => file.document),
+      committedDocuments: _recordWrites(previous, next, (file) => file.githubBaseline?.document),
+    );
+  }
+
+  static LibraryRecordWrites _recordWrites(
+    CanvasLibrary? previous,
+    CanvasLibrary next,
+    CanvasDocument? Function(CanvasFile) read,
+  ) {
+    Map<String, CanvasDocument> records(CanvasLibrary? library) => {
+      for (final file in library?.files ?? const <CanvasFile>[]) file.id: ?read(file),
+    };
+    final before = records(previous);
+    final after = records(next);
+    return LibraryRecordWrites(
+      puts: Map.unmodifiable({
+        for (final MapEntry(:key, value: document) in after.entries)
+          if (!identical(before[key], document)) key: jsonEncode(document.toJson()),
+      }),
+      deletes: List.unmodifiable([
+        for (final id in before.keys)
+          if (!after.containsKey(id)) id,
+      ]),
+      existing: Set.unmodifiable(before.keys),
     );
   }
 
@@ -75,7 +88,11 @@ abstract final class LibraryStoreCodec {
     });
   }
 
-  static CanvasLibrary decodeRecords(String metadataRecord, Map<String, String> documentRecords) {
+  static CanvasLibrary decodeRecords(
+    String metadataRecord,
+    Map<String, String> documentRecords,
+    Map<String, String> committedDocumentRecords,
+  ) {
     final metadata = _object(jsonDecode(metadataRecord), 'library metadata');
     _checkExactKeys(metadata, const [
       'version',
@@ -92,6 +109,7 @@ abstract final class LibraryStoreCodec {
 
     final entries = <_LibraryEntry>[];
     final canvasIds = <String>{};
+    final committedIds = <String>{};
     for (final rawEntry in rawEntries) {
       final entry = _object(rawEntry, 'library entry');
       _checkKeys(entry, const ['id', 'name', 'parentId', 'kind'], const ['githubBaseline']);
@@ -107,7 +125,11 @@ abstract final class LibraryStoreCodec {
       if (entry.containsKey('githubBaseline') && rawBaseline == null) {
         throw const FormatException('Invalid GitHub baseline');
       }
-      final baseline = rawBaseline == null ? null : GitHubBaseline.fromJson(rawBaseline);
+      final committed = committedDocumentRecords[id];
+      final baseline = rawBaseline == null
+          ? null
+          : GitHubBaseline.fromJson(rawBaseline, document: committed == null ? null : _decodeDocument(committed));
+      if (baseline?.document != null) committedIds.add(id);
       if (kind == 'folder' && baseline != null) {
         throw const FormatException('Folder has a GitHub baseline');
       }
@@ -126,6 +148,9 @@ abstract final class LibraryStoreCodec {
         !canvasIds.containsAll(documentRecords.keys) ||
         !documentRecords.keys.toSet().containsAll(canvasIds)) {
       throw const FormatException('Library canvas records do not match metadata');
+    }
+    if (!committedIds.containsAll(committedDocumentRecords.keys)) {
+      throw const FormatException('Library committed records do not match metadata');
     }
 
     final files = [
@@ -185,7 +210,7 @@ abstract final class LibraryStoreCodec {
         right == null ||
         !_sameDestination(left.destination, right.destination) ||
         left.path != right.path ||
-        left.documentHash != right.documentHash ||
+        left.legacyDocumentHash != right.legacyDocumentHash ||
         left.attachmentHashes.length != right.attachmentHashes.length) {
       return false;
     }

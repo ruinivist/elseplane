@@ -5,12 +5,14 @@ import 'dart:io';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../canvas/frame_fixture.dart';
 import '../support/error_matchers.dart';
+import '../support/library_fixtures.dart';
 
 void main() {
   late String path;
@@ -146,7 +148,33 @@ void main() {
     expect(db.select('SELECT json FROM metadata').single['json'], 'not json');
   });
 
-  for (final version in [0, 2]) {
+  test('a version 1 library gains committed documents without losing canvases', () async {
+    final library = _library();
+    final old = SqliteLibraryStore.open(path);
+    await old.save(library, previous: null);
+    old.close();
+    inspect()
+      ..execute('DROP TABLE committed_documents')
+      ..userVersion = 1;
+
+    final store = open();
+    final restored = (await store.load())!;
+    expect(restored.files.map((file) => file.document), library.files.map((file) => file.document));
+    final baseline = GitHubBaseline.capture(
+      testGitHubDestination,
+      'A.canvas.json',
+      restored.file('a').document!,
+      const {},
+    );
+    final committed = restored.replace(restored.file('a').copyWith(githubBaseline: baseline));
+    await store.save(committed, previous: restored);
+    expect((await store.load())!.file('a').githubBaseline!.document, baseline.document);
+    final deleted = CanvasLibrary(currentId: 'b', files: [committed.file('b')]);
+    await store.save(deleted, previous: committed);
+    expect((await store.load())!.files.single.id, 'b');
+  });
+
+  for (final version in [0, 3]) {
     test('does not initialize over existing version $version', () {
       SqliteLibraryStore.open(path).close();
       final db = inspect()..userVersion = version;

@@ -246,7 +246,7 @@ classDiagram
 - Media elements hold a URL or an `attachments/<id>` path. The bytes are stored
   separately.
 - The library stores GitHub details: the chosen repository, plus the last
-  committed hash of each canvas (`githubBaseline`).
+  committed version of each canvas (`githubBaseline`).
 
 ## 4. Inside the editor
 

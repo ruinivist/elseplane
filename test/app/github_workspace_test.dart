@@ -6,10 +6,12 @@ import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store.dart';
+import 'package:elseplane/library/library_store_codec.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
@@ -863,26 +865,154 @@ void main() {
     expect(find.text('Canvas committed to GitHub.'), findsNothing);
   });
 
-  testWidgets('a published canvas opens clean, then a pan alone can be committed', (tester) async {
+  testWidgets('a published canvas opens clean, and only content changes mark it', (tester) async {
     final document = _document('Maths');
     final store = _publishedStore(document);
-    final server = _CommitServer()..confirm();
-    await _pumpWorkspace(tester, store, server.api);
+    await _pumpWorkspace(tester, store, _CommitServer().api);
     await _openSync(tester);
     await _waitForEnabledButton(tester, _importButton);
     await _closeSync(tester);
     expect(_marker, findsNothing);
+
+    canvasController(tester).scrollBy(const Offset(15, 0));
+    await pumpPastSave(tester);
+    expect(store.library.current.document!.viewport.offset, const Offset(15, 0));
+    expect(_marker, findsNothing);
     expect(_commitAction, findsNothing);
 
-    tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller.scrollBy(const Offset(15, 0));
+    canvasSession(tester).move(['text'], const Offset(10, 0));
     await tester.pump();
     expect(_marker, findsOneWidget);
-    expect(store.library.current.document, same(document));
+    expect(_commitAction, findsOneWidget);
+  });
+
+  testWidgets('undo clears the marker, even after a pan and an autosave', (tester) async {
+    await _pumpWorkspace(tester, _publishedStore(_document('Maths')), _CommitServer().api);
+    await _waitUntilClean(tester);
+    final session = canvasSession(tester)
+      ..move(['text'], const Offset(10, 0))
+      ..finishOperation();
+    await tester.pump();
+    expect(_marker, findsOneWidget);
+    canvasController(tester).scrollBy(const Offset(15, 0));
+    await pumpPastSave(tester);
+    expect(_marker, findsOneWidget);
+
+    session.undo();
+    await tester.pump();
+    expect(_marker, findsNothing);
+    session.redo();
+    await tester.pump();
+    expect(_marker, findsOneWidget);
+    await pumpPastSave(tester);
+  });
+
+  testWidgets('returning an object to its place clears the marker unless its layer changed', (tester) async {
+    final document = CanvasDocument(
+      background: CanvasBackgroundKind.plain,
+      elements: [
+        for (final id in ['back', 'front'])
+          TextElementData(
+            id: id,
+            position: Offset.zero,
+            width: 280,
+            height: 100,
+            markdown: id,
+            style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201c1a)),
+          ),
+      ],
+    );
+    await _pumpWorkspace(tester, _publishedStore(document), _CommitServer().api);
+    await _waitUntilClean(tester);
+    final session = canvasSession(tester);
+    Future<void> moveAndReturn(String id) async {
+      session.move([id], const Offset(10, 0));
+      await tester.pump();
+      expect(_marker, findsOneWidget);
+      session.move([id], const Offset(-10, 0));
+      await tester.pump();
+    }
+
+    await moveAndReturn('front');
+    expect(_marker, findsNothing);
+    await moveAndReturn('back');
+    expect(session.document.elements.map((element) => element.id), ['front', 'back']);
+    expect(_marker, findsOneWidget);
+    await pumpPastSave(tester);
+  });
+
+  testWidgets('a reloaded canvas still knows what was committed', (tester) async {
+    final published = _publishedStore(_document('Maths')).library;
+    final moved = published.replace(
+      published.current.copyWith(
+        document: _document('Maths').copyWith(
+          elements: [moveElement(published.current.document!.elements.single, const Offset(10, 0))],
+        ),
+      ),
+    );
+    final records = LibraryStoreCodec.calculateWrites(null, moved);
+    final reloaded = LibraryStoreCodec.decodeRecords(
+      records.metadata!,
+      records.documents.puts,
+      records.committedDocuments.puts,
+    );
+    await _pumpWorkspace(tester, TestLibraryStore.withLibrary(reloaded), _CommitServer().api);
+    await _waitForEnabledButton(tester, _commitAction);
+    expect(_marker, findsOneWidget);
+
+    canvasSession(tester).move(['text'], const Offset(-10, 0));
+    await tester.pumpAndSettle();
+    expect(_marker, findsNothing);
+    await pumpPastSave(tester);
+  });
+
+  testWidgets('edits never read attachments again', (tester) async {
+    final store = _publishedStore(_imageDocument, attachments: {_imagePath: onePixelPngBytes});
+    final attachments = TestAttachmentStore({_imagePath: onePixelPngBytes});
+    await _pumpWorkspace(tester, store, _commitApi(), attachments: attachments);
+    await _waitUntilClean(tester);
+    await tester.pumpAndSettle();
+    attachments.reads.clear();
+
+    final session = canvasSession(tester);
+    for (final step in [1.0, 1.0, -2.0]) {
+      session.move(['image'], Offset(step, 0));
+      await tester.pump();
+    }
+    expect(_marker, findsNothing);
+    expect(attachments.reads, isEmpty);
+    await pumpPastSave(tester);
+  });
+
+  testWidgets('committing what the branch already holds writes nothing and clears the marker', (tester) async {
+    final store = _savedStore();
+    final requests = <String>[];
+    final content = (await encodeTransfer(
+      store.library,
+      TestAttachmentStore(),
+      TransferScope.currentCanvas,
+    )).files['Physics.canvas.json']!;
+    final api = _commitApi(
+      requests: requests,
+      github: (request) async => request.url.path.endsWith('/git/trees/$_head')
+          ? _json({
+              'sha': _tree,
+              'truncated': false,
+              'tree': [_treeEntry('Physics.canvas.json', _gitBlobSha(content), content.length)],
+            })
+          : _commitResponse(request),
+    );
+    await _pumpWorkspace(tester, store, api);
     await _openCommitDialog(tester);
     await _submitCommitMessage(tester);
-    await pumpUntilBusySafe(tester, () => _marker.evaluate().isEmpty, 'a pan-only commit');
-    expect(server.uploaded, document.copyWith(viewport: (offset: const Offset(15, 0), scale: 1)));
-    expect(store.library.current.document, server.uploaded);
+    await tester.pumpAndSettle();
+    expect(find.text('Already up to date on GitHub.'), findsOneWidget);
+    expect(find.text('Canvas committed to GitHub.'), findsNothing);
+    expect(requests.where((request) => !request.startsWith('GET')), isEmpty);
+    expect(store.library.current.githubBaseline?.document, store.library.current.document);
+    expect(_marker, findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a commit clears the marker after an edited canvas also saved a pan', (tester) async {
@@ -1002,7 +1132,7 @@ void main() {
     server.confirm();
     await pumpUntil(tester, () => find.text('Canvas committed to GitHub.').evaluate().isNotEmpty);
     expect(server.uploaded, captured);
-    expect(store.library.current.githubBaseline?.documentHash, GitHubBaseline.hashDocument(captured));
+    expect(store.library.current.githubBaseline?.document, captured);
     expect(_markdown(store.library.current.document), 'saved later');
     expect(_marker, findsOneWidget);
   });
@@ -1206,6 +1336,13 @@ Future<void> _openCommitDialog(WidgetTester tester) async {
 Future<void> _submitCommitMessage(WidgetTester tester) async {
   await tester.enterText(find.byKey(const ValueKey('github-commit-message')), 'Update canvas');
   await _tapVisible(tester, _submitCommit);
+}
+
+Future<void> _waitUntilClean(WidgetTester tester) async {
+  await _openSync(tester);
+  await _waitForEnabledButton(tester, _importButton);
+  await _closeSync(tester);
+  expect(_marker, findsNothing);
 }
 
 Future<void> _closeSync(WidgetTester tester) async {

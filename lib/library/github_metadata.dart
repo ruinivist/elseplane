@@ -54,19 +54,22 @@ final class GitHubBaseline {
   GitHubBaseline.capture(
     this.destination,
     this.path,
-    CanvasDocument document,
+    CanvasDocument this.document,
     Map<String, Uint8List> files,
-  ) : documentHash = hashDocument(document),
+  ) : legacyDocumentHash = null,
       attachmentHashes = Map.unmodifiable({
-        for (final key in attachmentKeys(path, document))
+        for (final key in _attachmentKeys(path, document))
           if (files[key] case final bytes?) key: sha256.convert(bytes).toString(),
       });
 
-  GitHubBaseline._(this.destination, this.path, this.documentHash, this.attachmentHashes);
+  GitHubBaseline._(this.destination, this.path, this.document, this.legacyDocumentHash, this.attachmentHashes);
 
-  factory GitHubBaseline.fromJson(Object? source) {
+  /// Reads the metadata half of a baseline. Its [document] has its own storage record.
+  factory GitHubBaseline.fromJson(Object? source, {CanvasDocument? document}) {
     final json = _object(source, 'GitHub baseline');
-    _checkKeys(json, const ['destination', 'path', 'document', 'attachments']);
+    final legacy = isLegacyJson(json);
+    _checkKeys(json, ['destination', 'path', if (legacy) 'document', 'attachments']);
+    if (legacy != (document == null)) throw const FormatException('GitHub baseline does not match its document record');
     final path = _string(json['path'], 'path');
     validateAttachmentDirectory(path);
     if (!path.endsWith('.canvas.json')) throw const FormatException('Invalid GitHub baseline canvas path');
@@ -75,7 +78,8 @@ final class GitHubBaseline {
     return GitHubBaseline._(
       GitHubDestination.fromJson(json['destination']),
       path,
-      _hash(json['document']),
+      document,
+      legacy ? _hash(json['document']) : null,
       Map.unmodifiable({
         for (final entry in attachments.entries) entry.key: _hash(entry.value),
       }),
@@ -84,25 +88,43 @@ final class GitHubBaseline {
 
   final GitHubDestination destination;
   final String path;
-  final String documentHash;
+
+  /// The committed canvas, or null for a baseline that only recorded its hash.
+  final CanvasDocument? document;
+
+  /// Set only on baselines saved before the committed document was kept.
+  final String? legacyDocumentHash;
   final Map<String, String> attachmentHashes;
 
-  bool isFor(GitHubDestination current) =>
-      destination.accountId == current.accountId &&
-      destination.repositoryId == current.repositoryId &&
-      destination.branch == current.branch;
+  static bool isLegacyJson(Object? json) => json is Map && json.containsKey('document');
 
-  static String hashDocument(CanvasDocument document) =>
-      sha256.convert(utf8.encode(jsonEncode(document.toJson()))).toString();
+  bool isFor(GitHubDestination other) =>
+      destination.accountId == other.accountId &&
+      destination.repositoryId == other.repositoryId &&
+      destination.branch == other.branch;
 
-  static Iterable<String> attachmentKeys(String path, CanvasDocument document) {
+  /// Whether a canvas at [currentPath] holds what was committed, apart from its view and attachment bytes.
+  bool matchesCanvas(String currentPath, CanvasDocument current) =>
+      path == currentPath && document != null && current.hasSameContentAs(document!);
+
+  /// Recovers the committed document when [current] still has the hash recorded for it.
+  GitHubBaseline upgradedFrom(CanvasDocument current) =>
+      legacyDocumentHash != null &&
+          legacyDocumentHash == sha256.convert(utf8.encode(jsonEncode(current.toJson()))).toString()
+      ? GitHubBaseline._(destination, path, current, null, attachmentHashes)
+      : this;
+
+  static Iterable<String> _attachmentKeys(String path, CanvasDocument document) {
     final slash = path.lastIndexOf('/');
     final parent = slash < 0 ? '' : path.substring(0, slash);
     return canvasAttachmentPaths(document.elements).map((reference) => resolveAttachmentPath(parent, reference));
   }
 
-  Future<bool> matchesAttachments(CanvasDocument document, AttachmentStore store) async {
-    for (final key in attachmentKeys(path, document)) {
+  /// Reads and hashes every attachment of the committed canvas.
+  Future<bool> matchesAttachments(AttachmentStore store) async {
+    final committed = document;
+    if (committed == null) return false;
+    for (final key in _attachmentKeys(path, committed)) {
       final bytes = await store.readIfExists(key);
       if ((bytes == null ? null : sha256.convert(bytes).toString()) != attachmentHashes[key]) return false;
     }
@@ -112,7 +134,7 @@ final class GitHubBaseline {
   Map<String, Object?> toJson() => {
     'destination': destination.toJson(),
     'path': path,
-    'document': documentHash,
+    if (legacyDocumentHash != null) 'document': legacyDocumentHash,
     'attachments': attachmentHashes,
   };
 }

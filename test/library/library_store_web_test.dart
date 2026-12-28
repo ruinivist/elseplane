@@ -9,6 +9,7 @@ import 'dart:js_interop';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store_codec.dart';
 import 'package:elseplane/library/library_store_web.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ import 'package:web/web.dart';
 import '../canvas/frame_fixture.dart';
 import '../support/dom_matchers.dart';
 import '../support/error_matchers.dart';
+import '../support/library_fixtures.dart';
 
 void main() {
   final databaseNames = <String>[];
@@ -54,6 +56,41 @@ void main() {
     expect(restored.path('b').map((file) => file.id), ['folder', 'b']);
     expect(restored.file('a').document!.toJson(), library.file('a').document!.toJson());
     expect(restored.file('b').document!.toJson(), library.file('b').document!.toJson());
+  });
+
+  test('a version 1 library gains committed documents without losing canvases', () async {
+    final name = _newDatabaseName(databaseNames);
+    final library = _library();
+    await _writeRecords(
+      name,
+      metadata: LibraryStoreCodec.encodeMetadata(library),
+      documents: LibraryStoreCodec.calculateWrites(null, library).documents.puts,
+    );
+    final store = IndexedDbLibraryStore(databaseName: name);
+    final restored = (await store.load())!;
+    expect(restored.file('a').document, library.file('a').document);
+    expect(restored.file('b').document, library.file('b').document);
+
+    final document = restored.file('a').document!;
+    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', document, const {});
+    final committed = restored.replace(restored.file('a').copyWith(githubBaseline: baseline));
+    await store.save(committed, previous: restored);
+    expect(await _readRecord(name, 'committedDocuments', 'a'), _encodeDocument(document));
+    expect(await _readRecord(name, 'committedDocuments', 'b'), isNull);
+
+    final edited = committed.replace(
+      committed.file('a').copyWith(document: _document(CanvasBackgroundKind.plain)),
+    );
+    await store.save(edited, previous: committed);
+    final reloaded = (await store.load())!.file('a');
+    expect(reloaded.document, edited.file('a').document);
+    expect(reloaded.githubBaseline!.document, document);
+
+    await store.save(
+      CanvasLibrary(currentId: 'b', files: [edited.file('b')]),
+      previous: edited,
+    );
+    expect(await _readRecord(name, 'committedDocuments', 'a'), isNull);
   });
 
   test('a document-only save preserves a newer sibling record', () async {
@@ -189,7 +226,7 @@ void main() {
       alongsideExpected,
       metadata: LibraryStoreCodec.encodeMetadata(_library()),
       metadataRecords: {'unexpected': 'not library metadata'},
-      documents: LibraryStoreCodec.calculateWrites(null, _library()).documentPuts,
+      documents: LibraryStoreCodec.calculateWrites(null, _library()).documents.puts,
     );
     await expectLater(IndexedDbLibraryStore(databaseName: alongsideExpected).load(), throwsFormatException);
   });
@@ -251,7 +288,8 @@ CanvasDocument _document(CanvasBackgroundKind background) => CanvasDocument(back
 String _encodeDocument(CanvasDocument document) => jsonEncode(document.toJson());
 
 Future<IDBDatabase> _openDatabase(String name, {bool inlineDocumentKey = false}) {
-  final request = window.indexedDB.open(name, 1);
+  // A new database gets version 1, the layout before committed documents. An existing one keeps its version.
+  final request = window.indexedDB.open(name);
   final result = Completer<IDBDatabase>();
   request.onupgradeneeded = ((Event _) {
     final database = request.result! as IDBDatabase..createObjectStore('metadata');

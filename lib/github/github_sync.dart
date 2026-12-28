@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_commit_dialog.dart';
 import 'package:elseplane/github/github_controller.dart';
@@ -83,15 +82,8 @@ class GitHubSync extends ChangeNotifier {
   String? message;
   GitHubImport? _importAttempt;
   var _attachmentRevision = 0;
-  ({
-    GitHubBaseline? baseline,
-    CanvasDocument document,
-    String path,
-    String fileId,
-    GitHubDestination destination,
-    int attachmentRevision,
-  })?
-  _comparison;
+  _AttachmentCheck? _attachmentCheck;
+  ({String fileId, GitHubDestination destination})? _markedCanvas;
   var _uncommitted = false;
   var _checkingAttachments = false;
   bool get uncommitted => _uncommitted;
@@ -414,16 +406,17 @@ class GitHubSync extends ChangeNotifier {
         if (_disposed) return;
         final baseline = GitHubBaseline.capture(saved, path, captured.current.document!, tree.files);
         resumeCanvasInput();
-        await session.run(
+        final result = await session.run(
           () => session.api.commitTransfer(saved, tree, message: message),
         );
         if (_disposed) return;
-        var feedback = 'Canvas committed to GitHub.';
+        final outcome = result == null ? 'Already up to date on GitHub.' : 'Canvas committed to GitHub.';
+        var feedback = outcome;
         var severity = NotificationSeverity.success;
         try {
           await library.saveGitHubBaseline(captured.currentId, baseline);
         } on Object {
-          feedback = 'Canvas committed to GitHub. Could not save its local sync baseline.';
+          feedback = '$outcome Could not save its local sync baseline.';
           severity = NotificationSeverity.warning;
         }
         if (context.mounted) {
@@ -510,50 +503,53 @@ class GitHubSync extends ChangeNotifier {
     updateCanvas();
   }
 
+  /// Runs on every document change, so it must stay cheap while a canvas is being dragged.
   void updateCanvas() {
     if (_disposed) return;
     final saved = destination;
     if (saved == null) {
-      _comparison = null;
+      _markedCanvas = null;
       _setCanvasStatus(uncommitted: false);
       return;
     }
     final snapshot = library.snapshot;
     final file = snapshot.current;
+    final canvas = (fileId: file.id, destination: saved);
+    final sameCanvas = _markedCanvas == canvas;
+    _markedCanvas = canvas;
     final baseline = file.githubBaseline;
-    final path = snapshot.serializedPath(file.id);
-    final document = file.document!;
-    final comparison = (
-      baseline: baseline,
-      document: document,
-      path: path,
-      fileId: file.id,
-      destination: saved,
-      attachmentRevision: _attachmentRevision,
-    );
-    final previous = _comparison;
-    if (identical(previous?.document, document) && previous == comparison) return;
-    _comparison = comparison;
     if (baseline == null ||
         !baseline.isFor(saved) ||
-        baseline.path != path ||
-        baseline.documentHash != GitHubBaseline.hashDocument(document)) {
+        !baseline.matchesCanvas(snapshot.serializedPath(file.id), file.document!)) {
       _setCanvasStatus(uncommitted: true);
       return;
     }
+    final matches = _attachmentsMatch(baseline);
     _setCanvasStatus(
-      uncommitted: previous?.fileId == file.id && previous?.destination == saved && _uncommitted,
-      checkingAttachments: true,
+      uncommitted: matches == null ? sameCanvas && _uncommitted : !matches,
+      checkingAttachments: matches == null,
     );
+  }
+
+  /// Returns null while the attachments are being read. Edits reuse the result,
+  /// because only a new baseline or changed attachment bytes can affect it.
+  bool? _attachmentsMatch(GitHubBaseline baseline) {
+    final current = _attachmentCheck;
+    if (current != null && identical(current.baseline, baseline) && current.revision == _attachmentRevision) {
+      return current.matches;
+    }
+    final check = _attachmentCheck = _AttachmentCheck(baseline, _attachmentRevision);
     unawaited(() async {
       var matches = false;
       try {
-        matches = await baseline.matchesAttachments(document, attachmentStore);
+        matches = await baseline.matchesAttachments(attachmentStore);
       } on Object {
         // Unreadable bytes cannot establish a match.
       }
-      if (!_disposed && identical(_comparison, comparison)) _setCanvasStatus(uncommitted: !matches);
+      check.matches = matches;
+      if (identical(_attachmentCheck, check)) updateCanvas();
     }());
+    return null;
   }
 
   void _setCanvasStatus({required bool uncommitted, bool checkingAttachments = false}) {
@@ -576,4 +572,13 @@ class GitHubSync extends ChangeNotifier {
 
 final class _GitHubImportCancelled implements Exception {
   const _GitHubImportCancelled();
+}
+
+/// One comparison of a baseline's attachments with the local bytes.
+class _AttachmentCheck {
+  _AttachmentCheck(this.baseline, this.revision);
+
+  final GitHubBaseline baseline;
+  final int revision;
+  bool? matches;
 }

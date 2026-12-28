@@ -118,12 +118,12 @@ final class CanvasDocument {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CanvasDocument &&
-          background == other.background &&
-          viewport == other.viewport &&
-          _valuesEqual(elements, other.elements) &&
-          _valuesEqual(outline, other.outline);
+      identical(this, other) || other is CanvasDocument && viewport == other.viewport && hasSameContentAs(other);
+
+  /// Whether everything except the saved view matches, including stacking order.
+  /// Elements shared between snapshots compare by identity.
+  bool hasSameContentAs(CanvasDocument other) =>
+      background == other.background && _valuesEqual(elements, other.elements) && _valuesEqual(outline, other.outline);
 
   @override
   int get hashCode => Object.hash(background, viewport, Object.hashAll(elements), Object.hashAll(outline));

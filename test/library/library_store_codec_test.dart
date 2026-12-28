@@ -17,8 +17,8 @@ void main() {
     final writes = LibraryStoreCodec.calculateWrites(previous, updated);
 
     expect(writes.metadata, isNull);
-    expect(writes.documentPuts, {'a': jsonEncode(updated.file('a').document!.toJson())});
-    expect(writes.documentDeletes, isEmpty);
+    expect(writes.documents.puts, {'a': jsonEncode(updated.file('a').document!.toJson())});
+    expect(writes.documents.deletes, isEmpty);
   });
 
   test('metadata changes and moves do not rewrite unchanged documents', () {
@@ -34,8 +34,8 @@ void main() {
         (metadata['entries'] as List<dynamic>).every((entry) => !(entry as Map).containsKey('document')),
         isTrue,
       );
-      expect(writes.documentPuts, isEmpty);
-      expect(writes.documentDeletes, isEmpty);
+      expect(writes.documents.puts, isEmpty);
+      expect(writes.documents.deletes, isEmpty);
     }
     final movedEntries =
         (jsonDecode(LibraryStoreCodec.calculateWrites(previous, destination).metadata!)
@@ -61,13 +61,13 @@ void main() {
 
     final createWrites = LibraryStoreCodec.calculateWrites(previous, created);
     expect(createWrites.metadata, isNotNull);
-    expect(createWrites.documentPuts.keys, ['c']);
-    expect(createWrites.documentDeletes, isEmpty);
+    expect(createWrites.documents.puts.keys, ['c']);
+    expect(createWrites.documents.deletes, isEmpty);
 
     final deleteWrites = LibraryStoreCodec.calculateWrites(previous, deleted);
     expect(deleteWrites.metadata, isNotNull);
-    expect(deleteWrites.documentPuts, isEmpty);
-    expect(deleteWrites.documentDeletes, ['b']);
+    expect(deleteWrites.documents.puts, isEmpty);
+    expect(deleteWrites.documents.deletes, ['b']);
   });
 
   test('equivalent metadata and identical documents produce no writes', () {
@@ -106,10 +106,14 @@ void main() {
       ],
     );
     final writes = LibraryStoreCodec.calculateWrites(null, library);
-    expect(writes.documentPuts.keys, ['a', 'b']);
-    expect(writes.documentDeletes, isEmpty);
+    expect(writes.documents.puts.keys, ['a', 'b']);
+    expect(writes.documents.deletes, isEmpty);
 
-    final restored = LibraryStoreCodec.decodeRecords(writes.metadata!, writes.documentPuts);
+    final restored = LibraryStoreCodec.decodeRecords(
+      writes.metadata!,
+      writes.documents.puts,
+      writes.committedDocuments.puts,
+    );
 
     expect(restored.currentId, 'a');
     expect(restored.githubDestination?.toJson(), testGitHubDestination.toJson());
@@ -117,15 +121,75 @@ void main() {
       for (final file in library.files) (file.id, file.name, file.parentId, file.document),
     ]);
     expect(restored.current.githubBaseline!.toJson(), baseline.toJson());
+    expect(restored.current.githubBaseline!.document, document);
+    expect(restored.file('b').githubBaseline, isNull);
+  });
+
+  test('a committed document has its own record, written only when the baseline changes', () {
+    final previous = _library();
+    final file = previous.file('a');
+    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', file.document!, {});
+    final committed = previous.replace(file.copyWith(githubBaseline: baseline));
+
+    final commit = LibraryStoreCodec.calculateWrites(previous, committed);
+    expect(commit.committedDocuments.puts, {'a': jsonEncode(file.document!.toJson())});
+    expect(commit.documents.isEmpty, isTrue);
+    expect(commit.metadata, isNot(contains('"background"')));
+
+    final edited = committed.replace(
+      committed.file('a').copyWith(document: _document(CanvasBackgroundKind.plain)),
+    );
+    final edit = LibraryStoreCodec.calculateWrites(committed, edited);
+    expect(edit.documents.puts.keys, ['a']);
+    expect(edit.committedDocuments.isEmpty, isTrue);
+    expect(edit.metadata, isNull);
+
+    final deleted = committed.copyWith(
+      currentId: 'b',
+      files: committed.files.where((file) => file.id != 'a').toList(),
+    );
+    expect(LibraryStoreCodec.calculateWrites(committed, deleted).committedDocuments.deletes, ['a']);
+  });
+
+  test('committed records must match the baselines in metadata', () {
+    final previous = _library();
+    final file = previous.file('a');
+    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', file.document!, {});
+    final writes = LibraryStoreCodec.calculateWrites(
+      null,
+      previous.replace(file.copyWith(githubBaseline: baseline)),
+    );
+    for (final (committed, message) in [
+      (<String, String>{}, 'GitHub baseline does not match its document record'),
+      (
+        {...writes.committedDocuments.puts, 'b': writes.documents.puts['b']!},
+        'Library committed records do not match metadata',
+      ),
+    ]) {
+      expect(
+        () => LibraryStoreCodec.decodeRecords(writes.metadata!, writes.documents.puts, committed),
+        throwsFormatExceptionWith(message),
+        reason: message,
+      );
+    }
+  });
+
+  test('an older hash-only baseline survives loading unchanged', () {
+    final metadata = LibraryStoreCodec.encodeMetadata(_libraryWithLegacyBaseline(_library()));
+    final documents = LibraryStoreCodec.calculateWrites(null, _library()).documents.puts;
+    final restored = LibraryStoreCodec.decodeRecords(metadata, documents, const {});
+    expect(restored.file('a').githubBaseline!.document, isNull);
+    // Stores compare this exact text before they replace it.
+    expect(LibraryStoreCodec.encodeMetadata(restored), metadata);
   });
 
   test('record codec rejects invalid metadata, missing documents, and extra documents', () {
     final valid = LibraryStoreCodec.calculateWrites(null, _library());
-    final documents = valid.documentPuts;
+    final documents = valid.documents.puts;
     final entries = (jsonDecode(valid.metadata!) as Map<String, dynamic>)['entries'] as List<dynamic>;
     String metadata(Map<String, Object?> change) =>
         jsonEncode({...jsonDecode(valid.metadata!) as Map<String, dynamic>, ...change});
-    expect(LibraryStoreCodec.decodeRecords(metadata({}), documents).files, hasLength(3));
+    expect(LibraryStoreCodec.decodeRecords(metadata({}), documents, const {}).files, hasLength(3));
 
     for (final (metadata, documents, message) in [
       (valid.metadata!, {...documents}..remove('b'), 'Library canvas records do not match metadata'),
@@ -144,13 +208,17 @@ void main() {
       ),
     ]) {
       expect(
-        () => LibraryStoreCodec.decodeRecords(metadata, documents),
+        () => LibraryStoreCodec.decodeRecords(metadata, documents, const {}),
         throwsFormatExceptionWith(message),
         reason: message,
       );
     }
   });
 }
+
+CanvasLibrary _libraryWithLegacyBaseline(CanvasLibrary library) => library.replace(
+  library.file('a').copyWith(githubBaseline: legacyGitHubBaseline('A.canvas.json', library.file('a').document!)),
+);
 
 CanvasLibrary _library() => CanvasLibrary(
   currentId: 'a',

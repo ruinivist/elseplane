@@ -295,7 +295,8 @@ final class GitHubApi {
 
   /// Publishes a prepared transfer tree in one commit on a freshly captured
   /// selected branch head, reusing matching regular blobs from that tree.
-  Future<GitHubCommitResult> commitTransfer(
+  /// Returns null without writing when the branch already holds every file.
+  Future<GitHubCommitResult?> commitTransfer(
     GitHubDestination destination,
     TransferTree tree, {
     required String message,
@@ -309,6 +310,17 @@ final class GitHubApi {
     final current = await _snapshot(destination, token);
     _validateTransferOutput(current, tree);
 
+    final blobIds = {for (final entry in tree.files.entries) entry.key: _gitBlobId(entry.value)};
+    if (blobIds.entries.every((entry) {
+      final existing = current.entries[entry.key];
+      return existing != null &&
+          existing.type == 'blob' &&
+          existing.mode == '100644' &&
+          existing.sha.toLowerCase() == entry.value;
+    })) {
+      return null;
+    }
+
     final existingBlobs = {
       for (final entry in current.entries.values)
         if (entry.isRegularBlob) entry.sha.toLowerCase(),
@@ -316,7 +328,7 @@ final class GitHubApi {
     final changes = <Map<String, Object?>>[];
     for (final path in tree.files.keys.toList()..sort()) {
       final bytes = tree.files[path]!;
-      final blobId = _gitBlobId(bytes);
+      final blobId = blobIds[path]!;
       if (existingBlobs.contains(blobId)) {
         changes.add({'path': path, 'mode': '100644', 'type': 'blob', 'sha': blobId});
         continue;

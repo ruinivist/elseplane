@@ -14,9 +14,10 @@ class IndexedDbLibraryStore implements LibraryStore {
   IndexedDbLibraryStore({String databaseName = defaultDatabaseName}) : _databaseName = databaseName;
 
   static const defaultDatabaseName = 'elseplane.canvas.library';
-  static const _schemaVersion = 1;
+  static const _schemaVersion = 2;
   static const _metadataStore = 'metadata';
   static const _documentStore = 'documents';
+  static const _committedStore = 'committedDocuments';
   static const _metadataKey = 'library';
 
   final String _databaseName;
@@ -26,7 +27,7 @@ class IndexedDbLibraryStore implements LibraryStore {
     final database = await _openDatabase();
     try {
       final transaction = database.transaction(
-        <JSAny?>[_metadataStore.toJS, _documentStore.toJS].toJS,
+        <JSAny?>[_metadataStore.toJS, _documentStore.toJS, _committedStore.toJS].toJS,
         'readonly',
       );
       final completed = _transactionCompletion(transaction);
@@ -35,29 +36,31 @@ class IndexedDbLibraryStore implements LibraryStore {
       final metadataCountRequest = metadataStore.count();
       final keysRequest = transaction.objectStore(_documentStore).getAllKeys();
       final documentsRequest = transaction.objectStore(_documentStore).getAll();
+      final committedKeysRequest = transaction.objectStore(_committedStore).getAllKeys();
+      final committedRequest = transaction.objectStore(_committedStore).getAll();
       try {
         final values = await Future.wait<Object?>([
           _requestResult(metadataRequest, transaction),
           _requestResult(metadataCountRequest, transaction),
           _requestResult(keysRequest, transaction),
           _requestResult(documentsRequest, transaction),
+          _requestResult(committedKeysRequest, transaction),
+          _requestResult(committedRequest, transaction),
         ], eagerError: true);
         await completed;
         final metadata = values[0];
         final metadataCount = values[1];
         if (metadataCount != 0 && metadataCount != 1) throw const FormatException('Invalid library metadata record');
-        final keys = _stringList(values[2], 'canvas document keys');
-        final documents = _stringList(values[3], 'canvas documents');
-        if (keys.length != documents.length) throw const FormatException('Invalid canvas document records');
+        final documents = _records(values[2], values[3]);
+        final committed = _records(values[4], values[5]);
         if (metadataCount == 0) {
-          if (keys.isNotEmpty) throw const FormatException('Canvas documents exist without library metadata');
+          if (documents.isNotEmpty || committed.isNotEmpty) {
+            throw const FormatException('Canvas documents exist without library metadata');
+          }
           return null;
         }
         if (metadata is! String) throw const FormatException('Invalid library metadata record');
-        return LibraryStoreCodec.decodeRecords(
-          metadata,
-          {for (var index = 0; index < keys.length; index++) keys[index]: documents[index]},
-        );
+        return LibraryStoreCodec.decodeRecords(metadata, documents, committed);
       } on Object catch (error, stackTrace) {
         await _ignoreTransactionFailure(completed);
         Error.throwWithStackTrace(error, stackTrace);
@@ -75,24 +78,32 @@ class IndexedDbLibraryStore implements LibraryStore {
         ? LibraryStoreCodec.encodeMetadata(previous)
         : null;
 
+    final records = [
+      (store: _documentStore, writes: writes.documents),
+      (store: _committedStore, writes: writes.committedDocuments),
+    ].where((entry) => previous == null || !entry.writes.isEmpty).toList();
     final database = await _openDatabase();
     try {
       final storeNames = <JSAny?>[
         if (writes.metadata != null) _metadataStore.toJS,
-        if (writes.documentPuts.isNotEmpty || writes.documentDeletes.isNotEmpty) _documentStore.toJS,
+        for (final entry in records) entry.store.toJS,
       ];
       final transaction = database.transaction(storeNames.toJS, 'readwrite');
       final completed = _transactionCompletion(transaction);
       try {
         final metadata = writes.metadata == null ? null : transaction.objectStore(_metadataStore);
-        final documents = writes.documentPuts.isEmpty && writes.documentDeletes.isEmpty
-            ? null
-            : transaction.objectStore(_documentStore);
 
         // IndexedDB runs requests in order; a failed check aborts the queued writes.
         if (previous == null) {
           _requireResult(transaction, metadata!.count(), 0, 'Library already exists');
-          _requireResult(transaction, documents!.count(), 0, 'Orphaned canvas documents exist');
+          for (final entry in records) {
+            _requireResult(
+              transaction,
+              transaction.objectStore(entry.store).count(),
+              0,
+              'Orphaned canvas documents exist',
+            );
+          }
         } else {
           if (metadata != null) {
             _requireResult(
@@ -102,21 +113,18 @@ class IndexedDbLibraryStore implements LibraryStore {
               'Library metadata changed in another tab',
             );
           }
-          if (documents != null) {
-            final previousCanvases = {
-              for (final file in previous.files)
-                if (!file.isFolder) file.id,
-            };
-            for (final id in writes.documentPuts.keys) {
+          for (final (:store, :writes) in records) {
+            final target = transaction.objectStore(store);
+            for (final id in writes.puts.keys) {
               _requireResult(
                 transaction,
-                documents.count(id.toJS),
-                previousCanvases.contains(id) ? 1 : 0,
+                target.count(id.toJS),
+                writes.existing.contains(id) ? 1 : 0,
                 'Stale canvas record: $id',
               );
             }
-            for (final id in writes.documentDeletes) {
-              _requireResult(transaction, documents.count(id.toJS), 1, 'Stale canvas record: $id');
+            for (final id in writes.deletes) {
+              _requireResult(transaction, target.count(id.toJS), 1, 'Stale canvas record: $id');
             }
           }
         }
@@ -124,12 +132,13 @@ class IndexedDbLibraryStore implements LibraryStore {
         if (writes.metadata case final value?) {
           metadata!.put(value.toJS, _metadataKey.toJS);
         }
-        if (documents != null) {
-          for (final entry in writes.documentPuts.entries) {
-            documents.put(entry.value.toJS, entry.key.toJS);
+        for (final (:store, :writes) in records) {
+          final target = transaction.objectStore(store);
+          for (final MapEntry(:key, :value) in writes.puts.entries) {
+            target.put(value.toJS, key.toJS);
           }
-          for (final id in writes.documentDeletes) {
-            documents.delete(id.toJS);
+          for (final id in writes.deletes) {
+            target.delete(id.toJS);
           }
         }
       } on Object catch (error) {
@@ -146,8 +155,9 @@ class IndexedDbLibraryStore implements LibraryStore {
     final result = Completer<IDBDatabase>();
     request.onupgradeneeded = ((Event _) {
       final database = request.result! as IDBDatabase;
-      if (!database.objectStoreNames.contains(_metadataStore)) database.createObjectStore(_metadataStore);
-      if (!database.objectStoreNames.contains(_documentStore)) database.createObjectStore(_documentStore);
+      for (final store in const [_metadataStore, _documentStore, _committedStore]) {
+        if (!database.objectStoreNames.contains(store)) database.createObjectStore(store);
+      }
     }).toJS;
     request.onsuccess = ((Event _) {
       if (!result.isCompleted) result.complete(request.result! as IDBDatabase);
@@ -209,6 +219,13 @@ void _abort(IDBTransaction transaction, Object failure) {
 final _transactionFailures = <IDBTransaction, Object>{};
 
 Object _requestError(IDBRequest request) => request.error ?? StateError('IndexedDB request failed');
+
+Map<String, String> _records(Object? rawKeys, Object? rawDocuments) {
+  final keys = _stringList(rawKeys, 'canvas document keys');
+  final documents = _stringList(rawDocuments, 'canvas documents');
+  if (keys.length != documents.length) throw const FormatException('Invalid canvas document records');
+  return {for (var index = 0; index < keys.length; index++) keys[index]: documents[index]};
+}
 
 List<String> _stringList(Object? value, String field) {
   if (value is! List || value.any((item) => item is! String)) {

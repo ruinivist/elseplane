@@ -19,10 +19,13 @@ final class SqliteLibraryStore implements LibraryStore {
           db
             ..execute(_metadata)
             ..execute(_documents)
-            ..userVersion = 1;
+            ..execute(_committed)
+            ..userVersion = _version;
         }, write: true);
       } else {
-        if (db.userVersion != 1) throw const FormatException('Unsupported library database version');
+        final version = db.userVersion;
+        if (version != 1 && version != _version) throw const FormatException('Unsupported library database version');
+        final expected = [_metadata, _documents, if (version == _version) _committed];
         final schema = db.select('SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL');
         String normalize(String sql) => sql
             .toLowerCase()
@@ -32,10 +35,17 @@ final class SqliteLibraryStore implements LibraryStore {
               (match) => match[1]!,
             );
         final definitions = schema.map((row) => normalize(row['sql'] as String)).toSet();
-        if (schema.length != 2 ||
-            !definitions.containsAll([normalize(_metadata), normalize(_documents)]) ||
+        if (schema.length != expected.length ||
+            !definitions.containsAll(expected.map(normalize)) ||
             db.select('PRAGMA quick_check(1)').single.values.first != 'ok') {
           throw const FormatException('Invalid library database');
+        }
+        if (version == 1) {
+          store._transaction(() {
+            db
+              ..execute(_committed)
+              ..userVersion = _version;
+          }, write: true);
         }
       }
       return store;
@@ -45,8 +55,11 @@ final class SqliteLibraryStore implements LibraryStore {
     }
   }
 
+  static const _version = 2;
   static const _metadata = 'CREATE TABLE metadata (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL)';
   static const _documents = 'CREATE TABLE documents (id TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL)';
+
+  static const _committed = 'CREATE TABLE committed_documents (id TEXT PRIMARY KEY NOT NULL, json TEXT NOT NULL)';
 
   final Database _db;
 
@@ -67,20 +80,25 @@ final class SqliteLibraryStore implements LibraryStore {
   @override
   Future<CanvasLibrary?> load() async => _transaction<CanvasLibrary?>(() {
     final metadata = _db.select('SELECT id, json FROM metadata');
-    final documents = _db.select('SELECT id, json FROM documents');
-    if (metadata.isEmpty && documents.isEmpty) return null;
+    final documents = _records('documents');
+    final committed = _records('committed_documents');
+    if (metadata.isEmpty && documents.isEmpty && committed.isEmpty) return null;
     if (metadata.length != 1 || metadata.single['id'] != 1 || metadata.single['json'] is! String) {
       throw const FormatException('Invalid library metadata record');
     }
+    return LibraryStoreCodec.decodeRecords(metadata.single['json'] as String, documents, committed);
+  }, write: false);
+
+  Map<String, String> _records(String table) {
     final records = <String, String>{};
-    for (final row in documents) {
+    for (final row in _db.select('SELECT id, json FROM $table')) {
       final id = row['id'];
       final json = row['json'];
       if (id is! String || json is! String) throw const FormatException('Invalid canvas document record');
       records[id] = json;
     }
-    return LibraryStoreCodec.decodeRecords(metadata.single['json'] as String, records);
-  }, write: false);
+    return records;
+  }
 
   @override
   Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
@@ -88,7 +106,10 @@ final class SqliteLibraryStore implements LibraryStore {
     if (writes.isEmpty) return;
     _transaction(() {
       if (previous == null) {
-        if (_db.select('SELECT 1 FROM metadata UNION ALL SELECT 1 FROM documents LIMIT 1').isNotEmpty) {
+        const occupied =
+            'SELECT 1 FROM metadata UNION ALL SELECT 1 FROM documents '
+            'UNION ALL SELECT 1 FROM committed_documents LIMIT 1';
+        if (_db.select(occupied).isNotEmpty) {
           throw StateError('Library database is not empty');
         }
         _db.execute('INSERT INTO metadata (id, json) VALUES (1, ?)', [writes.metadata]);
@@ -99,23 +120,23 @@ final class SqliteLibraryStore implements LibraryStore {
         ]);
         if (_db.updatedRows != 1) throw StateError('Library metadata changed');
       }
-      final existing = {
-        if (previous != null && writes.documentPuts.isNotEmpty)
-          for (final file in previous.files)
-            if (!file.isFolder) file.id,
-      };
-      for (final MapEntry(:key, :value) in writes.documentPuts.entries) {
-        if (existing.contains(key)) {
-          _db.execute('UPDATE documents SET json = ? WHERE id = ?', [value, key]);
-        } else {
-          _db.execute('INSERT INTO documents (id, json) VALUES (?, ?) ON CONFLICT(id) DO NOTHING', [key, value]);
-        }
-        if (_db.updatedRows != 1) throw StateError('Stale canvas record: $key');
-      }
-      for (final id in writes.documentDeletes) {
-        _db.execute('DELETE FROM documents WHERE id = ?', [id]);
-        if (_db.updatedRows != 1) throw StateError('Stale canvas record: $id');
-      }
+      _writeRecords('documents', writes.documents);
+      _writeRecords('committed_documents', writes.committedDocuments);
     }, write: true);
+  }
+
+  void _writeRecords(String table, LibraryRecordWrites writes) {
+    for (final MapEntry(:key, :value) in writes.puts.entries) {
+      if (writes.existing.contains(key)) {
+        _db.execute('UPDATE $table SET json = ? WHERE id = ?', [value, key]);
+      } else {
+        _db.execute('INSERT INTO $table (id, json) VALUES (?, ?) ON CONFLICT(id) DO NOTHING', [key, value]);
+      }
+      if (_db.updatedRows != 1) throw StateError('Stale canvas record: $key');
+    }
+    for (final id in writes.deletes) {
+      _db.execute('DELETE FROM $table WHERE id = ?', [id]);
+      if (_db.updatedRows != 1) throw StateError('Stale canvas record: $id');
+    }
   }
 }

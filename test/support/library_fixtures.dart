@@ -3,8 +3,10 @@
 // them. Keep fakes that model one specific failure beside the test that needs them.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
@@ -19,6 +21,14 @@ const testGitHubDestination = GitHubDestination(
   repository: 'repo',
   branch: 'main',
 );
+
+/// A baseline saved before committed documents were kept: it only has a hash.
+GitHubBaseline legacyGitHubBaseline(String path, CanvasDocument document) => GitHubBaseline.fromJson({
+  'destination': testGitHubDestination.toJson(),
+  'path': path,
+  'document': sha256.convert(utf8.encode(jsonEncode(document.toJson()))).toString(),
+  'attachments': <String, Object?>{},
+});
 
 /// One call held open by a test. Wait for [started], then complete [release].
 class PausedCall {

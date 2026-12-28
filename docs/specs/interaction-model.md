@@ -326,10 +326,11 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   hold the transfer interlock while saving. A successful import records
   baselines for the imported canvases. A truncated tree cannot be imported.
 - The signed-in account's selected destination gives the current canvas an
-  uncommitted-changes marker when its canvas path, canonical document, or
+  uncommitted-changes marker when its canvas path, document content, or
   referenced bytes differ from its local baseline, or when it has no baseline
-  for that account, repository, and branch. Autosave leaves that comparison
-  intact. Clicking or tapping the title, its padding, or the asterisk opens
+  for that account, repository, and branch. Content includes stacking order,
+  background, and outline but not pan and zoom. Undoing back to the committed
+  content clears the marker. Autosave leaves that comparison intact. Clicking or tapping the title, its padding, or the asterisk opens
   the explorer. Hover or keyboard focus reveals **Commit** beside the title
   when it fits or directly below it without moving the title. The marked title
   shows a path tooltip only when clipped, with space between the tooltip and
@@ -337,7 +338,8 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   is available.
 - Commit saves completed edits, captures the canvas, and asks for a commit
   message before publishing the full local `.canvas.json` path and included
-  referenced attachments in one commit. Existing regular blobs at output paths may be
+  referenced attachments in one commit. If the branch already holds those
+  exact files, report that and skip the commit. Existing regular blobs at output paths may be
   overwritten. Unrelated files and paths from before a rename or move stay in the
   repository. Structural conflicts stop before uploads or a branch update.
   External media URLs stay external.
