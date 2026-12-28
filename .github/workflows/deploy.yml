@@ -23,12 +23,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [vm, web]
+        suite: [vm, web, js]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      # The JS suite only needs Node, which the runner provides.
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: matrix.suite != 'js'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
@@ -38,13 +40,6 @@ jobs:
           CHROME_EXECUTABLE: google-chrome
           # Flutter defaults to half the runner's four cores.
           VM_TEST_ARGS: -j4
-
-  test-js:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - run: make test-js
 
   # Runs alongside the tests. Only the deploy job waits for them.
   build:
@@ -76,7 +71,7 @@ jobs:
           retention-days: 1
 
   deploy:
-    needs: [test, test-js, build]
+    needs: [test, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
