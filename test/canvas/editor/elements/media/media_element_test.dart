@@ -1001,19 +1001,22 @@ Future<MediaResources> _pumpMedia(
 Widget _mediaView(
   MediaResources model, {
   void Function(VoidCallback openLink, {required bool fromPointer})? onActivateLink,
-}) => MaterialApp(
-  theme: starlessLightThemeData,
-  home: Scaffold(
-    body: MediaElementView(
-      resources: model,
-      data: model.data,
-      selected: false,
-      active: false,
-      onMove: (_) {},
-      onResize: (_) {},
-      onActivate: () => model.session.setActive(model.data.id),
-      onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
-      onDeactivate: () => model.session.setActive(null),
+}) => provideEditor(
+  session: model.session,
+  child: MaterialApp(
+    theme: starlessLightThemeData,
+    home: Scaffold(
+      body: MediaElementView(
+        resources: model,
+        data: model.data,
+        selected: false,
+        active: false,
+        onMove: (_) {},
+        onResize: (_) {},
+        onActivate: () => model.session.setActive(model.data.id),
+        onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
+        onDeactivate: () => model.session.setActive(null),
+      ),
     ),
   ),
 );

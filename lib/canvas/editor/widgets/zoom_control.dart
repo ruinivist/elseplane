@@ -7,15 +7,15 @@ import 'package:elseplane/ui/common/surface.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 // ---------- Zoom control ----------
 
+/// Shows and changes the zoom of the provided canvas controller.
 class ZoomControl extends StatefulWidget {
   // ---------- Construction ----------
 
-  const ZoomControl({required this.controller, super.key});
-
-  final LazyCanvasController controller;
+  const ZoomControl({super.key});
 
   @override
   State<ZoomControl> createState() => _ZoomControlState();
@@ -79,10 +79,7 @@ class _ZoomControlState extends State<ZoomControl> {
                 duration: _animationDuration,
                 curve: Curves.easeOutCubic,
                 alignment: _expanded ? Alignment.center : Alignment.centerRight,
-                child: ListenableBuilder(
-                  listenable: widget.controller,
-                  builder: (context, _) => _percentageButton(context),
-                ),
+                child: const _ZoomPercentage(),
               ),
               Align(
                 alignment: Alignment.centerRight,
@@ -96,30 +93,6 @@ class _ZoomControlState extends State<ZoomControl> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _percentageButton(BuildContext context) {
-    final theme = BTheme.of(context);
-    final percentage = (widget.controller.scale * 100).round();
-    return Semantics(
-      label: 'Reset zoom to 100%',
-      button: true,
-      onTap: _resetZoom,
-      excludeSemantics: true,
-      child: TextButton(
-        key: const ValueKey('zoom-reset'),
-        onPressed: _resetZoom,
-        style: ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(theme.colors.textMuted),
-          minimumSize: const WidgetStatePropertyAll(Size.zero),
-          fixedSize: WidgetStatePropertyAll(Size(_collapsedWidth, _height)),
-          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
-        ),
-        child: Text('$percentage%'),
       ),
     );
   }
@@ -164,13 +137,43 @@ class _ZoomControlState extends State<ZoomControl> {
   // ---------- Actions ----------
 
   void _stepZoom(double delta) {
-    widget.controller.updateScalebyDelta(delta);
+    context.read<LazyCanvasController>().updateScalebyDelta(delta);
   }
+}
 
-  void _resetZoom() => _setZoom(1);
+/// Shows the rounded zoom and resets it.
+/// The controller also reports panning and moved elements, which leave the text alone.
+class _ZoomPercentage extends StatelessWidget {
+  const _ZoomPercentage();
 
-  void _setZoom(double scale) {
-    final delta = scale - widget.controller.scale;
-    if (delta != 0) widget.controller.updateScalebyDelta(delta);
+  @override
+  Widget build(BuildContext context) {
+    final percentage = context.select<LazyCanvasController, int>((controller) => (controller.scale * 100).round());
+    void resetZoom() {
+      final controller = context.read<LazyCanvasController>();
+      final delta = 1 - controller.scale;
+      if (delta != 0) controller.updateScalebyDelta(delta);
+    }
+
+    final theme = BTheme.of(context);
+    return Semantics(
+      label: 'Reset zoom to 100%',
+      button: true,
+      onTap: resetZoom,
+      excludeSemantics: true,
+      child: TextButton(
+        key: const ValueKey('zoom-reset'),
+        onPressed: resetZoom,
+        style: ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll(theme.colors.textMuted),
+          minimumSize: const WidgetStatePropertyAll(Size.zero),
+          fixedSize: WidgetStatePropertyAll(Size(_ZoomControlState._collapsedWidth, _ZoomControlState._height)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
+        ),
+        child: Text('$percentage%'),
+      ),
+    );
   }
 }

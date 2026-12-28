@@ -7,7 +7,6 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -97,15 +96,12 @@ void main() {
     final first = Completer<void>();
     final second = Completer<void>();
     await tester.pumpWidget(
-      MaterialApp(
-        theme: starlessLightThemeData,
-        home: Scaffold(
-          body: ShapeLabelSettings(
-            session: session,
-            id: shape.id,
-            colorPickerExpanded: false,
-            onColorPickerExpandedChanged: (_) {},
-            loadFont: (family) => family == 'Abel' ? first.future : second.future,
+      provideEditor(
+        session: session,
+        child: MaterialApp(
+          theme: starlessLightThemeData,
+          home: Scaffold(
+            body: testToolOptions(loadFont: (family) => family == 'Abel' ? first.future : second.future),
           ),
         ),
       ),
@@ -127,6 +123,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect((session.element(shape.id)! as ShapeElementData).labelFontFamily, 'ABeeZee');
+  });
+
+  testWidgets('choosing the shown label style again keeps typing in one undo step', (tester) async {
+    final original = _stylingShape().copyWith(text: 'Label');
+    await _pumpShape(tester, original);
+    await _doubleClick(tester, tester.getCenter(find.byType(ShapeElementView)));
+    final session = canvasSession(tester);
+    final editor = find.byKey(const ValueKey('shape-text-editor'));
+    final size = find.byWidgetPredicate((widget) => widget is Select<double>);
+    String text() => (session.element(original.id)! as ShapeElementData).text;
+
+    await tester.enterText(editor, 'Label one');
+    await tester.pumpAndSettle();
+    tester.widget<Select<double>>(size).onChanged!(13);
+    await tester.pumpAndSettle();
+    await tester.enterText(editor, 'Label one two');
+    await tester.pumpAndSettle();
+    expect(session.editing, (id: original.id, field: EditorField.shapeText));
+    session.undo();
+    await tester.pumpAndSettle();
+    expect(text(), 'Label');
+
+    session.redo();
+    await tester.pumpAndSettle();
+    expect(text(), 'Label one two');
+    await pumpPastSave(tester);
   });
 
   testWidgets('font search and custom label color take focus without closing the shape editor', (tester) async {

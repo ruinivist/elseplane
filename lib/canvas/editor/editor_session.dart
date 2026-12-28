@@ -99,7 +99,6 @@ class EditorSession extends ChangeNotifier {
   Listenable get operationFinished => _operationFinished;
   final _documentChanges = ChangeNotifier();
   final _toolChanges = ValueNotifier<CanvasTool>(CanvasTool.select);
-  final _activeIdChanges = ValueNotifier<String?>(null);
   final _selectedIds = <String>{};
   String? _activeId;
   EditorContext? _editing;
@@ -111,7 +110,6 @@ class EditorSession extends ChangeNotifier {
   CanvasDocument get document => _document;
   Listenable get documentChanges => _documentChanges;
   ValueListenable<CanvasTool> get toolListenable => _toolChanges;
-  ValueListenable<String?> get activeIdListenable => _activeIdChanges;
   Set<String> get selectedIds => Set.unmodifiable(_selectedIds);
   Set<String> get selectionOrActive => _selectedIds.isEmpty ? {?activeId} : selectedIds;
   bool isSelected(String id) => _selectedIds.contains(id);
@@ -410,6 +408,8 @@ class EditorSession extends ChangeNotifier {
   bool isLocked(String id) => element(id)?.locked == true || ownerLocked(element(id));
   Iterable<FrameMemberData> members(String id) =>
       document.elements.whereType<FrameMemberData>().where((m) => m.frameId == id);
+
+  bool hasMembers(String id) => members(id).isNotEmpty;
 
   Set<String> withFrameMembers(Iterable<String> targets) {
     final ids = targets.toSet();
@@ -829,7 +829,6 @@ class EditorSession extends ChangeNotifier {
 
   void _notifyInteraction() {
     _toolChanges.value = _tool;
-    _activeIdChanges.value = _activeId;
     notifyListeners();
   }
 
@@ -868,7 +867,6 @@ class EditorSession extends ChangeNotifier {
     _operationFinished.dispose();
     _documentChanges.dispose();
     _toolChanges.dispose();
-    _activeIdChanges.dispose();
     super.dispose();
   }
 }

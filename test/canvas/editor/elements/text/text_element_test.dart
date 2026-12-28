@@ -1281,19 +1281,21 @@ Future<void> _pumpPreview(
   ThemeData? theme,
   double? width,
 }) => tester.pumpWidget(
-  MaterialApp(
-    theme: theme ?? starlessLightThemeData,
-    home: Scaffold(
-      body: SingleChildScrollView(
-        child: SizedBox(
-          width: width,
-          child: TextMarkdownPreview(
-            source: source,
-            style: style,
-            scrollController: null,
-            onEdit: () {},
-            onMove: (_) {},
-            images: testMarkdownImages(source),
+  provideEditor(
+    child: MaterialApp(
+      theme: theme ?? starlessLightThemeData,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: SizedBox(
+            width: width,
+            child: TextMarkdownPreview(
+              source: source,
+              style: style,
+              scrollController: null,
+              onEdit: () {},
+              onMove: (_) {},
+              images: testMarkdownImages(source),
+            ),
           ),
         ),
       ),

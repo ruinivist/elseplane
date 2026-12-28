@@ -81,7 +81,7 @@ void main() {
           '${media ? 'media' : 'text'} ignores delayed reader ${failure ? 'failure' : 'text'} after ${dispose ? 'disposal' : 'removal'}',
           () async {
             final store = TestAttachmentStore();
-            final text = media ? null : _model('original');
+            final text = media ? null : _model('original', store);
             final image = media
                 ? testMediaModel(
                     MediaElementData(id: 'media', position: Offset.zero, width: 200, url: 'original'),
@@ -89,9 +89,7 @@ void main() {
                   )
                 : null;
             final reader = Completer<ClipboardReader>();
-            final pending = media
-                ? image!.paste(reader.future)
-                : text!.paste(reader.future, store, canvasDirectory: '');
+            final pending = media ? image!.paste(reader.future) : text!.paste(reader.future, canvasDirectory: '');
             if (dispose) {
               (text ?? image!).dispose();
             } else if (media) {
@@ -115,12 +113,12 @@ void main() {
 
     test('${media ? 'media' : 'text'} current reader failure still reports', () async {
       final store = TestAttachmentStore();
-      final text = media ? null : _model('original');
+      final text = media ? null : _model('original', store);
       final image = media
           ? testMediaModel(MediaElementData(id: 'media', position: Offset.zero, width: 200, url: 'original'), store)
           : null;
       final reader = Completer<ClipboardReader>();
-      final pending = media ? image!.paste(reader.future) : text!.paste(reader.future, store, canvasDirectory: '');
+      final pending = media ? image!.paste(reader.future) : text!.paste(reader.future, canvasDirectory: '');
       final check = expectLater(pending, throwsStateError);
       reader.completeError(StateError('clipboard failed'));
       await check;
@@ -132,14 +130,14 @@ void main() {
     'pasted image is committed before its short reference is inserted',
     () async {
       final store = TestAttachmentStore();
-      final model = _model('before after')
+      final model = _model('before after', store)
         ..controller.selection = const TextSelection(
           baseOffset: 7,
           extentOffset: 12,
         );
       final bytes = onePixelPngBytes;
 
-      await model.insertPastedImage(bytes, 'png', store, canvasDirectory: '');
+      await model.insertPastedImage(bytes, 'png', canvasDirectory: '');
 
       final path = store.files.keys.single;
       expect(attachmentPathPattern.hasMatch(path), isTrue);
@@ -156,12 +154,13 @@ void main() {
   ]) {
     test('$name pasted image leaves no file and keeps the text and selection', () async {
       final store = TestAttachmentStore()..failWrite = (_) => failWrites;
-      final model = _model('before after')..controller.selection = const TextSelection(baseOffset: 7, extentOffset: 12);
+      final model = _model('before after', store)
+        ..controller.selection = const TextSelection(baseOffset: 7, extentOffset: 12);
       addTearDown(model.dispose);
       final value = model.controller.value;
       final document = model.session.document;
 
-      await expectLater(model.insertPastedImage(bytes, 'png', store, canvasDirectory: ''), throwsA(error));
+      await expectLater(model.insertPastedImage(bytes, 'png', canvasDirectory: ''), throwsA(error));
 
       expect(store.writes, hasLength(failWrites ? 1 : 0));
       expect(store.files, isEmpty);
@@ -189,7 +188,7 @@ void main() {
 /// Decodes as an image, so only the size limit can reject it.
 final _oversizedPng = Uint8List(attachmentMaximumBytes + 1)..setAll(0, onePixelPngBytes);
 
-TextEditorResources _model(String markdown) => testTextModel(
+TextEditorResources _model(String markdown, [AttachmentStore? store]) => testTextModel(
   TextElementData(
     id: 'text',
     position: Offset.zero,
@@ -201,6 +200,7 @@ TextEditorResources _model(String markdown) => testTextModel(
       color: Color(0xff201C1A),
     ),
   ),
+  attachmentStore: store,
 );
 
 // ---------- Test doubles ----------

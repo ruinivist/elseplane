@@ -13,10 +13,12 @@ import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:re_editor/re_editor.dart';
 
 // ---------- Rendering ----------
@@ -34,7 +36,6 @@ class CodeElementView extends StatefulWidget {
     required this.onResize,
     required this.onChangeBoundary,
     this.onInteract,
-    this.onError,
     this.onControlPointerDown,
     this.canHandlePointer,
     this.blurEnabled = true,
@@ -48,7 +49,6 @@ class CodeElementView extends StatefulWidget {
   final bool blurEnabled;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
-  final ValueChanged<String>? onError;
   final ValueChanged<Offset> onMove;
   final ValueChanged<Offset> onResize;
   final VoidCallback onChangeBoundary;
@@ -73,7 +73,7 @@ class _CodeElementViewState extends State<CodeElementView> {
       await widget.resources.paste(intoTitle: intoTitle);
     } on Object {
       if (!mounted) return;
-      widget.onError?.call('Could not paste code');
+      context.read<NotificationController>().showError('Could not paste code');
     }
   }
 

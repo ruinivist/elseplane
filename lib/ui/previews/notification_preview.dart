@@ -6,6 +6,7 @@ import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
 
 @Preview(
   name: 'Workspace notifications',
@@ -33,7 +34,7 @@ class _NotificationPreviewState extends State<_NotificationPreview> {
         'Canvas committed to GitHub.',
         severity: NotificationSeverity.success,
       )
-      ..show('Could not save canvas', severity: NotificationSeverity.error);
+      ..showError('Could not save canvas');
   }
 
   @override
@@ -63,7 +64,9 @@ class _NotificationPreviewState extends State<_NotificationPreview> {
                   children: [
                     const CanvasTitle(path: ['Physics']),
                     const SizedBox(height: 12),
-                    Flexible(child: NotificationHost(controller: _notifications)),
+                    Flexible(
+                      child: ChangeNotifierProvider.value(value: _notifications, child: const NotificationHost()),
+                    ),
                   ],
                 ),
               ),

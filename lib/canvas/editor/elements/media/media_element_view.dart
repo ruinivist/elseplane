@@ -18,11 +18,13 @@ import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -61,7 +63,6 @@ class MediaElementView extends StatefulWidget {
     this.blurEnabled = true,
     this.onControlPointerDown,
     this.onChangeEnd,
-    this.onError,
     super.key,
   });
 
@@ -72,7 +73,6 @@ class MediaElementView extends StatefulWidget {
   final bool blurEnabled;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
-  final ValueChanged<String>? onError;
   final ValueChanged<Offset> onResize;
   final VoidCallback onActivate;
   final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
@@ -164,7 +164,7 @@ class _MediaElementViewState extends State<MediaElementView> {
       await widget.resources.paste(readerFuture);
     } on Object {
       if (!mounted) return;
-      widget.onError?.call('Could not paste image');
+      context.read<NotificationController>().showError('Could not paste image');
     }
   }
 
@@ -181,7 +181,7 @@ class _MediaElementViewState extends State<MediaElementView> {
       // The same feedback covers unavailable and failed platform launchers.
     }
     if (!mounted) return;
-    widget.onError?.call('Could not open link');
+    context.read<NotificationController>().showError('Could not open link');
   }
 
   Future<void> _pickFile() async {
@@ -226,10 +226,10 @@ class _MediaElementViewState extends State<MediaElementView> {
         'Invalid or encrypted PDF' => error.message,
         _ => 'Could not open media',
       };
-      widget.onError?.call(message);
+      context.read<NotificationController>().showError(message);
     } on Object {
       if (!mounted || !model.attached) return;
-      widget.onError?.call('Could not open media');
+      context.read<NotificationController>().showError('Could not open media');
     }
   }
 

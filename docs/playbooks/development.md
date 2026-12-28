@@ -96,6 +96,6 @@ Edit the `static const` values in `lib/app/feature_flags.dart` and rebuild.
 Dark and Glass and hides their settings. New users start in Dark and Glass even
 when selection is enabled.
 
-App composition owns these flags and supplies appearance callbacks to Settings.
-Settings shows only controls for callbacks it receives. Future tool flags must
+App composition owns these flags and passes them to `AppearanceController`.
+Settings shows only the choices the controller offers. Future tool flags must
 guard activation and keyboard shortcuts as well as toolbar buttons.

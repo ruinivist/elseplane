@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 // ---------- Notification state ----------
 
@@ -78,6 +79,8 @@ class NotificationController extends ChangeNotifier {
     _promote();
     notifyListeners();
   }
+
+  void showError(String message) => show(message, severity: NotificationSeverity.error);
 
   void _setCovered({required bool covered}) {
     if (_disposed || covered == _covered) return;
@@ -314,9 +317,7 @@ class _NotificationEvent {
 // ---------- Presentation ----------
 
 class NotificationHost extends StatefulWidget {
-  const NotificationHost({required this.controller, super.key});
-
-  final NotificationController controller;
+  const NotificationHost({super.key});
 
   @override
   State<NotificationHost> createState() => _NotificationHostState();
@@ -326,43 +327,20 @@ class _NotificationHostState extends State<NotificationHost> {
   var _routeCurrent = true;
 
   @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_changed);
-  }
-
-  @override
-  void didUpdateWidget(covariant NotificationHost oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller == widget.controller) return;
-    oldWidget.controller.removeListener(_changed);
-    widget.controller.addListener(_changed);
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final current = ModalRoute.isCurrentOf(context) ?? true;
     if (current == _routeCurrent) return;
     _routeCurrent = current;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.controller._setCovered(covered: !current);
+      if (mounted) context.read<NotificationController>()._setCovered(covered: !current);
     });
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_changed);
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final items = widget.controller._visibleItems;
+    final controller = context.watch<NotificationController>();
+    final items = controller._visibleItems;
     if (items.isEmpty) return const SizedBox.shrink();
     return ExcludeSemantics(
       excluding: !_routeCurrent,
@@ -388,7 +366,7 @@ class _NotificationHostState extends State<NotificationHost> {
                           padding: EdgeInsets.only(top: index == 0 ? 0 : 8),
                           child: _NotificationCard(
                             item: items[index],
-                            controller: widget.controller,
+                            controller: controller,
                             routeCurrent: _routeCurrent,
                           ),
                         ),

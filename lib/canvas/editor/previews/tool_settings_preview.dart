@@ -9,14 +9,17 @@ import 'package:elseplane/canvas/editor/elements/frame/frame_tool_settings.dart'
 import 'package:elseplane/canvas/editor/elements/pen/pen_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 @Preview(name: 'PenToolSettings', size: Size(320, 620), theme: previewTheme)
 Widget penToolSettingsPreview() => const _SettingsPreview(_SettingsKind.pen);
@@ -115,7 +118,7 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
       ],
     ),
     initialColor: defaultCanvasColor,
-  )..setActive(widget.kind == _SettingsKind.shape ? 'shape' : 'text');
+  );
   bool _colorExpanded = false;
   bool _fillExpanded = false;
   bool _labelColorExpanded = false;
@@ -129,21 +132,32 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
   void _expandColor(bool expanded) => setState(() => _colorExpanded = expanded);
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Align(
-        alignment: Alignment.topRight,
-        child: ListenableBuilder(
-          listenable: _session,
-          builder: (context, _) => ToolOptions(child: _settings()),
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => NotificationController()),
+      ChangeNotifierProvider<EditorSession?>.value(value: _session),
+    ],
+    child: Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Align(
+          alignment: Alignment.topRight,
+          child: ListenableBuilder(
+            listenable: _session,
+            builder: (context, _) => ToolOptions(child: _settings()),
+          ),
         ),
       ),
     ),
   );
 
+  T _element<T extends CanvasElementData>() => _session.document.elements.whereType<T>().single;
+
   Widget _settings() {
     final defaults = _session.defaults;
+    final shape = _element<ShapeElementData>();
+    final code = _element<CodeElementData>();
+    final style = _element<TextElementData>().style;
     return switch (widget.kind) {
       _SettingsKind.pen => PenToolSettings(
         color: defaults.color,
@@ -180,22 +194,44 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         onOutlineColorPickerExpandedChanged: _expandColor,
         onFillColorPickerExpandedChanged: (expanded) => setState(() => _fillExpanded = expanded),
         labelOptions: ShapeLabelSettings(
-          session: _session,
-          id: 'shape',
+          lifetime: _session.elementLifetime('shape')!,
+          fontSize: shape.labelFontSize ?? defaultShapeLabelFontSize,
+          color: shape.labelColor ?? shape.strokeColor,
+          fontSelect: CanvasFontSelect(
+            family: shape.labelFontFamily ?? defaultFontFamily,
+            readFamily: () => _element<ShapeElementData>().labelFontFamily ?? defaultFontFamily,
+            onLoaded: (family) => _session.setShapeLabelStyle('shape', fontFamily: family),
+          ),
           colorPickerExpanded: _labelColorExpanded,
+          onFontSizeChanged: (size) => _session.setShapeLabelStyle('shape', fontSize: size),
+          onColorChanged: (color) => _session.setShapeLabelStyle('shape', color: color),
+          onUseOutlineColor: shape.labelColor == null
+              ? null
+              : () => _session.setShapeLabelStyle('shape', clearColor: true),
           onColorPickerExpandedChanged: (expanded) => setState(() => _labelColorExpanded = expanded),
         ),
       ),
       _SettingsKind.code => CodeToolSettings(
-        session: _session,
-        id: 'code',
-        onChangeBoundary: _session.finishOperation,
+        lineNumbers: code.showLineNumbers,
+        background: code.background,
+        onLineNumbersChanged: (value) => _session.setLineNumbers('code', value: value),
+        onBackgroundChanged: (background) => _session.setCodeBackground('code', background),
       ),
       _SettingsKind.text => TextToolSettings(
-        session: _session,
-        id: 'text',
-        onChangeBoundary: _session.finishOperation,
+        style: style,
+        inOutline: _session.isElementInOutline('text'),
+        fontSelect: CanvasFontSelect(
+          family: style.fontFamily,
+          readFamily: () => _element<TextElementData>().style.fontFamily,
+          onLoaded: (family) =>
+              _session.setTextStyle('text', _element<TextElementData>().style.copyWith(fontFamily: family)),
+        ),
         colorPickerExpanded: _colorExpanded,
+        onPointerDown: () {},
+        onFontSizeChanged: (size) => _session.setTextStyle('text', style.copyWith(fontSize: size)),
+        onColorChanged: (color) => _session.setTextStyle('text', style.copyWith(color: color)),
+        onBackgroundChanged: (background) => _session.setTextStyle('text', style.copyWith(background: background)),
+        onOutline: (included) => _session.setElementInOutline('text', included: included),
         onColorPickerExpandedChanged: _expandColor,
       ),
       _SettingsKind.stroke => StrokeSettings(

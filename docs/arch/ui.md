@@ -27,7 +27,9 @@ the [import dialog](../specs/github-sync-ux.md#import) opened from Sync.
 Canvas chrome lays out the generic title indicator and action. The title keeps
 the name in place while hover or descendant focus reveals the action. It also
 provides a generic widget slot directly below the title for workspace
-notifications. The slot follows title wrapping, stays clear of toolbar and tool
+notifications. Page controls select the values they show, so a canvas edit
+rebuilds only the controls it changes; see the
+[Provider rules](../adr/0015-provider-for-shared-widget-state.md). The slot follows title wrapping, stays clear of toolbar and tool
 options, and participates in chrome layout rather than a workspace-root overlay;
 it reserves no viewport clearance. GitHub supplies notification copy and its
 **Check GitHub** action for uncertain commits.

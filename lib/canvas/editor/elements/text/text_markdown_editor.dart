@@ -3,14 +3,15 @@
 
 import 'dart:async';
 
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 
 // ---------- Editor ----------
@@ -20,16 +21,12 @@ import 'package:super_clipboard/super_clipboard.dart';
 class TextMarkdownEditor extends StatefulWidget {
   const TextMarkdownEditor({
     required this.model,
-    required this.attachmentStore,
     this.onInteract,
-    this.onError,
     super.key,
   });
 
   final TextEditorResources model;
-  final AttachmentStore attachmentStore;
   final VoidCallback? onInteract;
-  final ValueChanged<String>? onError;
 
   @override
   State<TextMarkdownEditor> createState() => _TextMarkdownEditorState();
@@ -64,10 +61,10 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
   Future<void> _paste(Future<ClipboardReader> readerFuture) async {
     final canvasDirectory = widget.model.canvasDirectory;
     try {
-      await widget.model.paste(readerFuture, widget.attachmentStore, canvasDirectory: canvasDirectory);
+      await widget.model.paste(readerFuture, canvasDirectory: canvasDirectory);
     } on Object {
       if (!mounted) return;
-      widget.onError?.call('Could not paste image');
+      context.read<NotificationController>().showError('Could not paste image');
     }
   }
 
@@ -167,8 +164,7 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
 
 extension TextClipboardEdits on TextEditorResources {
   Future<void> paste(
-    Future<ClipboardReader> readerFuture,
-    AttachmentStore store, {
+    Future<ClipboardReader> readerFuture, {
     required String canvasDirectory,
   }) async {
     try {
@@ -180,7 +176,6 @@ extension TextClipboardEdits on TextEditorResources {
         await insertPastedImage(
           image.bytes,
           image.extension,
-          store,
           canvasDirectory: canvasDirectory,
         );
       } else if (clipboard.text case final text?) {
@@ -194,15 +189,14 @@ extension TextClipboardEdits on TextEditorResources {
 
   Future<void> insertPastedImage(
     Uint8List bytes,
-    String extension,
-    AttachmentStore store, {
+    String extension, {
     required String canvasDirectory,
   }) async {
     try {
       final image = await importCanvasImage(
         bytes,
         extension,
-        store,
+        images.attachmentStore,
         canvasDirectory: canvasDirectory,
         isLive: () => attached,
       );

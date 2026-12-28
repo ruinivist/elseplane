@@ -6,12 +6,18 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:elseplane/app/app.dart';
+import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
+import 'package:elseplane/settings/appearance_controller.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -57,12 +63,16 @@ void main() {
     expect(page.titleIndicatorLabel, isNull);
     expect(page.onImport, isNull);
     expect(page.onExportLibrary, isNull);
-    page.session!.setBackground(CanvasBackgroundKind.dotGrid);
+    final theme = tester.element(find.byType(CanvasPage));
+    expect(Theme.of(theme).brightness, Brightness.dark);
+    expect(BTheme.of(theme).surfaceStyle, SurfaceStyle.glass);
+    expect(canvasProvided<AppearanceController?>(tester), isNull);
+    canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
     await expectLater(page.onExportCanvas(), throwsFormatException);
     expect(files.saved, isNull);
     firstImage.complete(http.Response('failed', 503));
     await pumpUntil(tester, () => find.text('Retry missing images').evaluate().isNotEmpty);
-    page.session!.setMarkdown('text', '![missing]($_image)\n\n![added]($_extraImage)');
+    canvasSession(tester).setMarkdown('text', '![missing]($_image)\n\n![added]($_extraImage)');
     await expectLater(page.onExportCanvas(), throwsFormatException);
     await tester.pumpAndSettle();
     expect(imageRequests, 1);
@@ -93,8 +103,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(web.window.location.pathname, '/');
     expect(store.loads, 1);
+    expect(canvasProvided<AppearanceController?>(tester), isNotNull);
     expect(store.library.current.name, 'Untitled');
     expect(store.persisted, isNull);
+  });
+
+  testWidgets('pasted images and messages stay with the shared canvas', (tester) async {
+    final persistentImages = TestAttachmentStore();
+    _setLocation(_route);
+    await tester.pumpWidget(
+      ElseplaneApp(
+        libraryStore: TestLibraryStore(),
+        attachmentStore: persistentImages,
+        createShareHttpClient: () => MockClient(
+          (request) async => request.url.path.endsWith('.canvas.json') ? _documentResponse() : http.Response('', 404),
+        ),
+      ),
+    );
+    await pumpUntil(tester, () => find.byType(CanvasPage).evaluate().isNotEmpty);
+    final sharedImages = canvasProvided<AttachmentStore>(tester);
+    final sharedMessages = canvasProvided<NotificationController>(tester);
+
+    final text = textBlock(tester);
+    await tester.runAsync(
+      () => text.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: text.canvasDirectory),
+    );
+    final pasted = canvasAttachmentPaths([text.data]).singleWhere((path) => path != _image);
+    expect(await sharedImages.read('Guides/$pasted'), onePixelPngBytes);
+    expect(persistentImages.writes, isEmpty);
+
+    sharedMessages.showError('Shared canvas message');
+    await tester.pumpAndSettle();
+    expect(find.text('Shared canvas message'), findsOneWidget);
+
+    await tester.tap(find.byType(CanvasTitle));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open my library'));
+    await tester.pumpAndSettle();
+    expect(canvasProvided<AttachmentStore>(tester), same(persistentImages));
+    expect(canvasProvided<NotificationController>(tester), isNot(same(sharedMessages)));
+    expect(find.text('Shared canvas message'), findsNothing);
+    expect(persistentImages.writes, isEmpty);
   });
 
   testWidgets('shows Not found without starting the local workspace or guessing a path', (tester) async {

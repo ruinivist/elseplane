@@ -360,6 +360,12 @@ class CanvasInput extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _releasePointer(int pointer) {
+    _pointers.remove(pointer);
+    // The last blocked release makes the canvas available again.
+    if (_blockedPointers.remove(pointer) && _blockedPointers.isEmpty) notifyListeners();
+  }
+
   bool canHandle(PointerEvent event) {
     if (_disposed || !_supportsCanvasEditing(event.kind)) return false;
     if (blocked) return false;
@@ -526,8 +532,7 @@ class CanvasInput extends ChangeNotifier {
   void pointerUp(PointerUpEvent event) {
     if (!_supportsCanvasEditing(event.kind)) return;
     final allowed = canHandle(event);
-    _pointers.remove(event.pointer);
-    _blockedPointers.remove(event.pointer);
+    _releasePointer(event.pointer);
     if (!allowed) return;
     if (_completeQuickText(event)) return;
     final gesture = _gesture;
@@ -573,8 +578,7 @@ class CanvasInput extends ChangeNotifier {
   void pointerCancel(PointerCancelEvent event) {
     if (!_supportsCanvasEditing(event.kind)) return;
     cancelQuickText();
-    _pointers.remove(event.pointer);
-    _blockedPointers.remove(event.pointer);
+    _releasePointer(event.pointer);
     if (_gesture?.pointer == event.pointer) {
       _generation++;
       _cancelGesture();

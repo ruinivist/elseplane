@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
+import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/starless.dart';
@@ -57,7 +58,7 @@ void main() {
                   ),
                   toolbar: const SizedBox(key: toolbarKey, width: 170, height: 40),
                   settingsButton: const IconButton(key: settingsKey, onPressed: null, icon: Icon(Icons.settings)),
-                  toolOptions: const SizedBox(key: optionsKey, height: 60),
+                  toolOptions: const ToolOptions(child: SizedBox(key: optionsKey, height: 60)),
                 );
               },
             ),
@@ -291,7 +292,7 @@ void main() {
             title: CanvasTitle(path: ['Physics']),
             toolbar: SizedBox(key: ValueKey('toolbar'), width: 700, height: 64),
             settingsButton: SizedBox(key: ValueKey('settings'), width: 40, height: 40),
-            toolOptions: SizedBox(key: ValueKey('notification-options'), height: 300),
+            toolOptions: ToolOptions(child: SizedBox(key: ValueKey('notification-options'), height: 300)),
             notification: SizedBox(key: ValueKey('notification-slot'), width: 380, height: 56),
           ),
         ),
@@ -338,7 +339,7 @@ void main() {
               ),
               toolbar: const SizedBox(key: ValueKey('wrapped-toolbar'), width: 160, height: 48),
               settingsButton: const SizedBox(key: ValueKey('wrapped-settings'), width: 40, height: 40),
-              toolOptions: const SizedBox(key: ValueKey('wrapped-options'), height: 800),
+              toolOptions: const ToolOptions(child: SizedBox(key: ValueKey('wrapped-options'), height: 800)),
               notification: showNotification
                   ? const SizedBox(key: ValueKey('wrapped-notification'), width: 196, height: 56)
                   : null,
@@ -431,7 +432,9 @@ class _Chrome {
                     onPressed: () => settingsClicks++,
                     icon: const Icon(Icons.settings),
                   ),
-                  toolOptions: showOptions ? const SizedBox(height: 1000, child: Text('Options')) : null,
+                  toolOptions: ToolOptions(
+                    child: showOptions ? const SizedBox(height: 1000, child: Text('Options')) : null,
+                  ),
                 ),
               ),
             ),

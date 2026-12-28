@@ -298,17 +298,20 @@ void main() {
     final session = testSession(document);
     void Function(Set<String>)? invalidate;
     void registerInvalidator(void Function(Set<String>)? value) => invalidate = value;
-    Widget canvas(String directory) => MaterialApp(
-      theme: starlessLightThemeData,
-      home: Scaffold(
-        body: CanvasView(
-          key: const ValueKey('canvas-view'),
-          session: session,
-          attachmentStore: attachments,
-          canvasDirectory: directory,
-          onAttachmentInvalidatorChanged: registerInvalidator,
-          chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
-          onOpenLibrary: (_) async {},
+    Widget canvas(String directory) => provideEditor(
+      session: session,
+      attachmentStore: attachments,
+      child: MaterialApp(
+        theme: starlessLightThemeData,
+        home: Scaffold(
+          body: CanvasView(
+            key: const ValueKey('canvas-view'),
+            session: session,
+            canvasDirectory: directory,
+            onAttachmentInvalidatorChanged: registerInvalidator,
+            chrome: const SizedBox.shrink(),
+            onOpenLibrary: (_) async {},
+          ),
         ),
       ),
     );
@@ -372,16 +375,18 @@ void main() {
     void registerFirst(void Function(Set<String>)? callback) => firstRegistrations.add(callback);
     void registerNext(void Function(Set<String>)? callback) => nextRegistrations.add(callback);
 
-    Widget view(EditorSession session, void Function(void Function(Set<String>)?) callback) => MaterialApp(
-      theme: starlessLightThemeData,
-      home: Scaffold(
-        body: CanvasView(
-          key: const ValueKey('canvas-view'),
-          session: session,
-          attachmentStore: TestAttachmentStore(),
-          chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
-          onOpenLibrary: (_) async {},
-          onAttachmentInvalidatorChanged: callback,
+    Widget view(EditorSession session, void Function(void Function(Set<String>)?) callback) => provideEditor(
+      session: session,
+      child: MaterialApp(
+        theme: starlessLightThemeData,
+        home: Scaffold(
+          body: CanvasView(
+            key: const ValueKey('canvas-view'),
+            session: session,
+            chrome: const SizedBox.shrink(),
+            onOpenLibrary: (_) async {},
+            onAttachmentInvalidatorChanged: callback,
+          ),
         ),
       ),
     );

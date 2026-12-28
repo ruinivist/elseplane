@@ -46,7 +46,7 @@ void main() {
                 : tester
                       .widget<TextElementView>(find.byType(TextElementView))
                       .resources
-                      .insertPastedImage(onePixelPngBytes, 'png', attachments, canvasDirectory: '');
+                      .insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: '');
             await write.started.future;
           });
           await _switchToB(tester);
@@ -102,7 +102,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, store, attachmentStore: attachments);
     final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    await tester.runAsync(() => model.insertPastedImage(onePixelPngBytes, 'png', attachments, canvasDirectory: ''));
+    await tester.runAsync(() => model.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: ''));
     store.failSaves = true;
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();

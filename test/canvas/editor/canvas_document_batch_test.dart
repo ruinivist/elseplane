@@ -126,16 +126,17 @@ Future<void> _pumpEditor(WidgetTester tester, CanvasDocument document, ValueChan
   await tester.pumpWidget(
     MaterialApp(
       theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
-      home: CanvasPage(
+      home: provideEditor(
         session: session,
-        attachmentStore: TestAttachmentStore(),
-        libraryPath: const ['Test'],
-        onOpenLibrary: () async {},
-        onImport: () async => false,
-        onExportCanvas: () async => false,
-        onExportLibrary: () async => false,
-        readClipboard: () async => (text: null, image: null),
-        writeClipboardText: (_) async {},
+        child: CanvasPage(
+          libraryPath: const ['Test'],
+          onOpenLibrary: () async {},
+          onImport: () async => false,
+          onExportCanvas: () async => false,
+          onExportLibrary: () async => false,
+          readClipboard: () async => (text: null, image: null),
+          writeClipboardText: (_) async {},
+        ),
       ),
     ),
   );

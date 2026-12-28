@@ -4,9 +4,11 @@ import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_actions.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
+import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
-import 'package:elseplane/canvas/editor/canvas_view.dart';
+import 'package:elseplane/canvas/editor/canvas_tool_options.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
@@ -22,15 +24,18 @@ import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
+import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -56,6 +61,63 @@ Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
   });
   await tester.pumpAndSettle();
   expect(done(), isTrue);
+}
+
+/// Runs [act] and one frame, and passes each rebuilt element to [onRebuild].
+Future<void> observeRebuilds(
+  WidgetTester tester,
+  Future<void> Function() act,
+  void Function(Element element) onRebuild,
+) async {
+  final previousHook = debugOnRebuildDirtyWidget;
+  debugOnRebuildDirtyWidget = (element, builtOnce) {
+    previousHook?.call(element, builtOnce);
+    onRebuild(element);
+  };
+  try {
+    await act();
+    await tester.pump();
+  } finally {
+    debugOnRebuildDirtyWidget = previousHook;
+  }
+}
+
+/// Supplies the objects that editor widgets look up, for tests that mount them without an app.
+/// Pass [notifications] to inspect reported messages, or show them with a [NotificationHost].
+Widget provideEditor({
+  required Widget child,
+  EditorSession? session,
+  AttachmentStore? attachmentStore,
+  NotificationController? notifications,
+}) => MultiProvider(
+  providers: [
+    if (notifications == null)
+      ChangeNotifierProvider<NotificationController>(create: (_) => NotificationController())
+    else
+      ChangeNotifierProvider<NotificationController>.value(value: notifications),
+    Provider<AttachmentStore>.value(value: attachmentStore ?? TestAttachmentStore()),
+    ChangeNotifierProvider<EditorSession?>.value(value: session),
+  ],
+  child: child,
+);
+
+/// Mounts the options of the session's active element without a canvas, for use below [provideEditor].
+Widget testToolOptions({Future<void> Function(String) loadFont = loadTextFont}) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider<CanvasInput>(create: (_) => _IdleCanvasInput()),
+    Provider<CanvasActions>.value(value: _IdleCanvasActions()),
+  ],
+  child: CanvasToolOptions(enabled: true, loadFont: loadFont),
+);
+
+class _IdleCanvasInput extends Fake with ChangeNotifier implements CanvasInput {
+  @override
+  void cancelQuickText() {}
+}
+
+class _IdleCanvasActions extends Fake implements CanvasActions {
+  @override
+  void resumeEditorFocus(EditorContext editing) {}
 }
 
 Future<void> pumpCanvas(
@@ -128,7 +190,10 @@ Future<void> pumpPastSave(WidgetTester tester) async {
 
 // ---------- Canvas access and input ----------
 
-EditorSession canvasSession(WidgetTester tester) => tester.widget<CanvasView>(find.byType(CanvasView)).session;
+/// Reads an object that Workspace, SharedCanvas or [provideEditor] supplies to the open canvas page.
+T canvasProvided<T>(WidgetTester tester) => tester.element(find.byType(CanvasPage)).read<T>();
+
+EditorSession canvasSession(WidgetTester tester) => canvasProvided<EditorSession>(tester);
 
 LazyCanvasController canvasController(WidgetTester tester) =>
     tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
@@ -273,22 +338,24 @@ extension CanvasModelFixture on ElementResources {
 
 Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) async {
   final page = tester.widget<CanvasPage>(find.byType(CanvasPage));
-  page.session!.endLifetime();
+  canvasSession(tester).endLifetime();
   await tester.pumpWidget(
     MaterialApp(
       theme: starlessLightThemeData,
-      home: CanvasPage(
+      home: provideEditor(
         session: testSession(document),
-        attachmentStore: page.attachmentStore,
-        libraryPath: page.libraryPath,
-        onOpenLibrary: page.onOpenLibrary,
-        onImport: page.onImport,
-        onExportCanvas: page.onExportCanvas,
-        onExportLibrary: page.onExportLibrary,
-        canvasDirectory: page.canvasDirectory,
-        onAttachmentInvalidatorChanged: page.onAttachmentInvalidatorChanged,
-        readClipboard: page.readClipboard,
-        writeClipboardText: page.writeClipboardText,
+        attachmentStore: canvasProvided<AttachmentStore>(tester),
+        child: CanvasPage(
+          libraryPath: page.libraryPath,
+          onOpenLibrary: page.onOpenLibrary,
+          onImport: page.onImport,
+          onExportCanvas: page.onExportCanvas,
+          onExportLibrary: page.onExportLibrary,
+          canvasDirectory: page.canvasDirectory,
+          onAttachmentInvalidatorChanged: page.onAttachmentInvalidatorChanged,
+          readClipboard: page.readClipboard,
+          writeClipboardText: page.writeClipboardText,
+        ),
       ),
     ),
   );
@@ -302,7 +369,7 @@ EditorSession Function() testSessionProvider() {
 // ---------- Value-only element fixtures ----------
 
 ElementFixture<T> canvasElement<T extends CanvasElementData>(WidgetTester tester, T value) =>
-    ElementFixture(tester.widget<CanvasPage>(find.byType(CanvasPage)).session!, value.id);
+    ElementFixture(canvasSession(tester), value.id);
 
 @immutable
 class ElementFixture<T extends CanvasElementData> {

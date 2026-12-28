@@ -6,7 +6,6 @@ import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/ui/common/select.dart';
@@ -82,9 +81,8 @@ void main() {
       transport.close();
     });
     final model = fontModel();
-    var boundaries = 0;
-    final errors = <String>[];
-    await pumpFontSettings(tester, model, loadTextFont, boundary: () => boundaries++, onError: errors.add);
+    final boundaries = countBoundaries(model);
+    await pumpFontSettings(tester, model, loadTextFont);
     chooseFont(tester, 'ABeeZee');
     await tester.pump();
     await _waitForRequests(tester, transport, 2);
@@ -108,8 +106,8 @@ void main() {
     expect(failure.toString(), contains('TimeoutException'));
     expect(transport.aborted, hasLength(2));
     expect(model.style.fontFamily, defaultFontFamily);
-    expect(boundaries, 0);
-    expect(errors, ['Could not load font']);
+    expect(boundaries(), 0);
+    expect(find.text('Could not load font'), findsOneWidget);
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNotNull);
     expect(queuedLoaded, isTrue);
     expect(textFontStyle('ABeeZee', const TextStyle()).fontFamily, defaultFontFamily);
@@ -129,37 +127,32 @@ void main() {
     expect(transport.aborted, hasLength(4));
     expect(transport.canceledBodies, 2);
     expect(model.style.fontFamily, defaultFontFamily);
-    expect(boundaries, 0);
-    expect(errors, ['Could not load font', 'Could not load font']);
+    expect(boundaries(), 0);
+    expect(find.text('Could not load font'), findsNWidgets(2));
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNotNull);
     await tester.pumpWidget(const SizedBox());
     model.dispose();
 
     transport.stall = _Stall.headers;
     final previewModel = fontModel();
+    final previewBoundaries = countBoundaries(previewModel);
     final saved = TextNodeStyle.fromJson({
       'fontFamily': 'ABeeZee',
       'color': '#201C1A',
       'background': 'card',
     });
     await tester.pumpWidget(
-      MaterialApp(
-        theme: starlessLightThemeData,
-        home: Scaffold(
-          body: Column(
-            children: [
-              fontPreview('# Heading\nBody **bold** *italic* `code`', saved),
-              SizedBox(
-                width: 280,
-                child: TextToolSettings(
-                  session: previewModel.session,
-                  id: previewModel.data.id,
-                  onChangeBoundary: () => boundaries++,
-                  colorPickerExpanded: false,
-                  onColorPickerExpandedChanged: (_) {},
-                ),
-              ),
-            ],
+      provideEditor(
+        session: previewModel.session,
+        child: MaterialApp(
+          theme: starlessLightThemeData,
+          home: Scaffold(
+            body: Column(
+              children: [
+                fontPreview('# Heading\nBody **bold** *italic* `code`', saved),
+                Expanded(child: testToolOptions()),
+              ],
+            ),
           ),
         ),
       ),
@@ -189,7 +182,7 @@ void main() {
     expect(styles.em!.fontStyle, FontStyle.italic);
     expect(styles.code!.fontFamily, defaultFontFamily);
     expect(previewModel.style.fontFamily, defaultFontFamily);
-    expect(boundaries, 0);
+    expect(previewBoundaries(), 0);
     chooseFont(tester, 'Abel');
     previewModel.setStyle(
       previewModel.style.copyWith(
@@ -201,7 +194,7 @@ void main() {
     expect(previewModel.style.fontFamily, 'Abel');
     expect(previewModel.style.color, const Color(0xffABCDEF));
     expect(previewModel.style.background, BlockBackgroundKind.glass);
-    expect(boundaries, 2);
+    expect(previewBoundaries(), 2);
     for (final weight in [FontWeight.w400, FontWeight.w600]) {
       for (final style in FontStyle.values) {
         expect(textFontStyle('Abel', TextStyle(fontWeight: weight, fontStyle: style)).fontFamily, 'Abel_regular');

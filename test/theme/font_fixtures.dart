@@ -1,9 +1,9 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,9 +29,11 @@ TextEditorResources fontModel() {
 
 Future<void> pumpMarkdown(WidgetTester tester, String source, TextNodeStyle style, {ThemeData? theme}) =>
     tester.pumpWidget(
-      MaterialApp(
-        theme: theme ?? starlessLightThemeData,
-        home: Scaffold(body: fontPreview(source, style)),
+      provideEditor(
+        child: MaterialApp(
+          theme: theme ?? starlessLightThemeData,
+          home: Scaffold(body: fontPreview(source, style)),
+        ),
       ),
     );
 
@@ -47,28 +49,30 @@ Widget fontPreview(String source, TextNodeStyle style) => TextMarkdownPreview(
 Future<void> pumpFontSettings(
   WidgetTester tester,
   TextEditorResources model,
-  Future<void> Function(String) loader, {
-  VoidCallback? boundary,
-  ValueChanged<String>? onError,
-}) => tester.pumpWidget(
-  MaterialApp(
-    theme: starlessLightThemeData,
-    home: Scaffold(
-      body: SizedBox(
-        width: 280,
-        child: TextToolSettings(
-          session: model.session,
-          id: model.data.id,
-          onChangeBoundary: boundary ?? () {},
-          onError: onError,
-          colorPickerExpanded: false,
-          onColorPickerExpandedChanged: (_) {},
-          loadFont: loader,
+  Future<void> Function(String) loader,
+) => tester.pumpWidget(
+  provideEditor(
+    session: model.session,
+    child: MaterialApp(
+      theme: starlessLightThemeData,
+      home: Scaffold(
+        body: Stack(
+          children: [
+            testToolOptions(loadFont: loader),
+            const Align(alignment: Alignment.topRight, child: NotificationHost()),
+          ],
         ),
       ),
     ),
   ),
 );
+
+/// Counts the undo boundaries that [model]'s session sets from now on.
+int Function() countBoundaries(TextEditorResources model) {
+  var count = 0;
+  model.session.operationFinished.addListener(() => count++);
+  return () => count;
+}
 
 void chooseFont(WidgetTester tester, String family) =>
     tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged!(family);

@@ -5,12 +5,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // ---------- Dialog ----------
@@ -21,9 +23,6 @@ class SettingsDialog extends StatefulWidget {
   // ---------- Construction ----------
 
   const SettingsDialog({
-    this.themeMode = ThemeMode.light,
-    this.onSurfaceStyleChanged,
-    this.onThemeModeChanged,
     this.canvasBackgroundKind = CanvasBackgroundKind.dotGrid,
     this.onCanvasBackgroundChanged,
     this.onImport,
@@ -35,13 +34,6 @@ class SettingsDialog extends StatefulWidget {
     super.key,
   });
 
-  final ThemeMode themeMode;
-
-  /// Enables surface-style selection; null omits its control.
-  final Future<void> Function(SurfaceStyle)? onSurfaceStyleChanged;
-
-  /// Enables theme selection; null omits its control.
-  final Future<void> Function(ThemeMode)? onThemeModeChanged;
   final CanvasBackgroundKind canvasBackgroundKind;
   final ValueChanged<CanvasBackgroundKind>? onCanvasBackgroundChanged;
   final Future<bool> Function()? onImport;
@@ -71,7 +63,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late _SettingsSection _section = widget.openSync && widget.syncContent != null
       ? _SettingsSection.sync
       : _SettingsSection.canvas;
-  late ThemeMode _themeMode = widget.themeMode;
   late CanvasBackgroundKind _canvasBackgroundKind = widget.canvasBackgroundKind;
   var _transferActive = false;
   var _themeSaveAttempt = 0;
@@ -93,12 +84,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   Future<void> _changeTheme(ThemeMode mode) async {
     final attempt = ++_themeSaveAttempt;
-    setState(() {
-      _themeMode = mode;
-      _themeSaveFailed = false;
-    });
+    setState(() => _themeSaveFailed = false);
     try {
-      await widget.onThemeModeChanged?.call(mode);
+      await context.read<AppearanceController>().setThemeMode(mode);
     } on Object {
       if (mounted && attempt == _themeSaveAttempt) setState(() => _themeSaveFailed = true);
     }
@@ -108,7 +96,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final attempt = ++_surfaceSaveAttempt;
     setState(() => _surfaceSaveFailed = false);
     try {
-      await widget.onSurfaceStyleChanged?.call(style);
+      await context.read<AppearanceController>().setSurfaceStyle(style);
     } on Object {
       if (mounted && attempt == _surfaceSaveAttempt) setState(() => _surfaceSaveFailed = true);
     }
@@ -251,8 +239,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
     required EdgeInsets padding,
     bool horizontal = false,
   }) {
+    final appearanceOffered = context.select<AppearanceController?, bool>(
+      (appearance) => appearance != null && (appearance.offersThemeMode || appearance.offersSurfaceStyle),
+    );
     final children = [
-      if (widget.onThemeModeChanged != null || widget.onSurfaceStyleChanged != null)
+      if (appearanceOffered)
         _navigationItem(
           context,
           section: _SettingsSection.appearance,
@@ -361,48 +352,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
   Widget _sectionContent(BuildContext context) {
     return switch (_section) {
       _SettingsSection.about => _aboutContent(context),
-      _SettingsSection.appearance => _appearanceContent(context),
+      _SettingsSection.appearance => _AppearanceSettings(
+        themeSaveFailed: _themeSaveFailed,
+        surfaceSaveFailed: _surfaceSaveFailed,
+        onThemeModeChanged: _changeTheme,
+        onSurfaceStyleChanged: _changeSurfaceStyle,
+      ),
       _SettingsSection.canvas => _canvasContent(context),
       _SettingsSection.sync => widget.syncContent!,
     };
-  }
-
-  Widget _appearanceContent(BuildContext context) {
-    final theme = BTheme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.onSurfaceStyleChanged != null) ...[
-          Text('Surface style', style: theme.typo.label),
-          const SizedBox(height: 10),
-          Select<SurfaceStyle>(
-            key: const ValueKey('surface-style-select'),
-            value: theme.surfaceStyle,
-            options: const [
-              SelectOption(value: SurfaceStyle.solid, label: 'Solid'),
-              SelectOption(value: SurfaceStyle.glass, label: 'Glass'),
-            ],
-            onChanged: _changeSurfaceStyle,
-          ),
-          if (_surfaceSaveFailed) _status(theme, 'Could not save surface style preference.'),
-        ],
-        if (widget.onSurfaceStyleChanged != null && widget.onThemeModeChanged != null) const SizedBox(height: 20),
-        if (widget.onThemeModeChanged != null) ...[
-          Text('Theme', style: theme.typo.label),
-          const SizedBox(height: 10),
-          Select<ThemeMode>(
-            key: const ValueKey('theme-select'),
-            value: _themeMode,
-            options: const [
-              SelectOption(value: ThemeMode.light, label: 'Light'),
-              SelectOption(value: ThemeMode.dark, label: 'Dark'),
-            ],
-            onChanged: _changeTheme,
-          ),
-          if (_themeSaveFailed) _status(theme, 'Could not save theme preference.'),
-        ],
-      ],
-    );
   }
 
   Widget _aboutContent(BuildContext context) {
@@ -459,7 +417,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
             ],
           ),
         ),
-        if (_failedLink == url) _status(theme, 'Could not open link'),
+        if (_failedLink == url) const _InlineStatus('Could not open link'),
       ],
     );
   }
@@ -474,18 +432,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
     }
     if (mounted && attempt == _linkAttempt) setState(() => _failedLink = url);
   }
-
-  Widget _status(BTheme theme, String message, {bool error = true, Key? key}) => Padding(
-    key: key,
-    padding: const EdgeInsets.only(top: 8),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(
-        message,
-        style: theme.typo.body.copyWith(color: error ? theme.colors.destructive : theme.colors.textSecondary),
-      ),
-    ),
-  );
 
   Widget _canvasContent(BuildContext context) {
     final theme = BTheme.of(context);
@@ -551,9 +497,89 @@ class _SettingsDialogState extends State<SettingsDialog> {
             ),
           ],
         ),
-        if (_exportStatus case final status?)
-          _status(theme, status.message, error: status.error, key: _exportStatusKey),
+        if (_exportStatus case final status?) _InlineStatus(status.message, error: status.error, key: _exportStatusKey),
       ],
+    );
+  }
+}
+
+// ---------- Appearance ----------
+
+/// Shows the current appearance choices. The dialog keeps the save outcomes across section changes.
+class _AppearanceSettings extends StatelessWidget {
+  const _AppearanceSettings({
+    required this.themeSaveFailed,
+    required this.surfaceSaveFailed,
+    required this.onThemeModeChanged,
+    required this.onSurfaceStyleChanged,
+  });
+
+  final bool themeSaveFailed;
+  final bool surfaceSaveFailed;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
+  final ValueChanged<SurfaceStyle> onSurfaceStyleChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BTheme.of(context);
+    final appearance = context.watch<AppearanceController>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (appearance.offersSurfaceStyle) ...[
+          Text('Surface style', style: theme.typo.label),
+          const SizedBox(height: 10),
+          Select<SurfaceStyle>(
+            key: const ValueKey('surface-style-select'),
+            value: appearance.surfaceStyle,
+            options: const [
+              SelectOption(value: SurfaceStyle.solid, label: 'Solid'),
+              SelectOption(value: SurfaceStyle.glass, label: 'Glass'),
+            ],
+            onChanged: onSurfaceStyleChanged,
+          ),
+          if (surfaceSaveFailed) const _InlineStatus('Could not save surface style preference.'),
+        ],
+        if (appearance.offersSurfaceStyle && appearance.offersThemeMode) const SizedBox(height: 20),
+        if (appearance.offersThemeMode) ...[
+          Text('Theme', style: theme.typo.label),
+          const SizedBox(height: 10),
+          Select<ThemeMode>(
+            key: const ValueKey('theme-select'),
+            value: appearance.themeMode,
+            options: const [
+              SelectOption(value: ThemeMode.light, label: 'Light'),
+              SelectOption(value: ThemeMode.dark, label: 'Dark'),
+            ],
+            onChanged: onThemeModeChanged,
+          ),
+          if (themeSaveFailed) const _InlineStatus('Could not save theme preference.'),
+        ],
+      ],
+    );
+  }
+}
+
+// ---------- Feedback ----------
+
+class _InlineStatus extends StatelessWidget {
+  const _InlineStatus(this.message, {this.error = true, super.key});
+
+  final String message;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          message,
+          style: theme.typo.body.copyWith(color: error ? theme.colors.destructive : theme.colors.textSecondary),
+        ),
+      ),
     );
   }
 }

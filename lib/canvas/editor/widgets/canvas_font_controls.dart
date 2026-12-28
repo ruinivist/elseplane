@@ -1,8 +1,10 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/theme/fonts.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 final List<SelectOption<double>> _fontSizes = [
   for (final size in canvasFontSizes) SelectOption(value: size, label: size.toInt().toString()),
@@ -22,25 +24,25 @@ final List<SelectOption<String>> _fontOptions = [
   for (final family in textNodeFontFamilies) SelectOption(value: family, label: family),
 ];
 
+/// Picks a font for the active element and applies it once it has loaded.
+/// Mount one per element: a request belongs to the element it was made for.
 class CanvasFontSelect extends StatefulWidget {
   const CanvasFontSelect({
-    required this.session,
-    required this.id,
+    required this.family,
     required this.readFamily,
     required this.onLoaded,
     this.onChosen,
-    this.onError,
     this.selectKey,
     this.loadFont = loadTextFont,
     super.key,
   });
 
-  final EditorSession session;
-  final String id;
-  final String? Function(CanvasElementData?) readFamily;
+  final String family;
+
+  /// Reads the live family, or null when the element can no longer be edited here.
+  final String? Function() readFamily;
   final ValueChanged<String> onLoaded;
   final VoidCallback? onChosen;
-  final ValueChanged<String>? onError;
   final Key? selectKey;
   final Future<void> Function(String) loadFont;
 
@@ -48,79 +50,66 @@ class CanvasFontSelect extends StatefulWidget {
   State<CanvasFontSelect> createState() => _CanvasFontSelectState();
 }
 
-typedef _FontRequest = ({Object token, String family, Object? lifetime, int restoration});
+typedef _FontRequest = ({Object token, EditorSession session, String family, int restoration});
 
 class _CanvasFontSelectState extends State<CanvasFontSelect> {
   _FontRequest? _request;
 
-  bool _stillEligible(_FontRequest request) {
-    final session = widget.session;
-    return session.isLive &&
-        session.activeId == widget.id &&
-        session.restorationGeneration == request.restoration &&
-        identical(session.elementLifetime(widget.id), request.lifetime) &&
-        widget.readFamily(session.element(widget.id)) == request.family;
+  bool _stillEligible(_FontRequest request) =>
+      identical(request.session, context.read<EditorSession>()) &&
+      request.session.restorationGeneration == request.restoration &&
+      widget.readFamily() == request.family;
+
+  // Checked on every change: a request that was ineligible once must stay canceled.
+  void _sessionChanged() {
+    if (!_stillEligible(_request!)) setState(_endRequest);
   }
 
-  void _modelChanged() {
-    final request = _request;
-    if (request != null && !_stillEligible(request)) setState(() => _request = null);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    widget.session.addListener(_modelChanged);
-  }
-
-  @override
-  void didUpdateWidget(CanvasFontSelect oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.session != widget.session || oldWidget.id != widget.id) {
-      oldWidget.session.removeListener(_modelChanged);
-      widget.session.addListener(_modelChanged);
-      _request = null;
-    }
+  void _endRequest() {
+    _request?.session.removeListener(_sessionChanged);
+    _request = null;
   }
 
   @override
   void dispose() {
-    widget.session.removeListener(_modelChanged);
+    _endRequest();
     super.dispose();
   }
 
   Future<void> _choose(String family) async {
-    final session = widget.session;
-    final previous = widget.readFamily(session.element(widget.id));
-    if (_request != null || previous == null || !session.isLive || session.activeId != widget.id) return;
+    final previous = widget.readFamily();
+    if (_request != null || previous == null) return;
     widget.onChosen?.call();
     if (family == previous) return;
+    final session = context.read<EditorSession>();
     final request = (
       token: Object(),
+      session: session,
       family: previous,
-      lifetime: session.elementLifetime(widget.id),
       restoration: session.restorationGeneration,
     );
+    session.addListener(_sessionChanged);
     setState(() => _request = request);
-    bool ownsRequest() => mounted && identical(_request?.token, request.token) && _stillEligible(request);
+    var loaded = true;
     try {
       await widget.loadFont(family);
     } on Object {
-      if (mounted && ownsRequest()) {
-        setState(() => _request = null);
-        widget.onError?.call('Could not load font');
-      }
-      return;
+      loaded = false;
     }
-    if (!ownsRequest()) return;
-    setState(() => _request = null);
-    widget.onLoaded(family);
+    if (!mounted || !identical(_request?.token, request.token)) return;
+    final eligible = _stillEligible(request);
+    setState(_endRequest);
+    if (!eligible) return;
+    if (loaded) {
+      widget.onLoaded(family);
+    } else {
+      context.read<NotificationController>().showError('Could not load font');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final family = widget.readFamily(widget.session.element(widget.id));
-    if (family == null) return const SizedBox.shrink();
+    final family = widget.family;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

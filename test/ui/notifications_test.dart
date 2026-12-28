@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../canvas/test_helpers.dart';
 
@@ -334,7 +335,7 @@ Future<void> _pumpHost(
             ),
             Align(
               alignment: Alignment.topLeft,
-              child: NotificationHost(controller: notifications),
+              child: ChangeNotifierProvider.value(value: notifications, child: const NotificationHost()),
             ),
           ],
         ),

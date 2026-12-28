@@ -10,8 +10,10 @@ import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart'
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/re_highlight.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -29,7 +31,6 @@ class TextMarkdownPreview extends StatefulWidget {
     required this.onMove,
     required this.images,
     this.onInteract,
-    this.onError,
     this.onChangeEnd,
     super.key,
   });
@@ -39,7 +40,6 @@ class TextMarkdownPreview extends StatefulWidget {
   final ScrollController? scrollController;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
-  final ValueChanged<String>? onError;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
   final TextMarkdownImages images;
@@ -85,7 +85,7 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
         // The same feedback covers unavailable and failed platform launchers.
       }
     }
-    if (mounted) widget.onError?.call('Could not open link');
+    if (mounted) context.read<NotificationController>().showError('Could not open link');
   }
 
   // ---------- Rendering ----------

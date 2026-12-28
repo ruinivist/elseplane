@@ -317,26 +317,29 @@ Future<void> _pumpCanvas(
   TextStyle? hintStyle,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: starlessLightThemeData.copyWith(
-        inputDecorationTheme: starlessLightThemeData.inputDecorationTheme.copyWith(hintStyle: hintStyle),
-        extensions: [
-          starlessLightThemeData.extension<BTheme>()!.copyWith(geo: geometry, surfaceStyle: surfaceStyle),
-        ],
-      ),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-        child: child!,
-      ),
-      home: Scaffold(
-        body: CanvasView(
-          session: session,
-          attachmentStore: attachments ?? TestAttachmentStore(),
-          chromeBuilder: (_, _, _, _) => Align(
-            alignment: Alignment.bottomCenter,
-            child: CanvasToolbar(buttonsBuilder: ({required compact}) => const [Icon(Icons.edit)]),
+    provideEditor(
+      session: session,
+      attachmentStore: attachments,
+      child: MaterialApp(
+        theme: starlessLightThemeData.copyWith(
+          inputDecorationTheme: starlessLightThemeData.inputDecorationTheme.copyWith(hintStyle: hintStyle),
+          extensions: [
+            starlessLightThemeData.extension<BTheme>()!.copyWith(geo: geometry, surfaceStyle: surfaceStyle),
+          ],
+        ),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: CanvasView(
+            session: session,
+            chrome: Align(
+              alignment: Alignment.bottomCenter,
+              child: CanvasToolbar(buttonsBuilder: ({required compact}) => const [Icon(Icons.edit)]),
+            ),
+            onOpenLibrary: (_) async {},
           ),
-          onOpenLibrary: (_) async {},
         ),
       ),
     ),

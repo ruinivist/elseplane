@@ -82,7 +82,7 @@ void main() {
     await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'Linux draft');
     final page = tester.widget<CanvasPage>(find.byType(CanvasPage));
-    final session = page.session!..undo();
+    final session = canvasSession(tester)..undo();
     expect(
       session.document.elements.whereType<TextElementData>().map((e) => e.markdown),
       isNot(contains('Linux draft')),
@@ -91,7 +91,7 @@ void main() {
     const view = (offset: Offset(18, -9), scale: 1.25);
     page.onViewportChanged!(view);
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
-    expect(page.session!.isLive, isFalse);
+    expect(session.isLive, isFalse);
     final reopened = SqliteLibraryStore.open(path);
     addTearDown(reopened.close);
     final document = (await reopened.load())!.current.document!;
@@ -103,8 +103,7 @@ void main() {
     final store = TestLibraryStore()..failSaves = true;
     await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
     await tester.pumpAndSettle();
-    final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!
-      ..setBackground(CanvasBackgroundKind.plain);
+    final session = canvasSession(tester)..setBackground(CanvasBackgroundKind.plain);
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.cancel);
     await tester.pump();
     expect(session.isLive, isTrue);

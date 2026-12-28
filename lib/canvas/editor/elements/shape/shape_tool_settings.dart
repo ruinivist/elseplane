@@ -5,7 +5,6 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
-import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/discrete_slider.dart';
@@ -140,97 +139,71 @@ class ShapeToolSettings extends StatelessWidget {
   }
 }
 
+/// Presents label typography while the active shape has visible text.
 class ShapeLabelSettings extends StatelessWidget {
   const ShapeLabelSettings({
-    required this.session,
-    required this.id,
+    required this.lifetime,
+    required this.fontSize,
+    required this.color,
+    required this.fontSelect,
     required this.colorPickerExpanded,
+    required this.onFontSizeChanged,
+    required this.onColorChanged,
+    required this.onUseOutlineColor,
     required this.onColorPickerExpandedChanged,
-    this.onDropdownChosen,
-    this.onError,
-    this.loadFont = loadTextFont,
     super.key,
   });
 
-  final EditorSession session;
-  final String id;
+  /// The [EditorSession.elementLifetime] of the shape these options were opened for.
+  /// It tells the canvas which open label editor these options belong to.
+  final Object lifetime;
+  final double fontSize;
+  final Color color;
+
+  /// The [CanvasFontSelect] of the label, which applies a font only after loading it.
+  final Widget fontSelect;
   final bool colorPickerExpanded;
+  final ValueChanged<double> onFontSizeChanged;
+  final ValueChanged<Color> onColorChanged;
+
+  /// Null while the label already follows the outline color.
+  final VoidCallback? onUseOutlineColor;
   final ValueChanged<bool> onColorPickerExpandedChanged;
-  final VoidCallback? onDropdownChosen;
-  final ValueChanged<String>? onError;
-  final Future<void> Function(String) loadFont;
-
-  ShapeElementData? _labeledShape(CanvasElementData? value) =>
-      value is ShapeElementData && value.text.trim().isNotEmpty ? value : null;
-
-  void _edit({double? size, String? family, Color? color, bool clearColor = false}) {
-    final shape = _labeledShape(session.element(id));
-    if (!session.isLive || session.activeId != id || shape == null) return;
-    if ((size == null || size == (shape.labelFontSize ?? defaultShapeLabelFontSize)) &&
-        (family == null || family == (shape.labelFontFamily ?? defaultFontFamily)) &&
-        (clearColor ? shape.labelColor == null : color == null || color == shape.labelColor)) {
-      return;
-    }
-    session
-      ..finishOperation()
-      ..setShapeLabelStyle(id, fontSize: size, fontFamily: family, color: color, clearColor: clearColor)
-      ..finishOperation();
-  }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: session,
-    builder: (context, _) {
-      final shape = _labeledShape(session.element(id));
-      if (shape == null) return const SizedBox.shrink();
-      final label = BTheme.of(context).typo.label;
-      return TextFieldTapRegion(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 10),
-            Text('Font', style: label),
-            const SizedBox(height: 6),
-            CanvasFontSelect(
-              session: session,
-              id: id,
-              loadFont: loadFont,
-              selectKey: const ValueKey('shape-label-font-select'),
-              readFamily: (value) {
-                final current = _labeledShape(value);
-                return current == null ? null : current.labelFontFamily ?? defaultFontFamily;
-              },
-              onChosen: onDropdownChosen,
-              onError: onError,
-              onLoaded: (family) => _edit(family: family),
-            ),
-            const SizedBox(height: 10),
-            Text('Font size', style: label),
-            const SizedBox(height: 6),
-            CanvasFontSizeSelect(
-              key: const ValueKey('shape-label-size-select'),
-              value: shape.labelFontSize ?? defaultShapeLabelFontSize,
-              onChanged: (size) {
-                _edit(size: size);
-                onDropdownChosen?.call();
-              },
-            ),
-            const SizedBox(height: 10),
-            Text('Text color', style: label),
-            const SizedBox(height: 6),
-            ColorControl(
-              key: const ValueKey('shape-label-color'),
-              color: shape.labelColor ?? shape.strokeColor,
-              expanded: colorPickerExpanded,
-              onExpandedChanged: onColorPickerExpandedChanged,
-              onChanged: (color) => _edit(color: color),
-            ),
-            if (shape.labelColor != null)
-              TextButton(onPressed: () => _edit(clearColor: true), child: const Text('Use outline color')),
-          ],
-        ),
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    final label = BTheme.of(context).typo.label;
+    return TextFieldTapRegion(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 10),
+          Text('Font', style: label),
+          const SizedBox(height: 6),
+          fontSelect,
+          const SizedBox(height: 10),
+          Text('Font size', style: label),
+          const SizedBox(height: 6),
+          CanvasFontSizeSelect(
+            key: const ValueKey('shape-label-size-select'),
+            value: fontSize,
+            onChanged: onFontSizeChanged,
+          ),
+          const SizedBox(height: 10),
+          Text('Text color', style: label),
+          const SizedBox(height: 6),
+          ColorControl(
+            key: const ValueKey('shape-label-color'),
+            color: color,
+            expanded: colorPickerExpanded,
+            onExpandedChanged: onColorPickerExpandedChanged,
+            onChanged: onColorChanged,
+          ),
+          if (onUseOutlineColor != null)
+            TextButton(onPressed: onUseOutlineColor, child: const Text('Use outline color')),
+        ],
+      ),
+    );
+  }
 }

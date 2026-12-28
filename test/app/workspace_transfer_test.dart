@@ -215,8 +215,7 @@ void main() {
         attachments: {_path0: _newBytes},
       );
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    final page = tester.widget<CanvasPage>(find.byType(CanvasPage));
-    final oldSession = page.session!;
+    final oldSession = canvasSession(tester);
     final currentId = store.library.currentId;
     canvasController(tester)
       ..scrollBy(const Offset(90, 60))
@@ -224,13 +223,12 @@ void main() {
     await tester.pump();
     await _importAndOverwrite(tester);
 
-    final updatedPage = tester.widget<CanvasPage>(find.byType(CanvasPage));
     expect(store.library.currentId, currentId);
     expect(
       store.library.current.document!.elements.whereType<TextElementData>().single.markdown,
       contains('Replacement'),
     );
-    expect(identical(updatedPage.session, oldSession), isFalse);
+    expect(identical(canvasSession(tester), oldSession), isFalse);
     expect(oldSession.isLive, isFalse);
     expect(canvasController(tester).offset, importedView.offset);
     expect(canvasController(tester).scale, importedView.scale);
@@ -254,13 +252,12 @@ void main() {
         attachments: {_path0: _newBytes},
       );
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    final page = tester.widget<CanvasPage>(find.byType(CanvasPage));
-    final session = page.session!;
+    final session = canvasSession(tester);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' changed');
     await tester.pump();
     await _importAndOverwrite(tester);
 
-    expect(identical(tester.widget<CanvasPage>(find.byType(CanvasPage)).session, session), isTrue);
+    expect(identical(canvasSession(tester), session), isTrue);
     expect(attachments.files[_path0], orderedEquals(_newBytes));
     session.undo();
     expect(
@@ -276,7 +273,7 @@ void main() {
     final files = _FakeProjectFiles()
       ..opened = _transferZip({'Current.canvas.json': _imageDocument('Replacement')}, attachments: {_path0: _newBytes});
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!;
+    final session = canvasSession(tester);
     store.failSaves = true;
     await _importAndOverwrite(tester);
 
@@ -284,7 +281,7 @@ void main() {
     expect(find.textContaining('Library save failed'), findsOneWidget);
     expect(attachments.files[_path0], orderedEquals(_newBytes));
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, contains('Current'));
-    expect(identical(tester.widget<CanvasPage>(find.byType(CanvasPage)).session, session), isTrue);
+    expect(identical(canvasSession(tester), session), isTrue);
     await _closeReport(tester);
   });
 
@@ -294,14 +291,14 @@ void main() {
     final files = _FakeProjectFiles()
       ..opened = _transferZip({'Current.canvas.json': _imageDocument('Replacement')}, attachments: {_path0: _newBytes});
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!;
+    final session = canvasSession(tester);
     await _importAndOverwrite(tester);
 
     expect(find.textContaining('Attachments may have changed. Imported canvases were not saved.'), findsOneWidget);
     expect(find.textContaining('Image write failed: $_path0'), findsOneWidget);
     expect(attachments.files[_path0], orderedEquals(_newBytes));
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, 'Current');
-    expect(identical(tester.widget<CanvasPage>(find.byType(CanvasPage)).session, session), isTrue);
+    expect(identical(canvasSession(tester), session), isTrue);
     expect(store.persisted, isNull);
     await _closeReport(tester);
   });
@@ -342,7 +339,7 @@ void main() {
     );
     final attachments = TestAttachmentStore({'Work/$_path0': onePixelPngBytes});
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments);
-    final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!;
+    final session = canvasSession(tester);
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();
     final picker = tester.widget<CanvasFilePicker>(find.byType(CanvasFilePicker));
@@ -353,7 +350,7 @@ void main() {
     expect(store.library.parentDirectory('current'), '');
     expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).canvasDirectory, '');
-    expect(identical(tester.widget<CanvasPage>(find.byType(CanvasPage)).session, session), isTrue);
+    expect(identical(canvasSession(tester), session), isTrue);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
   });
@@ -365,7 +362,7 @@ void main() {
     final files = _FakeProjectFiles()
       ..opened = _transferZip({'New.canvas.json': _imageDocument('New')}, attachments: {_path0: _newBytes});
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!..setSelection({'text'});
+    final session = canvasSession(tester)..setSelection({'text'});
     await _openCanvasSettings(tester);
 
     await tester.tap(find.byKey(const ValueKey('canvas-import-button')));

@@ -25,7 +25,7 @@ class CanvasChrome extends StatelessWidget {
   final CanvasTitle title;
   final Widget toolbar;
   final Widget settingsButton;
-  final Widget? toolOptions;
+  final Widget toolOptions;
   final Widget? notification;
   final Widget? outline;
 
@@ -58,10 +58,7 @@ class CanvasChrome extends StatelessWidget {
             ),
           ),
           LayoutId(id: _Control.settings, child: settingsButton),
-          LayoutId(
-            id: _Control.options,
-            child: ToolOptions(child: toolOptions),
-          ),
+          LayoutId(id: _Control.options, child: toolOptions),
           LayoutId(
             id: _Control.notification,
             child: notification ?? const SizedBox.shrink(),

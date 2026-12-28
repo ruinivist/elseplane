@@ -1,8 +1,9 @@
 // Initializes Flutter and starts the application.
-// App composition and root appearance state belong to app/app.dart.
+// App composition and appearance ownership belong to app/app.dart.
 
 import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/app_platform.dart';
+import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';

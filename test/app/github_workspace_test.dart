@@ -885,6 +885,45 @@ void main() {
     expect(store.library.current.document, server.uploaded);
   });
 
+  testWidgets('a commit clears the marker after an edited canvas also saved a pan', (tester) async {
+    final store = _publishedStore(_document('Maths'));
+    final server = _CommitServer()..confirm();
+    await _pumpWorkspace(tester, store, server.api);
+    canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
+    await _waitForEnabledButton(tester, _commitAction);
+    expect(_marker, findsOneWidget);
+    tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller.scrollBy(const Offset(15, 0));
+    await pumpPastSave(tester);
+    expect(store.library.current.document!.viewport, (offset: const Offset(15, 0), scale: 1));
+    expect(_marker, findsOneWidget);
+
+    await _openCommitDialog(tester);
+    await _submitCommitMessage(tester);
+    await pumpUntilBusySafe(tester, () => _marker.evaluate().isEmpty, 'a commit of an edit and a saved pan');
+    await tester.pumpAndSettle();
+    expect(_commitAction, findsNothing);
+  });
+
+  testWidgets('a pan leaves the page alone while the marker already shows', (tester) async {
+    final server = _CommitServer()..confirm();
+    await _pumpWorkspace(tester, _publishedStore(_document('Maths')), server.api);
+    canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
+    await _waitForEnabledButton(tester, _commitAction);
+    await pumpPastSave(tester);
+    expect(_marker, findsOneWidget);
+
+    final rebuilt = <Type>{};
+    await observeRebuilds(
+      tester,
+      () async => canvasController(tester).scrollBy(const Offset(15, 0)),
+      (element) => rebuilt.add(element.widget.runtimeType),
+    );
+    expect(rebuilt, isNot(contains(CanvasPage)));
+    expect(_marker, findsOneWidget);
+    expect(_commitAction, findsOneWidget);
+    await pumpPastSave(tester);
+  });
+
   testWidgets('canceling the commit dialog publishes nothing and unlocks the canvas', (tester) async {
     final store = _savedStore();
     final server = _CommitServer();

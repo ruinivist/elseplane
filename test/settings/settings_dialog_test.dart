@@ -3,14 +3,17 @@
 
 import 'dart:async';
 
+import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../canvas/test_helpers.dart';
+import '../support/preferences_fixture.dart';
 
 // ---------- Tests ----------
 
@@ -58,14 +61,16 @@ void main() {
 
   for (final themeEnabled in [false, true]) {
     for (final surfaceEnabled in [false, true]) {
-      testWidgets('appearance follows callbacks with theme $themeEnabled and surface $surfaceEnabled', (tester) async {
-        ThemeMode? chosenTheme;
-        SurfaceStyle? chosenSurface;
-        await _openCanvasSettings(
-          tester,
-          onThemeModeChanged: themeEnabled ? (mode) async => chosenTheme = mode : null,
-          onSurfaceStyleChanged: surfaceEnabled ? (style) async => chosenSurface = style : null,
+      testWidgets('appearance offers only the available choices with theme $themeEnabled and surface $surfaceEnabled', (
+        tester,
+      ) async {
+        final preferences = TestPreferences();
+        final appearance = _appearance(
+          preferences,
+          offersThemeMode: themeEnabled,
+          offersSurfaceStyle: surfaceEnabled,
         );
+        await _openCanvasSettings(tester, appearance: appearance);
         if (!themeEnabled && !surfaceEnabled) {
           expect(find.text('Appearance'), findsNothing);
           return;
@@ -76,14 +81,51 @@ void main() {
         final surface = find.byKey(const ValueKey('surface-style-select'));
         expect(theme, themeEnabled ? findsOneWidget : findsNothing);
         expect(surface, surfaceEnabled ? findsOneWidget : findsNothing);
-        if (themeEnabled) tester.widget<Select<ThemeMode>>(theme).onChanged!(ThemeMode.dark);
+        if (themeEnabled) tester.widget<Select<ThemeMode>>(theme).onChanged!(ThemeMode.light);
         if (surfaceEnabled) tester.widget<Select<SurfaceStyle>>(surface).onChanged!(SurfaceStyle.solid);
         await tester.pumpAndSettle();
-        expect(chosenTheme, themeEnabled ? ThemeMode.dark : null);
-        expect(chosenSurface, surfaceEnabled ? SurfaceStyle.solid : null);
+        if (themeEnabled) expect(tester.widget<Select<ThemeMode>>(theme).value, ThemeMode.light);
+        if (surfaceEnabled) expect(tester.widget<Select<SurfaceStyle>>(surface).value, SurfaceStyle.solid);
+        expect(preferences.saves, [
+          if (themeEnabled) (themePreferenceKey, 'light'),
+          if (surfaceEnabled) (surfaceStylePreferenceKey, 'solid'),
+        ]);
       });
     }
   }
+
+  testWidgets('Settings without an appearance controller omits Appearance', (tester) async {
+    await _openCanvasSettings(tester);
+    expect(find.text('Canvas'), findsWidgets);
+    expect(find.text('Appearance'), findsNothing);
+  });
+
+  testWidgets('the chosen theme shows before its save completes and stays after it fails', (tester) async {
+    final save = Completer<void>();
+    final appearance = _appearance(TestPreferences(onSave: (_, _) => save.future));
+    await _openCanvasSettings(tester, appearance: appearance);
+    await tester.tap(find.text('Appearance').last);
+    await tester.pumpAndSettle();
+    Select<ThemeMode> select() => tester.widget(find.byKey(const ValueKey('theme-select')));
+    expect(select().value, ThemeMode.dark);
+
+    select().onChanged!(ThemeMode.light);
+    await tester.pump();
+    expect(select().value, ThemeMode.light);
+    expect(_dialogText('Could not save theme preference.'), findsNothing);
+
+    save.completeError(StateError('Theme save failed'));
+    await tester.pumpAndSettle();
+    expect(select().value, ThemeMode.light);
+    expect(_dialogText('Could not save theme preference.'), findsOneWidget);
+
+    // The outcome outlives the section that shows it.
+    await tester.tap(find.text('Canvas').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Appearance').last);
+    await tester.pumpAndSettle();
+    expect(_dialogText('Could not save theme preference.'), findsOneWidget);
+  });
 
   testWidgets('Appearance reports save failures inline and ignores superseded failures', (tester) async {
     final firstThemeSave = Completer<void>();
@@ -91,14 +133,19 @@ void main() {
     var failSurface = true;
     await _openCanvasSettings(
       tester,
-      onThemeModeChanged: (_) async {
-        final attempt = ++themeSaves;
-        if (attempt == 1) await firstThemeSave.future;
-        if (attempt == 3) throw StateError('Theme save failed');
-      },
-      onSurfaceStyleChanged: (_) async {
-        if (failSurface) throw StateError('Surface save failed');
-      },
+      appearance: _appearance(
+        TestPreferences(
+          onSave: (key, _) async {
+            if (key == surfaceStylePreferenceKey) {
+              if (failSurface) throw StateError('Surface save failed');
+              return;
+            }
+            final attempt = ++themeSaves;
+            if (attempt == 1) await firstThemeSave.future;
+            if (attempt == 3) throw StateError('Theme save failed');
+          },
+        ),
+      ),
     );
     await tester.tap(find.text('Appearance').last);
     await tester.pumpAndSettle();
@@ -281,38 +328,50 @@ Finder _dialogText(String text) => find.descendant(of: find.byType(SettingsDialo
 
 // ---------- Test helpers ----------
 
+AppearanceController _appearance(
+  TestPreferences preferences, {
+  bool offersThemeMode = true,
+  bool offersSurfaceStyle = true,
+}) {
+  final appearance = AppearanceController(
+    offersThemeMode: offersThemeMode,
+    offersSurfaceStyle: offersSurfaceStyle,
+    preferences: preferences,
+  );
+  addTearDown(appearance.dispose);
+  return appearance;
+}
+
 Future<void> _openCanvasSettings(
   WidgetTester tester, {
   Future<bool> Function() onImport = _cancelTransfer,
   Future<bool> Function() onExport = _cancelTransfer,
   String gitSha = '',
   ThemeData? theme,
-  Future<void> Function(ThemeMode)? onThemeModeChanged,
-  Future<void> Function(SurfaceStyle)? onSurfaceStyleChanged,
+  AppearanceController? appearance,
 }) async {
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: theme ?? starlessLightThemeData,
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: TextButton(
-            key: const ValueKey('open-settings-button'),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => SettingsDialog(
-                onImport: onImport,
-                onExportCanvas: onExport,
-                onExportLibrary: onExport,
-                onThemeModeChanged: onThemeModeChanged,
-                onSurfaceStyleChanged: onSurfaceStyleChanged,
-                gitSha: gitSha,
-              ),
+  final app = MaterialApp(
+    theme: theme ?? starlessLightThemeData,
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: TextButton(
+          key: const ValueKey('open-settings-button'),
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => SettingsDialog(
+              onImport: onImport,
+              onExportCanvas: onExport,
+              onExportLibrary: onExport,
+              gitSha: gitSha,
             ),
-            child: const Text('Open settings'),
           ),
+          child: const Text('Open settings'),
         ),
       ),
     ),
+  );
+  await tester.pumpWidget(
+    appearance == null ? app : ChangeNotifierProvider<AppearanceController?>.value(value: appearance, child: app),
   );
   await tester.tap(find.byKey(const ValueKey('open-settings-button')));
   await tester.pumpAndSettle();

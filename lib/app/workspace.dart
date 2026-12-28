@@ -21,11 +21,11 @@ import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/theme/preset_colors.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 // ---------- Workspace ----------
 
@@ -37,9 +37,6 @@ class Workspace extends StatefulWidget {
     this.publisher,
     this.readClipboard,
     this.writeClipboardText,
-    this.themeMode = ThemeMode.light,
-    this.onSurfaceStyleChanged,
-    this.onThemeModeChanged,
     this.githubApi,
     this.githubAppSlug,
     this.navigateGitHubAuthorization,
@@ -55,9 +52,6 @@ class Workspace extends StatefulWidget {
   final PublisherFactory? publisher;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
   final Future<void> Function(String text)? writeClipboardText;
-  final ThemeMode themeMode;
-  final Future<void> Function(SurfaceStyle)? onSurfaceStyleChanged;
-  final Future<void> Function(ThemeMode)? onThemeModeChanged;
   final GitHubApi? githubApi;
   final String? githubAppSlug;
   final void Function(Uri)? navigateGitHubAuthorization;
@@ -81,7 +75,6 @@ class _WorkspaceState extends State<Workspace> {
   );
   late final _notifications = NotificationController();
   Publisher? _publisher;
-  late final Widget _notificationHost = NotificationHost(controller: _notifications);
   late final GitHubSync? _github = widget.githubApi == null
       ? null
       : GitHubSync(
@@ -115,7 +108,6 @@ class _WorkspaceState extends State<Workspace> {
     super.initState();
     _events = platform.WorkspaceEvents(_autosaveViewport, () => setState(() {}), _requestExit);
     _library.addListener(_libraryChanged);
-    _github?.addListener(_githubChanged);
     unawaited(_load());
   }
 
@@ -129,7 +121,7 @@ class _WorkspaceState extends State<Workspace> {
     } on Object {
       if (mounted) {
         setState(() => _blocked = false);
-        _showError('Could not save canvas. Try closing again.');
+        _notifications.showError('Could not save canvas. Try closing again.');
       }
       return AppExitResponse.cancel;
     }
@@ -144,18 +136,19 @@ class _WorkspaceState extends State<Workspace> {
       if (!mounted) return;
       _returnToSync = _github?.restore() ?? false;
       _replaceEditor();
-      _publisher = widget.publisher?.call(
+      final publisher = widget.publisher?.call(
         library: _library,
         attachments: widget.attachmentStore,
         beginTransfer: _beginTransfer,
         endTransfer: _endTransfer,
         resumeInput: _resumeCanvasInput,
-        report: _showError,
+        report: _notifications.showError,
       );
+      setState(() => _publisher = publisher);
     } on Object {
       if (_editor == null) platform.closeLibrary(widget.libraryStore, startupFailed: true);
       if (mounted) {
-        _notifications.show('Could not load saved canvas', severity: NotificationSeverity.error);
+        _notifications.showError('Could not load saved canvas');
       }
     }
   }
@@ -190,15 +183,10 @@ class _WorkspaceState extends State<Workspace> {
     }
     final error = _library.saveError;
     if (error != null && !identical(error, _reportedSaveError)) {
-      _notifications.show('Could not save canvas', severity: NotificationSeverity.error);
+      _notifications.showError('Could not save canvas');
     }
     _reportedSaveError = error;
     _github?.updateCanvas();
-    setState(() {});
-  }
-
-  void _githubChanged() {
-    if (mounted) setState(() {});
   }
 
   void _invalidateAttachments(Set<String> paths) {
@@ -216,10 +204,20 @@ class _WorkspaceState extends State<Workspace> {
     return view != null && view != _editor?.document.viewport && isValidCanvasViewport(view);
   }
 
+  /// What the title shows about uncommitted work, including a viewport that is not saved yet.
+  ({bool uncommitted, bool canCommit}) _commitState(GitHubSync? sync) {
+    if (sync == null) return (uncommitted: false, canCommit: false);
+    final viewportDirty = _hasPendingViewport && sync.destination != null;
+    return (
+      uncommitted: sync.uncommitted || viewportDirty,
+      canCommit: sync.commitInProgress || (!sync.busy && (sync.canCommitCurrent || (viewportDirty && sync.canCommit))),
+    );
+  }
+
   void _viewportChanged(CanvasViewport view) {
-    final wasPending = _hasPendingViewport;
+    final before = _commitState(_github);
     _pendingViewport = view;
-    if (_github?.destination != null && wasPending != _hasPendingViewport) setState(() {});
+    if (_commitState(_github) != before) setState(() {});
     _scheduleViewportSave();
   }
 
@@ -304,7 +302,7 @@ class _WorkspaceState extends State<Workspace> {
       );
       if (mounted && selectedId != null && selectedId != _fileId) _replaceEditor();
     } on Object {
-      _showError('Could not open canvas. Your current canvas is still open.');
+      _notifications.showError('Could not open canvas. Your current canvas is still open.');
     } finally {
       if (mounted) setState(() => _blocked = false);
     }
@@ -325,7 +323,7 @@ class _WorkspaceState extends State<Workspace> {
         await write(text);
       }
     } on Object {
-      _showError('Could not copy canvas link.');
+      _notifications.showError('Could not copy canvas link.');
     }
   }
 
@@ -514,53 +512,59 @@ class _WorkspaceState extends State<Workspace> {
     );
   }
 
-  void _showError(String message) {
-    if (!mounted) return;
-    _notifications.show(message, severity: NotificationSeverity.error);
-  }
-
   // ---------- Editor connection ----------
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider<NotificationController>.value(value: _notifications),
+      Provider<AttachmentStore>.value(value: widget.attachmentStore),
+      ChangeNotifierProvider<EditorSession?>.value(value: _editor),
+      ChangeNotifierProvider<LibraryController>.value(value: _library),
+      ChangeNotifierProvider<GitHubSync?>.value(value: _github),
+    ],
+    child: Builder(builder: _buildPage),
+  );
+
+  // Library and GitHub notifications rebuild the page only when one of these selected values changes.
+  Widget _buildPage(BuildContext context) {
     final fileId = _fileId;
-    final fileExists = fileId != null && _library.library.files.any((file) => file.id == fileId);
     final github = _github;
-    final viewportDirty = _hasPendingViewport && github?.destination != null;
+    // The library notifies after saves and file operations, not after each edit, so these can walk its files.
+    final libraryPath = fileId == null
+        ? const ['Untitled']
+        : context.select<LibraryController, List<String>>(
+            (controller) => [
+              for (final file in controller.library.path(controller.library.currentId)) file.name,
+            ],
+          );
+    final canvasDirectory = fileId == null
+        ? ''
+        : context.select<LibraryController, String>(
+            (controller) => controller.library.files.any((file) => file.id == fileId)
+                ? controller.library.parentDirectory(fileId)
+                : '',
+          );
+    final (:uncommitted, :canCommit) = context.select(_commitState);
     return CanvasPage(
-      session: _editor,
       onViewportChanged: _viewportChanged,
       blocked: _blocked,
-      libraryPath: fileId == null
-          ? const ['Untitled']
-          : _library.library.path(_library.library.currentId).map((file) => file.name).toList(),
-      attachmentStore: widget.attachmentStore,
-      onError: _showError,
+      libraryPath: libraryPath,
       onOpenLibrary: _showLibrary,
       onImport: _import,
       onExportCanvas: _exportCanvas,
       onExportLibrary: _exportLibrary,
-      canvasDirectory: fileExists ? _library.library.parentDirectory(fileId) : '',
+      canvasDirectory: canvasDirectory,
       onAttachmentInvalidatorChanged: _registerAttachmentInvalidator,
       readClipboard: widget.readClipboard,
       writeClipboardText: widget.writeClipboardText,
-      themeMode: widget.themeMode,
-      onSurfaceStyleChanged: widget.onSurfaceStyleChanged,
-      onThemeModeChanged: widget.onThemeModeChanged,
       syncSettings: github == null ? _publisher?.settings ?? platform.syncNotice : GitHubSyncSettings(sync: github),
       openSyncOnLaunch: _returnToSync,
-      titleIndicator: github?.uncommitted == true || viewportDirty ? '*' : null,
+      titleIndicator: uncommitted ? '*' : null,
       titleIndicatorLabel: 'Uncommitted changes',
       titleActionLabel: 'Commit',
       showTitleActionWithoutHover: widget.showTitleActionWithoutHover ?? _events.touchOnly,
-      onTitleAction:
-          github != null &&
-              _editor != null &&
-              (github.commitInProgress ||
-                  (!github.busy && (github.canCommitCurrent || (viewportDirty && github.canCommit))))
-          ? _commitCanvas
-          : null,
-      notification: _notificationHost,
+      onTitleAction: canCommit && _editor != null ? _commitCanvas : null,
     );
   }
 }

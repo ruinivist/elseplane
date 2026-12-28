@@ -16,6 +16,7 @@ import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 class SharedCanvas extends StatefulWidget {
   const SharedCanvas({
@@ -23,7 +24,6 @@ class SharedCanvas extends StatefulWidget {
     required this.projectFiles,
     required this.createHttpClient,
     required this.openLibrary,
-    required this.themeMode,
     super.key,
   });
 
@@ -31,7 +31,6 @@ class SharedCanvas extends StatefulWidget {
   final CanvasProjectFiles projectFiles;
   final http.Client Function() createHttpClient;
   final VoidCallback openLibrary;
-  final ThemeMode themeMode;
 
   @override
   State<SharedCanvas> createState() => _SharedCanvasState();
@@ -42,7 +41,6 @@ class _SharedCanvasState extends State<SharedCanvas> {
   final _unresolved = <String>{};
   final _missing = <String>{};
   final _notifications = NotificationController();
-  late final _notificationHost = NotificationHost(controller: _notifications);
   GitHubPublicShareClient? _client;
   late GitHubShareLink _link;
   EditorSession? _editor;
@@ -229,18 +227,20 @@ class _SharedCanvasState extends State<SharedCanvas> {
       );
     }
     final link = _link;
-    return CanvasPage(
-      session: editor,
-      attachmentStore: _attachments,
-      libraryPath: [link.canvasName],
-      canvasDirectory: link.canvasDirectory,
-      blocked: _exporting,
-      onAttachmentInvalidatorChanged: _registerInvalidator,
-      onOpenLibrary: _showExplorer,
-      onExportCanvas: _exportCanvas,
-      onError: (message) => _notifications.show(message, severity: NotificationSeverity.error),
-      themeMode: widget.themeMode,
-      notification: _notificationHost,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<NotificationController>.value(value: _notifications),
+        Provider<AttachmentStore>.value(value: _attachments),
+        ChangeNotifierProvider<EditorSession?>.value(value: editor),
+      ],
+      child: CanvasPage(
+        libraryPath: [link.canvasName],
+        canvasDirectory: link.canvasDirectory,
+        blocked: _exporting,
+        onAttachmentInvalidatorChanged: _registerInvalidator,
+        onOpenLibrary: _showExplorer,
+        onExportCanvas: _exportCanvas,
+      ),
     );
   }
 }

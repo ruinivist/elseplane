@@ -26,6 +26,9 @@ lib/
       media_source.dart              # Runtime media URI resolution and classification
       canvas_page.dart               # Compose canvas and controls
       canvas_view.dart               # Project document into infinite_lazy_grid
+      canvas_actions.dart            # What page controls may ask of the view
+      canvas_tool_options.dart       # Choose the option panel and guard its edits
+      canvas_draft_layers.dart       # Unfinished drawings, marquee and tool cursors
       element_resources.dart         # Resources retained by element identity
       tools/                         # Creation gestures and placement
       elements/                      # text/, code/, media/, shape/, pen/, arrow/, frame/
@@ -46,7 +49,7 @@ lib/
     image_import.dart                 # Validate local images and PDFs before upload
     attachment_store_web.dart         # Browser implementation
     attachment_store_native.dart      # Desktop media files
-  settings/                          # Application preferences and settings UI
+  settings/                          # Appearance controller and settings UI
   theme/                             # Semantic theme, concrete styles, font resources
   ui/
     common/                          # App-wide Flutter primitives
@@ -72,7 +75,7 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | `library` | Document, attachment discovery, attachments, GitHub destination values, shared transfer contracts, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
 | `github` | GitHub/mediator HTTP and browser APIs, library and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
 | `attachments` | Byte, image and PDF primitives and platform storage | Browser imports stay in the browser implementation. |
-| `ui/common` | Flutter and theme | Never imports a feature. |
+| `ui/common` | Flutter, theme and `provider` | Never imports a feature. |
 | `theme` | Flutter, font and highlighting dependencies | Never imports features or app composition. |
 
 ## Document ownership
@@ -102,10 +105,18 @@ document invariants on edits.
 ## App and library ownership
 
 `main.dart` initializes Flutter and starts the app. `app/app.dart` constructs
-dependencies and owns root appearance state and preference persistence.
-Compile-time flags live in `app/feature_flags.dart`; app composition gates
-appearance callbacks, and Settings derives control availability from those
-callbacks without importing app composition.
+dependencies. It owns the `AppearanceController` from `settings/`, which holds
+the theme and surface style, saves them in order, and knows which choices are
+offered. Compile-time flags live in `app/feature_flags.dart`; app composition
+passes them to the controller, so Settings never imports app composition. A
+share route has no controller, so its Settings omits Appearance.
+
+`Workspace` and `SharedCanvas` create and dispose their open session,
+attachment store connection and notifications, and provide them to the page
+below under the [Provider rules](../adr/0015-provider-for-shared-widget-state.md).
+Workspace also provides the library and GitHub sync. A shared canvas provides
+only its temporary objects. Never provide the saved attachment store above
+both of them.
 
 Workspace owns the open editor session and connects its snapshots to the
 library. It also owns the shared local/GitHub import coordinator, transfer

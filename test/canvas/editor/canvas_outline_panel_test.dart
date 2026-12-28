@@ -499,22 +499,24 @@ EditorSession _session({
 
 Future<void> _show(WidgetTester tester, EditorSession session, {bool blocked = false, Widget? notification}) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: starlessLightThemeData,
-      home: Scaffold(
-        body: CanvasView(
-          session: session,
-          attachmentStore: TestAttachmentStore(),
-          chromeBuilder: (_, _, _, outline) => CanvasChrome(
-            title: const CanvasTitle(path: ['Canvas']),
-            toolbar: const SizedBox(width: 160, height: 40),
-            settingsButton: const SizedBox(width: 40, height: 40),
-            toolOptions: null,
-            outline: outline,
-            notification: notification,
+    provideEditor(
+      session: session,
+      child: MaterialApp(
+        theme: starlessLightThemeData,
+        home: Scaffold(
+          body: CanvasView(
+            session: session,
+            chrome: CanvasChrome(
+              title: const CanvasTitle(path: ['Canvas']),
+              toolbar: const SizedBox(width: 160, height: 40),
+              settingsButton: const SizedBox(width: 40, height: 40),
+              toolOptions: const SizedBox.shrink(),
+              outline: CanvasOutlinePanel(key: ObjectKey(session), blocked: blocked),
+              notification: notification,
+            ),
+            onOpenLibrary: (_) async {},
+            blocked: blocked,
           ),
-          onOpenLibrary: (_) async {},
-          blocked: blocked,
         ),
       ),
     ),

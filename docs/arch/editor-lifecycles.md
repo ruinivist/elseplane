@@ -63,7 +63,9 @@ values and grant no mutation rights.
   document replacement invalidate them; stale completions are ignored. Menus,
   hover, and picker expansion stay local to presentation.
 - **CanvasPage:** composes page chrome and dialogs. CanvasView retains the grid
-  and element resources. Replacing a session creates fresh input, clipboard,
+  and element resources, and provides its input and `CanvasActions` to the
+  chrome it mounts. `CanvasToolOptions` picks the option panel and guards its
+  edits. Replacing a session creates fresh input, clipboard,
   and resource lifetimes and applies the incoming document's saved viewport.
 - **Workspace:** owns the active canvas's parent-directory context and passes it
   to local media, Markdown, clipboard, and upload operations. After a durable

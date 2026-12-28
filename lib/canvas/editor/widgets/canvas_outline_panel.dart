@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_actions.dart';
+import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/pointer_scroll_boundary.dart';
@@ -11,23 +13,16 @@ import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 import 'package:scroll_animator/scroll_animator.dart';
 
+/// Lists the outline of the provided session and jumps to its entries.
+/// Key it by session: a replaced canvas starts with an open, expanded panel.
 class CanvasOutlinePanel extends StatefulWidget {
-  const CanvasOutlinePanel({
-    required this.session,
-    required this.isBlocked,
-    required this.onJump,
-    required this.onFocusCanvas,
-    this.tapRegionGroupId,
-    super.key,
-  });
+  const CanvasOutlinePanel({required this.blocked, super.key});
 
-  final EditorSession session;
-  final bool Function() isBlocked;
-  final void Function(String id, Object lifetime) onJump;
-  final VoidCallback onFocusCanvas;
-  final Object? tapRegionGroupId;
+  /// Whether the page blocks the canvas. CanvasInput does not announce this part of its own blocked state.
+  final bool blocked;
 
   static bool get hasPanelFocus => _focusedOutline?._open ?? false;
 
@@ -47,28 +42,35 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
   final _collapsed = <String>{};
   final _triggerFocus = FocusNode(debugLabel: 'Open outline');
   final _closeFocus = FocusNode(debugLabel: 'Close outline');
+  late final EditorSession _session;
+  late final CanvasActions _actions;
+  late List<CanvasOutlineNode> _outline;
   var _open = true;
   int? _activationPointer;
 
   @override
   void initState() {
     super.initState();
-    widget.session.documentChanges.addListener(_documentChanged);
+    _session = context.read<EditorSession>();
+    _actions = context.read<CanvasActions>();
+    _outline = _session.document.outline;
+    _session.documentChanges.addListener(_documentChanged);
   }
 
   @override
   void dispose() {
-    widget.session.documentChanges.removeListener(_documentChanged);
+    _session.documentChanges.removeListener(_documentChanged);
     _triggerFocus.dispose();
     _closeFocus.dispose();
     super.dispose();
   }
 
   void _documentChanged() {
-    final outline = widget.session.document.outline;
+    final outline = _session.document.outline;
+    if (identical(outline, _outline)) return;
     if (outline.isEmpty && identical(CanvasOutlinePanel._focusedOutline, this)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && widget.session.document.outline.isEmpty && !widget.isBlocked()) widget.onFocusCanvas();
+        if (mounted && _session.document.outline.isEmpty && !_actions.outlineBlocked) _actions.focusCanvas();
       });
     }
     final branches = <String>{};
@@ -82,18 +84,23 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
 
     if (_collapsed.isNotEmpty) collectBranches(outline);
     setState(() {
+      _outline = outline;
       _collapsed.retainAll(branches);
       if (outline.isEmpty) _open = true;
     });
   }
 
+  void _setExpanded(String id, {required bool expanded}) {
+    if (expanded ? _collapsed.remove(id) : _collapsed.add(id)) setState(() {});
+  }
+
   void _setOpen(bool open) {
-    if (widget.isBlocked()) return;
+    if (_actions.outlineBlocked) return;
     final handoff = _activationPointer == null;
     setState(() => _open = open);
     if (!handoff) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _open != open || widget.isBlocked()) return;
+      if (!mounted || _open != open || _actions.outlineBlocked) return;
       final focus = open ? _closeFocus : _triggerFocus;
       if (focus.context?.mounted == true) focus.requestFocus();
     });
@@ -113,37 +120,40 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
   );
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final outline = widget.session.document.outline;
-      if (outline.isEmpty || MediaQuery.sizeOf(context).width < 900 || constraints.maxHeight < _headerHeight) {
-        return const SizedBox.shrink();
-      }
-      final blocked = widget.isBlocked();
-      final groupId = widget.tapRegionGroupId;
-      final content = _open
-          ? _tree(context, outline, blocked)
-          : _activationButton(
-              SurfaceIconButton(
-                tooltip: 'Open outline',
-                icon: Icon(LucideIcons.listTree, color: BTheme.of(context).colors.textMuted),
-                focusNode: _triggerFocus,
-                onPressed: blocked ? null : () => _setOpen(true),
-              ),
-            );
-      return TextFieldTapRegion(
-        child: ExcludeFocus(
-          excluding: blocked,
-          child: AbsorbPointer(
-            absorbing: blocked,
-            child: TextFieldTapRegion(enabled: groupId != null, groupId: groupId, child: content),
+  Widget build(BuildContext context) {
+    final inputBlocked = context.select<CanvasInput, bool>((input) => input.blocked);
+    final covered = ModalRoute.isCurrentOf(context) == false;
+    final blocked = widget.blocked || inputBlocked || covered;
+    final groupId = context.select<EditorSession, Object?>((_) => _actions.activeTapRegionGroup);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (_outline.isEmpty || MediaQuery.sizeOf(context).width < 900 || constraints.maxHeight < _headerHeight) {
+          return const SizedBox.shrink();
+        }
+        final content = _open
+            ? _tree(context, blocked)
+            : _activationButton(
+                SurfaceIconButton(
+                  tooltip: 'Open outline',
+                  icon: Icon(LucideIcons.listTree, color: BTheme.of(context).colors.textMuted),
+                  focusNode: _triggerFocus,
+                  onPressed: blocked ? null : () => _setOpen(true),
+                ),
+              );
+        return TextFieldTapRegion(
+          child: ExcludeFocus(
+            excluding: blocked,
+            child: AbsorbPointer(
+              absorbing: blocked,
+              child: TextFieldTapRegion(enabled: groupId != null, groupId: groupId, child: content),
+            ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 
-  Widget _tree(BuildContext context, List<CanvasOutlineNode> outline, bool blocked) => Semantics(
+  Widget _tree(BuildContext context, bool blocked) => Semantics(
     container: true,
     label: 'Outline',
     child: SizedBox(
@@ -179,7 +189,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
                     padding: const EdgeInsets.fromLTRB(_leftInset - _labelPadding, 0, 6, 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _rows(outline, 0, blocked).toList(),
+                      children: _rows(_outline, 0, blocked).toList(),
                     ),
                   ),
                 ),
@@ -194,86 +204,107 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
   Iterable<Widget> _rows(List<CanvasOutlineNode> nodes, int depth, bool blocked) sync* {
     for (final node in nodes) {
       final id = node.elementId;
-      final element = widget.session.element(id);
-      final lifetime = widget.session.elementLifetime(id);
-      if (lifetime == null) continue;
-      final label = switch (element) {
-        final TextElementData t => canvasOutlineLabel(t.markdown),
-        final FrameElementData f => f.displayName,
-        _ => null,
-      };
-      if (label == null) continue;
       final expanded = !_collapsed.contains(id);
       yield Padding(
         key: ValueKey(id),
         padding: EdgeInsets.only(left: depth * 12.0),
-        child: TreeDropRow(
+        child: _OutlineRow(
           id: id,
-          label: label,
           enabled: !blocked,
-          isBlocked: widget.isBlocked,
-          feedbackMaxWidth: _width,
-          acceptsChildren: true,
-          canMove: (source, position) => widget.session.canMoveOutlineNode(source, id, _outlinePosition(position)),
-          onMove: (source, position) {
-            final moved = widget.session.moveOutlineNode(source, id, _outlinePosition(position));
-            if (moved && position == TreeDropPosition.inside && _collapsed.remove(id)) setState(() {});
-          },
-          child: SizedBox(
-            height: 30,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    child: InkWell(
-                      borderRadius: BTheme.of(context).geo.radiusSmall,
-                      onTap: blocked
-                          ? null
-                          : () {
-                              if (!widget.isBlocked()) widget.onJump(id, lifetime);
-                            },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: _labelPadding),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (node.children.isNotEmpty)
-                  SizedBox.square(
-                    dimension: 30,
-                    child: Semantics(
-                      expanded: expanded,
-                      child: IconButton(
-                        tooltip: expanded ? 'Collapse $label' : 'Expand $label',
-                        padding: EdgeInsets.zero,
-                        onPressed: blocked
-                            ? null
-                            : () {
-                                if (widget.isBlocked()) return;
-                                setState(() {
-                                  if (expanded) {
-                                    _collapsed.add(id);
-                                  } else {
-                                    _collapsed.remove(id);
-                                  }
-                                });
-                              },
-                        icon: Icon(expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 14),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          hasChildren: node.children.isNotEmpty,
+          expanded: expanded,
+          onExpandedChanged: (expanded) => _setExpanded(id, expanded: expanded),
         ),
       );
       if (expanded) yield* _rows(node.children, depth + 1, blocked);
     }
+  }
+}
+
+typedef _RowSource = ({String? markdown, String? frameName});
+
+/// Shows one outline entry and follows only its own element.
+class _OutlineRow extends StatelessWidget {
+  const _OutlineRow({
+    required this.id,
+    required this.enabled,
+    required this.hasChildren,
+    required this.expanded,
+    required this.onExpandedChanged,
+  });
+
+  final String id;
+  final bool enabled;
+  final bool hasChildren;
+  final bool expanded;
+  final ValueChanged<bool> onExpandedChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:markdown, :frameName) = context.select<EditorSession, _RowSource>(
+      (session) => switch (session.element(id)) {
+        TextElementData(:final markdown) => (markdown: markdown, frameName: null),
+        FrameElementData(:final displayName) => (markdown: null, frameName: displayName),
+        _ => (markdown: null, frameName: null),
+      },
+    );
+    final label = markdown == null ? frameName : canvasOutlineLabel(markdown);
+    if (label == null) return const SizedBox.shrink();
+    final actions = context.read<CanvasActions>();
+    return TreeDropRow(
+      id: id,
+      label: label,
+      enabled: enabled,
+      isBlocked: () => actions.outlineBlocked,
+      feedbackMaxWidth: _CanvasOutlinePanelState._width,
+      acceptsChildren: true,
+      canMove: (source, position) =>
+          context.read<EditorSession>().canMoveOutlineNode(source, id, _outlinePosition(position)),
+      onMove: (source, position) {
+        final moved = context.read<EditorSession>().moveOutlineNode(source, id, _outlinePosition(position));
+        if (moved && position == TreeDropPosition.inside) onExpandedChanged(true);
+      },
+      child: SizedBox(
+        height: 30,
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  borderRadius: BTheme.of(context).geo.radiusSmall,
+                  onTap: enabled ? () => actions.jumpToOutlineItem(id) : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: _CanvasOutlinePanelState._labelPadding),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (hasChildren)
+              SizedBox.square(
+                dimension: 30,
+                child: Semantics(
+                  expanded: expanded,
+                  child: IconButton(
+                    tooltip: expanded ? 'Collapse $label' : 'Expand $label',
+                    padding: EdgeInsets.zero,
+                    onPressed: enabled
+                        ? () {
+                            if (!actions.outlineBlocked) onExpandedChanged(!expanded);
+                          }
+                        : null,
+                    icon: Icon(expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 14),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

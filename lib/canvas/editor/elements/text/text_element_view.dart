@@ -1,7 +1,6 @@
 // Renders and resizes a persisted canvas text tool element.
 // Used by the canvas element stack for text display and editing.
 
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
@@ -28,12 +27,10 @@ class TextElementView extends StatelessWidget {
     required this.data,
     required this.selected,
     required this.active,
-    required this.attachmentStore,
     required this.onEdit,
     required this.onMove,
     required this.onResize,
     this.onInteract,
-    this.onError,
     this.onChangeEnd,
     this.onControlPointerDown,
     this.blurEnabled = true,
@@ -45,10 +42,8 @@ class TextElementView extends StatelessWidget {
   final bool selected;
   final bool active;
   final bool blurEnabled;
-  final AttachmentStore attachmentStore;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
-  final ValueChanged<String>? onError;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
   final PointerDownEventListener? onControlPointerDown;
@@ -70,9 +65,7 @@ class TextElementView extends StatelessWidget {
           final body = model.editing
               ? TextMarkdownEditor(
                   model: resources,
-                  attachmentStore: attachmentStore,
                   onInteract: onInteract,
-                  onError: onError,
                 )
               : TextMarkdownPreview(
                   source: data.markdown,
@@ -80,7 +73,6 @@ class TextElementView extends StatelessWidget {
                   scrollController: data.height == null ? null : model.scrollController,
                   onEdit: onEdit,
                   onInteract: onInteract,
-                  onError: onError,
                   onMove: onMove,
                   onChangeEnd: onChangeEnd,
                   images: model.images,

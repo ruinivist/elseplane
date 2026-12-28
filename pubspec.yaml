@@ -36,6 +36,7 @@ dependencies:
   path_provider: ^2.1.6
   pdfrx: ^3.9.1
   perfect_freehand: ^2.5.2+1
+  provider: ^6.1.5+1
   re_editor: ^0.10.0
   re_highlight: ^0.0.3
   scroll_animator:

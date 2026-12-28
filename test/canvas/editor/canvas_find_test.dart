@@ -341,19 +341,21 @@ Future<LazyCanvasController> _pumpCanvas(
   bool disableAnimations = false,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: disableAnimations),
-        child: child!,
-      ),
-      home: Scaffold(
-        body: CanvasView(
-          session: session,
-          attachmentStore: TestAttachmentStore(),
-          chromeBuilder: (_, _, _, _) => const SizedBox.shrink(),
-          onOpenLibrary: (_) async {},
-          onOpenFind: onOpenFind,
+    provideEditor(
+      session: session,
+      child: MaterialApp(
+        theme: starlessLightThemeData.copyWith(platform: TargetPlatform.linux),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: disableAnimations),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: CanvasView(
+            session: session,
+            chrome: const SizedBox.shrink(),
+            onOpenLibrary: (_) async {},
+            onOpenFind: onOpenFind,
+          ),
         ),
       ),
     ),

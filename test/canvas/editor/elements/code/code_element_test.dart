@@ -285,23 +285,26 @@ Widget _codeView(
   VoidCallback? onEdit,
   VoidCallback? onInteract,
   ValueChanged<Offset>? onMove,
-}) => MaterialApp(
-  theme: starlessLightThemeData,
-  home: Scaffold(
-    body: Align(
-      alignment: Alignment.topLeft,
-      child: ListenableBuilder(
-        listenable: model.session,
-        builder: (context, _) => CodeElementView(
-          resources: model,
-          data: model.data,
-          selected: model.selected,
-          active: model.active,
-          onEdit: onEdit ?? () => fail('Code must not be activated'),
-          onInteract: onInteract,
-          onMove: onMove ?? (_) => fail('Code must not move'),
-          onResize: (_) {},
-          onChangeBoundary: () {},
+}) => provideEditor(
+  session: model.session,
+  child: MaterialApp(
+    theme: starlessLightThemeData,
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.topLeft,
+        child: ListenableBuilder(
+          listenable: model.session,
+          builder: (context, _) => CodeElementView(
+            resources: model,
+            data: model.data,
+            selected: model.selected,
+            active: model.active,
+            onEdit: onEdit ?? () => fail('Code must not be activated'),
+            onInteract: onInteract,
+            onMove: onMove ?? (_) => fail('Code must not move'),
+            onResize: (_) {},
+            onChangeBoundary: () {},
+          ),
         ),
       ),
     ),

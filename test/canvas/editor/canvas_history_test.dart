@@ -110,7 +110,6 @@ void main() {
                 : text!.insertPastedImage(
                     onePixelPngBytes,
                     'png',
-                    attachments,
                     canvasDirectory: text.canvasDirectory,
                   );
             await attachments.started.future;
@@ -138,7 +137,6 @@ void main() {
         pending = text.insertPastedImage(
           onePixelPngBytes,
           'png',
-          attachments,
           canvasDirectory: text.canvasDirectory,
         );
         await attachments.started.future;

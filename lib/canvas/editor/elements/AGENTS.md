@@ -17,8 +17,10 @@
 - Keep clipboard and device-image edit workflows with their editor. Resource
   owners retain controllers, drafts, image display loads, and geometry caches.
 - Keep element option panels and presentation mappings beside their element.
-  `CanvasPage` binds current values, creation defaults, and session edit
-  callbacks; shared stroke controls belong in `../widgets/`.
+  `CanvasToolOptions` in `../` selects the panel, its current values or
+  creation defaults, and binds guarded session edits. Panels are plain
+  widgets that take those values and report choices through callbacks, so an
+  outgoing panel keeps its look while it animates away. Shared stroke controls belong in `../widgets/`.
 - Keep annotated panel and shared-control previews in `../previews/`. Use
   ordinary imports and component-local geometry; shared canvas controls belong
   in `../widgets/`, app-wide Flutter primitives in `lib/ui/common/`.

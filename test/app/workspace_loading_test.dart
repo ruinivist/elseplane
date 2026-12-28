@@ -3,7 +3,6 @@
 import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
@@ -29,7 +28,7 @@ void main() {
     await tester.pumpAndSettle();
     await pumpPastSave(tester);
 
-    final session = tester.widget<CanvasPage>(find.byType(CanvasPage)).session!;
+    final session = canvasSession(tester);
     expect(session.document, saved);
     final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
     expect(canvas.widgetsWithScreenPositions().map((child) => child.id), saved.elements.map((element) => element.id));

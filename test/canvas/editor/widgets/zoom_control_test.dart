@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 // ---------- Tests ----------
 
@@ -21,14 +22,14 @@ void main() {
       MaterialApp(
         theme: starlessLightThemeData,
         home: Scaffold(
-          body: Stack(
-            children: [
-              LazyCanvas(controller: controller),
-              Align(
-                alignment: Alignment.bottomRight,
-                child: ZoomControl(controller: controller),
-              ),
-            ],
+          body: ChangeNotifierProvider<LazyCanvasController>.value(
+            value: controller,
+            child: Stack(
+              children: [
+                LazyCanvas(controller: controller),
+                const Align(alignment: Alignment.bottomRight, child: ZoomControl()),
+              ],
+            ),
           ),
         ),
       ),

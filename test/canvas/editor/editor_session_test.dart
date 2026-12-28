@@ -405,12 +405,14 @@ void main() {
     expect(session.document, same(removed));
   });
 
-  test('tool and active ID listeners ignore geometry and follow editor transitions', () {
+  test('tool and active ID changes ignore geometry and follow editor transitions', () {
     final session = _session([_shape('a')]);
     final tools = <CanvasTool>[];
     final activeIds = <String?>[];
     session.toolListenable.addListener(() => tools.add(session.toolListenable.value));
-    session.activeIdListenable.addListener(() => activeIds.add(session.activeIdListenable.value));
+    session.addListener(() {
+      if (session.activeId != activeIds.lastOrNull) activeIds.add(session.activeId);
+    });
 
     session
       ..setActive('a')

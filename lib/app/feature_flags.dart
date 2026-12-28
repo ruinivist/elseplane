@@ -1,5 +1,5 @@
 // Defines compile-time availability of application features.
-// App composition gates behavior and supplies the available Settings callbacks.
+// App composition gates behavior and tells AppearanceController which choices to offer.
 
 // ---------- Feature flags ----------
 
