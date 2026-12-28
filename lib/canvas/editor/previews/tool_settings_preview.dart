@@ -213,6 +213,6 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
 @Preview(name: 'FrameToolSettings', size: Size(320, 300), theme: previewTheme)
 Widget frameToolSettingsPreview() => Center(
   child: ToolOptions(
-    child: FrameToolSettings(onRename: () {}, inOutline: true, onOutline: (_) {}, onFit: () {}, onUngroup: () {}),
+    child: FrameToolSettings(inOutline: true, onOutline: (_) {}, onFit: () {}),
   ),
 );

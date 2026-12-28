@@ -6,7 +6,7 @@ import 'dart:math' as math;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/ui/common/retained_scroll_controller.dart';
 import 'package:flutter/widgets.dart';
 import 'package:re_editor/re_editor.dart';
@@ -38,7 +38,7 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
   @override
   Offset get canvasPosition {
     // The title extends above the body without moving its rotation center.
-    const halfTitle = codeTitleHeight / 2;
+    const halfTitle = elementTitleHeight / 2;
     return data.position +
         Offset(
           math.sin(rotation) * halfTitle,
@@ -47,7 +47,7 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
   }
 
   @override
-  Size get canvasSize => Size(size.width, size.height + codeTitleHeight);
+  Size get canvasSize => Size(size.width, size.height + elementTitleHeight);
 
   Size get size => data.size;
 

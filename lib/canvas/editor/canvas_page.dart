@@ -323,7 +323,6 @@ class _CanvasPageState extends State<CanvasPage> {
       final id = frame.id;
       return FrameToolSettings(
         key: ValueKey(id),
-        onRename: () => input.target(id).activate(edit: true),
         inOutline: _session.isElementInOutline(id),
         onOutline: (included) {
           _session
@@ -331,7 +330,6 @@ class _CanvasPageState extends State<CanvasPage> {
             ..setElementInOutline(id, included: included);
         },
         onFit: frame.locked || _session.members(id).isEmpty ? null : () => actions.fitFrame(id),
-        onUngroup: () => _session.ungroup({id}),
       );
     }
     return activeTextBlock != null

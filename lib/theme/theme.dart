@@ -69,6 +69,9 @@ class BColors {
 
   final ({Color selected, Color clear, Color selectedClear}) _glassFills;
 
+  /// Opaque fill matching [glassSurface] over [canvasBackground] for surfaces that skip live blur.
+  Color get simulatedGlass => _glassFills.clear;
+
   Color glassFill({required bool selected, required bool blurEnabled}) => blurEnabled
       ? (selected ? _glassFills.selected : glassSurface)
       : (selected ? _glassFills.selectedClear : _glassFills.clear);

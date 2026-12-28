@@ -7,10 +7,10 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/select.dart';
@@ -322,7 +322,7 @@ class _CodeElementViewState extends State<CodeElementView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  height: codeTitleHeight,
+                  height: elementTitleHeight,
                   child: IgnorePointer(
                     ignoring: !showTitle,
                     child: BlockTitleBlur(

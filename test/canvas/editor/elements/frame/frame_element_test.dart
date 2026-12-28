@@ -3,9 +3,12 @@ import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
+import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
+import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
+import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -43,20 +46,24 @@ Future<void> command(WidgetTester tester, LogicalKeyboardKey key, {bool shift = 
   await tester.pumpAndSettle();
 }
 
+Future<void> doubleClickHeader(WidgetTester tester, Offset position) async {
+  for (var i = 0; i < 2; i++) {
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.down(position, timeStamp: Duration(milliseconds: 100 + i * 100));
+    await mouse.up(timeStamp: Duration(milliseconds: 120 + i * 100));
+    await tester.pump();
+  }
+}
+
 void main() {
-  testWidgets('frame settings rename, toggle Outline, gate Fit and ungroup', (tester) async {
+  testWidgets('frame settings only toggle Outline and gate Fit', (tester) async {
     final session = await mount(tester, [frame])
       ..setActive('f');
     await tester.pumpAndSettle();
     TextButton fit() => tester.widget(find.widgetWithText(TextButton, 'Fit to contents'));
     expect(fit().onPressed, isNull);
-    await tester.tap(find.text('Name'));
-    await tester.pumpAndSettle();
-    expect(session.editing, (id: 'f', field: EditorField.frameName));
-    await tester.enterText(find.byKey(const ValueKey('frame-name')), 'Section');
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect((session.element('f')! as FrameElementData).name, 'Section');
+    expect(find.text('Name'), findsNothing);
+    expect(find.text('Ungroup'), findsNothing);
     for (final included in [true, false]) {
       await tester.tap(find.text('Outline item'));
       await tester.pumpAndSettle();
@@ -70,16 +77,71 @@ void main() {
     session.toggleLock({'f'});
     await tester.pumpAndSettle();
     expect(fit().onPressed, isNull);
-    await tester.tap(find.text('Ungroup'));
+  });
+
+  testWidgets('frame title fits its full name until capped by the frame width', (tester) async {
+    final session = await mount(tester, [frame]);
+    final tab = find.byType(BlockTitleTab);
+    final field = find.descendant(of: tab, matching: find.byType(EditableText));
+    FrameGeometry currentGeometry() {
+      final view = tester.widget<FrameElementView>(find.byType(FrameElementView));
+      return frameLayout(tester.element(tab), view.frame, view.resources, view.scale);
+    }
+
+    for (final name in ['', '   ']) {
+      session.setFrameName('f', name);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(tab), currentGeometry().tab.size, reason: 'name="$name"');
+      expect(find.descendant(of: tab, matching: find.text('Untitled')), findsOneWidget);
+      expect(find.descendant(of: tab, matching: find.byType(TextFormField)), findsNothing);
+    }
+    session.setFrameName('f', 'A');
     await tester.pumpAndSettle();
-    expect(session.document.elements, [shape]);
+    expect(tester.getSize(tab), currentGeometry().tab.size);
+    expect(find.descendant(of: tab, matching: find.byType(TextFormField)), findsOneWidget);
+    expect(tester.widget<EditableText>(field).controller.text, 'A');
+    expect(find.descendant(of: find.byType(FrameElementView), matching: find.byType(GlassSurface)), findsNothing);
+    expect(find.descendant(of: find.byType(FrameElementView), matching: find.byType(BackdropFilter)), findsNothing);
+
+    const name = 'fsdffsdfsdfsdf';
+    session.setFrameName('f', name);
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(field).controller.text, name);
+    final unlocked = currentGeometry();
+    expect(tester.getSize(tab), unlocked.tab.size);
+    expect(tester.getSize(tab).width, lessThan(frame.size.width));
+    expect(tester.state<EditableTextState>(field).renderEditable.maxScrollExtent, 0);
+
+    await doubleClickHeader(tester, const Offset(285, 180));
+    await tester.pumpAndSettle();
+    expect(session.editing, (id: 'f', field: EditorField.frameName));
+    expect(tester.getSize(tab), currentGeometry().tab.size);
+    expect(tester.state<EditableTextState>(field).renderEditable.maxScrollExtent, 0);
+    session.editField(null);
+    await tester.pumpAndSettle();
+
+    session.toggleLock({'f'});
+    await tester.pumpAndSettle();
+    final locked = currentGeometry();
+    expect(find.descendant(of: tab, matching: find.byIcon(Icons.lock_outline)), findsOneWidget);
+    expect(locked.tab.width, greaterThan(unlocked.tab.width));
+    expect(tester.getSize(tab), locked.tab.size);
+    expect(tester.state<EditableTextState>(field).renderEditable.maxScrollExtent, 0);
+
+    session
+      ..toggleLock({'f'})
+      ..setFrameName('f', 'a' * 100);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(tab), currentGeometry().tab.size);
+    expect(tester.getSize(tab).width, frame.size.width);
+    expect(tester.state<EditableTextState>(field).renderEditable.maxScrollExtent, greaterThan(0));
   });
 
   testWidgets('frame name Enter waits for IME composition to finish', (tester) async {
     final session = await mount(tester, [frame])
       ..setActive('f');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Name'));
+    await doubleClickHeader(tester, const Offset(285, 180));
     await tester.pumpAndSettle();
     const value = TextEditingValue(text: '地図', selection: TextSelection.collapsed(offset: 2));
     tester.testTextInput.updateEditingValue(value.copyWith(composing: const TextRange(start: 0, end: 2)));
@@ -103,7 +165,7 @@ void main() {
       if (key == null) {
         tester.semantics.tap(find.semantics.byLabel('Section'));
       } else {
-        Focus.of(tester.element(find.text('Section'))).requestFocus();
+        Focus.of(tester.element(find.byType(BlockTitleTab))).requestFocus();
         await tester.pump();
         await tester.sendKeyEvent(key);
       }
@@ -356,12 +418,7 @@ void main() {
     expect(session.document.outline.single.elementId, f.id);
     expect((session.element('s')! as ShapeElementData).frameId, f.id);
     expect(find.descendant(of: find.byType(FrameElementView), matching: find.text('Untitled')), findsOneWidget);
-    for (var i = 0; i < 2; i++) {
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.down(const Offset(80, 185), timeStamp: Duration(milliseconds: 100 + i * 100));
-      await mouse.up(timeStamp: Duration(milliseconds: 120 + i * 100));
-      await tester.pump();
-    }
+    await doubleClickHeader(tester, const Offset(80, 185));
     final field = find.byKey(const ValueKey('frame-name'));
     expect(field, findsOneWidget);
     await tester.enterText(field, 'Section');

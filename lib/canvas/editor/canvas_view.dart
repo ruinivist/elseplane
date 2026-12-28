@@ -17,7 +17,6 @@ import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_preview.dart';
@@ -48,6 +47,7 @@ import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/geometry/transforms.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
@@ -297,7 +297,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
       viewportSize: () => _canvasController.canvasSize,
       boundsOf: (value) => elementBounds(
         value,
-        codeTitleHeight: codeTitleHeight,
+        codeTitleHeight: elementTitleHeight,
         mediaSize: value is MediaElementData && isLinkMediaSource(value.url)
             ? mediaLinkCardSize(value.url, value.width)
             : const Size(mediaUrlPanelMinimumWidth, mediaUrlPanelCanvasHeight),
@@ -1121,7 +1121,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     final center =
         renderObject.size.center(Offset.zero) +
         (model is CodeElementData || model is MediaElementData && model.pdf != null
-            ? const Offset(0, codeTitleHeight / 2)
+            ? const Offset(0, elementTitleHeight / 2)
             : Offset.zero);
     return renderObject.localToGlobal(center);
   }
@@ -1405,12 +1405,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
   }
 
   Rect _bounds(CanvasElementData value) => value is FrameElementData
-      ? FrameGeometry.outerBounds(value, scale, codeTitleHeight)
+      ? FrameGeometry.outerBounds(value, scale, elementTitleHeight)
       : value is ArrowElementData
       ? (_arrowGeometries[value.id] ?? value.geometry).bounds
       : elementBounds(
           value,
-          codeTitleHeight: codeTitleHeight,
+          codeTitleHeight: elementTitleHeight,
           mediaSize: value is MediaElementData
               ? (_resources[value.id] as MediaResources?)?.canvasSize ??
                     (isLinkMediaSource(value.url)
@@ -2184,8 +2184,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport 
     overlayChildBuilder: (_, layout) {
       final locked = _session.isLocked(anchor.id);
       final bodyOffset = switch (anchor) {
-        FrameElementData() => FrameGeometry.bodyOffset(scale, codeTitleHeight),
-        MediaElementData(pdf: != null) => const Offset(0, codeTitleHeight),
+        FrameElementData() => FrameGeometry.bodyOffset(scale, elementTitleHeight),
+        MediaElementData(pdf: != null) => const Offset(0, elementTitleHeight),
         CodeElementData() => Offset(0, layout.childSize.height - anchor.size.height),
         _ => Offset.zero,
       };

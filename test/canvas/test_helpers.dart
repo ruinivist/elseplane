@@ -10,13 +10,13 @@ import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
@@ -277,8 +277,8 @@ class ElementFixture<T extends CanvasElementData> {
   bool get selected => session.isSelected(id);
   bool get active => session.activeId == id;
   bool get autoArrange => data.autoArrange;
-  Offset get canvasPosition => elementBounds(data, codeTitleHeight: codeTitleHeight, mediaSize: Size.zero).topLeft;
-  Size get canvasSize => elementBounds(data, codeTitleHeight: codeTitleHeight, mediaSize: Size.zero).size;
+  Offset get canvasPosition => elementBounds(data, codeTitleHeight: elementTitleHeight, mediaSize: Size.zero).topLeft;
+  Size get canvasSize => elementBounds(data, codeTitleHeight: elementTitleHeight, mediaSize: Size.zero).size;
   void setSelected({required bool value}) =>
       session.setSelection(value ? {...session.selectedIds, id} : session.selectedIds.difference({id}));
   void setActive({required bool value}) => session.setActive(value ? id : null);

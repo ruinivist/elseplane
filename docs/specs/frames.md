@@ -19,11 +19,14 @@ the single grouping concept in v1.
 
 - A frame is a flat, non-rotating rectangle (`FrameElementData`) with a plain
   border in a plain color and **no fill**, matching a shape with no fill.
-- Its title header is a rounded tab flush with the top-left corner, matching
-  `_CodeTitleTab` in
-  [code_element_view.dart](../../lib/canvas/editor/elements/code/code_element_view.dart)
+- Its title header is a rounded tab flush with the top-left corner, sharing the
+  [block title tab](../../lib/canvas/editor/widgets/block_title_tab.dart)
   (`34px` tall, `minWidth: 76`, `maxWidth: frame.width`, `Untitled` placeholder
-  when blank, joined to the frame's top-left border).
+  when blank) with code blocks for sizing, typography, and editing. Its
+  seamless border matches the frame's border (frame color, accent when active or
+  drop-highlighted, `2px` when highlighted, no tab-bottom seam), and its tab
+  fill uses the fixed opaque `simulatedGlass` color in Glass mode (`surface` in
+  Solid mode) with no live blur or backdrop detection.
 - Single-clicking the header or border activates the frame without starting
   name editing. Double-clicking the header (or choosing **Rename**) edits the
   name inline (`EditorField.frameName`). Enter commits unless IME composition is
@@ -53,9 +56,8 @@ the single grouping concept in v1.
 
 - **Left transform strip (`ElementTransformControls`):** Move, Arrange,
   **Lock / Unlock**, and Delete.
-- **Top-right tool options (`ToolOptions`):** only frame options not already in
-  the left strip — Name, **Outline item** toggle, **Fit to contents**, and
-  **Ungroup**. **Lock** is not repeated here.
+- **Top-right tool options (`ToolOptions`):** **Outline item** toggle and
+  **Fit to contents** only.
 - **Context menu:**
   - Loose selection: **Frame selection** (`Ctrl/Cmd+G`), **Frame** submenu
     (`Auto` toggle + `Move to` / `Remove from frame`), **Lock**

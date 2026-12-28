@@ -134,12 +134,13 @@ view dispatch in stage 2 before running the widget suites.
   | `frame_element_view.dart` | Plain unfilled border, tab, lock indicator, drop/selection strokes, resize handle and inline name field. |
   | `frame_preview.dart` | Pointer-transparent drawing preview using the draft and viewport. |
   | `frame_editor_resources.dart` | Retained name controller and focus node using `editor/element_resources.dart`. Synchronize restoration without submitting edits. |
-  | `frame_tool_settings.dart` | Active-frame Name, Outline item, Fit to contents and Ungroup callbacks, wired in stage 4. |
+  | `frame_tool_settings.dart` | Active-frame Outline item and Fit to contents controls, wired in stage 4. |
 
 - [x] In `editor/canvas_view.dart` mount one grid child per frame, including
-  its 34-unit tab above the saved body. Match the joined top-left geometry of
-  `_CodeTitleTab` and `_CodeTitleSurfaceClipper` in
-  `editor/elements/code/code_element_view.dart` and `code_layout.dart`.
+  its 34-unit tab above the saved body. Share the title sizing, typography, and
+  editing field with code blocks via `editor/widgets/block_title_tab.dart` and
+  `geometry/title_geometry.dart`, while keeping the frame's seamless outline and
+  using `simulatedGlass` for the tab fill in Glass mode.
   Measure the single-line label with the rendered style, text scale, padding
   and lock indicator. Clamp width to 76 through body width. Use that same
   rectangle for layout and targeting. Keep the body center for

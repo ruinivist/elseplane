@@ -1,10 +1,11 @@
 // Retains native text editing state for a persisted frame name.
 // Owned by CanvasView across lazy culling.
 
+import 'dart:math' as math;
+
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
-import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Resources ----------
@@ -25,19 +26,39 @@ class FrameEditorResources extends ElementResources<FrameElementData> {
   @override
   Size get canvasSize => data.size;
 
-  (String, bool, TextStyle, TextScaler, TextDirection)? _tabKey;
+  (String, bool, TextStyle, TextScaler, TextDirection, String, double, double, double)? _tabKey;
   late double _tabWidth;
 
-  double tabWidth(String title, bool locked, TextStyle style, TextScaler scaler, TextDirection direction) {
-    final key = (title, locked, style, scaler, direction);
+  double tabWidth(
+    String title,
+    bool locked,
+    TextStyle style,
+    TextScaler scaler,
+    TextDirection direction, {
+    required String hint,
+    required double inset,
+    required double lockWidth,
+    required double borderWidth,
+  }) {
+    final key = (title, locked, style, scaler, direction, hint, inset, lockWidth, borderWidth);
     if (key != _tabKey) {
-      final width = TextPainter.computeWidth(
-        text: TextSpan(text: title, style: style),
-        maxLines: 1,
-        textScaler: scaler,
-        textDirection: direction,
-      );
-      _tabWidth = width.ceilToDouble() + frameTabPadding * 2 + (locked ? frameLockWidth : 0);
+      double measure(String text) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: 1,
+          textScaler: scaler,
+          textDirection: direction,
+        )..layout();
+        try {
+          return painter.maxIntrinsicWidth;
+        } finally {
+          painter.dispose();
+        }
+      }
+
+      // RenderEditable reserves _kCaretGap (1.0) + default cursorWidth (2.0); InputDecoration keeps hint size.
+      final width = math.max(measure(hint), measure(title) + 3);
+      _tabWidth = width + (inset + borderWidth) * 2 + (locked ? lockWidth : 0);
       _tabKey = key;
     }
     return _tabWidth;

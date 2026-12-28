@@ -8,7 +8,6 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
@@ -16,6 +15,7 @@ import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:elseplane/ui/common/surface.dart';
@@ -556,7 +556,7 @@ class _MediaBodyState extends State<_MediaBody> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: codeTitleHeight,
+            height: elementTitleHeight,
             child: BlockTitleBlur(
               enabled: widget.blurEnabled,
               child: editing

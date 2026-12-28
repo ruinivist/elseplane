@@ -2,11 +2,9 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 
 const frameHitHalfWidth = 3.5;
-const frameTabMinWidth = 76.0;
-const frameTabPadding = 13.0;
-const frameLockWidth = 20.0;
 
 Rect frameBody(FrameElementData frame) => frame.position & frame.size;
 
@@ -37,7 +35,7 @@ class FrameGeometry {
       tab = Rect.fromLTWH(
         frame.position.dx,
         frame.position.dy - titleHeight,
-        titleWidth.clamp(frameTabMinWidth, frame.size.width),
+        titleWidth.clamp(titleMinWidth, frame.size.width),
         titleHeight,
       );
   static Offset bodyOffset(double scale, double titleHeight) {

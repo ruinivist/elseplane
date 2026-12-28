@@ -2,29 +2,33 @@ import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_layout.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
+import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-String _title(FrameElementData frame) => frame.name.trim().isEmpty ? 'Untitled' : frame.name;
+const _frameTabBorder = BorderSide();
 
 FrameGeometry frameLayout(BuildContext context, FrameElementData frame, FrameEditorResources resources, double scale) {
-  final title = resources.editing && frame.name.isNotEmpty ? frame.name : _title(frame);
   final width = resources.tabWidth(
-    title,
+    !resources.editing && frame.name.trim().isEmpty ? '' : frame.name,
     frame.locked,
-    BTheme.of(context).typo.body,
+    blockTitleStyle(context),
     MediaQuery.textScalerOf(context),
     Directionality.of(context),
+    hint: titleHint,
+    inset: titleInset,
+    lockWidth: titleLockWidth,
+    borderWidth: _frameTabBorder.width,
   );
-  return FrameGeometry(frame, scale, width, codeTitleHeight);
+  return FrameGeometry(frame, scale, width, elementTitleHeight);
 }
 
 class FrameElementView extends StatefulWidget {
@@ -75,48 +79,27 @@ class _FrameElementViewState extends State<FrameElementView> {
     final origin = geometry.bounds.topLeft;
     final color = active || highlight ? theme.colors.accent : frame.color;
     final border = BorderSide(color: color, width: highlight ? 2 : 1);
-    final style = theme.typo.body.copyWith(color: theme.colors.textHeading);
     final editing = resources.editing;
     void activate() {
       if (widget.toolListenable.value == CanvasTool.select) widget.onActivateWithoutPress();
     }
 
-    final tab = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: frameTabPadding),
-      child: Row(
-        children: [
-          if (frame.locked) const SizedBox(width: frameLockWidth, child: Icon(Icons.lock_outline, size: 16)),
-          Expanded(
-            child: editing
-                ? Focus(
-                    onKeyEvent: (_, event) {
-                      if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.enter) {
-                        return KeyEventResult.ignored;
-                      }
-                      final composing = resources.controller.value.composing;
-                      if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
-                      finishEditing();
-                      return KeyEventResult.handled;
-                    },
-                    child: TextField(
-                      key: const ValueKey('frame-name'),
-                      controller: resources.controller,
-                      focusNode: resources.focusNode,
-                      style: style,
-                      decoration: const InputDecoration(
-                        isCollapsed: true,
-                        border: InputBorder.none,
-                        hintText: 'Untitled',
-                      ),
-                      onEditingComplete: finishEditing,
-                      contextMenuBuilder: null,
-                    ),
-                  )
-                : Text(_title(frame), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-          ),
-        ],
-      ),
+    final tab = BlockTitleTab(
+      kind: 'frame',
+      fieldKey: ValueKey(editing ? 'frame-name' : 'frame-name-preview'),
+      controller: resources.controller,
+      focusNode: resources.focusNode,
+      size: frame.size,
+      glass: false,
+      color: Colors.transparent,
+      border: _frameTabBorder,
+      selected: false,
+      editing: editing,
+      locked: frame.locked,
+      showSurface: false,
+      onEditingComplete: finishEditing,
     );
+    final tabColor = theme.surfaceStyle == SurfaceStyle.glass ? theme.colors.simulatedGlass : theme.colors.surface;
     return SizedBox.fromSize(
       size: geometry.bounds.size,
       child: Stack(
@@ -128,7 +111,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                 painter: _FrameOutlinePainter(
                   tabSize: geometry.tab.size,
                   radius: theme.geo.radiusMedium.topLeft.x,
-                  tabColor: theme.colors.surface,
+                  tabColor: tabColor,
                   border: border,
                 ),
               ),
@@ -153,10 +136,22 @@ class _FrameElementViewState extends State<FrameElementView> {
                       rect: edge.shift(-origin),
                       child: const Listener(behavior: HitTestBehavior.opaque),
                     ),
-                  Positioned.fromRect(
-                    rect: geometry.tab.shift(-origin),
+                  Positioned(
+                    left: geometry.tab.left - origin.dx,
+                    top: geometry.tab.top - origin.dy,
                     child: editing
-                        ? tab
+                        ? Focus(
+                            onKeyEvent: (_, event) {
+                              if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.enter) {
+                                return KeyEventResult.ignored;
+                              }
+                              final composing = resources.controller.value.composing;
+                              if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
+                              finishEditing();
+                              return KeyEventResult.handled;
+                            },
+                            child: tab,
+                          )
                         : Semantics(
                             button: true,
                             label: frame.displayName,
