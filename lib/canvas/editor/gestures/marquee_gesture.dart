@@ -40,14 +40,14 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
       if ((sample.screen - _start).distance <= slop) return;
       session.endTyping();
       _previous = session.selectedIds;
+      // Nothing is selected until the release, which also hides all controls.
+      session.setSelection(const []);
     }
     final rect = _rect = Rect.fromPoints(_start, sample.screen);
     final inside = viewport.overlapping(rect).toSet();
     // A delayed cut can still delete elements during the drag.
     final before = {..._previous.where((id) => session.element(id) != null)};
     _ids = toggle ? {...before.difference(inside), ...inside.difference(before)} : inside;
-    // Nothing is selected until the release, which also hides all controls.
-    session.setSelection(const []);
     notifyListeners();
   }
 

@@ -55,3 +55,12 @@ List<CanvasElementData> captureElements(
     ],
   );
 }
+
+/// The copies to select: a copied frame stands for the contents copied with it.
+Set<String> topLevelIds(Iterable<CanvasElementData> copies) {
+  final ids = {for (final value in copies) value.id};
+  return {
+    for (final value in copies)
+      if (value is! FrameMemberData || !ids.contains(value.frameId)) value.id,
+  };
+}

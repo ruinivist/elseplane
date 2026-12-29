@@ -138,6 +138,7 @@ class CanvasClipboard {
     required this.enabled,
     required this.menuOpen,
     required this.editing,
+    required this.pressing,
     required this.pointerPosition,
     required this.scale,
     required this.screenToCanvas,
@@ -161,6 +162,7 @@ class CanvasClipboard {
   final bool Function() enabled;
   final bool Function() menuOpen;
   final bool Function() editing;
+  final bool Function() pressing;
   final Offset? Function() pointerPosition;
   final double Function() scale;
   final Offset Function(Offset) screenToCanvas;
@@ -233,6 +235,7 @@ class CanvasClipboard {
     CodeElementData Function(String source, CodeLanguage language)? newCodeBlock,
   }) async {
     if (!enabled()) return;
+    session.chooseTool(CanvasTool.select);
     final destinationDirectory = canvasDirectory;
     final pointer = this.pointerPosition();
     final scale = this.scale();
@@ -332,6 +335,7 @@ class CanvasClipboard {
     required bool Function() attached,
   }) async {
     if (!enabled() || menuOpen()) return;
+    session.chooseTool(CanvasTool.select);
     final directory = canvasDirectory;
     final step = const Offset(24, 24) / scale();
     final placed = <MediaElementData>[];
@@ -406,8 +410,10 @@ class CanvasClipboard {
     _insert([placed]);
   }
 
-  /// Any other tool stays on, and only Select can have a selection.
-  void _insert(List<CanvasElementData> values) => session
-    ..endTyping()
-    ..insert(values, result: session.tool == CanvasTool.select ? Selection(values.map((value) => value.id)) : null);
+  /// Selects the result only when the canvas stayed idle in Select.
+  void _insert(List<CanvasElementData> values) {
+    final select =
+        session.tool == CanvasTool.select && session.editing == null && session.selectedIds.isEmpty && !pressing();
+    session.insert(values, result: select ? Selection(topLevelIds(values)) : null);
+  }
 }

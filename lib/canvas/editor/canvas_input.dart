@@ -97,7 +97,9 @@ class CanvasInput extends ChangeNotifier {
     final ids = moving;
     _gesture = null;
     if (commit && ids.isNotEmpty) onDrop?.call(ids);
-    if (commit && gesture.copies.isNotEmpty) session.setSelection(gesture.copies.values);
+    if (commit && gesture.copies.isNotEmpty) {
+      session.setSelection(topLevelIds(gesture.copies.values.map(session.element).nonNulls));
+    }
     notifyListeners();
   }
 
@@ -495,7 +497,7 @@ class CanvasInput extends ChangeNotifier {
     final offset = const Offset(24, 24) / viewport.scale;
     session.insert([
       for (final value in copies.elements) moveElement(value, offset),
-    ], result: Selection(copies.ids.values));
+    ], result: Selection(topLevelIds(copies.elements)));
     return true;
   }
 

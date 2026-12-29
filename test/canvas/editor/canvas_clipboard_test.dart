@@ -12,6 +12,7 @@ import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
@@ -91,11 +92,13 @@ void main() {
     await clipboard.copy(null);
     expect(decodeCanvasClipboard(payload!)!.elements, framedDocument.elements);
     await clipboard.paste(null);
-    final copies = session.document.elements.where((v) => session.isSelected(v.id)).toList();
+    final originals = framedDocument.elements.map((v) => v.id).toSet();
+    final copies = session.document.elements.where((v) => !originals.contains(v.id)).toList();
     expect(copies, hasLength(4));
     expect(copies.any((v) => v.locked), isFalse);
     final f = copies.whereType<FrameElementData>().single;
     expect(f.id, isNot('frame'));
+    expect(session.selectedIds, {f.id});
     expect(copies.whereType<FrameMemberData>().every((v) => v.frameId == f.id), isTrue);
     final arrow = copies.whereType<ArrowElementData>().single;
     expect(arrow.startAttachment!.targetId, copies.whereType<TextElementData>().single.id);
@@ -175,7 +178,8 @@ void main() {
     test('mixed drops keep the filename, original PDF bytes and one undo step', () async {
       Pdfrx.cacheDirectoryPath = '.';
       final bytes = samplePdf();
-      await clipboard.dropMedia(
+      session.chooseTool(CanvasTool.pen);
+      final pending = clipboard.dropMedia(
         [
           () async => image,
           () async => (name: 'Research.v2.PDF', bytes: bytes, extension: 'pdf'),
@@ -184,6 +188,8 @@ void main() {
         point,
         attached: () => true,
       );
+      expect(session.tool, CanvasTool.select);
+      await pending;
       final blocks = session.document.elements.cast<MediaElementData>();
       expect(blocks, hasLength(2));
       expect(blocks.first.pdf, isNull);
@@ -1060,7 +1066,7 @@ void main() {
       _models(tester).map((model) => model.data.toJson()),
       _menuDocument.elements.map((data) => data.toJson()),
     );
-    _expectOnlySelected(tester, {'a'});
+    _expectOnlySelected(tester, {});
     expect(attachments.files, isEmpty);
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
@@ -1075,24 +1081,139 @@ void main() {
     expect(store.persisted, isNull);
   });
 
-  test('a paste that lands in another tool is added unselected and keeps the tool', () async {
-    final session = testSession(_menuDocument);
-    final read = Completer<CanvasClipboardSnapshot>();
-    final clipboard = _clipboard(
-      session,
-      readClipboard: () => read.future,
+  for (final fail in [false, true]) {
+    test(
+      'paste from pen ${fail ? 'leaves Select empty on error' : 'selects the result and undoes in two steps'}',
+      () async {
+        final session = testSession(_menuDocument)..chooseTool(CanvasTool.pen);
+        final errors = <String>[];
+        final read = Completer<CanvasClipboardSnapshot>();
+        final clipboard = _clipboard(session, onError: errors.add, readClipboard: () => read.future);
+
+        final paste = clipboard.paste(null);
+        expect(session.tool, CanvasTool.select);
+        expect(session.selectedIds, isEmpty);
+        if (fail) {
+          read.completeError(StateError('denied'));
+        } else {
+          read.complete((
+            text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''),
+            image: null,
+          ));
+        }
+        await paste;
+
+        expect(session.tool, CanvasTool.select);
+        if (fail) {
+          expect(errors, ['Could not paste canvas elements']);
+          expect(session.document.elements, hasLength(2));
+          expect(session.selectedIds, isEmpty);
+        } else {
+          expect(errors, isEmpty);
+          expect(session.document.elements, hasLength(3));
+          expect(session.selectedIds, {session.document.elements.last.id});
+          session.undo();
+          expect(session.document.elements, hasLength(2));
+          expect(session.tool, CanvasTool.select);
+          session.undo();
+          expect(session.tool, CanvasTool.pen);
+        }
+      },
     );
+  }
 
-    final paste = clipboard.paste(null);
-    session
-      ..setSelection(['b'])
-      ..chooseTool(CanvasTool.text);
-    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''), image: null));
-    await paste;
+  for (final (name, change, check)
+      in <
+        (
+          String,
+          void Function(EditorSession, void Function(bool)),
+          void Function(EditorSession),
+        )
+      >[
+        (
+          'a new selection',
+          (session, _) => session.setSelection(['b']),
+          (session) => expect(session.selectedIds, {'b'}),
+        ),
+        (
+          'typing',
+          (session, _) => session.editField((id: 't', field: EditorField.markdown)),
+          (session) => expect(session.editing, (id: 't', field: EditorField.markdown)),
+        ),
+        (
+          'another tool',
+          (session, _) => session
+            ..chooseTool(CanvasTool.pen)
+            ..insert([_menuDocument.elements.first.copyWith(id: 'drawn')]),
+          (session) {
+            expect(session.tool, CanvasTool.pen);
+            expect(session.element('drawn'), isNotNull);
+            expect(session.selectedIds, isEmpty);
+          },
+        ),
+        (
+          'a press',
+          (_, setPressing) => setPressing(true),
+          (session) {
+            expect(session.tool, CanvasTool.select);
+            expect(session.selectedIds, isEmpty);
+          },
+        ),
+      ]) {
+    test('a paste that lands during $name is added unselected and changes nothing else', () async {
+      final text = TextElementData(
+        id: 't',
+        position: Offset.zero,
+        width: 200,
+        height: 100,
+        markdown: 'Text',
+        style: const TextNodeStyle(fontFamily: 'Inter'),
+      );
+      final session = testSession(_menuDocument.copyWith(elements: [..._menuDocument.elements, text]))
+        ..setSelection(['a']);
+      final read = Completer<CanvasClipboardSnapshot>();
+      var pressing = false;
+      final clipboard = _clipboard(session, pressing: () => pressing, readClipboard: () => read.future);
 
-    expect(session.document.elements, hasLength(3));
-    expect(session.tool, CanvasTool.text);
-    expect(session.selectedIds, isEmpty);
+      final paste = clipboard.paste(null);
+      expect(session.selectedIds, isEmpty);
+      change(session, (value) => pressing = value);
+      final countBefore = session.document.elements.length;
+      read.complete((text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''), image: null));
+      await paste;
+
+      expect(session.document.elements, hasLength(countBefore + 1));
+      check(session);
+    });
+  }
+
+  testWidgets('a slow paste landing under an open object menu keeps its targets', (tester) async {
+    final read = Completer<CanvasClipboardSnapshot>();
+    await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
+    await _openMenu(tester, const Offset(310, 310));
+    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), image: null));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete'), findsOneWidget);
+    final session = canvasSession(tester);
+    expect(session.selectedIds, {'a'});
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(session.element('a'), isNull);
+    expect(session.element('b'), isNotNull);
+    expect(session.document.elements, hasLength(2));
+  });
+
+  testWidgets('a pasted link card opens on its first click', (tester) async {
+    const url = 'https://example.com';
+    final launcher = installUrlLauncher();
+    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: url, image: null));
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
+    await tester.pumpAndSettle();
+    expect(mediaBlock(tester).selected, isTrue);
+    await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(launcher.launched, [url]);
   });
 
   testWidgets('Select All preserves pending Cut when every object is already selected', (tester) async {
@@ -1479,6 +1600,7 @@ CanvasClipboard _clipboard(
   String canvasDirectory = '',
   bool Function()? enabled,
   bool Function()? editing,
+  bool Function()? pressing,
   double Function()? scale,
   Rect Function(CanvasElementData)? boundsOf,
   double mediaWidth = 100,
@@ -1495,6 +1617,7 @@ CanvasClipboard _clipboard(
   enabled: enabled ?? () => true,
   menuOpen: () => false,
   editing: editing ?? () => false,
+  pressing: pressing ?? () => false,
   pointerPosition: () => null,
   scale: scale ?? () => 1,
   screenToCanvas: (position) => position,

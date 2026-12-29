@@ -3,6 +3,7 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
@@ -39,7 +40,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
+    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+    await tester.pump();
+    expect(canvasSession(tester).tool, CanvasTool.pen);
     await pressCommand(tester, LogicalKeyboardKey.keyA);
+    expect(canvasSession(tester).tool, CanvasTool.select);
 
     expect(text.selected, isTrue);
     expect(code.selected, isTrue);

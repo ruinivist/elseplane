@@ -112,13 +112,16 @@ void main() {
       for (var i = 1; i <= 2; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
         await tester.pump();
-        final copies = session.document.elements.where((e) => session.isSelected(e.id));
+        final frame = session.document.elements.firstWhere((e) => session.isSelected(e.id)) as FrameElementData;
+        final copies = session.document.elements.where(
+          (e) => e.id == frame.id || e is FrameMemberData && e.frameId == frame.id,
+        );
+        expect(session.selectedIds, {frame.id});
         expect(copies, hasLength(4));
         expect(copies.any((e) => e.locked), isFalse);
-        final frame = copies.first as FrameElementData;
         expect(frame.position, const Offset(16, 16) * i.toDouble());
         expect(copies.whereType<FrameMemberData>().every((m) => m.frameId == frame.id), isTrue);
-        expect(session.controlsId, isNull);
+        expect(session.controlsId, frame.id);
         expect(session.editing, isNull);
         expect(session.document.outline, framedDocument.outline);
         expect(session.document.elements, hasLength(4 * (i + 1)));
@@ -301,8 +304,8 @@ void main() {
     final copy = session.document.elements.last as ShapeElementData;
     expect(frame, _frame.copyWith(id: frame.id, position: _frame.position + delta));
     expect(copy, member.copyWith(id: copy.id, frameId: frame.id, position: _origin + delta, locked: false));
-    expect(session.selectedIds, {frame.id, copy.id});
-    expect(session.controlsId, isNull);
+    expect(session.selectedIds, {frame.id});
+    expect(session.controlsId, frame.id);
     session.undo();
     expect(session.document.elements, [_frame, member]);
     await tester.pumpAndSettle();

@@ -61,11 +61,13 @@ void main() {
         expect(writes, 0, reason: extra.keyLabel);
         expect(reads, 0, reason: extra.keyLabel);
       }
-      await press(LogicalKeyboardKey.keyV);
-      expect(reads, 1);
       await press(LogicalKeyboardKey.keyC);
       expect(writes, 1);
       expect(session.element('a'), isNotNull);
+      await press(LogicalKeyboardKey.keyV);
+      expect(reads, 1);
+      expect(session.selectedIds, isEmpty);
+      await press(LogicalKeyboardKey.keyA);
       await press(LogicalKeyboardKey.keyX);
       expect(writes, 2);
       expect(session.element('a'), isNull);
