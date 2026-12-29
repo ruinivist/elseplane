@@ -82,6 +82,22 @@ confirmed behavior.
 
 ## Improvements
 
+- **Let widgets open and close their own editors:** A widget should recognize
+  the gestures that start on it, and the canvas should carry out only what
+  reaches beyond that widget. Drags and double-clicks already
+  [work this way](adr/0016-one-gesture-per-press.md). Still misplaced:
+  - `CanvasInputTarget.pointerDown` in `lib/canvas/editor/canvas_input.dart`
+    closes open title, Markdown and shape label fields by checking element
+    types.
+  - `_focusElement` in `lib/canvas/editor/canvas_view.dart` opens each
+    element's editor with one branch per type.
+
+  The risk is callback order. Most element taps finish after the canvas sees
+  the release, but the inactive Code preview acts before it. Ending an action
+  twice can split an undo step or repeat a tap; missing the end can merge undo
+  steps. Test both orders first. Settle the completion rule in
+  [ADR 0004](adr/0004-delegate-canvas-input-behavior.md#alternative-to-explore)
+  before resuming its deferred [plan](plans/input-delegation.md).
 - **App-wide button styling:** Define shared primary and secondary button
   styles so paired actions align and have consistent height, padding, and
   corner radius while keeping a visible keyboard focus indicator. Use
