@@ -94,7 +94,7 @@ final class CanvasDocument {
 
   // ---------- Constants ----------
 
-  static const version = 12;
+  static const version = 13;
 
   static bool supportsVersion(int value) => value >= 10 && value <= version;
 

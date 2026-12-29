@@ -248,14 +248,15 @@ void main() {
     await tester.pumpAndSettle();
     ArrowElementView view() => tester.widget(find.byType(ArrowElementView));
     final session = canvasElement(tester, arrow).session;
-    final before = session.document;
+    final before = session.element(arrow.id);
     expect(find.byType(MediaElementView), findsNothing);
     expect(view().geometry.end, isNot(const Offset(3610, 450)));
 
     store.image.complete(onePixelPngBytes);
     await pumpUntil(tester, () => view().geometry.end == const Offset(3610, 450));
     expect(find.byType(MediaElementView), findsNothing);
-    expect(session.document, same(before));
+    expect((session.element('image')! as MediaElementData).aspectRatio, 1);
+    expect(session.element(arrow.id), same(before));
   });
 
   test('arrow points edit independently and preserve minimum length', () {

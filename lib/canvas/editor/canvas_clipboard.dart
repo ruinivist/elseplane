@@ -333,11 +333,7 @@ class CanvasClipboard {
       isLive: () => session.isLive,
     );
     if (imported == null || !session.isLive) return;
-    _placePastedBlock(
-      _newMediaData(imported.reference),
-      position,
-      imageSize: Size(mediaWidth, mediaWidth / imported.size.aspectRatio),
-    );
+    _placePastedBlock(_newMediaData(imported.reference, aspectRatio: imported.size.aspectRatio), position);
   }
 
   Future<void> dropMedia(
@@ -378,8 +374,8 @@ class CanvasClipboard {
             isLive: live,
           );
           if (imported == null) break;
-          final size = Size(mediaWidth, mediaWidth / imported.size.aspectRatio);
-          placed.add(_newMediaData(imported.reference).copyWith(position: center - size.center(Offset.zero)));
+          final media = _newMediaData(imported.reference, aspectRatio: imported.size.aspectRatio);
+          placed.add(media.copyWith(position: center - boundsOf(media).center));
         }
         center += step;
       } on Object {
@@ -410,16 +406,17 @@ class CanvasClipboard {
     if (failed) onError('Some files could not be added');
   }
 
-  MediaElementData _newMediaData(String url) => MediaElementData(
+  MediaElementData _newMediaData(String url, {double? aspectRatio}) => MediaElementData(
     id: const Uuid().v4(),
     position: Offset.zero,
     width: mediaWidth,
     url: url,
+    aspectRatio: aspectRatio,
   );
 
-  void _placePastedBlock(FrameMemberData value, Offset position, {Size? imageSize}) {
+  void _placePastedBlock(FrameMemberData value, Offset position) {
     session.finishOperation();
-    final delta = position - (imageSize?.center(Offset.zero) ?? boundsOf(value).center);
+    final delta = position - boundsOf(value).center;
     final center = value is CodeElementData ? value.size.center(value.position + delta) : position;
     final placed = moveElement(value.copyWith(frameId: session.frameAt(center)), delta);
     clearEditing();

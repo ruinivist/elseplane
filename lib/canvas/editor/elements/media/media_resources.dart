@@ -18,6 +18,17 @@ import 'package:pdfrx/pdfrx.dart';
 
 // ---------- Resources ----------
 
+/// Block size from saved data alone. Unmeasured images use a 4:3 box.
+Size mediaBlockSize(MediaElementData data) => data.pdf != null
+    ? Size(data.width, data.pdf!.height)
+    : isLinkMediaSource(data.url)
+    ? mediaLinkCardSize(data.url, data.width)
+    : isImageMediaSource(data.url)
+    ? Size(data.width, data.width / (data.aspectRatio ?? 4 / 3))
+    : _urlPanelSize;
+
+const _urlPanelSize = Size(mediaUrlPanelMinimumWidth, mediaUrlPanelCanvasHeight);
+
 /// Owns media loading state and synchronizes it with persisted element data.
 /// Used by media rendering, editing, resizing, and attachment storage.
 class MediaResources extends ElementResources<MediaElementData> {
@@ -46,10 +57,9 @@ class MediaResources extends ElementResources<MediaElementData> {
   final focusNode = FocusNode();
   final cardFocusNode = FocusNode(debugLabel: 'Media link card');
   ImageProvider<Object>? _image;
-  ImageProvider<Object>? _imageProvider;
   ImageStream? _imageStream;
   ImageStreamListener? _imageListener;
-  double? _aspectRatio;
+  bool _imageFailed = false;
   bool _applyingDeviceImage = false;
   Object? _imageIdentity;
   String? _attachmentKey;
@@ -66,7 +76,8 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   ImageProvider<Object>? get image => _image;
 
-  bool get hasImage => _image != null && _aspectRatio != null;
+  /// Whether the block occupies an image box, including while its bytes load.
+  bool get hasImage => isImageMediaSource(data.url) && !_imageFailed;
 
   bool get isLink => isLinkMediaSource(data.url);
 
@@ -100,15 +111,9 @@ class MediaResources extends ElementResources<MediaElementData> {
   Offset get canvasPosition => data.position;
 
   @override
-  Size get canvasSize => data.pdf != null
-      ? Size(data.width, data.pdf!.height)
-      : isLink
-      ? mediaLinkCardSize(data.url, data.width)
-      : hasImage
-      ? Size(data.width, data.width / _aspectRatio!)
-      : Size(urlPanelWidth, mediaUrlPanelCanvasHeight);
+  Size get canvasSize => _imageFailed ? _urlPanelSize : mediaBlockSize(data);
 
-  double? get aspectRatio => data.pdf != null || isLink ? canvasSize.width / canvasSize.height : _aspectRatio;
+  double? get aspectRatio => data.pdf != null || isLink || hasImage ? canvasSize.width / canvasSize.height : null;
 
   // ---------- Image updates ----------
 
@@ -132,12 +137,10 @@ class MediaResources extends ElementResources<MediaElementData> {
   void applyDeviceImage(Uint8List bytes, double ratio, String path) {
     _detachImage();
     _image = MemoryImage(bytes);
-    _imageProvider = _image;
     _attachmentKey = resolveAttachmentPath(canvasDirectory, path);
-    _aspectRatio = ratio;
     _applyingDeviceImage = true;
     try {
-      session.setMediaUrl(data.id, path);
+      session.setMediaUrl(data.id, path, aspectRatio: ratio);
     } finally {
       _applyingDeviceImage = false;
     }
@@ -218,33 +221,50 @@ class MediaResources extends ElementResources<MediaElementData> {
       _attachImage(MemoryImage(bytes), load);
     } on Object {
       if (!identical(_imageIdentity, load) || !attached) return;
+      _imageFailed = true;
       notifyListeners();
     }
   }
 
+  /// Shows the image and listens only until its first frame is measured.
+  /// Mounted widgets drive later frames, so animations stop while culled.
   void _attachImage(ImageProvider<Object> image, Object identity) {
     final stream = image.resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener(
       (info, _) {
-        if (!identical(_imageIdentity, identity) || !attached) return;
         final ratio = info.image.width / info.image.height;
-        if (_aspectRatio == ratio && _image == image) return;
-        _image = image;
-        _aspectRatio = ratio;
-        notifyListeners();
-      },
-      onError: (_, _) {
+        info.dispose();
+        _stopMeasuring();
         if (!identical(_imageIdentity, identity) || !attached) return;
-        _image = null;
-        _aspectRatio = null;
-        notifyListeners();
+        // Cached frames arrive during builds and session notifications.
+        scheduleMicrotask(() {
+          if (identical(_imageIdentity, identity) && attached) session.setMediaAspectRatio(data.id, ratio);
+        });
       },
+      onError: (_, _) => failImage(image),
     );
     _image = image;
-    _imageProvider = image;
     _imageStream = stream;
     _imageListener = listener;
     stream.addListener(listener);
+    notifyListeners();
+  }
+
+  /// Falls back to the URL panel, including when an evicted image cannot reload.
+  void failImage(ImageProvider<Object> image) {
+    if (!identical(_image, image) || !attached) return;
+    _stopMeasuring();
+    _image = null;
+    _imageFailed = true;
+    notifyListeners();
+  }
+
+  void _stopMeasuring() {
+    final stream = _imageStream;
+    final listener = _imageListener;
+    _imageStream = null;
+    _imageListener = null;
+    if (stream != null && listener != null) stream.removeListener(listener);
   }
 
   Future<void> _fetchLinkPreview(MediaLinkTarget target, Object identity) async {
@@ -297,17 +317,12 @@ class MediaResources extends ElementResources<MediaElementData> {
   }
 
   void _detachImage({bool evict = false}) {
-    final provider = _imageProvider;
-    final stream = _imageStream;
-    final listener = _imageListener;
-    if (stream != null && listener != null) stream.removeListener(listener);
-    _imageStream = null;
-    _imageListener = null;
+    final provider = _image;
+    _stopMeasuring();
     _imageIdentity = null;
     _attachmentKey = null;
     _image = null;
-    _imageProvider = null;
-    _aspectRatio = null;
+    _imageFailed = false;
     if (evict && provider != null) unawaited(provider.evict().then<void>((_) {}));
   }
 

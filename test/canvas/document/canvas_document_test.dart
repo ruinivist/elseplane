@@ -18,7 +18,7 @@ void main() {
     expect(member.toJson().keys, isNot(contains('autoFrame')));
     expect(f.toJson().keys, isNot(contains('locked')));
     expect(FrameElementData.fromJson(f.toJson()..remove('autoArrange')).autoArrange, isFalse);
-    expect(CanvasDocument.version, 12);
+    expect(CanvasDocument.version, 13);
     final owned = member.copyWith(frameId: 'f', autoFrame: false, locked: true);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
@@ -451,6 +451,25 @@ void main() {
       expect(document.schemaVersion, CanvasDocument.version);
       expect(document.toJson(), CanvasDocument.fromJson(_document()).toJson());
       expect(input['version'], version);
+    }
+  });
+
+  test('image shape round-trips, survives copies and resets with its source', () {
+    final media = MediaElementData.fromJson({
+      ..._encodedMedia(),
+      'url': 'https://example.com/a.gif',
+      'aspectRatio': 1.5,
+    });
+    expect(media.aspectRatio, 1.5);
+    expect(MediaElementData.fromJson(media.toJson()), media);
+    expect(media.copyWith(width: 200).aspectRatio, 1.5);
+    expect(media.copyWith(url: 'https://example.com/b.gif').aspectRatio, isNull);
+    final unmeasured = MediaElementData.fromJson(_encodedMedia());
+    expect(unmeasured.aspectRatio, isNull);
+    expect(unmeasured.toJson(), isNot(contains('aspectRatio')));
+    expect(media, isNot(media.copyWith(aspectRatio: 2)));
+    for (final invalid in [0, -1, 1e-310, double.infinity, double.nan, 'wide']) {
+      expect(() => MediaElementData.fromJson({..._encodedMedia(), 'aspectRatio': invalid}), throwsFormatException);
     }
   });
 

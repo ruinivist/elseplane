@@ -12,6 +12,7 @@ import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
@@ -992,7 +993,10 @@ void main() {
       });
       await pumpUntil(tester, () => store.persisted?.elements.length == 1);
       final model = mediaBlock(tester);
-      expect((model.canvasPosition & model.canvasSize).center, target);
+      expect(model.data.aspectRatio, image ? 1 : isNull);
+      // This URL never loads, so its block has already shrunk from the 4:3 box.
+      final placedSize = image ? model.canvasSize : const Size(480, 360);
+      expect((model.canvasPosition & placedSize).center, target);
       expect(model.selected, isTrue);
       await pumpPastSave(tester);
       expect(store.persisted!.elements, hasLength(1));
@@ -1513,7 +1517,7 @@ CanvasClipboard _clipboard(
   scale: scale ?? () => 1,
   screenToCanvas: (position) => position,
   viewportSize: () => const Size(800, 600),
-  boundsOf: boundsOf ?? (_) => Rect.zero,
+  boundsOf: boundsOf ?? (value) => value is MediaElementData ? value.position & mediaBlockSize(value) : Rect.zero,
   mediaWidth: mediaWidth,
   clearEditing: clearEditing ?? () {},
   onError: onError ?? fail,

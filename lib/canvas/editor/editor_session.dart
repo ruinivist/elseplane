@@ -708,11 +708,18 @@ class EditorSession extends ChangeNotifier {
     _change([id], (value) => (value as MediaElementData).withPdfPosition(position));
   }
 
-  bool setMediaUrl(String id, String url, {PdfView? pdf}) {
+  /// Records an image's measured shape without adding an undo step.
+  void setMediaAspectRatio(String id, double aspectRatio) {
+    final media = element(id);
+    if (!_live || media is! MediaElementData || media.aspectRatio == aspectRatio) return;
+    _change([id], (value) => (value as MediaElementData).copyWith(aspectRatio: aspectRatio));
+  }
+
+  bool setMediaUrl(String id, String url, {PdfView? pdf, double? aspectRatio}) {
     if (!_live) return false;
     _change(
       [id],
-      (a) => (a as MediaElementData).copyWith(url: url, pdf: pdf),
+      (a) => (a as MediaElementData).copyWith(url: url, pdf: pdf, aspectRatio: aspectRatio),
       promote: true,
     );
     return true;

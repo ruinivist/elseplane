@@ -21,27 +21,35 @@ class EditorHistory {
   final _undo = <EditorSnapshot>[];
   final _redo = <EditorSnapshot>[];
 
-  // Reading survives unrelated edits while deleted blocks keep their last saved passage.
-  EditorSnapshot _withLivePositions(EditorSnapshot snapshot, EditorSnapshot live) {
-    final positions = {
+  // Reading and image measurement are not edits: they survive unrelated undo,
+  // while deleted blocks keep their last saved state.
+  EditorSnapshot _withLiveMedia(EditorSnapshot snapshot, EditorSnapshot live) {
+    final media = {
       for (final element in live.document.elements.whereType<MediaElementData>())
-        if (element.pdf case final pdf?) (element.id, element.url): pdf.position,
+        if (element.pdf != null || element.aspectRatio != null) (element.id, element.url): element,
     };
-    if (positions.isEmpty) return snapshot;
+    if (media.isEmpty) return snapshot;
     List<CanvasElementData>? updated;
     final elements = snapshot.document.elements;
     for (final (index, value) in elements.indexed) {
-      if (value is! MediaElementData || value.pdf == null) continue;
-      final position = positions[(value.id, value.url)];
-      if (position == null || position == value.pdf!.position) continue;
-      (updated ??= elements.toList())[index] = value.withPdfPosition(position);
+      if (value is! MediaElementData) continue;
+      final current = media[(value.id, value.url)];
+      if (current == null || identical(current, value)) continue;
+      var next = value;
+      if (current.pdf case final pdf? when pdf.position != value.pdf!.position) {
+        next = next.withPdfPosition(pdf.position);
+      }
+      if (current.aspectRatio case final ratio? when ratio != value.aspectRatio) {
+        next = next.copyWith(aspectRatio: ratio);
+      }
+      if (!identical(next, value)) (updated ??= elements.toList())[index] = next;
     }
     return updated == null ? snapshot : (document: snapshot.document.copyWith(elements: updated), tool: snapshot.tool);
   }
 
   void finish(EditorSnapshot next) {
     if (next == current) return;
-    current = _withLivePositions(current, next);
+    current = _withLiveMedia(current, next);
     if (next == current) return;
     _undo.add(current);
     if (_undo.length > limit) _undo.removeAt(0);
@@ -53,13 +61,13 @@ class EditorHistory {
     finish(next);
     if (_undo.isEmpty) return null;
     _redo.add(current);
-    return current = _withLivePositions(_undo.removeLast(), next);
+    return current = _withLiveMedia(_undo.removeLast(), next);
   }
 
   EditorSnapshot? redo(EditorSnapshot next) {
     finish(next);
     if (_redo.isEmpty) return null;
     _undo.add(current);
-    return current = _withLivePositions(_redo.removeLast(), next);
+    return current = _withLiveMedia(_redo.removeLast(), next);
   }
 }

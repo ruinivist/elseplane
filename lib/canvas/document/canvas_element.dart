@@ -340,6 +340,7 @@ final class MediaElementData extends FrameMemberData {
     required this.width,
     required this.url,
     this.pdf,
+    this.aspectRatio,
     super.autoArrange,
     super.locked,
     super.frameId,
@@ -355,6 +356,7 @@ final class MediaElementData extends FrameMemberData {
     required this.url,
     required this.rotation,
     this.pdf,
+    this.aspectRatio,
     super.autoArrange,
     super.locked,
     super.frameId,
@@ -373,6 +375,9 @@ final class MediaElementData extends FrameMemberData {
   final String url;
   @JsonKey(fromJson: _pdfFromJson, toJson: _pdfToJson)
   final PdfView? pdf;
+
+  /// Image width divided by height, or null until the source has been measured.
+  final double? aspectRatio;
   @JsonKey(defaultValue: 0.0)
   final double rotation;
 
@@ -399,6 +404,7 @@ final class MediaElementData extends FrameMemberData {
     double? width,
     String? url,
     PdfView? pdf,
+    double? aspectRatio,
     double? rotation,
   }) {
     final changedSource = url != null && url != this.url;
@@ -419,6 +425,7 @@ final class MediaElementData extends FrameMemberData {
               : changedSource
               ? null
               : this.pdf),
+      aspectRatio: aspectRatio ?? (changedSource ? null : this.aspectRatio),
       rotation: rotation ?? this.rotation,
     );
   }
@@ -1066,7 +1073,8 @@ bool _sameElement(CanvasElementData first, CanvasElementData second) => switch (
           b.labelColor,
         ),
   (final MediaElementData a, final MediaElementData b) =>
-    (a.position, a.width, a.url, a.rotation, a.pdf) == (b.position, b.width, b.url, b.rotation, b.pdf),
+    (a.position, a.width, a.url, a.rotation, a.pdf, a.aspectRatio) ==
+        (b.position, b.width, b.url, b.rotation, b.pdf, b.aspectRatio),
   (final TextElementData a, final TextElementData b) =>
     (a.position, a.textSize, a.markdown, a.style, a.rotation) ==
         (b.position, b.textSize, b.markdown, b.style, b.rotation),
@@ -1098,7 +1106,7 @@ int _elementHash(CanvasElementData value) => switch (value) {
     a.labelFontFamily,
     a.labelColor,
   ),
-  final MediaElementData a => Object.hash(a.position, a.width, a.url, a.rotation, a.pdf),
+  final MediaElementData a => Object.hash(a.position, a.width, a.url, a.rotation, a.pdf, a.aspectRatio),
   final TextElementData a => Object.hash(a.position, a.textSize, a.markdown, a.style, a.rotation),
   final CodeElementData a => Object.hash(
     a.position,
@@ -1160,6 +1168,9 @@ void _validateElement(CanvasElementData value) {
     case final MediaElementData a:
       position(a.position);
       if (isPdfReference(a.url) != (a.pdf != null)) throw const FormatException('Invalid PDF source');
+      if (a.aspectRatio case final ratio? when !(ratio > 0 && ratio.isFinite && (a.width / ratio).isFinite)) {
+        throw const FormatException('Invalid media aspectRatio');
+      }
       if (a.pdf case final pdf?) {
         size(Size(a.width, pdf.height), pdfMinimumSize);
         final view = pdf.position;

@@ -205,7 +205,7 @@ void main() {
     );
     final note = TextElementData(
       id: 'note',
-      position: const Offset(360, 375),
+      position: const Offset(360, 450),
       width: 220,
       height: 90,
       markdown: 'Glass note',
@@ -218,8 +218,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final session = canvasElement(tester, arrow).session;
-    final document = session.document;
     final noteView = find.byType(TextElementView);
     final noteBounds = tester.getRect(noteView);
     final filter = find.descendant(of: noteView, matching: find.byType(BackdropFilter));
@@ -231,7 +229,6 @@ void main() {
     attachments.bytes.complete(onePixelPngBytes);
     await pumpUntil(tester, () => endpoint() == measuredEnd);
     expect(endpoint(), measuredEnd);
-    expect(session.document, same(document));
     expect(tester.getRect(noteView), noteBounds);
     expect(tester.widget<BackdropFilter>(filter).enabled, isTrue);
   });

@@ -194,51 +194,49 @@ const _$ShapeKindEnumMap = {
   ShapeKind.hexagon: 'hexagon',
 };
 
-MediaElementData _$MediaElementDataFromJson(Map<String, dynamic> json) =>
-    $checkedCreate('MediaElementData', json, ($checkedConvert) {
-      $checkKeys(
-        json,
-        allowedKeys: const [
-          'id',
-          'type',
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-          'position',
-          'width',
-          'url',
-          'pdf',
-          'rotation',
-        ],
-        disallowNullValues: const [
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-        ],
-      );
-      final val = MediaElementData._json(
-        id: $checkedConvert('id', (v) => v as String),
-        type: $checkedConvert('type', (v) => v as String),
-        position: $checkedConvert(
-          'position',
-          (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
-        ),
-        width: $checkedConvert('width', (v) => (v as num).toDouble()),
-        url: $checkedConvert('url', (v) => v as String),
-        rotation: $checkedConvert(
-          'rotation',
-          (v) => (v as num?)?.toDouble() ?? 0.0,
-        ),
-        pdf: $checkedConvert('pdf', (v) => _pdfFromJson(v)),
-        autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
-        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
-        frameId: $checkedConvert('frameId', (v) => v as String?),
-        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
-      );
-      return val;
-    });
+MediaElementData _$MediaElementDataFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate('MediaElementData', json, ($checkedConvert) {
+  $checkKeys(
+    json,
+    allowedKeys: const [
+      'id',
+      'type',
+      'autoArrange',
+      'locked',
+      'frameId',
+      'autoFrame',
+      'position',
+      'width',
+      'url',
+      'pdf',
+      'aspectRatio',
+      'rotation',
+    ],
+    disallowNullValues: const ['autoArrange', 'locked', 'frameId', 'autoFrame'],
+  );
+  final val = MediaElementData._json(
+    id: $checkedConvert('id', (v) => v as String),
+    type: $checkedConvert('type', (v) => v as String),
+    position: $checkedConvert(
+      'position',
+      (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
+    ),
+    width: $checkedConvert('width', (v) => (v as num).toDouble()),
+    url: $checkedConvert('url', (v) => v as String),
+    rotation: $checkedConvert(
+      'rotation',
+      (v) => (v as num?)?.toDouble() ?? 0.0,
+    ),
+    pdf: $checkedConvert('pdf', (v) => _pdfFromJson(v)),
+    aspectRatio: $checkedConvert('aspectRatio', (v) => (v as num?)?.toDouble()),
+    autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+    locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+    frameId: $checkedConvert('frameId', (v) => v as String?),
+    autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
+  );
+  return val;
+});
 
 Map<String, dynamic> _$MediaElementDataToJson(MediaElementData instance) =>
     <String, dynamic>{
@@ -252,6 +250,7 @@ Map<String, dynamic> _$MediaElementDataToJson(MediaElementData instance) =>
       'width': instance.width,
       'url': instance.url,
       'pdf': ?_pdfToJson(instance.pdf),
+      'aspectRatio': ?instance.aspectRatio,
       'rotation': instance.rotation,
     };
 

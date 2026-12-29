@@ -353,13 +353,13 @@ void main() {
     final local = _document('Local').copyWith(
       elements: [
         ..._document('Local').elements,
-        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: _imagePath),
+        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: _imagePath, aspectRatio: 1),
       ],
     );
     final remote = _document('Remote').copyWith(
       elements: [
         ..._document('Remote').elements,
-        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: _imagePath),
+        MediaElementData(id: 'image', position: const Offset(100, 100), width: 160, url: _imagePath, aspectRatio: 1),
       ],
     );
     final store = _savedStore(document: local);

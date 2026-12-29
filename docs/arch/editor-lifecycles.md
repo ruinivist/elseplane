@@ -54,6 +54,10 @@ values and grant no mutation rights.
   relative references against the owning canvas directory; the resolved full
   storage key identifies the retained read and cache entry. Context changes
   refresh affected local attachments and preserve history and controllers.
+  Media resources keep the image source but listen to its stream only until the
+  first frame is measured, then save the aspect ratio through the session as
+  view state, like the PDF position. The mounted `Image` widget owns decoded
+  frames and drives animation, so nothing decodes for a culled block.
   Media resources own the PDF document reference and title controller.
   Visible readers acquire the document and release it on unmount. The saved
   page and fractional offset restore the passage when the reader remounts.

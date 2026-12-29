@@ -395,6 +395,7 @@ class _MediaBodyState extends State<_MediaBody> {
     final colors = theme.colors;
     final model = widget.resources;
     final pdf = model.data.pdf;
+    final placeholder = ColoredBox(key: const ValueKey('media-image-placeholder'), color: colors.surface);
     final content = pdf != null
         ? ClipRRect(
             borderRadius: theme.geo.radiusMedium,
@@ -410,11 +411,19 @@ class _MediaBodyState extends State<_MediaBody> {
             child: ClipRRect(
               borderRadius: theme.geo.radiusSmall,
               clipBehavior: Clip.antiAliasWithSaveLayer,
-              child: Image(
-                key: const ValueKey('media-image'),
-                image: model.image!,
-                fit: BoxFit.cover,
-              ),
+              child: switch (model.image) {
+                final image? => Image(
+                  key: const ValueKey('media-image'),
+                  image: image,
+                  fit: BoxFit.cover,
+                  frameBuilder: (_, child, frame, _) => frame == null ? placeholder : child,
+                  errorBuilder: (_, _, _) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) => model.failImage(image));
+                    return placeholder;
+                  },
+                ),
+                null => placeholder,
+              },
             ),
           )
         : MouseRegion(
@@ -819,7 +828,7 @@ extension MediaClipboardEdits on MediaResources {
       if (canvasDirectory == this.canvasDirectory) {
         applyDeviceImage(bytes, image.size.aspectRatio, reference);
       } else {
-        session.setMediaUrl(data.id, reference);
+        session.setMediaUrl(data.id, reference, aspectRatio: image.size.aspectRatio);
       }
     } on Object {
       if (!attached) return;

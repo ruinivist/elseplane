@@ -23,7 +23,6 @@ import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
@@ -33,7 +32,6 @@ import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart'
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/glass_backdrop_bounds.dart';
-import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
@@ -290,9 +288,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       boundsOf: (value) => elementBounds(
         value,
         codeTitleHeight: elementTitleHeight,
-        mediaSize: value is MediaElementData && isLinkMediaSource(value.url)
-            ? mediaLinkCardSize(value.url, value.width)
-            : const Size(mediaUrlPanelMinimumWidth, mediaUrlPanelCanvasHeight),
+        mediaSize: value is MediaElementData ? mediaBlockSize(value) : Size.zero,
       ),
       resolveArrow: _resolveArrow,
       removeElements: _removeIds,
@@ -1330,10 +1326,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           value,
           codeTitleHeight: elementTitleHeight,
           mediaSize: value is MediaElementData
-              ? (_resources[value.id] as MediaResources?)?.canvasSize ??
-                    (isLinkMediaSource(value.url)
-                        ? mediaLinkCardSize(value.url, value.width)
-                        : const Size(mediaUrlPanelMinimumWidth, mediaUrlPanelCanvasHeight))
+              ? (_resources[value.id] as MediaResources?)?.canvasSize ?? mediaBlockSize(value)
               : Size.zero,
         );
 

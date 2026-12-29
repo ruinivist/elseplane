@@ -348,7 +348,7 @@ void main() {
     expect(media.hasImage, isTrue);
     expect(text.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
     expect(attachments.reads.where((path) => path == newPath), hasLength(4));
-    expect(session.document, same(document));
+    expect(media.data.aspectRatio, 1);
 
     final oldMediaProvider = media.image;
     await _pan(tester, -20000);
@@ -423,8 +423,8 @@ void main() {
     addTearDown(current.dispose);
     result.complete(onePixelPngBytes);
     await tester.pumpAndSettle();
-    expect(old.hasImage, isFalse);
-    expect(current.hasImage, isTrue);
+    expect(old.image, isNull);
+    expect(current.image, isNotNull);
   });
 
   // ---------- Text fields ----------

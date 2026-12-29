@@ -220,32 +220,31 @@ void main() {
     expect(_filters(tester, code), [false]);
   });
 
-  testWidgets('late local image geometry clears blur until the note moves over the photo', (tester) async {
+  testWidgets('late local image geometry blurs a note until it moves off the photo', (tester) async {
     final attachments = _DelayedAttachment();
     final session = _session([
       MediaElementData(
         id: 'photo',
         position: const Offset(40, 90),
-        width: 150,
+        width: 240,
         url: 'attachments/11111111-1111-4111-8111-111111111111.png',
       ),
-      _text('text', const Offset(375, 90)),
+      _text('text', const Offset(40, 325)),
     ]);
     await _pumpCanvas(tester, session, attachments: attachments);
     final photo = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
     final text = _note('text');
-    expect(photo.hasImage, isFalse);
-    expect(_filters(tester, text), [true]);
+    expect(photo.image, isNull);
+    expect(_filters(tester, text), [false], reason: 'the unmeasured box ends above the note');
 
-    final document = session.document;
     attachments.bytes.complete(onePixelPngBytes);
-    await pumpUntil(tester, () => photo.hasImage);
-    expect(session.document, same(document));
-    expect(_filters(tester, text), [false]);
-
-    session.move(['text'], const Offset(-290, 0));
+    await pumpUntil(tester, () => photo.data.aspectRatio != null);
     await tester.pump();
     expect(_filters(tester, text), [true]);
+
+    session.move(['text'], const Offset(400, 0));
+    await tester.pump();
+    expect(_filters(tester, text), [false]);
   });
 
   testWidgets('an auto-height note keeps blur on itself and every later backdrop', (tester) async {

@@ -44,6 +44,117 @@ void main() {
     expect(model.isLink, isTrue);
   });
 
+  testWidgets('animated image decodes only while its block is mounted', (tester) async {
+    const url = 'https://example.com/loop.gif';
+    final codec = _LoopingCodec(await _image());
+    PaintingBinding.instance.imageCache.putIfAbsent(
+      const NetworkImage(url),
+      () => MultiFrameImageStreamCompleter(codec: SynchronousFuture(codec), scale: 1),
+    );
+    final model = testMediaModel(_media(url), TestAttachmentStore());
+    addTearDown(model.dispose);
+    Future<int> framesPlayed() async {
+      // Let a frame that was already decoding finish first.
+      await tester.pump(const Duration(milliseconds: 100));
+      final before = codec.frames;
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      return codec.frames - before;
+    }
+
+    await tester.pumpWidget(_mediaView(model));
+    expect(await framesPlayed(), greaterThan(2));
+    final handles = codec.image.debugGetOpenHandleStackTraces()!.length;
+    expect(await framesPlayed(), greaterThan(2));
+    expect(codec.image.debugGetOpenHandleStackTraces(), hasLength(handles), reason: 'shown frames are released');
+    final size = model.canvasSize;
+
+    await tester.pumpWidget(const SizedBox());
+    expect(await framesPlayed(), 0);
+    expect(model.canvasSize, size);
+
+    await tester.pumpWidget(_mediaView(model));
+    expect(await framesPlayed(), greaterThan(2));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('saved image shape sizes the block before and after its bytes load', (tester) async {
+    const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
+    final attachments = _DelayedAttachment();
+    final model = testMediaModel(_media(path).copyWith(aspectRatio: 1), attachments);
+    addTearDown(model.dispose);
+    await tester.pumpWidget(_mediaView(model));
+    expect(model.canvasSize, const Size(400, 400));
+    expect(find.byKey(const ValueKey('media-image-placeholder')), findsOneWidget);
+    expect(find.byKey(const ValueKey('media-url-field')), findsNothing);
+
+    var changes = 0;
+    model.session.documentChanges.addListener(() => changes++);
+    attachments.bytes.complete(onePixelPngBytes);
+    await pumpUntil(tester, () => find.byKey(const ValueKey('media-image-placeholder')).evaluate().isEmpty);
+    expect(model.canvasSize, const Size(400, 400));
+    expect(changes, 0);
+  });
+
+  testWidgets('unmeasured image uses a fixed box, then saves its shape outside undo', (tester) async {
+    const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
+    final attachments = _DelayedAttachment();
+    final model = testMediaModel(_media(path), attachments);
+    addTearDown(model.dispose);
+    await tester.pumpWidget(_mediaView(model));
+    expect(model.canvasSize, const Size(400, 300));
+    model.session
+      ..move([model.data.id], const Offset(10, 0))
+      ..finishOperation()
+      ..undo();
+
+    attachments.bytes.complete(onePixelPngBytes);
+    await pumpUntil(tester, () => model.data.aspectRatio != null);
+    expect(model.canvasSize, const Size(400, 400));
+
+    model.session.redo();
+    expect(model.data.position, const Offset(130, 150), reason: 'measuring keeps the redo step');
+    expect(model.data.aspectRatio, 1);
+    for (var i = 0; i < 2; i++) {
+      model.session.undo();
+      expect(model.data.position, const Offset(120, 150));
+      expect(model.data.aspectRatio, 1, reason: 'measuring is not an undo step');
+    }
+  });
+
+  testWidgets('evicted image that cannot reload falls back to the URL panel', (tester) async {
+    const url = 'https://example.com/evicted.png';
+    await _cacheImage(url);
+    final model = testMediaModel(_media(url), TestAttachmentStore());
+    addTearDown(model.dispose);
+    await tester.pumpWidget(_mediaView(model));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('media-image')), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    await tester.pumpWidget(_mediaView(model));
+    await tester.pumpAndSettle();
+    expect(model.hasImage, isFalse);
+    expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('missing image attachment falls back to the URL panel', (tester) async {
+    const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
+    final model = testMediaModel(_media(path).copyWith(aspectRatio: 1), TestAttachmentStore());
+    addTearDown(model.dispose);
+    await tester.pumpWidget(_mediaView(model));
+    await tester.pumpAndSettle();
+    expect(model.hasImage, isFalse);
+    expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
+    expect(model.data.aspectRatio, 1);
+  });
+
   testWidgets('unsupported stored media source stays unresolved and inert', (tester) async {
     var requests = 0;
     final client = MockClient((_) async {
@@ -708,9 +819,10 @@ void main() {
       expect(model.data.url, editedUrl);
       expect(model.image, const NetworkImage(editedUrl));
       expect(model.hasImage, isTrue);
-      expect(changes, 1);
+      expect(changes, 2, reason: 'the edit, then its measured shape');
+      expect(model.data.aspectRatio, 2);
       model.commitUrl();
-      expect(changes, 1);
+      expect(changes, 2);
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
       expect((store.persisted!.elements.single as MediaElementData).url, editedUrl);
@@ -1018,17 +1130,60 @@ Widget _mediaView(
   ),
 );
 
-Future<void> _cacheImage(String url) async {
+Future<ui.Image> _image() {
   final recorder = ui.PictureRecorder();
   Canvas(recorder).drawRect(
     const Rect.fromLTWH(0, 0, 200, 100),
     Paint()..color = Colors.black,
   );
-  final image = await recorder.endRecording().toImage(200, 100);
+  return recorder.endRecording().toImage(200, 100);
+}
+
+Future<void> _cacheImage(String url) async {
+  final image = await _image();
   PaintingBinding.instance.imageCache.putIfAbsent(
     NetworkImage(url),
     () => OneFrameImageStreamCompleter(
       SynchronousFuture(ImageInfo(image: image)),
     ),
   );
+}
+
+class _LoopingCodec implements ui.Codec {
+  _LoopingCodec(this.image);
+
+  final ui.Image image;
+  int frames = 0;
+
+  @override
+  int get frameCount => 2;
+
+  @override
+  int get repetitionCount => -1;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() async {
+    frames++;
+    return _Frame(image.clone());
+  }
+
+  @override
+  void dispose() {}
+}
+
+class _Frame implements ui.FrameInfo {
+  _Frame(this.image);
+
+  @override
+  final ui.Image image;
+
+  @override
+  Duration get duration => const Duration(milliseconds: 100);
+}
+
+class _DelayedAttachment extends TestAttachmentStore {
+  final bytes = Completer<Uint8List>();
+
+  @override
+  Future<Uint8List> read(String path) => bytes.future;
 }
