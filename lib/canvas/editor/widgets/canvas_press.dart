@@ -329,37 +329,3 @@ class _BoundDrag extends Drag {
     }
   }
 }
-
-Map<Type, GestureRecognizerFactory> canvasScaleGestures(
-  BuildContext context,
-  GestureScaleUpdateCallback update,
-  GestureScaleEndCallback end,
-) {
-  final scope = CanvasPressScope.of(context);
-  return {
-    _CanvasScale: GestureRecognizerFactoryWithHandlers<_CanvasScale>(
-      _CanvasScale.new,
-      (recognizer) => recognizer.configure(scope?.entry.bindPress, update, end),
-    ),
-  };
-}
-
-class _CanvasScale extends ScaleGestureRecognizer with _SinglePress {
-  _CanvasScale() : super(supportedDevices: _devices, allowedButtonsFilter: _primaryOnly);
-
-  static bool _primaryOnly(int buttons) => buttons == kPrimaryButton;
-
-  CanvasInputTarget? _press;
-
-  void configure(_BindPress? bind, GestureScaleUpdateCallback update, GestureScaleEndCallback end) {
-    onStart = (_) => _press = bind?.call(pointer!);
-    onUpdate = (details) {
-      if (bind == null || _press?.current == true) update(details);
-    };
-    onEnd = (details) {
-      final press = _press;
-      _press = null;
-      if (bind == null || press?.current == true) end(details);
-    };
-  }
-}

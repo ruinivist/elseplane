@@ -302,7 +302,6 @@ Widget _codeView(
             onEdit: onEdit ?? () => fail('Code must not be activated'),
             onInteract: onInteract,
             onMove: onMove ?? (_) => fail('Code must not move'),
-            onResize: (_) {},
             onChangeBoundary: () {},
           ),
         ),

@@ -604,4 +604,21 @@ void main() {
     expect(session.element('s')!.autoArrange, isTrue);
     expect(session.element('f')!.autoArrange, isFalse);
   });
+
+  testWidgets('frame resize handle receives presses when a member covers its corner', (tester) async {
+    final cover = shape.copyWith(
+      position: const Offset(520, 410),
+      size: const Size(80, 80),
+      frameId: 'f',
+      autoArrange: false,
+    );
+    final session = await mount(tester, [frame, cover])
+      ..setActive('f');
+    await tester.pumpAndSettle();
+    final handle = find.byKey(const ValueKey('frame-resize-handle'));
+    await tester.dragFrom(tester.getCenter(handle), const Offset(40, 30), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect((session.element('f')! as FrameElementData).size, const Size(340, 280));
+    expect(session.element('s'), cover);
+  });
 }

@@ -36,6 +36,7 @@ import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
+import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/editor/widgets/zoom_control.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
@@ -48,6 +49,7 @@ import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
+import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -70,6 +72,14 @@ typedef _ElementRenderState = ({
   EditorField? editing,
   ArrowGeometry? arrowGeometry,
   bool blurEnabled,
+});
+
+typedef _ResizeHandleSpec = ({
+  Offset corner,
+  String key,
+  String semanticLabel,
+  bool showCornerSurface,
+  Drag Function(CanvasInputTarget target) startDrag,
 });
 
 /// The open context menu's targets and where it was opened.
@@ -980,8 +990,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     ).transform(() => _session.resizeText(model.id, renderedSize, _localTransformDelta(_rotation(model), screenDelta)));
   }
 
-  void _resizeCodeBlock(CodeElementData model, Offset localDelta) {
+  void _resizeCodeBlock(CodeElementData model, Offset screenDelta) {
     if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
+    final localDelta = _localTransformDelta(_rotation(model), screenDelta);
     _target(model).transform(
       () => _session.resizeCode(
         model.id,
@@ -1210,9 +1221,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           onTitlePointerDown: (event) => target.pointerDown(event, onDoubleClick: () => target.activate(edit: true)),
           onMove: target.move,
           onChangeEnd: target.finish,
-          onResize: (delta) => target.transform(() => _session.resizeFrame(a.id, delta / scale)),
-          onControlPointerDown: (event) => target.pointerDown(event, control: true),
-          modifierPressed: _input.modifierPressed,
           toolListenable: _session.toolListenable,
           scale: scale,
           active: active,
@@ -1234,8 +1242,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         onInteract: target.interact,
         onMove: target.move,
         onChangeEnd: target.finish,
-        onResize: (size, delta) => _resizeTextBlock(a, size, delta),
-        onControlPointerDown: (event) => target.pointerDown(event, control: true),
       ),
       final CodeElementData a => CodeElementView(
         data: a,
@@ -1246,7 +1252,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         onEdit: () => target.activate(edit: true),
         onInteract: target.interact,
         onMove: target.move,
-        onResize: (delta) => _resizeCodeBlock(a, delta),
         onChangeBoundary: target.finish,
         onControlPointerDown: (event) => target.pointerDown(event, control: true),
         canHandlePointer: _canHandleCanvasPointer,
@@ -1263,7 +1268,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             : target.activateWithoutPress(afterActivate: openLink),
         onMove: target.move,
         onChangeEnd: target.finish,
-        onResize: (delta) => _resizeMedia(a, delta),
         onControlPointerDown: (event) => target.pointerDown(event, control: true),
       ),
       final ShapeElementData a => ShapeElementView(
@@ -1274,8 +1278,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         onActivate: target.activate,
         onMove: target.move,
         onChangeEnd: target.finish,
-        onResize: (delta) => _resizeShape(a, delta),
-        onControlPointerDown: (event) => target.pointerDown(event, control: true),
       ),
       final PenElementData a => PenElementView(
         data: a,
@@ -2080,6 +2082,52 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Rendering ----------
 
+  _ResizeHandleSpec? _resizeHandleSpec(CanvasElementData anchor, Size childSize, Offset bodyOffset) => switch (anchor) {
+    final TextElementData text => (
+      corner: childSize.bottomRight(const Offset(-2, -2)),
+      key: 'text-block-resize-handle',
+      semanticLabel: 'Resize text block',
+      showCornerSurface: false,
+      startDrag: (target) {
+        // The pressed size, because the preview that replaces an open editor can have another height.
+        final size = _canvasController.getInfo(text.id).childSize ?? childSize;
+        return CallbackDrag((delta) => _resizeTextBlock(text, size, delta), onEnd: target.finish);
+      },
+    ),
+    final CodeElementData code => (
+      corner: bodyOffset + Offset(code.size.width, code.size.height),
+      key: 'code-block-resize-handle',
+      semanticLabel: 'Resize code block',
+      showCornerSurface: false,
+      startDrag: (target) => CallbackDrag((delta) => _resizeCodeBlock(code, delta), onEnd: target.finish),
+    ),
+    final ShapeElementData shape => (
+      corner: Offset(shape.size.width, shape.size.height),
+      key: 'shape-resize-handle',
+      semanticLabel: 'Resize shape',
+      showCornerSurface: false,
+      startDrag: (target) => CallbackDrag((delta) => _resizeShape(shape, delta), onEnd: target.finish),
+    ),
+    final FrameElementData frame => (
+      corner: bodyOffset + Offset(frame.size.width, frame.size.height),
+      key: 'frame-resize-handle',
+      semanticLabel: 'Resize frame',
+      showCornerSurface: false,
+      startDrag: (target) => CallbackDrag(
+        (delta) => target.transform(() => _session.resizeFrame(frame.id, delta / scale)),
+        onEnd: target.finish,
+      ),
+    ),
+    final MediaElementData media when (_resources[media.id] as MediaResources?)?.aspectRatio != null => (
+      corner: bodyOffset + (_resources[media.id]! as MediaResources).canvasSize.bottomRight(Offset.zero),
+      key: 'media-resize-handle',
+      semanticLabel: 'Resize media',
+      showCornerSurface: true,
+      startDrag: (target) => CallbackDrag((delta) => _resizeMedia(media, delta), onEnd: target.finish),
+    ),
+    _ => null,
+  };
+
   Widget _buildControlsPortal(CanvasElementData anchor, {required bool active}) => _ElementControlsPortal(
     key: _controlsPortalKey,
     overlayChildBuilder: (_, layout) {
@@ -2090,61 +2138,117 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         CodeElementData() => Offset(0, layout.childSize.height - anchor.size.height),
         _ => Offset.zero,
       };
-      return Positioned(
-        left: 0,
-        top: 0,
-        child: Transform(
-          transform: layout.childPaintTransform,
-          child: Transform.translate(
-            offset: bodyOffset - Offset(ElementTransformControls.size.width + 10, 0),
-            child: AnimatedSwitcher(
-              layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
-              duration: const Duration(milliseconds: 260),
-              reverseDuration: const Duration(milliseconds: 180),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeOutCubic,
-              transitionBuilder: _textEditingChromeTransition,
-              child: switch (active ? anchor : null) {
-                final CanvasElementData editing => _ActiveElementControls(
-                  key: ValueKey(editing.id),
-                  id: editing.id,
-                  child: Listener(
-                    onPointerDown: _handleObjectControlPointerDown,
-                    child: CanvasPressScope(
-                      entry: _target(editing),
-                      child: ElementTransformControls(
-                        key: ValueKey(editing.id),
-                        elementName: editing.type,
-                        locked: locked,
-                        inherited: _session.ownerLocked(editing) && !editing.locked,
-                        onLock: _session.ownerLocked(editing) && !editing.locked
-                            ? null
-                            : () => _session.toggleLock({editing.id}),
-                        rotation: _rotation(editing),
-                        onMove: (delta) => _moveSelectedChildren(editing, delta),
-                        onArrange: (bounds) => _openArrangeMenu(editing, bounds),
-                        onRotate: switch (editing) {
-                          final CanvasElementData model when _canRotate(model) => (angle) => _rotateElement(
-                            model,
-                            angle,
+      final handleSpec = _resizeHandleSpec(anchor, layout.childSize, bodyOffset);
+      final target = _target(anchor);
+      return Positioned.fill(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              top: 0,
+              child: Transform(
+                transform: layout.childPaintTransform,
+                child: Transform.translate(
+                  offset: bodyOffset - Offset(ElementTransformControls.size.width + 10, 0),
+                  child: AnimatedSwitcher(
+                    layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
+                    duration: const Duration(milliseconds: 260),
+                    reverseDuration: const Duration(milliseconds: 180),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeOutCubic,
+                    transitionBuilder: _textEditingChromeTransition,
+                    child: active
+                        ? _ActiveElementControls(
+                            key: ValueKey(anchor.id),
+                            id: anchor.id,
+                            child: Listener(
+                              onPointerDown: _handleObjectControlPointerDown,
+                              child: CanvasPressScope(
+                                entry: target,
+                                child: ElementTransformControls(
+                                  key: ValueKey(anchor.id),
+                                  elementName: anchor.type,
+                                  locked: locked,
+                                  inherited: _session.ownerLocked(anchor) && !anchor.locked,
+                                  onLock: _session.ownerLocked(anchor) && !anchor.locked
+                                      ? null
+                                      : () => _session.toggleLock({anchor.id}),
+                                  rotation: _rotation(anchor),
+                                  onMove: (delta) => _moveSelectedChildren(anchor, delta),
+                                  onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
+                                  onRotate: switch (anchor) {
+                                    final CanvasElementData model when _canRotate(model) => (angle) => _rotateElement(
+                                      model,
+                                      angle,
+                                    ),
+                                    _ => null,
+                                  },
+                                  onDelete: () {
+                                    if (!_canvasInputBlocked) _removeElements([anchor]);
+                                  },
+                                  onTransformEnd: target.finish,
+                                  rotationCenter: () => _elementCenter(anchor),
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox(
+                            key: ValueKey('text-editing-chrome-hidden'),
                           ),
-                          _ => null,
-                        },
-                        onDelete: () {
-                          if (!_canvasInputBlocked) _removeElements([editing]);
-                        },
-                        onTransformEnd: _target(editing).finish,
-                        rotationCenter: () => _elementCenter(editing),
+                  ),
+                ),
+              ),
+            ),
+            if (handleSpec != null)
+              Positioned(
+                left: 0,
+                top: 0,
+                child: Transform(
+                  transform: layout.childPaintTransform,
+                  child: Transform.translate(
+                    offset: handleSpec.corner,
+                    child: FractionalTranslation(
+                      translation: const Offset(-1, -1),
+                      child: AnimatedSwitcher(
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [...previous, ?current],
+                        ),
+                        duration: const Duration(milliseconds: 260),
+                        reverseDuration: const Duration(milliseconds: 180),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeOutCubic,
+                        transitionBuilder: (child, animation) =>
+                            _textEditingChromeTransition(child, animation, alignment: Alignment.bottomRight),
+                        child: active && !locked
+                            ? _ActiveElementControls(
+                                key: ValueKey(anchor.id),
+                                id: anchor.id,
+                                child: Listener(
+                                  // Ctrl/Cmd-click toggles selection here, matching the arrow editor.
+                                  onPointerDown: (event) =>
+                                      target.pointerDown(event, control: !_input.modifierPressed.value),
+                                  child: CanvasPressScope(
+                                    entry: target,
+                                    child: Builder(
+                                      builder: (context) => ResizeHandle(
+                                        key: ValueKey(handleSpec.key),
+                                        semanticLabel: handleSpec.semanticLabel,
+                                        showCornerSurface: handleSpec.showCornerSurface,
+                                        gestures: canvasDragGestures(context, (_) => handleSpec.startDrag(target)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : SizedBox(key: ValueKey('${handleSpec.key}-hidden')),
                       ),
                     ),
                   ),
                 ),
-                _ => const SizedBox(
-                  key: ValueKey('text-editing-chrome-hidden'),
-                ),
-              },
-            ),
-          ),
+              ),
+          ],
         ),
       );
     },
@@ -2427,7 +2531,9 @@ class _ActiveElementControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    ignoring: context.select<EditorSession, bool>((session) => session.activeId != id),
+    ignoring: context.select<EditorSession, bool>(
+      (session) => session.activeId != id || session.tool != CanvasTool.select,
+    ),
     child: child,
   );
 }
@@ -2497,13 +2603,14 @@ class _ElementControlsPortalState extends State<_ElementControlsPortal> {
 
 Widget _textEditingChromeTransition(
   Widget child,
-  Animation<double> animation,
-) {
+  Animation<double> animation, {
+  Alignment alignment = Alignment.centerLeft,
+}) {
   return FadeTransition(
     opacity: animation,
     child: ScaleTransition(
       scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-      alignment: Alignment.centerLeft,
+      alignment: alignment,
       child: child,
     ),
   );

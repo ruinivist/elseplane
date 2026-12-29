@@ -5,11 +5,9 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
-import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,9 +38,6 @@ class FrameElementView extends StatefulWidget {
     required this.onTitlePointerDown,
     required this.onMove,
     required this.onChangeEnd,
-    required this.onResize,
-    required this.onControlPointerDown,
-    required this.modifierPressed,
     required this.toolListenable,
     required this.scale,
     required this.active,
@@ -57,9 +52,6 @@ class FrameElementView extends StatefulWidget {
   final PointerDownEventListener onTitlePointerDown;
   final ValueChanged<Offset> onMove;
   final VoidCallback onChangeEnd;
-  final ValueChanged<Offset> onResize;
-  final PointerDownEventListener onControlPointerDown;
-  final ValueListenable<bool> modifierPressed;
   final ValueListenable<CanvasTool> toolListenable;
   final double scale;
   final bool active;
@@ -195,27 +187,6 @@ class _FrameElementViewState extends State<FrameElementView> {
               ),
             ),
           ),
-          if (active && !frame.locked)
-            Positioned(
-              right: geometry.pad,
-              bottom: geometry.pad,
-              child: ListenableBuilder(
-                listenable: Listenable.merge([widget.toolListenable, widget.modifierPressed]),
-                builder: (context, child) => AbsorbPointer(
-                  absorbing: widget.toolListenable.value != CanvasTool.select || widget.modifierPressed.value,
-                  child: child,
-                ),
-                child: ResizeHandle(
-                  key: const ValueKey('frame-resize-handle'),
-                  semanticLabel: 'Resize frame',
-                  onPointerDown: widget.onControlPointerDown,
-                  gestures: canvasDragGestures(
-                    context,
-                    (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

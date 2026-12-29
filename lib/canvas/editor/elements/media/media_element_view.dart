@@ -15,7 +15,6 @@ import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
-import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
@@ -57,7 +56,6 @@ class MediaElementView extends StatefulWidget {
     required this.selected,
     required this.active,
     required this.onMove,
-    required this.onResize,
     required this.onActivate,
     required this.onActivateLink,
     this.blurEnabled = true,
@@ -73,7 +71,6 @@ class MediaElementView extends StatefulWidget {
   final bool blurEnabled;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
-  final ValueChanged<Offset> onResize;
   final VoidCallback onActivate;
   final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
   final PointerDownEventListener? onControlPointerDown;
@@ -312,7 +309,6 @@ class _MediaElementViewState extends State<MediaElementView> {
                     onOpenLink: _openLink,
                     onMove: widget.onMove,
                     onChangeEnd: widget.onChangeEnd,
-                    onResize: widget.onResize,
                     onControlPointerDown: widget.onControlPointerDown,
                   )
                 : _MediaUrlPanel(
@@ -345,7 +341,6 @@ class _MediaBody extends StatefulWidget {
     required this.onActivateLink,
     required this.onOpenLink,
     required this.onMove,
-    required this.onResize,
     this.onChangeEnd,
     this.onControlPointerDown,
   });
@@ -360,7 +355,6 @@ class _MediaBody extends StatefulWidget {
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
   final PointerDownEventListener? onControlPointerDown;
-  final ValueChanged<Offset> onResize;
 
   @override
   State<_MediaBody> createState() => _MediaBodyState();
@@ -481,35 +475,6 @@ class _MediaBodyState extends State<_MediaBody> {
                   ),
                 ),
               ),
-            Positioned(
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                ignoring: !widget.active || widget.resources.locked,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  reverseDuration: const Duration(milliseconds: 180),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeOutCubic,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: _mediaScaleTransition(child, animation, Alignment.bottomRight),
-                  ),
-                  child: widget.active && !widget.resources.locked
-                      ? ResizeHandle(
-                          key: const ValueKey('media-resize-handle'),
-                          semanticLabel: 'Resize media',
-                          onPointerDown: widget.onControlPointerDown,
-                          showCornerSurface: true,
-                          gestures: canvasDragGestures(
-                            context,
-                            (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
-                          ),
-                        )
-                      : const SizedBox(key: ValueKey('media-resize-handle-hidden')),
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -778,13 +743,9 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
 
 // ---------- Transitions ----------
 
-Widget _mediaScaleTransition(
-  Widget child,
-  Animation<double> animation, [
-  Alignment alignment = Alignment.topCenter,
-]) => ScaleTransition(
+Widget _mediaScaleTransition(Widget child, Animation<double> animation) => ScaleTransition(
   scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-  alignment: alignment,
+  alignment: Alignment.topCenter,
   child: child,
 );
 

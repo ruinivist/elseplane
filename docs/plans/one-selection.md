@@ -1,6 +1,6 @@
 # One selection
 
-Status: active. Nothing is implemented yet.
+Status: active. The checklist shows what is done.
 
 Implements [Selecting and typing](../specs/interaction-model.md#selecting-and-typing).
 The spec decides behavior. This plan covers how the code gets there. The work is
@@ -148,7 +148,7 @@ callers select only copies whose frame was not copied with them.
 Each step should build, pass its tests and be a separate commit. Checks are listed
 at the first step where they can pass completely.
 
-- [ ] **1. Handles in the overlay.** (Medium) Move the resize handles. Keep the
+- [x] **1. Handles in the overlay.** (Medium) Move the resize handles. Keep the
   current lift for now.
 - [ ] **2. One ring.** (Medium ↓) Add the ring layer for selected objects and
   remove accent painting and tints.

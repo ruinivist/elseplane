@@ -10,7 +10,6 @@ import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
-import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
@@ -34,7 +33,6 @@ class CodeElementView extends StatefulWidget {
     required this.active,
     required this.onEdit,
     required this.onMove,
-    required this.onResize,
     required this.onChangeBoundary,
     this.onInteract,
     this.onControlPointerDown,
@@ -51,7 +49,6 @@ class CodeElementView extends StatefulWidget {
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
   final ValueChanged<Offset> onMove;
-  final ValueChanged<Offset> onResize;
   final VoidCallback onChangeBoundary;
   final ValueChanged<PointerDownEvent>? onControlPointerDown;
   final bool Function(PointerEvent event)? canHandlePointer;
@@ -300,21 +297,6 @@ class _CodeElementViewState extends State<CodeElementView> {
                 ),
               ),
             ),
-            if (editing && !model.locked)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: ResizeHandle(
-                  key: const ValueKey('code-block-resize-handle'),
-                  semanticLabel: 'Resize code block',
-                  onPointerDown: widget.onControlPointerDown,
-                  gestures: canvasScaleGestures(
-                    context,
-                    (details) => widget.onResize(details.focalPointDelta),
-                    (_) => widget.onChangeBoundary(),
-                  ),
-                ),
-              ),
           ],
         );
         return Semantics(

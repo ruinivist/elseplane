@@ -7,10 +7,8 @@ import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
-import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
-import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Creation defaults ----------
@@ -30,10 +28,8 @@ class TextElementView extends StatelessWidget {
     required this.active,
     required this.onEdit,
     required this.onMove,
-    required this.onResize,
     this.onInteract,
     this.onChangeEnd,
-    this.onControlPointerDown,
     this.blurEnabled = true,
     super.key,
   });
@@ -47,8 +43,6 @@ class TextElementView extends StatelessWidget {
   final VoidCallback? onInteract;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
-  final PointerDownEventListener? onControlPointerDown;
-  final void Function(Size renderedSize, Offset delta) onResize;
 
   @override
   Widget build(BuildContext context) {
@@ -92,48 +86,12 @@ class TextElementView extends StatelessWidget {
                   thumbVisibility: true,
                   child: configuredBody,
                 );
-          final resizeGestures = canvasDragGestures(
-            context,
-            (_) {
-              // The pressed size, because the preview that replaces an open editor can have another height.
-              final size = context.size!;
-              return CallbackDrag((delta) => onResize(size, delta), onEnd: onChangeEnd);
-            },
-          );
           final surfaceBody = SizedBox(
             width: data.width,
             height: data.height,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: textNodeMinimumHeight),
-              child: Stack(
-                children: [
-                  if (data.height != null) Positioned.fill(child: visibleBody) else visibleBody,
-                  Positioned(
-                    right: 2,
-                    bottom: 2,
-                    child: IgnorePointer(
-                      ignoring: !active || resources.locked,
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 260),
-                        reverseDuration: const Duration(milliseconds: 180),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeOutCubic,
-                        transitionBuilder: _resizeHandleTransition,
-                        child: active && !resources.locked
-                            ? ResizeHandle(
-                                key: const ValueKey('text-block-resize-handle'),
-                                semanticLabel: 'Resize text block',
-                                onPointerDown: onControlPointerDown,
-                                gestures: resizeGestures,
-                              )
-                            : const SizedBox(
-                                key: ValueKey('text-block-resize-handle-hidden'),
-                              ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              child: visibleBody,
             ),
           );
           final surface = Material(
@@ -174,22 +132,11 @@ class TextElementView extends StatelessWidget {
   }
 }
 
-// ---------- Scrolling and transitions ----------
+// ---------- Scrolling ----------
 
 class _TextBlockScrollBehavior extends MaterialScrollBehavior {
   const _TextBlockScrollBehavior();
 
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) => child;
-}
-
-Widget _resizeHandleTransition(Widget child, Animation<double> animation) {
-  return FadeTransition(
-    opacity: animation,
-    child: ScaleTransition(
-      scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-      alignment: Alignment.bottomRight,
-      child: child,
-    ),
-  );
 }

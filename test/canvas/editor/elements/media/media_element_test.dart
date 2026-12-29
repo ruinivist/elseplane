@@ -1122,7 +1122,6 @@ Widget _mediaView(
         selected: false,
         active: false,
         onMove: (_) {},
-        onResize: (_) {},
         onActivate: () => model.session.setActive(model.data.id),
         onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
       ),

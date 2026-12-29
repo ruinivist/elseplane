@@ -8,11 +8,9 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
-import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,9 +26,7 @@ class ShapeElementView extends StatefulWidget {
     required this.active,
     required this.onActivate,
     required this.onMove,
-    required this.onResize,
     this.onChangeEnd,
-    this.onControlPointerDown,
     super.key,
   });
 
@@ -41,8 +37,6 @@ class ShapeElementView extends StatefulWidget {
   final VoidCallback onActivate;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
-  final PointerDownEventListener? onControlPointerDown;
-  final ValueChanged<Offset> onResize;
 
   @override
   State<ShapeElementView> createState() => _ShapeElementViewState();
@@ -204,20 +198,6 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                                   ),
                                 ),
                               ),
-                      ),
-                    ),
-                  if (widget.active && !widget.resources.locked)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: ResizeHandle(
-                        key: const ValueKey('shape-resize-handle'),
-                        semanticLabel: 'Resize shape',
-                        onPointerDown: widget.onControlPointerDown,
-                        gestures: canvasDragGestures(
-                          context,
-                          (_) => CallbackDrag(widget.onResize, onEnd: widget.onChangeEnd),
-                        ),
                       ),
                     ),
                 ],
