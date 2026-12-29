@@ -908,6 +908,46 @@ void main() {
     });
   }
 
+  testWidgets('clicking the resize handle keeps an automatic text height, dragging sets it in one step', (
+    tester,
+  ) async {
+    final element = TextElementData(
+      id: 'text',
+      position: const Offset(120, 200),
+      width: 240,
+      height: null,
+      markdown: 'Existing',
+      style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
+    );
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
+    );
+    final editor = canvasSession(tester)
+      ..setBackground(CanvasBackgroundKind.dotGrid)
+      ..finishOperation()
+      ..setActive('text');
+    await tester.pumpAndSettle();
+    final handle = find.byKey(const ValueKey('text-block-resize-handle'));
+    await clickAt(tester, tester.getCenter(handle));
+    expect(editor.document.elements, [element]);
+    editor.undo();
+    expect(editor.document.background, CanvasBackgroundKind.plain, reason: 'the click adds no undo step');
+    editor
+      ..redo()
+      ..setActive('text');
+    await tester.pumpAndSettle();
+
+    final height = tester.getSize(find.byType(TextElementView)).height;
+    await tester.drag(handle, const Offset(80, 60), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    final resized = editor.element('text')! as TextElementData;
+    expect((resized.width, resized.height), (320, height + 60));
+    editor.undo();
+    expect(editor.document.elements, [element]);
+    expect(editor.document.background, CanvasBackgroundKind.dotGrid);
+  });
+
   test('tool changes reject stale callbacks before a new target gesture', () {
     final first = TestPointer(1, PointerDeviceKind.mouse);
     final oldTarget = input.target('a')
