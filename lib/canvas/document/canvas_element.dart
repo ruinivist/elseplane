@@ -144,6 +144,40 @@ sealed class FrameMemberData extends CanvasElementData {
   int get hashCode => Object.hash(super.hashCode, frameId, autoFrame);
 }
 
+sealed class RotatingMemberData extends FrameMemberData {
+  const RotatingMemberData(
+    super.id,
+    super.type, {
+    super.autoArrange,
+    super.locked,
+    super.frameId,
+    super.autoFrame,
+    this.rotation = 0,
+  });
+  final double rotation;
+  @override
+  RotatingMemberData copyWith({
+    String? id,
+    bool? autoArrange,
+    bool? locked,
+    String? frameId,
+    bool clearFrameId = false,
+    bool? autoFrame,
+    double? rotation,
+  });
+
+  @override
+  bool operator ==(Object other) => other is RotatingMemberData && rotation == other.rotation && super == other;
+  @override
+  int get hashCode => Object.hash(super.hashCode, rotation);
+
+  @override
+  void validate() {
+    super.validate();
+    _validateFinite(rotation, 'rotation');
+  }
+}
+
 @_strictJson
 final class FrameElementData extends CanvasElementData {
   const FrameElementData({
@@ -203,7 +237,7 @@ final class FrameElementData extends CanvasElementData {
 /// Stores the editable geometry and appearance of a shape element.
 /// Used by the shape tool and its canvas model.
 @_strictJson
-final class ShapeElementData extends FrameMemberData {
+final class ShapeElementData extends RotatingMemberData {
   // ---------- Construction ----------
 
   ShapeElementData({
@@ -222,6 +256,7 @@ final class ShapeElementData extends FrameMemberData {
     super.locked,
     super.frameId,
     super.autoFrame,
+    super.rotation,
   }) : super(id, 'shape');
 
   ShapeElementData._json({
@@ -241,6 +276,7 @@ final class ShapeElementData extends FrameMemberData {
     super.locked,
     super.frameId,
     super.autoFrame,
+    super.rotation,
   }) : super(id, type);
 
   factory ShapeElementData.fromJson(Object? json) {
@@ -299,6 +335,7 @@ final class ShapeElementData extends FrameMemberData {
     String? labelFontFamily,
     Color? labelColor,
     bool clearLabelColor = false,
+    double? rotation,
   }) => ShapeElementData(
     autoArrange: autoArrange ?? this.autoArrange,
     locked: locked ?? this.locked,
@@ -315,6 +352,7 @@ final class ShapeElementData extends FrameMemberData {
     labelFontSize: labelFontSize == defaultShapeLabelFontSize ? null : labelFontSize ?? this.labelFontSize,
     labelFontFamily: labelFontFamily ?? this.labelFontFamily,
     labelColor: clearLabelColor ? null : labelColor ?? this.labelColor,
+    rotation: rotation ?? this.rotation,
   );
 }
 
@@ -331,7 +369,7 @@ PdfView newPdfView(String fileName) => (
 /// Stores the position, width, rotation, and source URL of a media element.
 /// Used by media nodes and document attachment handling.
 @_strictJson
-final class MediaElementData extends FrameMemberData {
+final class MediaElementData extends RotatingMemberData {
   // ---------- Construction ----------
 
   MediaElementData({
@@ -345,7 +383,7 @@ final class MediaElementData extends FrameMemberData {
     super.locked,
     super.frameId,
     super.autoFrame,
-    this.rotation = 0,
+    super.rotation,
   }) : super(id, 'media');
 
   MediaElementData._json({
@@ -354,7 +392,7 @@ final class MediaElementData extends FrameMemberData {
     required this.position,
     required this.width,
     required this.url,
-    required this.rotation,
+    super.rotation,
     this.pdf,
     this.aspectRatio,
     super.autoArrange,
@@ -378,8 +416,6 @@ final class MediaElementData extends FrameMemberData {
 
   /// Image width divided by height, or null until the source has been measured.
   final double? aspectRatio;
-  @JsonKey(defaultValue: 0.0)
-  final double rotation;
 
   // ---------- Serialization ----------
 
@@ -504,7 +540,7 @@ final class TextNodeStyle {
 /// Stores editable text content, layout, rotation, and styling.
 /// Used by text blocks and document serialization.
 @_strictJson
-final class TextElementData extends FrameMemberData {
+final class TextElementData extends RotatingMemberData {
   // ---------- Construction ----------
 
   TextElementData({
@@ -517,7 +553,7 @@ final class TextElementData extends FrameMemberData {
     super.locked,
     super.frameId,
     super.autoFrame,
-    this.rotation = 0,
+    super.rotation,
   }) : super(id, 'text');
 
   TextElementData._json({
@@ -527,7 +563,7 @@ final class TextElementData extends FrameMemberData {
     required this.size,
     required this.markdown,
     required this.style,
-    required this.rotation,
+    super.rotation,
     super.autoArrange,
     super.locked,
     super.frameId,
@@ -546,7 +582,6 @@ final class TextElementData extends FrameMemberData {
   final Size size;
   final String markdown;
   final TextNodeStyle style;
-  final double rotation;
 
   // ---------- Serialization ----------
 
@@ -585,7 +620,7 @@ final class TextElementData extends FrameMemberData {
 /// Stores code content, presentation settings, position, size, and rotation.
 /// Used by code block models and document serialization.
 @_strictJson
-final class CodeElementData extends FrameMemberData {
+final class CodeElementData extends RotatingMemberData {
   // ---------- Construction ----------
 
   CodeElementData({
@@ -601,7 +636,7 @@ final class CodeElementData extends FrameMemberData {
     super.frameId,
     super.autoFrame,
     this.background = BlockBackgroundKind.card,
-    this.rotation = 0,
+    super.rotation,
   }) : super(id, 'code');
 
   CodeElementData._json({
@@ -614,7 +649,7 @@ final class CodeElementData extends FrameMemberData {
     required this.title,
     required this.showLineNumbers,
     required this.background,
-    required this.rotation,
+    super.rotation,
     super.autoArrange,
     super.locked,
     super.frameId,
@@ -637,8 +672,6 @@ final class CodeElementData extends FrameMemberData {
   final bool showLineNumbers;
   @JsonKey(defaultValue: BlockBackgroundKind.card)
   final BlockBackgroundKind background;
-  @JsonKey(defaultValue: 0.0)
-  final double rotation;
 
   // ---------- Serialization ----------
 
@@ -1062,13 +1095,12 @@ bool _sameElement(CanvasElementData first, CanvasElementData second) => switch (
           b.labelColor,
         ),
   (final MediaElementData a, final MediaElementData b) =>
-    (a.position, a.width, a.url, a.rotation, a.pdf, a.aspectRatio) ==
-        (b.position, b.width, b.url, b.rotation, b.pdf, b.aspectRatio),
+    (a.position, a.width, a.url, a.pdf, a.aspectRatio) == (b.position, b.width, b.url, b.pdf, b.aspectRatio),
   (final TextElementData a, final TextElementData b) =>
-    (a.position, a.size, a.markdown, a.style, a.rotation) == (b.position, b.size, b.markdown, b.style, b.rotation),
+    (a.position, a.size, a.markdown, a.style) == (b.position, b.size, b.markdown, b.style),
   (final CodeElementData a, final CodeElementData b) =>
-    (a.position, a.size, a.language, a.source, a.title, a.showLineNumbers, a.background, a.rotation) ==
-        (b.position, b.size, b.language, b.source, b.title, b.showLineNumbers, b.background, b.rotation),
+    (a.position, a.size, a.language, a.source, a.title, a.showLineNumbers, a.background) ==
+        (b.position, b.size, b.language, b.source, b.title, b.showLineNumbers, b.background),
   (final PenElementData a, final PenElementData b) =>
     (a.position, a.size, a.hitSlop, a.color, a.width, a.streamline) ==
             (b.position, b.size, b.hitSlop, b.color, b.width, b.streamline) &&
@@ -1094,8 +1126,8 @@ int _elementHash(CanvasElementData value) => switch (value) {
     a.labelFontFamily,
     a.labelColor,
   ),
-  final MediaElementData a => Object.hash(a.position, a.width, a.url, a.rotation, a.pdf, a.aspectRatio),
-  final TextElementData a => Object.hash(a.position, a.size, a.markdown, a.style, a.rotation),
+  final MediaElementData a => Object.hash(a.position, a.width, a.url, a.pdf, a.aspectRatio),
+  final TextElementData a => Object.hash(a.position, a.size, a.markdown, a.style),
   final CodeElementData a => Object.hash(
     a.position,
     a.size,
@@ -1104,7 +1136,6 @@ int _elementHash(CanvasElementData value) => switch (value) {
     a.title,
     a.showLineNumbers,
     a.background,
-    a.rotation,
   ),
   final PenElementData a => Object.hash(
     a.position,
@@ -1168,16 +1199,13 @@ void _validateElement(CanvasElementData value) {
       } else {
         size(Size(a.width, 0), const Size(mediaNodeMinimumWidth, 0));
       }
-      _validateFinite(a.rotation, 'rotation');
     case final TextElementData a:
       position(a.position);
       size(a.size, const Size(textNodeMinimumWidth, textNodeMinimumHeight));
-      _validateFinite(a.rotation, 'rotation');
       a.style._validate();
     case final CodeElementData a:
       position(a.position);
       size(a.size, codeBlockMinimumSize);
-      _validateFinite(a.rotation, 'rotation');
     case final PenElementData a:
       position(a.position);
       size(a.size, Size.zero);

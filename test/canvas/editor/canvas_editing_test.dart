@@ -11,6 +11,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -277,7 +278,7 @@ void main() {
                   (start - center).direction +
                   (start + delta - settled).direction -
                   (start + first - settled).direction;
-              expect(math.cos(_rotation(dragged) - angle), moreOrLessEquals(1, epsilon: 1e-8));
+              expect(math.cos((dragged as RotatingMemberData).rotation - angle), moreOrLessEquals(1, epsilon: 1e-8));
           }
           expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNull);
           expect(editor.selectedIds, {field.id});
@@ -300,6 +301,54 @@ void main() {
     expect(codeBlock(tester).focusNode.hasFocus, isTrue);
     expect(tester.testTextInput.hasAnyClients, isTrue);
     expect(editor.editing, (id: 'code', field: EditorField.source));
+  });
+
+  testWidgets('only objects that rotate have a Rotate button, and only while unlocked', (tester) async {
+    final editor = await _pump(tester)
+      ..insert([
+        MediaElementData(id: 'empty', position: const Offset(700, 650), width: 300, url: ''),
+        PenElementData(
+          id: 'pen',
+          position: const Offset(100, 700),
+          size: const Size(50, 50),
+          hitSlop: 4,
+          points: const [PenPointData(Offset(4, 4), pressure: 0.5), PenPointData(Offset(40, 40), pressure: 0.5)],
+          color: const Color(0xff000000),
+          width: 4,
+        ),
+        ArrowElementData(
+          id: 'arrow',
+          start: const Offset(300, 700),
+          controls: const [Offset(400, 700)],
+          end: const Offset(500, 700),
+          color: const Color(0xff000000),
+          strokeStyle: ArrowStrokeStyle.solid,
+          strokeWidth: 2,
+        ),
+      ]);
+    final rotate = find.byWidgetPredicate(
+      (widget) => widget.key.toString().contains('-block-rotate-control'),
+    );
+    for (final (id, rotates) in [
+      ('text', true),
+      ('code', true),
+      ('shape', true),
+      ('link', true),
+      ('pdf', true),
+      ('empty', false),
+      ('frame', false),
+      ('pen', false),
+      ('arrow', false),
+    ]) {
+      editor.setSelection([id]);
+      await tester.pumpAndSettle();
+      expect(editor.controlsId, id);
+      expect(find.byType(ElementTransformControls), findsOneWidget, reason: id);
+      expect(rotate, rotates ? findsOneWidget : findsNothing, reason: id);
+      editor.toggleLock({id});
+      await tester.pumpAndSettle();
+      expect(rotate, findsNothing, reason: 'locked $id');
+    }
   });
 
   for (final (view, link, handles) in [
@@ -605,7 +654,7 @@ final List<_Field> _fields = [
     key: 'shape-text-editor',
     open: _openShapeLabel,
     type: (tester) => tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed'),
-    handles: _handles('shape', rotate: false),
+    handles: _handles('shape'),
   ),
   (
     name: 'a frame title',
@@ -674,7 +723,8 @@ Future<void> _openField(WidgetTester tester, String id) async {
 /// Where the element rotates around on screen, as it is laid out now.
 Offset _bodyCenter(WidgetTester tester, EditorSession session, String id) => switch (session.element(id)!) {
   TextElementData() => tester.getCenter(find.byType(TextElementView)),
-  CodeElementData(:final position, :final size) => position + size.center(Offset.zero),
+  CodeElementData(:final position, :final size) ||
+  ShapeElementData(:final position, :final size) => position + size.center(Offset.zero),
   MediaElementData(:final position, :final width, :final pdf) =>
     position + Offset(width, pdf?.height ?? mediaLinkCardSize(_link, width).height) / 2,
   _ => Offset.zero,
@@ -687,13 +737,6 @@ String _content(CanvasElementData value, EditorField field) => switch (value) {
   CodeElementData(:final source, :final title) => field == EditorField.source ? source : title,
   MediaElementData(:final url, :final pdf) => pdf?.title ?? url,
   _ => '',
-};
-
-double _rotation(CanvasElementData value) => switch (value) {
-  TextElementData(:final rotation) => rotation,
-  CodeElementData(:final rotation) => rotation,
-  MediaElementData(:final rotation) => rotation,
-  _ => 0,
 };
 
 const _empty = Offset(620, 760);

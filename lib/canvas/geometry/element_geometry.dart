@@ -63,13 +63,14 @@ Size _clampedSize(Size current, Offset delta, Size minimum) => Size(
   math.max(minimum.height, current.height + delta.dy),
 );
 
-TextElementData resizeTextElement(TextElementData value, Offset delta) => value.copyWith(
-  size: _clampedSize(value.size, delta, const Size(textNodeMinimumWidth, textNodeMinimumHeight)),
-);
-
-CodeElementData resizeCodeElement(CodeElementData value, Offset delta) => value.copyWith(
-  size: _clampedSize(value.size, delta, codeBlockMinimumSize),
-);
+CanvasElementData resizeElement(CanvasElementData value, Offset delta) => switch (value) {
+  final TextElementData a => a.copyWith(
+    size: _clampedSize(a.size, delta, const Size(textNodeMinimumWidth, textNodeMinimumHeight)),
+  ),
+  final CodeElementData a => a.copyWith(size: _clampedSize(a.size, delta, codeBlockMinimumSize)),
+  final ShapeElementData a => a.copyWith(size: _clampedSize(a.size, delta, shapeMinimumSize)),
+  _ => throw ArgumentError('Element does not resize freely'),
+};
 
 MediaElementData resizeMediaElement(MediaElementData value, Offset delta, double aspectRatio) {
   if (value.pdf case final pdf?) {
@@ -82,10 +83,6 @@ MediaElementData resizeMediaElement(MediaElementData value, Offset delta, double
   final widthDelta = (delta.dx + delta.dy * inverseRatio) / (1 + inverseRatio * inverseRatio);
   return value.copyWith(width: math.max(_mediaResizeMinimumWidth, value.width + widthDelta));
 }
-
-ShapeElementData resizeShapeElement(ShapeElementData value, Offset delta) => value.copyWith(
-  size: _clampedSize(value.size, delta, shapeMinimumSize),
-);
 
 ArrowElementData moveArrowPoint(ArrowElementData value, int index, Offset position) {
   RangeError.checkValueInInterval(index, 0, value.controls.length + 1, 'index');

@@ -119,6 +119,7 @@ ShapeElementData _$ShapeElementDataFromJson(
       'locked',
       'frameId',
       'autoFrame',
+      'rotation',
       'kind',
       'position',
       'size',
@@ -161,6 +162,7 @@ ShapeElementData _$ShapeElementDataFromJson(
     locked: $checkedConvert('locked', (v) => v as bool? ?? false),
     frameId: $checkedConvert('frameId', (v) => v as String?),
     autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
+    rotation: $checkedConvert('rotation', (v) => (v as num?)?.toDouble() ?? 0),
   );
   return val;
 });
@@ -173,6 +175,7 @@ Map<String, dynamic> _$ShapeElementDataToJson(ShapeElementData instance) =>
       'locked': ?_writeTrue(instance.locked),
       'frameId': ?instance.frameId,
       'autoFrame': ?_writeFalse(instance.autoFrame),
+      'rotation': instance.rotation,
       'kind': _$ShapeKindEnumMap[instance.kind]!,
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
@@ -206,12 +209,12 @@ MediaElementData _$MediaElementDataFromJson(
       'locked',
       'frameId',
       'autoFrame',
+      'rotation',
       'position',
       'width',
       'url',
       'pdf',
       'aspectRatio',
-      'rotation',
     ],
     disallowNullValues: const ['autoArrange', 'locked', 'frameId', 'autoFrame'],
   );
@@ -224,10 +227,7 @@ MediaElementData _$MediaElementDataFromJson(
     ),
     width: $checkedConvert('width', (v) => (v as num).toDouble()),
     url: $checkedConvert('url', (v) => v as String),
-    rotation: $checkedConvert(
-      'rotation',
-      (v) => (v as num?)?.toDouble() ?? 0.0,
-    ),
+    rotation: $checkedConvert('rotation', (v) => (v as num?)?.toDouble() ?? 0),
     pdf: $checkedConvert('pdf', (v) => _pdfFromJson(v)),
     aspectRatio: $checkedConvert('aspectRatio', (v) => (v as num?)?.toDouble()),
     autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
@@ -246,12 +246,12 @@ Map<String, dynamic> _$MediaElementDataToJson(MediaElementData instance) =>
       'locked': ?_writeTrue(instance.locked),
       'frameId': ?instance.frameId,
       'autoFrame': ?_writeFalse(instance.autoFrame),
+      'rotation': instance.rotation,
       'position': const _OffsetConverter().toJson(instance.position),
       'width': instance.width,
       'url': instance.url,
       'pdf': ?_pdfToJson(instance.pdf),
       'aspectRatio': ?instance.aspectRatio,
-      'rotation': instance.rotation,
     };
 
 TextNodeStyle _$TextNodeStyleFromJson(Map<String, dynamic> json) =>
@@ -305,51 +305,47 @@ Json? _$JsonConverterToJson<Json, Value>(
   Json? Function(Value value) toJson,
 ) => value == null ? null : toJson(value);
 
-TextElementData _$TextElementDataFromJson(Map<String, dynamic> json) =>
-    $checkedCreate('TextElementData', json, ($checkedConvert) {
-      $checkKeys(
-        json,
-        allowedKeys: const [
-          'id',
-          'type',
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-          'position',
-          'size',
-          'markdown',
-          'style',
-          'rotation',
-        ],
-        disallowNullValues: const [
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-        ],
-      );
-      final val = TextElementData._json(
-        id: $checkedConvert('id', (v) => v as String),
-        type: $checkedConvert('type', (v) => v as String),
-        position: $checkedConvert(
-          'position',
-          (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
-        ),
-        size: $checkedConvert(
-          'size',
-          (v) => const _SizeConverter().fromJson(v as Map<String, dynamic>),
-        ),
-        markdown: $checkedConvert('markdown', (v) => v as String),
-        style: $checkedConvert('style', (v) => TextNodeStyle.fromJson(v)),
-        rotation: $checkedConvert('rotation', (v) => (v as num).toDouble()),
-        autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
-        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
-        frameId: $checkedConvert('frameId', (v) => v as String?),
-        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
-      );
-      return val;
-    });
+TextElementData _$TextElementDataFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate('TextElementData', json, ($checkedConvert) {
+  $checkKeys(
+    json,
+    allowedKeys: const [
+      'id',
+      'type',
+      'autoArrange',
+      'locked',
+      'frameId',
+      'autoFrame',
+      'rotation',
+      'position',
+      'size',
+      'markdown',
+      'style',
+    ],
+    disallowNullValues: const ['autoArrange', 'locked', 'frameId', 'autoFrame'],
+  );
+  final val = TextElementData._json(
+    id: $checkedConvert('id', (v) => v as String),
+    type: $checkedConvert('type', (v) => v as String),
+    position: $checkedConvert(
+      'position',
+      (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
+    ),
+    size: $checkedConvert(
+      'size',
+      (v) => const _SizeConverter().fromJson(v as Map<String, dynamic>),
+    ),
+    markdown: $checkedConvert('markdown', (v) => v as String),
+    style: $checkedConvert('style', (v) => TextNodeStyle.fromJson(v)),
+    rotation: $checkedConvert('rotation', (v) => (v as num?)?.toDouble() ?? 0),
+    autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+    locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+    frameId: $checkedConvert('frameId', (v) => v as String?),
+    autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
+  );
+  return val;
+});
 
 Map<String, dynamic> _$TextElementDataToJson(TextElementData instance) =>
     <String, dynamic>{
@@ -359,75 +355,68 @@ Map<String, dynamic> _$TextElementDataToJson(TextElementData instance) =>
       'locked': ?_writeTrue(instance.locked),
       'frameId': ?instance.frameId,
       'autoFrame': ?_writeFalse(instance.autoFrame),
+      'rotation': instance.rotation,
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
       'markdown': instance.markdown,
       'style': instance.style.toJson(),
-      'rotation': instance.rotation,
     };
 
-CodeElementData _$CodeElementDataFromJson(Map<String, dynamic> json) =>
-    $checkedCreate('CodeElementData', json, ($checkedConvert) {
-      $checkKeys(
-        json,
-        allowedKeys: const [
-          'id',
-          'type',
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-          'position',
-          'size',
-          'language',
-          'source',
-          'title',
-          'showLineNumbers',
-          'background',
-          'rotation',
-        ],
-        disallowNullValues: const [
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-        ],
-      );
-      final val = CodeElementData._json(
-        id: $checkedConvert('id', (v) => v as String),
-        type: $checkedConvert('type', (v) => v as String),
-        position: $checkedConvert(
-          'position',
-          (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
-        ),
-        size: $checkedConvert(
-          'size',
-          (v) => const _SizeConverter().fromJson(v as Map<String, dynamic>),
-        ),
-        language: $checkedConvert(
-          'language',
-          (v) => $enumDecode(_$CodeLanguageEnumMap, v),
-        ),
-        source: $checkedConvert('source', (v) => v as String),
-        title: $checkedConvert('title', (v) => v as String),
-        showLineNumbers: $checkedConvert('showLineNumbers', (v) => v as bool),
-        background: $checkedConvert(
-          'background',
-          (v) =>
-              $enumDecodeNullable(_$BlockBackgroundKindEnumMap, v) ??
-              BlockBackgroundKind.card,
-        ),
-        rotation: $checkedConvert(
-          'rotation',
-          (v) => (v as num?)?.toDouble() ?? 0.0,
-        ),
-        autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
-        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
-        frameId: $checkedConvert('frameId', (v) => v as String?),
-        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
-      );
-      return val;
-    });
+CodeElementData _$CodeElementDataFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate('CodeElementData', json, ($checkedConvert) {
+  $checkKeys(
+    json,
+    allowedKeys: const [
+      'id',
+      'type',
+      'autoArrange',
+      'locked',
+      'frameId',
+      'autoFrame',
+      'rotation',
+      'position',
+      'size',
+      'language',
+      'source',
+      'title',
+      'showLineNumbers',
+      'background',
+    ],
+    disallowNullValues: const ['autoArrange', 'locked', 'frameId', 'autoFrame'],
+  );
+  final val = CodeElementData._json(
+    id: $checkedConvert('id', (v) => v as String),
+    type: $checkedConvert('type', (v) => v as String),
+    position: $checkedConvert(
+      'position',
+      (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
+    ),
+    size: $checkedConvert(
+      'size',
+      (v) => const _SizeConverter().fromJson(v as Map<String, dynamic>),
+    ),
+    language: $checkedConvert(
+      'language',
+      (v) => $enumDecode(_$CodeLanguageEnumMap, v),
+    ),
+    source: $checkedConvert('source', (v) => v as String),
+    title: $checkedConvert('title', (v) => v as String),
+    showLineNumbers: $checkedConvert('showLineNumbers', (v) => v as bool),
+    background: $checkedConvert(
+      'background',
+      (v) =>
+          $enumDecodeNullable(_$BlockBackgroundKindEnumMap, v) ??
+          BlockBackgroundKind.card,
+    ),
+    rotation: $checkedConvert('rotation', (v) => (v as num?)?.toDouble() ?? 0),
+    autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+    locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+    frameId: $checkedConvert('frameId', (v) => v as String?),
+    autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
+  );
+  return val;
+});
 
 Map<String, dynamic> _$CodeElementDataToJson(CodeElementData instance) =>
     <String, dynamic>{
@@ -437,6 +426,7 @@ Map<String, dynamic> _$CodeElementDataToJson(CodeElementData instance) =>
       'locked': ?_writeTrue(instance.locked),
       'frameId': ?instance.frameId,
       'autoFrame': ?_writeFalse(instance.autoFrame),
+      'rotation': instance.rotation,
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
       'language': _$CodeLanguageEnumMap[instance.language]!,
@@ -444,7 +434,6 @@ Map<String, dynamic> _$CodeElementDataToJson(CodeElementData instance) =>
       'title': instance.title,
       'showLineNumbers': instance.showLineNumbers,
       'background': _$BlockBackgroundKindEnumMap[instance.background]!,
-      'rotation': instance.rotation,
     };
 
 const _$CodeLanguageEnumMap = {

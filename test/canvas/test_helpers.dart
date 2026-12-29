@@ -350,7 +350,7 @@ extension CanvasModelFixture on ElementResources {
       session.editOption<TextElementData>(data.id, (text) => text.copyWith(style: style), starts: false, ends: false);
   void setSize(Size size) {
     final current = (data as CodeElementData).size;
-    session.resizeCode(data.id, Offset(size.width - current.width, size.height - current.height));
+    session.resize(data.id, Offset(size.width - current.width, size.height - current.height));
   }
 }
 

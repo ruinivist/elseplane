@@ -1,6 +1,7 @@
 // Verifies persisted shape hit targets, options, and controls.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
@@ -413,6 +414,41 @@ void main() {
     expect(backgroundTaps, 1);
   });
 
+  testWidgets('a rotated shape is clicked, framed and resized where it shows', (tester) async {
+    // Shows as 100 by 200 around (400, 300).
+    final shape = _stylingShape().copyWith(
+      position: const Offset(300, 250),
+      size: const Size(200, 100),
+      rotation: math.pi / 2,
+    );
+    await _pumpShape(tester, shape);
+    final session = canvasSession(tester);
+    await clickAt(tester, const Offset(304, 254));
+    expect(session.selectedIds, isEmpty);
+    await clickAt(tester, const Offset(354, 204));
+    expect(session.selectedIds, {shape.id});
+
+    await pressCommand(tester, LogicalKeyboardKey.keyG);
+    final frame = session.document.elements.whereType<FrameElementData>().single;
+    expect(frame.position, offsetMoreOrLessEquals(const Offset(317, 167), epsilon: 0.001));
+    expect(frame.size.width, closeTo(166, 0.001));
+    expect(frame.size.height, closeTo(266, 0.001));
+
+    session
+      ..undo()
+      ..setSelection([shape.id]);
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const ValueKey('shape-resize-handle')),
+      const Offset(0, 40),
+      kind: PointerDeviceKind.mouse,
+    );
+    final size = (session.element(shape.id)! as ShapeElementData).size;
+    expect(size.width, closeTo(240, 0.001));
+    expect(size.height, closeTo(100, 0.001));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('shape labels center in the shape and clip long text to its bounds', (tester) async {
     final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'Centered label');
     await _pumpShape(tester, value);
@@ -684,7 +720,7 @@ void main() {
     expect(first.selected, isTrue);
     expect(selected('toolbar-shape'), isFalse);
     expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
-    expect(find.byKey(const ValueKey('shape-block-rotate-control')), findsNothing);
+    expect(find.byKey(const ValueKey('shape-block-rotate-control')), findsOneWidget);
 
     await tester.dragFrom(const Offset(320, 180), const Offset(120, 80), kind: PointerDeviceKind.mouse);
     await tester.pump();

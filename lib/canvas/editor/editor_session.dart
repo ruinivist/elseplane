@@ -639,28 +639,13 @@ class EditorSession extends ChangeNotifier {
     );
   }
 
-  void resizeText(String id, Offset delta) =>
-      _transform([id], (value) => resizeTextElement(value as TextElementData, delta), promote: true);
-
-  void resizeCode(String id, Offset delta) =>
-      _transform([id], (value) => resizeCodeElement(value as CodeElementData, delta), promote: true);
+  void resize(String id, Offset delta) => _transform([id], (value) => resizeElement(value, delta), promote: true);
 
   void resizeMedia(String id, Offset delta, double aspectRatio) =>
       _transform([id], (value) => resizeMediaElement(value as MediaElementData, delta, aspectRatio), promote: true);
 
-  void resizeShape(String id, Offset delta) =>
-      _transform([id], (value) => resizeShapeElement(value as ShapeElementData, delta), promote: true);
-
-  void rotate(String id, double angle) => _transform(
-    [id],
-    (value) => switch (value) {
-      final TextElementData a => a.copyWith(rotation: angle),
-      final CodeElementData a => a.copyWith(rotation: angle),
-      final MediaElementData a => a.copyWith(rotation: angle),
-      _ => throw ArgumentError('Element does not support rotation'),
-    },
-    promote: true,
-  );
+  void rotate(String id, double angle) =>
+      _transform([id], (value) => (value as RotatingMemberData).copyWith(rotation: angle), promote: true);
 
   void setArrowPoint(String id, int index, Offset position) =>
       _transform([id], (value) => moveArrowPoint(value as ArrowElementData, index, position), promote: true);

@@ -901,14 +901,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _moveSelectedChildren(CanvasElementData model, Offset delta) => _target(model).move(delta);
 
-  void _resizeTextBlock(TextElementData model, Offset screenDelta) {
+  void _resizeElement(CanvasElementData model, Offset screenDelta) {
     if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
-    _target(model).transform(() => _session.resizeText(model.id, _localTransformDelta(_rotation(model), screenDelta)));
-  }
-
-  void _resizeCodeBlock(CodeElementData model, Offset screenDelta) {
-    if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
-    _target(model).transform(() => _session.resizeCode(model.id, _localTransformDelta(_rotation(model), screenDelta)));
+    _target(model).transform(() => _session.resize(model.id, _localTransformDelta(_rotation(model), screenDelta)));
   }
 
   void _resizeMedia(MediaElementData model, Offset screenDelta) {
@@ -925,11 +920,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         (_resources[model.id]! as MediaResources).aspectRatio!,
       ),
     );
-  }
-
-  void _resizeShape(ShapeElementData model, Offset screenDelta) {
-    if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
-    _target(model).transform(() => _session.resizeShape(model.id, screenDelta / _canvasController.scale));
   }
 
   Offset _localTransformDelta(double rotation, Offset screenDelta) =>
@@ -1227,7 +1217,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         body: position & Size(width, pdf.height),
         rotation: rotation,
       ),
-      ShapeElementData(:final kind) => ArrowAnchorFrame(body: bounds, shape: kind),
+      ShapeElementData(:final kind, :final rotation) => ArrowAnchorFrame(body: bounds, rotation: rotation, shape: kind),
       CodeElementData(:final position, :final size, :final rotation) => ArrowAnchorFrame(
         body: position & size,
         rotation: rotation,
@@ -1423,17 +1413,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     return penPaintBounds(pen, path);
   }
 
-  double _rotation(CanvasElementData value) => switch (value) {
-    TextElementData(:final rotation) ||
-    CodeElementData(:final rotation) ||
-    MediaElementData(:final rotation) => rotation,
-    _ => 0,
-  };
-  bool _canRotate(CanvasElementData value) => switch (value) {
-    TextElementData() || CodeElementData() => true,
-    MediaElementData() => (_resources[value.id]! as MediaResources).canRotate,
-    _ => false,
-  };
+  double _rotation(CanvasElementData value) => value is RotatingMemberData ? value.rotation : 0;
+  bool _canRotate(CanvasElementData value) =>
+      value is RotatingMemberData &&
+      (value is! MediaElementData || (_resources[value.id]! as MediaResources).canRotate);
   void _syncGeometry(CanvasElementData value) {
     final bounds = _bounds(value);
     _canvasController.update(
@@ -1532,7 +1515,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   Rect _fitBounds(CanvasElementData v) {
     if (v is ArrowElementData) return _resolveArrow(v).paintBounds(v.strokeWidth);
     if (v is PenElementData) return _penPaintBounds(v, _resources[v.id]! as PenResources);
-    if (v is ShapeElementData) return _bounds(v).inflate(v.strokeWidth / 2);
+    if (v is ShapeElementData) return rotatedBounds(_bounds(v).inflate(v.strokeWidth / 2), v.rotation);
     return rotatedBounds(
       v is CodeElementData || v is MediaElementData && v.pdf != null ? _bounds(v) : _anchorFrame(v).body,
       _rotation(v),
@@ -1924,21 +1907,21 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       key: 'text-block-resize-handle',
       semanticLabel: 'Resize text block',
       showCornerSurface: false,
-      startDrag: (target) => CallbackDrag((delta) => _resizeTextBlock(text, delta), onEnd: target.finish),
+      startDrag: (target) => CallbackDrag((delta) => _resizeElement(text, delta), onEnd: target.finish),
     ),
     final CodeElementData code => (
       corner: bodyOffset + Offset(code.size.width, code.size.height),
       key: 'code-block-resize-handle',
       semanticLabel: 'Resize code block',
       showCornerSurface: false,
-      startDrag: (target) => CallbackDrag((delta) => _resizeCodeBlock(code, delta), onEnd: target.finish),
+      startDrag: (target) => CallbackDrag((delta) => _resizeElement(code, delta), onEnd: target.finish),
     ),
     final ShapeElementData shape => (
       corner: Offset(shape.size.width, shape.size.height),
       key: 'shape-resize-handle',
       semanticLabel: 'Resize shape',
       showCornerSurface: false,
-      startDrag: (target) => CallbackDrag((delta) => _resizeShape(shape, delta), onEnd: target.finish),
+      startDrag: (target) => CallbackDrag((delta) => _resizeElement(shape, delta), onEnd: target.finish),
     ),
     final FrameElementData frame => (
       corner: bodyOffset + Offset(frame.size.width, frame.size.height),
@@ -2008,13 +1991,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                               rotation: _rotation(anchor),
                               onMove: (delta) => _moveSelectedChildren(anchor, delta),
                               onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
-                              onRotate: switch (anchor) {
-                                final CanvasElementData model when _canRotate(model) => (angle) => _rotateElement(
-                                  model,
-                                  angle,
-                                ),
-                                _ => null,
-                              },
+                              onRotate: _canRotate(anchor) ? (angle) => _rotateElement(anchor, angle) : null,
                               onDelete: () {
                                 if (!_canvasInputBlocked) _removeElements([anchor]);
                               },

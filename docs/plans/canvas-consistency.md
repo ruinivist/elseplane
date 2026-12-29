@@ -22,7 +22,7 @@ Update this table in the commit that finishes a step.
 | 4. Keys and buttons | Small ↓ | Done |
 | 5. Code and media | Small | Done |
 | 6a. Fixed Text height | Small ↓ | Done |
-| 6b. One rotating type | Small | To do |
+| 6b. One rotating type | Small | Done |
 | 6c. Width and pen strokes | Medium | To do |
 | 6d. One click margin | Medium | To do |
 | 6e. Colors | Small | To do |

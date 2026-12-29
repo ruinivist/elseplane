@@ -1179,7 +1179,7 @@ void main() {
       for (final dragged in [true, false]) {
         session.editField(field);
         final handle = input.target('a')..pointerDown(pointer.down(Offset.zero), control: true);
-        if (dragged) handle.transform(() => session.resizeShape('a', const Offset(10, 0)));
+        if (dragged) handle.transform(() => session.resize('a', const Offset(10, 0)));
         input.pointerUp(pointer.up());
         handle.finish();
         expect(session.editing, isNull);

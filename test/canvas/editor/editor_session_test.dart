@@ -190,7 +190,7 @@ void main() {
       ..toggleLock({'f'})
       ..move(['a', 'f', 'c'], const Offset(5, 5))
       ..resizeFrame('f', const Offset(70, 70))
-      ..resizeShape('a', const Offset(20, 20))
+      ..resize('a', const Offset(20, 20))
       ..transfer({'a'}, null);
     expect(session.element('a'), before.elements[1]);
     expect((session.element('f')! as FrameElementData).size, f.size);

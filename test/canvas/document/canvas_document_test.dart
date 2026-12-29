@@ -301,6 +301,7 @@ void main() {
           strokeColor: const Color(0xff2f6fde),
           fillColor: const Color(0xffffc936),
           strokeWidth: 3,
+          rotation: math.pi / 6,
         ),
       ],
     );
@@ -357,6 +358,7 @@ void main() {
     expect(shape.strokeColor, const Color(0xff2f6fde));
     expect(shape.fillColor, const Color(0xffffc936));
     expect(shape.strokeWidth, 3);
+    expect(shape.rotation, math.pi / 6);
 
     final arrow = elements[0] as ArrowElementData;
     expect(arrow.start, const Offset(10, 20));
@@ -508,9 +510,11 @@ void main() {
     }
   });
 
-  test('code and media rotation default to zero when omitted', () {
-    expect(CodeElementData.fromJson(_encodedCode()..remove('rotation')).rotation, 0);
-    expect(MediaElementData.fromJson(_encodedMedia()..remove('rotation')).rotation, 0);
+  test('rotation defaults to zero when omitted', () {
+    for (final json in [_encodedText(), _encodedCode(), _encodedMedia(), _encodedShape()]) {
+      final element = CanvasElementData.fromJson(json..remove('rotation')) as RotatingMemberData;
+      expect(element.rotation, 0, reason: element.type);
+    }
   });
 
   test('code backgrounds default to card and survive serialization and copying', () {
@@ -669,6 +673,7 @@ void main() {
       (_encodedText(), 'rotation', double.infinity, 'rotation must be finite'),
       (_encodedCode(), 'rotation', double.infinity, 'rotation must be finite'),
       (_encodedMedia(), 'rotation', double.infinity, 'rotation must be finite'),
+      (_encodedShape(), 'rotation', double.infinity, 'rotation must be finite'),
       (_encodedMedia(), 'width', mediaNodeMinimumWidth - 1, belowMinimum),
       (_encodedShape(), 'size', {'width': 31.0, 'height': 32.0}, belowMinimum),
       (_encodedShape(), 'strokeWidth', 0.0, 'strokeWidth must be positive'),
@@ -892,6 +897,7 @@ Map<String, Object?> _encodedShape() => {
   'strokeColor': 0xff000000,
   'fillColor': null,
   'strokeWidth': 2.0,
+  'rotation': 0.0,
 };
 
 Map<String, Object?> _encodedMedia() => {

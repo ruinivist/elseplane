@@ -210,11 +210,33 @@ void main() {
     expect(view().geometry.end.dx, closeTo(660, 1e-6));
     expect(view().geometry.end.dy, closeTo(340, 1e-6));
 
-    session.resizeText(text.id, const Offset(0, 80));
+    session.resize(text.id, const Offset(0, 80));
     await tester.pumpAndSettle();
     expect(view().geometry.start, const Offset(190, 430));
     expect(view().geometry.controls, arrow.controls);
   });
+
+  for (final kind in [ShapeKind.rectangle, ShapeKind.ellipse]) {
+    testWidgets('an arrow attached to a rotated ${kind.name} ends on its visible outline', (tester) async {
+      final arrow = (_arrowDocument().elements.single as ArrowElementData).copyWith(
+        endAttachment: const ArrowAttachment(targetId: 'shape', side: ArrowAnchorSide.right),
+      );
+      final shape = ShapeElementData(
+        id: 'shape',
+        kind: kind,
+        position: const Offset(400, 220),
+        size: const Size(200, 100),
+        strokeColor: Colors.black,
+        fillColor: null,
+        strokeWidth: 2,
+        rotation: math.pi / 6,
+      );
+      await pumpCanvas(tester, TestLibraryStore(_arrowDocument().copyWith(elements: [arrow, shape])));
+      await tester.pumpAndSettle();
+      final end = tester.widget<ArrowElementView>(find.byType(ArrowElementView)).geometry.end;
+      expect(end, offsetMoreOrLessEquals(Offset(500 + 50 * math.sqrt(3), 320), epsilon: 0.001));
+    });
+  }
 
   testWidgets('a culled image updates its connector when its size becomes known', (tester) async {
     final arrow = (_arrowDocument().elements.single as ArrowElementData).copyWith(
