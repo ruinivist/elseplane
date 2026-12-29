@@ -113,7 +113,7 @@ Widget testToolOptions({Future<void> Function(String) loadFont = loadTextFont}) 
 
 class _IdleCanvasInput extends Fake with ChangeNotifier implements CanvasInput {
   @override
-  void cancelQuickText() {}
+  void cancelDoubleClick() {}
 }
 
 class _IdleCanvasActions extends Fake implements CanvasActions {

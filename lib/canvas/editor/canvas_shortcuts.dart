@@ -105,7 +105,7 @@ class CanvasShortcuts {
     final mac = macOS();
     // A release must count even when a menu, dialog or field owns the keyboard.
     if (event is KeyUpEvent && event.logicalKey == LogicalKeyboardKey.space) input.spaceHeld = false;
-    if (keyboard.isAltPressed) input.cancelQuickText();
+    if (keyboard.isAltPressed) input.cancelDoubleClick();
     input.modifierPressed.value = mac ? keyboard.isMetaPressed : keyboard.isControlPressed;
     final picker = SingleActivator(LogicalKeyboardKey.keyP, meta: mac, control: !mac).accepts(event, keyboard);
     if (blocked()) return picker;

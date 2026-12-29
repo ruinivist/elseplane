@@ -31,7 +31,7 @@ lib/
       canvas_tool_options.dart       # Choose the option panel and guard its edits
       canvas_draft_layers.dart       # Unfinished drawings, marquee and tool cursors
       element_resources.dart         # Resources retained by element identity
-      gestures/                      # One class per canvas drag, one object per press
+      gestures/                      # One class per canvas drag, plus double-clicks
       elements/                      # text/, code/, media/, shape/, pen/, arrow/, frame/
       widgets/                       # Shared canvas chrome and controls
       previews/                      # Canvas component previews

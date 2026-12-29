@@ -260,7 +260,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         CanvasTool.media => _addMedia(position),
         _ => null,
       },
-      onQuickText: (position) => _addTextBlock(position, background: BlockBackgroundKind.transparent),
+      onAddText: (position) => _addTextBlock(position, background: BlockBackgroundKind.transparent),
       isFocusedEditorAt: _isFocusedEditorAt,
       onStroke: _addStroke,
       onArrow: _addArrow,
@@ -809,7 +809,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       _elements.whereType<FrameElementData>().forEach(_syncGeometry);
       _frameScale.value = scale;
     }
-    _input.cancelQuickText();
+    _input.cancelDoubleClick();
     if (_objectMenu.value case final menu? when menu.viewport != viewport) _closeContextMenu();
     (widget.onViewportChanged ?? _session.setViewport)(viewport);
   }
@@ -1308,6 +1308,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           resources: _resources[a.id]! as FrameEditorResources,
           onActivate: target.activate,
           onActivateWithoutPress: target.activateWithoutPress,
+          onTitlePointerDown: (event) => target.pointerDown(event, onDoubleClick: () => target.activate(edit: true)),
           onMove: target.move,
           onChangeEnd: target.finish,
           onResize: (delta) => target.transform(() => _session.resizeFrame(a.id, delta / scale)),
@@ -1404,7 +1405,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       model: value,
       session: _session,
       modifierPressed: _selectionModifierPressed,
-      onPointerDown: target.pointerDown,
+      onPointerDown: (event) => target.pointerDown(
+        event,
+        onDoubleClick: value is ShapeElementData ? () => target.activate(edit: true) : null,
+      ),
       child: CanvasPressScope(
         entry: target,
         onSemanticTap: switch (value) {

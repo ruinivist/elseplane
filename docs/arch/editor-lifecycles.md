@@ -19,6 +19,7 @@ classDiagram
     CanvasView *-- LazyCanvasController
     CanvasInput --> EditorSession : edit operations
     CanvasInput *-- ActiveGesture : at most one per press
+    CanvasInput *-- DoubleClick
     ActiveGesture <|-- CanvasGesture
     ActiveGesture <|-- WidgetGesture
     CanvasGesture --> CanvasElement : draws new values
@@ -115,7 +116,11 @@ values and grant no mutation rights.
 - CanvasInput owns pointer arbitration and explicit gesture transitions. It ends
   a canvas gesture on release, but keeps a widget's press until the widget's
   recognizer finishes it or the next press replaces it.
-  CanvasShortcuts gives menus and focused editors priority; CanvasClipboard
+- DoubleClick recognizes two clicks on the same target without delaying the
+  first. The pressed widget passes the action with its press, CanvasInput passes
+  "add text" for empty canvas, and CanvasInput decides when a double-click may
+  happen. It is the one input state that lasts from one press to the next.
+- CanvasShortcuts gives menus and focused editors priority; CanvasClipboard
   owns canvas clipboard interpretation and edit workflows. Input supplies
   lifetime-bound element and control callbacks. Canceled or interrupted pointer
   gestures cannot restart while their original pointers remain held.

@@ -427,6 +427,43 @@ void main() {
     expect(session.document.elements.single, shape);
   });
 
+  testWidgets('only two clicks on the title rename a frame', (tester) async {
+    final session = await mount(tester, [frame]);
+    const title = Offset(285, 180);
+    const border = Offset(260, 240);
+    Future<void> click(Offset position, int time) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.down(position, timeStamp: Duration(milliseconds: time));
+      await mouse.up(timeStamp: Duration(milliseconds: time + 20));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (first, second) in [(border, border), (title, border), (border, title)]) {
+      await click(first, 100);
+      await click(second, 200);
+      expect(session.activeId, 'f');
+      expect(session.editing, isNull);
+      // Ends the pair, so the next one starts clean.
+      await click(const Offset(700, 500), 300);
+    }
+    await click(title, 100);
+    expect(session.activeId, 'f');
+    expect(session.editing, isNull);
+    await click(title, 200);
+    expect(session.editing, (id: 'f', field: EditorField.frameName));
+    expect(session.document.elements, [frame]);
+  });
+
+  testWidgets('a drawing tool can start on a frame title', (tester) async {
+    final session = await mount(tester, [frame])
+      ..chooseTool(CanvasTool.shape);
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(285, 180), const Offset(80, 150), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(session.document.elements.whereType<ShapeElementData>(), hasLength(1));
+    expect(session.element('f'), frame);
+  });
+
   testWidgets('empty body passes marquee and quick text while border moves the wrapper', (tester) async {
     final session = await mount(tester, [frame]);
     await tester.dragFrom(const Offset(300, 250), const Offset(80, 80), kind: PointerDeviceKind.mouse);

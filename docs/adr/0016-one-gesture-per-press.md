@@ -31,12 +31,26 @@ endings come before the physical release: letting go of the mouse button that
 started the gesture while another stays down, and leaving the canvas during a pen
 stroke.
 
+### Double-clicks
+
+A double-click spans two presses, so it is not a gesture object. `DoubleClick`
+alone decides whether two clicks on the same target are close enough in time and
+distance. It knows nothing about tools or elements and never delays the first
+click.
+
+Whoever is pressed passes what a double-click on it does. A shape opens its label,
+a frame title opens the title, and the canvas adds text when nothing else owned
+the press. The innermost widget wins, a press without an action ends the pair, and
+the action always comes from the second press. `CanvasInput` decides when a
+double-click may happen at all.
+
 ## Alternatives
 
 - **One class for both kinds:** rejected because they end differently. Treating a
   widget's press as finished on release would drop its tap or last movement.
 - **Flutter recognizers for drawing:** rejected because drawing needs every raw
   sample from the press on, pen pressure and extra button presses during a drag.
+- **Flutter's double-tap recognizer:** rejected because it delays single taps.
 
 ## Consequences
 
@@ -46,5 +60,5 @@ do not notify every widget that watches `CanvasInput`.
 
 This covers the tool lookup and the drawing, selection and eraser parts of
 [ADR 0004](0004-delegate-canvas-input-behavior.md), with short-lived gestures
-instead of its long-lived tools. ADR 0004 stays deferred for the rest: how taps on
-elements complete, and who recognizes double-clicks.
+instead of its long-lived tools, and its question of who recognizes double-clicks.
+ADR 0004 stays deferred for the rest: how taps on elements complete.

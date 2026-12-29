@@ -250,7 +250,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
             }
           : null,
     ),
-    _TextPanel(:final target, :final options) => _cancelQuickTextOnPress(
+    _TextPanel(:final target, :final options) => _cancelDoubleClickOnPress(
       key: ValueKey('text-settings-${target.id}'),
       child: TextToolSettings(
         style: options.style,
@@ -279,7 +279,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
         },
       ),
     ),
-    _CodePanel(:final target, :final options) => _cancelQuickTextOnPress(
+    _CodePanel(:final target, :final options) => _cancelDoubleClickOnPress(
       key: ValueKey('code-settings-${target.id}'),
       child: CodeToolSettings(
         lineNumbers: options.lineNumbers,
@@ -306,10 +306,10 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     null => null,
   };
 
-  Widget _cancelQuickTextOnPress({required Key key, required Widget child}) => Listener(
+  Widget _cancelDoubleClickOnPress({required Key key, required Widget child}) => Listener(
     key: key,
     behavior: HitTestBehavior.translucent,
-    onPointerDown: (_) => _input.cancelQuickText(),
+    onPointerDown: (_) => _input.cancelDoubleClick(),
     child: child,
   );
 
@@ -371,7 +371,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       onOutlineColorPickerExpandedChanged: (expanded) => setState(() => _shapeOutlineColorPickerExpanded = expanded),
       onFillColorPickerExpandedChanged: (expanded) => setState(() => _shapeFillColorPickerExpanded = expanded),
     );
-    return target == null ? settings : _cancelQuickTextOnPress(key: ObjectKey(target.lifetime), child: settings);
+    return target == null ? settings : _cancelDoubleClickOnPress(key: ObjectKey(target.lifetime), child: settings);
   }
 
   // One key for new and active arrows keeps the panel in place when a drawn arrow becomes active.

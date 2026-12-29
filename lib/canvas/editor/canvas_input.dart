@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_cloning.dart';
 import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/double_click.dart';
 import 'package:elseplane/canvas/editor/gestures/eraser_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/frame_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/marquee_gesture.dart';
@@ -28,33 +29,6 @@ bool _supportsCanvasEditing(PointerDeviceKind kind) => switch (kind) {
   _ => false,
 };
 
-// ---------- Double clicks ----------
-
-final class _QuickTextTap {
-  _QuickTextTap(this.down, {this.previous});
-  final PointerDownEvent down;
-  _QuickTextTap? previous;
-  CanvasInputTarget? labelTarget;
-  bool resolved = false;
-  bool empty = false;
-  Duration? released;
-
-  void resolveEmpty() {
-    resolved = true;
-    empty = true;
-    if (previous?.empty != true) previous = null;
-  }
-
-  void resolveLabel(CanvasInputTarget target) {
-    resolved = true;
-    labelTarget = target;
-    final earlier = previous?.labelTarget;
-    if (earlier == null || earlier.id != target.id || !identical(earlier._lifetime, target._lifetime)) {
-      previous = null;
-    }
-  }
-}
-
 // ---------- Pointer ownership ----------
 
 /// Decides which gesture owns the pointer, and cancels it when something interrupts.
@@ -71,7 +45,7 @@ class CanvasInput extends ChangeNotifier {
     required this.onEndShapeEditing,
     required this.onFocusElement,
     required this.onPlace,
-    required this.onQuickText,
+    required this.onAddText,
     required this.isFocusedEditorAt,
     required this.onStroke,
     required this.onArrow,
@@ -102,7 +76,7 @@ class CanvasInput extends ChangeNotifier {
   final VoidCallback onEndShapeEditing;
   final void Function(String id, {bool edit}) onFocusElement;
   final ValueChanged<Offset> onPlace;
-  final ValueChanged<Offset> onQuickText;
+  final ValueChanged<Offset> onAddText;
   final bool Function(Offset globalPosition) isFocusedEditorAt;
   final ValueChanged<RawPenStroke> onStroke;
   final ValueChanged<ArrowElementData> onArrow;
@@ -135,7 +109,8 @@ class CanvasInput extends ChangeNotifier {
   final _pointers = <int, PointerDeviceKind>{};
   final _blockedPointers = <int>{};
   ActiveGesture? _gesture;
-  _QuickTextTap? _quickTextTap;
+  final _doubleClick = DoubleClick();
+  final _emptyCanvas = Object();
   bool _spaceHeld = false;
   int _generation = 0;
   late int _restoration;
@@ -145,7 +120,7 @@ class CanvasInput extends ChangeNotifier {
   bool _promotingForActivation = false;
 
   void _modifierChanged() {
-    if (modifierPressed.value) cancelQuickText();
+    if (modifierPressed.value) cancelDoubleClick();
   }
 
   bool get blocked => !enabled() || _blockedPointers.isNotEmpty;
@@ -154,7 +129,7 @@ class CanvasInput extends ChangeNotifier {
   set spaceHeld(bool value) {
     if (_spaceHeld == value) return;
     _spaceHeld = value;
-    if (value) cancelQuickText();
+    if (value) cancelDoubleClick();
     notifyListeners();
   }
 
@@ -183,7 +158,7 @@ class CanvasInput extends ChangeNotifier {
   void _sessionChanged() {
     final document = session.document;
     if (!identical(document, _observedDocument)) {
-      if (!_promotingForActivation || !_sameElements(_observedDocument, document)) cancelQuickText();
+      if (!_promotingForActivation || !_sameElements(_observedDocument, document)) cancelDoubleClick();
       _observedDocument = document;
       final gesture = _gesture;
       if (gesture is WidgetGesture &&
@@ -227,7 +202,7 @@ class CanvasInput extends ChangeNotifier {
   void interrupt() {
     if (_disposed) return;
     _generation++;
-    cancelQuickText();
+    cancelDoubleClick();
     _blockedPointers.addAll(_pointers.keys);
     _cancelGesture();
     spaceHeld = false;
@@ -287,62 +262,30 @@ class CanvasInput extends ChangeNotifier {
     if (_gesture case final leftover? when !hasPointer(leftover.pointer)) _cancelGesture();
     _pointers[event.pointer] = event.kind;
     if (blocked) _blockedPointers.add(event.pointer);
-    final previous = _quickTextTap;
-    final second =
-        previous?.released != null &&
-        previous!.down.kind == event.kind &&
-        previous.resolved &&
-        event.timeStamp >= previous.released! &&
-        event.timeStamp - previous.released! <= kDoubleTapTimeout &&
-        event.timeStamp - previous.down.timeStamp >= kDoubleTapMinTime &&
-        (event.position - previous.down.position).distance <= kDoubleTapSlop;
-    if (!canHandle(event) ||
-        session.tool != CanvasTool.select ||
-        spaceHeld ||
-        modifierPressed.value ||
-        altPressed ||
-        event.buttons != kPrimaryButton ||
-        event.kind != PointerDeviceKind.mouse ||
-        isFocusedEditorAt(event.position)) {
-      cancelQuickText();
-    } else {
-      _quickTextTap = _QuickTextTap(event, previous: second ? previous : null);
-    }
   }
 
-  void cancelQuickText() => _quickTextTap = null;
+  /// The only place that decides when a double-click may happen at all.
+  void _pressForDoubleClick(PointerDownEvent event, {required Object? target, VoidCallback? action}) {
+    final allowed =
+        canHandle(event) &&
+        event.kind == PointerDeviceKind.mouse &&
+        event.buttons == kPrimaryButton &&
+        session.tool == CanvasTool.select &&
+        !spaceHeld &&
+        !modifierPressed.value &&
+        !altPressed &&
+        // Native word selection keeps working inside a focused field.
+        !isFocusedEditorAt(event.position);
+    _doubleClick.press(event, target: target, action: allowed ? action : null);
+  }
 
-  bool _completeQuickText(PointerUpEvent event) {
-    final tap = _quickTextTap;
-    if (tap == null || tap.down.pointer != event.pointer) return false;
-    if ((event.position - tap.down.position).distance > panSlop(event.kind) || spaceHeld || modifierPressed.value) {
-      cancelQuickText();
-      return false;
-    }
-    if (!tap.resolved) {
-      if (viewport.hitTest(tap.down.position).isNotEmpty) {
-        cancelQuickText();
-        return false;
-      }
-      tap.resolveEmpty();
-    }
-    final previous = tap.previous;
-    if (previous == null || previous.released == null || !previous.resolved) {
-      tap.released = event.timeStamp;
-      return false;
-    }
-    cancelQuickText();
-    if (tap.empty) {
-      final position = viewport.screenToCanvas(viewport.globalToScreen(tap.down.position));
-      endInteraction();
-      session.setSelection(const []);
-      onQuickText(position);
-    } else {
-      final target = tap.labelTarget;
-      if (target == null || !target.attached) return false;
-      target.activate(edit: true);
-    }
-    return true;
+  void cancelDoubleClick() => _doubleClick.cancel();
+
+  void _addText(PointerDownEvent press) {
+    final position = viewport.screenToCanvas(viewport.globalToScreen(press.position));
+    endInteraction();
+    session.setSelection(const []);
+    onAddText(position);
   }
 
   void pointerDown(PointerDownEvent event) {
@@ -350,6 +293,7 @@ class CanvasInput extends ChangeNotifier {
     // An element below the pointer sees the press first and may already own it.
     final seen = hasPointer(event.pointer);
     _observeDown(event);
+    _pressForDoubleClick(event, target: _emptyCanvas, action: () => _addText(event));
     pointerPosition.value = event.localPosition;
     if (seen || !canHandle(event)) return;
     // The grid pans while Space is held, so no tool may see the press.
@@ -437,13 +381,7 @@ class CanvasInput extends ChangeNotifier {
   void pointerMove(PointerMoveEvent event) {
     if (!canHandle(event)) return;
     pointerPosition.value = event.localPosition;
-    final tap = _quickTextTap;
-    if (tap != null &&
-        tap.down.pointer == event.pointer &&
-        ((event.position - tap.down.position).distance > panSlop(event.kind) ||
-            (event.position - tap.down.position).distance > kDoubleTapTouchSlop)) {
-      cancelQuickText();
-    }
+    _doubleClick.move(event);
     if (_gesture case final CanvasGesture gesture when gesture.pointer == event.pointer) {
       // Releasing one of several held mouse buttons arrives as a move, not as a release.
       if (event.kind == PointerDeviceKind.mouse && event.buttons & gesture.button == 0) {
@@ -459,14 +397,18 @@ class CanvasInput extends ChangeNotifier {
     final allowed = canHandle(event);
     _releasePointer(event.pointer);
     if (!allowed) return;
-    if (_completeQuickText(event)) return;
+    // An element that did not report the press may still lie below it.
+    if (_doubleClick.pressOn(_emptyCanvas) case final press? when viewport.hitTest(press.position).isNotEmpty) {
+      cancelDoubleClick();
+    }
+    if (_doubleClick.release(event)) return;
     // A WidgetGesture stays until its recognizer reports the end, which is usually after this.
     if (_gesture case final CanvasGesture gesture when gesture.pointer == event.pointer) _end(gesture, event);
   }
 
   void pointerCancel(PointerCancelEvent event) {
     if (!_supportsCanvasEditing(event.kind)) return;
-    cancelQuickText();
+    cancelDoubleClick();
     _releasePointer(event.pointer);
     if (_gesture?.pointer == event.pointer) {
       _generation++;
@@ -485,24 +427,6 @@ class CanvasInput extends ChangeNotifier {
     if (blocked) return;
     // The one gesture that ends by leaving the canvas: a stroke must not continue over the toolbar.
     if (_gesture case final PenGesture stroke when stroke.pointer == event.pointer) _end(stroke, event);
-  }
-
-  void _resolveQuickTextTarget(CanvasInputTarget target, PointerDownEvent event, {required bool control}) {
-    if (control) {
-      cancelQuickText();
-      if (session.editing == (id: target.id, field: EditorField.frameName)) session.editField(null);
-      if (session.editing == (id: target.id, field: EditorField.shapeText)) onEndShapeEditing();
-      return;
-    }
-    final tap = _quickTextTap;
-    if (tap == null || tap.down.pointer != event.pointer) return;
-    if (!target.attached ||
-        (session.element(target.id) is! ShapeElementData && headerHit?.call(target.id, event.position) != true) ||
-        event.kind != PointerDeviceKind.mouse) {
-      cancelQuickText();
-      return;
-    }
-    tap.resolveLabel(target);
   }
 
   void _activate(String id, {bool edit = false}) {
@@ -581,7 +505,7 @@ class CanvasInput extends ChangeNotifier {
 
   @override
   void dispose() {
-    cancelQuickText();
+    cancelDoubleClick();
     _disposed = true;
     _generation++;
     session.operationFinished.removeListener(_operationFinished);
@@ -623,11 +547,16 @@ class CanvasInputTarget {
     if (attached) input.target(id).interact();
   }
 
-  void pointerDown(PointerDownEvent event, {bool control = false}) {
+  /// Reports a press on this element. [onDoubleClick] runs if the press completes a double-click here.
+  void pointerDown(PointerDownEvent event, {bool control = false, VoidCallback? onDoubleClick}) {
     if (!attached || !_supportsCanvasEditing(event.kind)) return;
     input
       .._observeDown(event)
-      .._resolveQuickTextTarget(this, event, control: control);
+      .._pressForDoubleClick(event, target: _lifetime, action: onDoubleClick);
+    if (control) {
+      if (input.session.editing == (id: id, field: EditorField.frameName)) input.session.editField(null);
+      if (input.session.editing == (id: id, field: EditorField.shapeText)) input.onEndShapeEditing();
+    }
     if (!input.canHandle(event) || !attached) return;
     if (input._gesture case WidgetGesture(:final pointer, id: final target)
         when pointer == event.pointer && target == id) {

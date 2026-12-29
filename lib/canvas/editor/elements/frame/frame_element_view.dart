@@ -37,6 +37,7 @@ class FrameElementView extends StatefulWidget {
     required this.resources,
     required this.onActivate,
     required this.onActivateWithoutPress,
+    required this.onTitlePointerDown,
     required this.onMove,
     required this.onChangeEnd,
     required this.onResize,
@@ -53,6 +54,7 @@ class FrameElementView extends StatefulWidget {
   final FrameEditorResources resources;
   final VoidCallback onActivate;
   final VoidCallback onActivateWithoutPress;
+  final PointerDownEventListener onTitlePointerDown;
   final ValueChanged<Offset> onMove;
   final VoidCallback onChangeEnd;
   final ValueChanged<Offset> onResize;
@@ -176,7 +178,16 @@ class _FrameElementViewState extends State<FrameElementView> {
                                 if (event is KeyDownEvent) activate();
                                 return KeyEventResult.handled;
                               },
-                              child: Listener(behavior: HitTestBehavior.opaque, child: tab),
+                              child: Listener(
+                                behavior: HitTestBehavior.opaque,
+                                onPointerDown: (event) {
+                                  // The canvas owns presses in every other tool.
+                                  if (widget.toolListenable.value == CanvasTool.select) {
+                                    widget.onTitlePointerDown(event);
+                                  }
+                                },
+                                child: tab,
+                              ),
                             ),
                           ),
                   ),

@@ -15,7 +15,7 @@ behavior.
 | A click or drag on an element | `CanvasBodyGesture` in `../widgets/canvas_press.dart` |
 | A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)` |
 | A tool that acts on one click | A function in the tool switch, like `_place` |
-| A double-click | Being designed. Ask before adding one |
+| A double-click | An action passed with the press: `CanvasInputTarget.pointerDown(event, onDoubleClick: ...)`. `DoubleClick` recognizes it |
 | A key that changes a drag, like Shift to lock an axis | The shared move code in `CanvasInput._move` |
 
 ## Rules
@@ -25,6 +25,10 @@ behavior.
 - `CanvasInput` decides when a gesture starts, ends or is canceled. Add no
   timers, click detection or pointer tracking elsewhere on the canvas. Code's
   inactive preview is the one exception, to protect native text selection.
+- `DoubleClick` is the only place that recognizes a double-click, and
+  `CanvasInput` decides when one may happen. Never detect one elsewhere or use
+  Flutter's double-tap recognizer, which delays single taps. The innermost widget
+  that reports a press owns it; without an action it ends any pending pair.
 - `end` commits at most once. `cancel` never commits a new result.
 - Read drawing options once, on press, from `session.defaults`.
 - A gesture with a preview is a `ChangeNotifier`, and only its preview listens
@@ -35,5 +39,6 @@ behavior.
 - Moving, duplicating and dropping existing elements, and their undo steps,
   stay in `CanvasInput`.
 
-Test sampling and results under `test/canvas/editor/gestures/`. Test which press
-starts, ends or cancels a gesture in `test/canvas/editor/canvas_input_test.dart`.
+Test sampling, results and what counts as a double-click under
+`test/canvas/editor/gestures/`. Test which press starts, ends or cancels a
+gesture in `test/canvas/editor/canvas_input_test.dart`.

@@ -28,7 +28,7 @@ void main() {
   late CanvasInput input;
   late _Viewport viewport;
   late List<Set<String>> drops;
-  late List<Offset> quickText;
+  late List<Offset> addedText;
   late List<Offset> snapSamples;
   late List<List<String>> removalBatches;
   late List<RawPenStroke> strokes;
@@ -71,7 +71,7 @@ void main() {
     );
     viewport = _Viewport();
     drops = [];
-    quickText = [];
+    addedText = [];
     snapSamples = [];
     removalBatches = [];
     strokes = [];
@@ -97,7 +97,7 @@ void main() {
         if (edit) session.editField((id: id, field: EditorField.shapeText));
       },
       onPlace: placed.add,
-      onQuickText: quickText.add,
+      onAddText: addedText.add,
       onDrop: drops.add,
       isFocusedEditorAt: (_) => focusedEditor,
       onStroke: strokes.add,
@@ -545,32 +545,34 @@ void main() {
 
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 100);
     final controlDown = pointer.down(const Offset(30, 30), timeStamp: const Duration(milliseconds: 200));
+    // The handle, the element around it and the canvas all see one press.
     input
-      ..pointerDown(controlDown)
       ..target('a').pointerDown(controlDown, control: true)
+      ..target('a').pointerDown(controlDown, onDoubleClick: () => fail('a control must not open its element'))
+      ..pointerDown(controlDown)
       ..pointerUp(pointer.up(timeStamp: const Duration(milliseconds: 220)));
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 300);
     expect(session.editing, isNull);
 
-    input.cancelQuickText();
+    input.cancelDoubleClick();
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 400);
     input.modifierPressed.value = true;
     input.modifierPressed.value = false;
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 500);
     expect(session.editing, isNull);
 
-    input.cancelQuickText();
+    input.cancelDoubleClick();
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 600);
     final dragDown = pointer.down(const Offset(30, 30), timeStamp: const Duration(milliseconds: 700));
     input
+      ..target('a').pointerDown(dragDown, onDoubleClick: () => fail('a drag must not open its element'))
       ..pointerDown(dragDown)
-      ..target('a').pointerDown(dragDown)
       ..pointerMove(pointer.move(const Offset(60, 30), timeStamp: const Duration(milliseconds: 710)))
       ..pointerUp(pointer.up(timeStamp: const Duration(milliseconds: 720)));
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 800);
     expect(session.editing, isNull);
 
-    input.cancelQuickText();
+    input.cancelDoubleClick();
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 900);
     final old = session.element('a')!;
     session
@@ -591,6 +593,7 @@ void main() {
     'distance',
     'focused',
     'control',
+    'object below',
   ]) {
     testWidgets(rejection == null ? 'quick text accepts a double-click' : 'quick text rejects $rejection', (
       tester,
@@ -598,6 +601,7 @@ void main() {
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
       const position = Offset(500, 300);
       focusedEditor = rejection == 'focused';
+      if (rejection == 'object below') viewport.hits = (_) => ['a'];
       input.pointerDown(pointer.down(position, timeStamp: const Duration(milliseconds: 100)));
       if (rejection == 'drag') {
         input
@@ -609,7 +613,8 @@ void main() {
       } else {
         input.pointerUp(pointer.up(timeStamp: const Duration(milliseconds: 120)));
       }
-      if (rejection == 'navigation') input.cancelQuickText();
+      viewport.hits = (_) => const [];
+      if (rejection == 'navigation') input.cancelDoubleClick();
       if (rejection == 'tool') input.chooseTool(CanvasTool.pen);
       if (rejection == 'modifier') input.modifierPressed.value = true;
       if (rejection == 'control') {
@@ -622,9 +627,20 @@ void main() {
       input
         ..pointerDown(pointer.down(secondPosition, timeStamp: Duration(milliseconds: time)))
         ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
-      expect(quickText, rejection == null ? [position] : isEmpty);
+      expect(addedText, rejection == null ? [position] : isEmpty);
     });
   }
+
+  test('a double-click adds text where the second press was', () {
+    viewport.zoom = 2;
+    for (final (time, position) in [(100, const Offset(500, 300)), (200, const Offset(520, 310))]) {
+      final pointer = TestPointer(time, PointerDeviceKind.mouse);
+      input
+        ..pointerDown(pointer.down(position, timeStamp: Duration(milliseconds: time)))
+        ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
+    }
+    expect(addedText, [const Offset(260, 155)]);
+  });
 
   for (final surface in ['empty', 'shape', 'text', 'code', 'media', 'arrow', 'pen']) {
     testWidgets('mouse quick text over $surface follows target routing', (tester) async {
@@ -1337,9 +1353,10 @@ void main() {
 void _rawTargetClick(CanvasInput input, TestPointer pointer, String id, Offset position, int time) {
   final target = input.target(id);
   final down = pointer.down(position, timeStamp: Duration(milliseconds: time));
-  input.pointerDown(down);
-  target.pointerDown(down);
-  input.pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
+  target.pointerDown(down, onDoubleClick: () => target.activate(edit: true));
+  input
+    ..pointerDown(down)
+    ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
   target.activate();
 }
 
