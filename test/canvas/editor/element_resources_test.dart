@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
-import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
@@ -429,26 +428,6 @@ void main() {
   });
 
   // ---------- Text fields ----------
-
-  for (final id in ['shape', 'frame']) {
-    testWidgets('opening a $id focuses its field with the caret at the end', (tester) async {
-      final (:session, :shape, :frame) = await _pumpFields(tester);
-      final resource = (id == 'shape' ? shape : frame) as ElementResources;
-      final controller = id == 'shape' ? shape.controller : frame.controller;
-      session.setActive(id);
-      controller.selection = const TextSelection.collapsed(offset: 0);
-      resource.enterEditing();
-      expect(session.editing, (id: id, field: resource.fields.keys.first));
-      expect(controller.selection, const TextSelection.collapsed(offset: 4));
-      await _pumpFrame(tester);
-      expect(resource.fields.values.first.hasFocus, isTrue);
-
-      resource.finishEditing();
-      await _pumpFrame(tester);
-      expect(session.editing, isNull);
-      expect(resource.fields.values.first.hasFocus, isFalse);
-    });
-  }
 
   testWidgets('closing an element leaves the open field of another alone', (tester) async {
     final (:session, :shape, :frame) = await _pumpFields(tester);

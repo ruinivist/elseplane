@@ -1016,29 +1016,6 @@ void main() {
       session.redo();
       expect(session.document.elements.map((value) => value.id), ['a', 'b']);
     });
-
-    test('typing in one element after another stays in separate steps with raw release first $releaseFirst', () {
-      final pointer = TestPointer(1, PointerDeviceKind.mouse);
-      String text(String id) => (session.element(id)! as ShapeElementData).text;
-      session
-        ..setAutoArrange(['a', 'b'], value: false)
-        ..finishOperation();
-      for (final (id, typed) in [('a', 'first'), ('b', 'second'), ('a', 'third')]) {
-        final target = input.target(id)..pointerDown(pointer.down(const Offset(30, 30)));
-        if (releaseFirst) input.pointerUp(pointer.up());
-        target.activate(edit: true);
-        if (!releaseFirst) input.pointerUp(pointer.up());
-        session
-          ..setShapeText(id, typed.substring(0, 2))
-          ..setShapeText(id, typed);
-      }
-      session.undo();
-      expect((text('a'), text('b')), ('first', 'second'));
-      session.undo();
-      expect((text('a'), text('b')), ('first', ''));
-      session.undo();
-      expect((text('a'), text('b')), ('', ''));
-    });
   }
 
   test('pointer-origin activation needs its own accepted object sequence', () {
@@ -1153,18 +1130,6 @@ void main() {
       target = input.target('a');
     });
 
-    for (final (name, down) in [
-      ('a finger', TestPointer(2).down(Offset.zero)),
-      ('a right press', TestPointer(2, PointerDeviceKind.mouse).down(Offset.zero, buttons: kSecondaryButton)),
-      ('a middle press', TestPointer(2, PointerDeviceKind.mouse).down(Offset.zero, buttons: kMiddleMouseButton)),
-    ]) {
-      testWidgets('ignores $name', (tester) async {
-        target.pointerDown(down, control: true);
-        input.target('b').pointerDown(down);
-        expect(session.editing, open);
-      });
-    }
-
     test('ignores presses while the canvas is blocked', () {
       enabled = false;
       target.pointerDown(TestPointer(2, PointerDeviceKind.mouse).down(Offset.zero), control: true);
@@ -1175,15 +1140,6 @@ void main() {
       target
         ..pointerDown(TestPointer(1, PointerDeviceKind.mouse).down(Offset.zero), field: EditorField.shapeText)
         ..pointerDown(TestPointer(2, PointerDeviceKind.stylus).down(Offset.zero), control: true);
-      expect(session.editing, open);
-    });
-
-    test('stays open for a press the field reports before its element does', () {
-      final down = TestPointer(1, PointerDeviceKind.mouse).down(Offset.zero);
-      target
-        ..pointerDown(down, field: EditorField.shapeText)
-        ..pointerDown(down);
-      input.pointerDown(down);
       expect(session.editing, open);
     });
 

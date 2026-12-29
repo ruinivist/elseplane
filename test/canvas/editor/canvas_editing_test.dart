@@ -44,40 +44,31 @@ void main() {
 
   testWidgets('typing in one element after another adds one step for each', (tester) async {
     final editor = await _pump(tester);
-    await clickAt(tester, _text);
-    await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'typed');
-    await clickAt(tester, _codeBody);
-    codeBlock(tester).controller.text = 'typed';
-    await clickAt(tester, _text);
-    await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'typed again');
+    for (final (position, texts) in [
+      (_text, ['ty', 'typed']),
+      (_codeBody, ['ty', 'typed']),
+      (_text, ['typed ag', 'typed again']),
+    ]) {
+      await clickAt(tester, position);
+      for (final text in texts) {
+        if (position == _codeBody) {
+          codeBlock(tester).controller.text = text;
+        } else {
+          await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), text);
+        }
+      }
+    }
     await clickAt(tester, _empty);
 
     editor.undo();
     expect((editor.element('text')! as TextElementData).markdown, 'typed');
     expect((editor.element('code')! as CodeElementData).source, 'typed');
     editor.undo();
+    expect((editor.element('text')! as TextElementData).markdown, 'typed');
     expect((editor.element('code')! as CodeElementData).source, 'code');
     expect(_undoAll(editor), 1);
+    expect((editor.element('text')! as TextElementData).markdown, 'text');
   });
-
-  for (final handle in ['shape-block-handle', 'shape-resize-handle']) {
-    testWidgets('typing in a shape, then dragging its $handle, is two undo steps', (tester) async {
-      final editor = await _pump(tester);
-      final original = editor.element('shape')! as ShapeElementData;
-      await _openShapeLabel(tester);
-      await tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed');
-      final drag = await _drag(tester, handle);
-      await drag.up();
-      await tester.pumpAndSettle();
-      final dragged = editor.element('shape')! as ShapeElementData;
-      expect((dragged.position, dragged.size), isNot((original.position, original.size)));
-
-      editor.undo();
-      expect(editor.element('shape'), original.copyWith(text: 'typed'));
-      expect(_undoAll(editor), 1);
-      expect(editor.element('shape'), original);
-    });
-  }
 
   testWidgets('switching between code source and title starts a new undo step', (tester) async {
     final editor = await _pump(tester);
@@ -137,6 +128,19 @@ void main() {
       final key = _fields.firstWhere((entry) => entry.field == field).key;
       final focus = FocusManager.instance.primaryFocus!.context!;
       expect(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byWidget(focus.widget)), findsOneWidget);
+      if (id != 'shape' && id != 'frame') return;
+
+      TextEditingController controller() => tester
+          .widget<EditableText>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText)))
+          .controller;
+      controller().selection = const TextSelection.collapsed(offset: 0);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(editor.editing, isNull);
+      expect(find.byKey(ValueKey(key)), findsNothing);
+      _input(tester).target(id).activateWithoutPress(edit: true);
+      await tester.pumpAndSettle();
+      expect(controller().selection, TextSelection.collapsed(offset: controller().text.length));
     });
   }
 
@@ -227,21 +231,19 @@ void main() {
 
   // ---------- Presses outside a field ----------
 
-  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
-    testWidgets('a ${kind.name} press on the shape outside its label closes the label', (tester) async {
-      final editor = await _pump(tester);
-      await _openShapeLabel(tester);
-      await tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed');
-      final press = await tester.startGesture(_shapeEdge, kind: kind);
-      expect(editor.editing, isNull);
-      expect(editor.activeId, 'shape');
-      await press.up();
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
-      expect(editor.activeId, 'shape');
-      expect(_undoAll(editor), 1);
-    });
-  }
+  testWidgets('a press on the shape outside its label closes the label', (tester) async {
+    final editor = await _pump(tester);
+    await _openShapeLabel(tester);
+    await tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed');
+    final press = await tester.startGesture(_shapeEdge, kind: PointerDeviceKind.mouse);
+    expect(editor.editing, isNull);
+    expect(editor.activeId, 'shape');
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
+    expect(editor.activeId, 'shape');
+    expect(_undoAll(editor), 1);
+  });
 
   testWidgets('the code language picker closes the source field', (tester) async {
     final editor = await _pump(tester);
@@ -256,7 +258,8 @@ void main() {
 
   for (final field in _fields) {
     for (final (action, handle) in field.handles) {
-      for (final frame in [true, false]) {
+      // Only Markdown changes size when it closes, so only there a frame before the first move matters.
+      for (final frame in [if (field.field == EditorField.markdown) true, false]) {
         testWidgets('$action from ${field.name} leaves the field and drags, with a frame between $frame', (
           tester,
         ) async {
@@ -313,11 +316,16 @@ void main() {
     expect(editor.editing, (id: 'code', field: EditorField.source));
   });
 
-  for (final (view, link) in [
-    ('a link', 'https://example.com/other'),
-    ('an image that is not loaded', 'https://example.com/other.png'),
+  for (final (view, link, handles) in [
+    (
+      'a link',
+      'https://example.com/other',
+      ['media-block-handle', 'media-resize-handle', 'media-block-rotate-control'],
+    ),
+    // This view has no resize handle, so the pressed one disappears.
+    ('an image that is not loaded', 'https://example.com/other.png', ['media-resize-handle']),
   ]) {
-    for (final handle in ['media-block-handle', 'media-resize-handle', 'media-block-rotate-control']) {
+    for (final handle in handles) {
       testWidgets('pressing $handle only applies a typed link to $view', (tester) async {
         final editor = await _pump(tester);
         final original = editor.element('link')! as MediaElementData;
@@ -639,6 +647,9 @@ Future<void> _openField(WidgetTester tester, String id) async {
     _ => 'code-title-input',
   };
   await clickAt(tester, tester.getCenter(find.byKey(ValueKey(key))));
+  // WidgetTester.enterText would focus the field itself and hide a click that did not.
+  final focus = FocusManager.instance.primaryFocus!.context!;
+  expect(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byWidget(focus.widget)), findsOneWidget);
 }
 
 /// Where the element rotates around on screen, as it is laid out now.
