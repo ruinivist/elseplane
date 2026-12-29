@@ -451,14 +451,16 @@ class CanvasInput extends ChangeNotifier {
     _observeDown(event);
     pointerPosition.value = event.localPosition;
     if (seen || !canHandle(event)) return;
-    if (session.tool == CanvasTool.eraser && !spaceHeld) {
+    // The grid pans while Space is held, so no tool may see the press.
+    if (spaceHeld) return;
+    if (session.tool == CanvasTool.eraser) {
       if (event.kind != PointerDeviceKind.mouse || event.buttons == kPrimaryButton) {
         _gesture = _EraserGesture(event.pointer);
         _erase(event.position);
       }
       return;
     }
-    if (session.tool == CanvasTool.pen && !spaceHeld) {
+    if (session.tool == CanvasTool.pen) {
       _gesture = _DrawingGesture(event.pointer);
       pen.onPointerDown(event);
       return;

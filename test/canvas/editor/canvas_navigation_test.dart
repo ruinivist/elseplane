@@ -1,7 +1,11 @@
 // Verifies mouse and keyboard canvas navigation.
 
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/pen/pen_preview.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -108,5 +112,69 @@ void main() {
       await tester.pump();
       expect(find.byType(PenElementView), findsOneWidget);
     });
+
+    for (final (tool, button) in [(CanvasTool.pen, 'toolbar-draw'), (CanvasTool.eraser, 'toolbar-erase')]) {
+      testWidgets('space drag with ${tool.name} only pans', (tester) async {
+        final document = CanvasDocument(
+          background: CanvasBackgroundKind.plain,
+          elements: [
+            TextElementData(
+              id: 'text',
+              position: const Offset(140, 180),
+              width: 200,
+              height: 100,
+              markdown: 'nearby',
+              style: const TextNodeStyle(fontFamily: 'Source Serif 4'),
+            ),
+          ],
+        );
+        await tester.pumpWidget(testElseplaneApp(TestLibraryStore(document)));
+        await tester.pump();
+        await tester.tap(find.byKey(ValueKey(button)));
+        await tester.pump();
+        final session = canvasSession(tester);
+        final controller = canvasController(tester);
+        final elements = session.document.elements;
+        void expectOnlyPanned() {
+          expect(find.byKey(const ValueKey('drag-selection-marquee')), findsNothing);
+          expect(session.selectedIds, isEmpty);
+          expect(session.document.elements, elements);
+          if (tool == CanvasTool.pen) {
+            final preview = tester.widget<CustomPaint>(find.byKey(const ValueKey('pen-preview')));
+            expect((preview.painter! as PenPreviewPainter).tool.points, isEmpty);
+          }
+        }
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        final drag = await tester.startGesture(const Offset(100, 200), kind: PointerDeviceKind.mouse);
+        await drag.moveBy(const Offset(40, 20));
+        await drag.moveBy(const Offset(40, 20));
+        await tester.pump();
+        expect(controller.offset, isNot(Offset.zero));
+        expectOnlyPanned();
+
+        // The press keeps its meaning when Space is released before the button.
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        await drag.moveTo(tester.getCenter(find.byType(TextElementView)));
+        await tester.pump();
+        expectOnlyPanned();
+        await drag.up();
+        await tester.pump();
+        expectOnlyPanned();
+
+        final offset = controller.offset;
+        await tester.dragFrom(
+          tester.getCenter(find.byType(TextElementView)),
+          const Offset(80, 40),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        expect(controller.offset, offset);
+        expect(find.byType(PenElementView), tool == CanvasTool.pen ? findsOneWidget : findsNothing);
+        expect(find.byType(TextElementView), tool == CanvasTool.eraser ? findsNothing : findsOneWidget);
+      });
+    }
   });
 }
