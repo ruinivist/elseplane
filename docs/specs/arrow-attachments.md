@@ -20,7 +20,7 @@ Either endpoint of an arrow can attach to a shape, text block, code block, or me
 
 ## Acceptance criteria
 
-- Draw a diagram with several arrows attached to the same block. Move or resize the block: all connected tips stay on the selected sides. Rotate a text, code, or resolved media block: its connection rotates with it.
+- Draw a diagram with several arrows attached to the same block. Move or resize the block: all connected tips stay on the selected sides. Rotate a shape, text, code, or resolved media block: its connection rotates with it.
 - Reattach one tip and detach the other without changing the curve handles. Cancel a later drag: geometry, connection, and undo history stay unchanged.
 - Drag an arrow alone, then move it with both targets selected: attached endpoints stay pinned in the first case; the whole diagram moves without drift in the second.
 - Delete a target and undo the deletion; copy an arrow alone, then with one or both targets; reopen the saved canvas. Verify the relationships in each case.

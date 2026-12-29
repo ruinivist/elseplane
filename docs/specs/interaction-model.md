@@ -3,6 +3,9 @@
 Status: accepted. The [completed plan](../archive/one-selection.md) records how the
 [selecting and typing](#selecting-and-typing) rules were built and checked.
 
+Some rules here are accepted but not built yet. The
+[canvas consistency plan](../plans/canvas-consistency.md) lists them until they are.
+
 ## Scope
 
 This specification governs supported canvas editing, controls, history,
@@ -17,6 +20,47 @@ The [Find in canvas spec](find-in-canvas.md) governs current-canvas text
 search and viewport jumps.
 The [viewport restoration spec](canvas-viewport-restoration.md) governs
 saving and restoring a canvas's pan and zoom across browser saves and transfers.
+
+## Principles
+
+These are the owner's preferences, taken from the discussions behind this spec.
+Use them to judge an idea nobody has discussed yet, and to push back on a request
+that goes against them, including the owner's own. The owner asked to be
+challenged when a request is unusual. Say what it costs, then let them choose.
+
+**How to read a reason.** *Why* gives the owner's own reasoning. *Why (review)*
+gives an argument from a review or an agent that the owner accepted. The first is
+a preference to respect. The second can be replaced by a better argument.
+
+1. **The same action works the same way on every object.** Unified behavior and
+   unified code go together. Use one shared rule instead of a case per tool. An
+   exception needs a reason from how people use the app, such as quick notes being
+   transparent.
+2. **Judge the finished code.** Pick the option that leaves the cleanest code, not
+   the smallest change or the one that already exists.
+3. **Simple beats complete.** A feature can go, and this spec can change, if the
+   code becomes easier to maintain. Some things are not up for removal: rotation,
+   and a click bringing an Auto-on object to the front.
+4. **Handle a rare edge case only if that removes code.** Otherwise leave it and
+   record it under [Decided against](#decided-against). Losing someone's work is
+   never a rare edge case.
+5. **Give people fewer things to keep in mind.** What a click or key does should
+   not depend on details such as how many objects are selected.
+6. **Common actions take one click.** Less common ones can take more. Something
+   people do often should never need a sequence such as right-click, then Arrange.
+7. **People are not experts.** Controls are relative, not technical. The value most
+   people want is the default and sits in the middle of the scale, never near its
+   edge.
+8. **Be generous, not pixel precise.** Thin things should be easy to hit, and close
+   enough is fine for a marquee.
+9. **Layout stays beside the object, formatting goes top right.** Move, Rotate,
+   Arrange, Lock and Delete are layout. Color, font and width are formatting.
+10. **Text is Markdown.** Only one-line fields, such as titles, are plain.
+11. **Only this app matters.** "Other canvas apps do it" is not an argument.
+12. **Keep on-screen text minimal.** Leave out a label that people are unlikely to
+    read while they work, because it adds confusion instead of help.
+13. **No backward compatibility yet.** Delete support for old saved formats instead
+    of converting them.
 
 ## Acceptance criteria
 
@@ -40,6 +84,12 @@ saving and restoring a canvas's pan and zoom across browser saves and transfers.
 The canvas holds one interaction state: a set of selected objects, or the one
 text field being typed in. It never holds both.
 
+*Why:* there used to be three overlapping states: active, selected and typing.
+Commands had to guess between them, so selecting A, drawing B and pressing Delete
+removed A. The owner wants selecting and typing to exclude each other, partly so
+that the ring never shows around text being typed in. *Why (review):* with one
+state, commands and buttons can't disagree about their target.
+
 | State | Ring | Its own buttons and options | Keyboard |
 | --- | --- | --- | --- |
 | Neither | No | Hidden | Canvas shortcuts |
@@ -48,6 +98,15 @@ text field being typed in. It never holds both.
 
 An object's buttons are Move, Rotate where supported, Arrange, Lock and Delete,
 beside the object. Its formatting options are in the panel at the top right.
+Arrange, Lock and Delete can be reached and pressed with the keyboard. Move and Rotate
+are drag handles and need a pointer.
+A lock button or menu entry shows the icon of what it will do: a closed lock for
+Lock, an open one for Unlock. The small lock in a locked frame's title is not a
+button and shows the current state.
+
+*Why:* the immediate layout actions belong next to the object, and the top right is
+for formatting. *Why (review):* moving them would add a long mouse trip for every
+Delete or Lock.
 Resize handles and arrow points appear with the buttons.
 
 #### Clicks
@@ -64,6 +123,18 @@ A click selects only that object, unless the click opens it for typing.
 | Code, PDF or frame title | Selects | Types in the title |
 | Image, link card, PDF, arrow, stroke, frame border | Selects | |
 
+*Why:* common actions take one click, and typing in Text or Code is the most common
+one. Labels and titles are edited less often, so they can take two.
+
+- Clicks, Ctrl-clicks and the Eraser use the same rule for what is under the
+  pointer: only what you can see counts. The empty corners around an ellipse,
+  diamond, triangle or hexagon and the hidden title strip of Code and PDF belong to
+  whatever is behind them. The inside of an unfilled shape does count.
+  *Why (review):* otherwise the Eraser can delete an object you never touched.
+- A pen stroke, an arrow, the outside edge of a shape and both sides of a frame's
+  border also count within 8 screen pixels, at any zoom. *Why:* use the same margin for everything, and make it
+  generous, because a thin line is hard to hit exactly.
+
 - Pressing the mouse button changes nothing. A click takes effect on release, a
   drag once it passes the drag distance.
 - Clicking a member of a group selects only that member.
@@ -72,6 +143,8 @@ A click selects only that object, unless the click opens it for typing.
   handles. Dragging with Ctrl or Cmd held on an object or handle does nothing.
   While typing, the object being typed in counts as selected: Ctrl-clicking
   another object selects both, and Ctrl-clicking the same one selects it.
+  *Why:* nobody should have to think about whether they are Ctrl-clicking one
+  object or several, or which kind.
 - Clicking empty canvas clears the selection or ends typing with nothing selected.
 - Keyboard and screen-reader activation follow the click rules.
 - Locking does not affect selecting or typing.
@@ -79,6 +152,8 @@ A click selects only that object, unless the click opens it for typing.
 #### Ring
 
 - Every selected object shows the same accent ring just outside its visible edge.
+  *Why:* the ring means "commands act on this", so the owner does not want it around
+  text being typed in.
   It follows a shape's outline, both sides of an arrow or stroke, the body and
   visible title tab of a frame, Code or PDF, and the box of anything else.
 - During a marquee, only the objects it would select show the ring.
@@ -94,6 +169,10 @@ A click selects only that object, unless the click opens it for typing.
 - A marquee highlights what it will select and sets the selection on release.
   With Ctrl or Cmd it adds or removes objects instead. Buttons, options and the
   group popup stay hidden during a marquee.
+- A marquee selects every object whose box it touches. A frame needs its border or
+  title touched. *Why:* there is no point in making a marquee pixel precise.
+  *Why (review):* a frame's inside can't count, or you could not marquee the objects
+  in it.
 - Alt-dragging selects the copies on release.
 - During any drag, canvas shortcuts, browser clipboard events and Find do nothing.
   Escape and keys that control that drag still work.
@@ -107,6 +186,7 @@ A click selects only that object, unless the click opens it for typing.
 
 - Delete, Cut, Copy, Duplicate, Arrange, Lock and Frame act on the selection. An
   object's own buttons and options act on that object, also while typing in it.
+- Delete and Backspace both delete the selection on every platform.
 - Every place that offers a command applies the same eligibility. A command with nothing eligible is disabled.
   - **Lock** locks every selected object that has no lock of its own and is not
     held by a locked frame. If there is none, it becomes Unlock and removes the
@@ -118,13 +198,18 @@ A click selects only that object, unless the click opens it for typing.
   and Arrange, Lock, Frame, Duplicate and Delete. Frame here means **Frame
   selection**. The popup uses the side a single object's buttons use when it fits,
   follows the group and stays upright. It stays fully in view while any part of
-  the group is visible.
+  the group is visible. *Why:* the owner wanted one popup for actions on the whole
+  group, because a button beside one object is that object's button. *Why (review):*
+  beside the group follows the same layout rule as a single object's buttons.
 
 #### New objects
 
 - Anything drawn, placed, pasted, dropped, duplicated or converted becomes the
   only selection. The exception is a Text, Code or empty Media block placed with
   its tool, or a Text made by double-clicking empty canvas. Those open for typing.
+  *Why:* pressing Ctrl+D repeatedly should keep making copies. The owner first
+  preferred leaving new objects unselected for simplicity, then changed this
+  because selecting them also needs fewer exceptions in the code.
 - A pen stroke is not selected, because the pen stays on.
 - Copies of a frame select the frame without its copied contents.
 - Starting a canvas paste or file drop chooses Select, clears the selection and
@@ -136,8 +221,14 @@ A click selects only that object, unless the click opens it for typing.
 #### Tools, Undo and Escape
 
 - Only the Select tool can have a selection. Choosing another tool clears it and
-  ends typing. Select all in another tool chooses Select first.
-- Undo and Redo always clear the selection and end typing.
+  ends typing. Select all in another tool chooses Select first. *Why (review):* you
+  have moved on to making something new, and Delete can't remove a selection you
+  forgot about.
+- Undo and Redo always clear the selection and end typing. *Why:* the owner had no
+  preference on behavior and asked for the cleanest final code. *Why (review):*
+  keeping it means saving the selection with every step.
+- Undo covers what is on the canvas, not which tool is on. Undo and Redo keep the
+  current tool. See [Undo and redo](#undo-and-redo).
 - Each Escape does the first of these that applies: cancel a drag, end typing,
   clear the selection, return to Select. An open menu, dialog, dropdown or focused
   outline panel handles Escape before the canvas does.
@@ -149,8 +240,8 @@ A click selects only that object, unless the click opens it for typing.
   lost focus. Opening the file picker and Find still work. To undo a formatting
   change made while typing, end typing first.
 - Ending typing keeps the text. Typing ends when you:
-  - press Escape, or Enter in a title, media URL or shape label, unless an IME
-    composition is active. The object becomes selected.
+  - press Escape, or Enter in a title or media URL, unless an IME composition is
+    active. The object becomes selected.
   - click or start a drag outside the field. The click or drag then acts as usual.
   - use a move, resize, rotate, Arrange or Lock control. The object becomes
     selected.
@@ -159,8 +250,11 @@ A click selects only that object, unless the click opens it for typing.
   top-right panel, including **Outline item** and **Fit to contents**, and Code's
   language picker. Choosing a value returns focus to the text and keeps its caret
   or selection. A color picker or search field keeps focus while in use.
+  *Why (review):* changing the font used to close a Text but not a Code or a shape.
 - Panning, zooming, the outline and presses the canvas ignores leave the field
   open.
+- Every field uses the same keys: paste, Ctrl/Cmd+Z for Undo, and Ctrl/Cmd+Shift+Z
+  or Ctrl+Y for Redo. The canvas uses the same Undo and Redo keys.
 - The buttons beside a media URL count as part of its field. Choosing a file there
   ends typing and selects the block; closing the file picker without one doesn't.
 
@@ -186,10 +280,10 @@ Check the finished work against every row, for each object kind it can apply to.
 | S14 | Duplicate, Alt-drag and paste a frame with contents | Only the new frame is selected |
 | S15 | Draw a pen stroke with a selection made before choosing the pen | Nothing is selected and the pen stays on |
 | S16 | Select objects, then choose each other tool | The selection clears |
-| S17 | With the pen on, paste | Select turns on and the pasted object is selected. Undo removes it, and another Undo returns to the pen |
+| S17 | With the pen on, paste, then press Undo | Select turns on and the pasted object is selected. Undo removes it and Select stays on |
 | S18 | Start a slow paste, then select B before it lands | The paste is added unselected; B stays selected |
 | S19 | Start a slow paste, then type in a Text until it lands | Typing continues; the paste is added unselected |
-| S20 | Undo and Redo a change, and a tool choice, with a selection | The selection clears each time |
+| S20 | Undo and Redo a change with a selection | The selection clears each time and the tool stays the same |
 | S21 | Press Escape while typing with Select on, then again | First the object is selected, then nothing is |
 | S22 | Use every option while typing in Text, Code, a shape label and a frame name | Typing continues, and choosing a value returns focus with the caret or selection kept |
 | S23 | Open a color picker while typing, then press Delete | The object stays |
@@ -212,28 +306,24 @@ Check the finished work against every row, for each object kind it can apply to.
 
 ### Shape text
 
-- Shapes keep a plain-text label in their saved value. In Select, a single click
-  selects the shape at once and does not enter editing. Primary-mouse
-  double-click on a shape enters or re-enters editing and places the caret at the
-  end. A double-click inside an already focused editor keeps native word
-  selection.
+- A shape label is Markdown, with the same formatting shortcuts, links and paste
+  rules as a [Text block](#text-blocks). *Why:* the owner does not want plain text
+  anywhere, and text should not work differently because it is inside a shape.
+- In Select, a single click selects the shape at once and does not start typing.
+  Primary-mouse double-click opens the label and places the caret at the end. A
+  double-click inside an already open label keeps native word selection.
 - Modifiers, controls, Space navigation, other tools, dragging, and click pairs
-  that cross between empty canvas or different shapes do not enter editing.
+  that cross between empty canvas or different shapes do not open the label.
   Both presses must resolve to the same live shape. Controls invalidate pending
   recognition; navigation, interruption, tool changes, and document changes
   cancel it. Do not delay single-click routing.
-- Labels are plain text, not Markdown. A shape's options show Font, Font size, and Text color below its drawing options only when its label contains non-whitespace text. The controls appear as soon as the label qualifies, including while typing. They are not shown before drawing a shape.
+- Enter adds a line, as in Text. Escape or clicking away finishes.
+- A shape's options show Font, Font size, and Text color below its drawing options only when its label contains non-whitespace text. The controls appear as soon as the label qualifies, including while typing. They are not shown before drawing a shape.
 - Labels default to the bundled body font at size 13 and follow the saved outline color. Picking a text color makes it independent of the outline and reveals **Use outline color** to restore that link. Font size offers 12, 13, 14, 16, 18, 24, 32, and 48. The Font picker uses the same catalog and bundled fallback as Text blocks.
 - The label's style is saved on the shape and applies to both the editor and the preview. Changing it while typing follows the shared [typing rules](#typing). When a label becomes blank, its controls hide and any pending font choice is canceled. Retyping brings back the last saved style.
 - Text wraps within the conservative bounds for its shape. Fitting preview text is vertically centered; overflowing preview content is clipped and top-aligned. The editor scrolls to keep the caret visible. Styling does not resize the shape, add an ellipsis, or truncate saved text.
-- Enter finishes editing unless an IME composition is active; Shift+Enter
-  inserts a newline. Shape text editing adds no rotation control
-  or new rotation behavior.
-- While focused, native selection, cut, copy, paste, delete, and local undo take
-  priority. Plain-text paste inserts label text, including URL-looking content;
-  it does not start media URL handling or attachment workflows. Shape copy and
-  paste use the existing element serializer and preserve the label. The shape
-  text editor follows the canvas wheel rules below.
+- Shape copy and paste use the existing element serializer and preserve the label.
+  The label editor follows the canvas wheel rules below.
 
 ### Appearance
 
@@ -245,18 +335,42 @@ Check the finished work against every row, for each object kind it can apply to.
 - The first color preset is White, matching the Dark theme’s body-text shade. New text, pen strokes, shape outlines, and arrows default to this fixed color; shapes start without a fill. Existing objects retain their saved colors.
 - App-wide surface style controls the backgrounds of future text and code blocks. Existing and pasted blocks retain their backgrounds and per-block options.
 
+### Stroke width
+
+- Pen, Arrow and Shape use the same width slider, from 1 to 20. New ones start at
+  10. *Why:* people are not experts and width is relative, so the number is the same
+  everywhere and the width most people want sits in the middle.
+- Each tool gives 10 its own normal thickness: 2 canvas pixels for Shape and Arrow,
+  8 for Pen. The other numbers scale in proportion. *Why:* a normal pen stroke is
+  thicker than a normal outline.
+- Width is measured on the canvas for all three. The zoom at which a pen stroke is
+  drawn does not change its thickness.
+
+### Rotation
+
+- Text, Code, resolved images and links, PDFs and shapes can rotate. *Why:* the
+  owner calls rotation a key part of the app and does not want it removed. They
+  asked for shapes to share one rotation abstraction with the others instead of
+  getting a copy.
+- Frames, arrows and pen strokes do not rotate. *Why (review):* a frame's straight
+  edges decide what is inside it.
+
 ### Text blocks
 
 - Pasting ordinary text onto the canvas creates one Markdown block with the Text tool’s default size and the app-wide background in effect when paste started. Preserve the entire string, including surrounding whitespace and line breaks. Ignore whitespace-only text. Center the block at the captured pointer position or the viewport center if there is no pointer. One Undo removes it.
 
-- In Select, primary mouse double-click on empty canvas creates a transparent text block at the second press position, above existing objects, and immediately focuses its Markdown editor. Both clicks must land on empty canvas; clicking an object or its controls cancels insertion. Normal Text-tool placement keeps its app-wide background default.
+- In Select, primary mouse double-click on empty canvas creates a transparent text block at the second press position, above existing objects, and immediately focuses its Markdown editor. *Why:* a quick insert is usually a quick note, which should not look like a big text block. Both clicks must land on empty canvas; clicking an object or its controls cancels insertion. Normal Text-tool placement keeps its app-wide background default.
 - Single clicks retain their normal target routing and timing. Any attached element-target pointer press cancels quick-text recognition, so object-to-empty and empty-to-object click pairs do not insert text. Gestures starting inside an already focused text, code, title, or media field retain native editing behavior. Menus, toolbars, option panels, transform controls, modifier selection, Space panning, and stylus input do not trigger insertion. Dragging, navigation, interruption, and tool or document changes cancel pending recognition.
 
 - Clicking the preview opens the Markdown source editor and focuses it.
+- A Text block has a fixed height and scrolls longer text. *Why (review):* glass and
+  centering need the height before the text is drawn.
+- Fenced code inside Text recognizes the same language names as pasted code,
+  including short ones such as `py` and `ts`.
 - In the focused source editor, Cmd on macOS or Ctrl elsewhere plus B wraps a valid nonempty selection in `**`, and the same modifier plus I wraps it in `*`. The selected text and selection direction are retained; shortcuts do nothing without a valid selection or during IME composition.
 - While the source editor is focused, Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z undo and redo its typing and formatting through Flutter's local text history. When typing ends, these shortcuts use canvas history.
 - When typing ends, the block returns to its preview.
-- Text options control font, font size, color, and background. New text blocks use the first color preset for both headings and body text; picking a color applies that fixed color to both. Saved blocks without an explicit color continue to use the theme’s heading and body colors. Existing saved custom colors remain fixed when switching themes. The Background dropdown offers Transparent, Card, and Glass; new text blocks use Glass in app-wide Glass mode and Card in Solid mode. Changing the app mode affects only future blocks; existing and pasted blocks retain their backgrounds. Transparent hides the surface, shadow, and preview border while preserving the editing border and the selection ring. Glass blurs the canvas behind its rounded bounds and retains a translucent surface, fine border, and faint exterior shadow during preview and editing.
+- Text options control font, font size, color, and background. New text blocks use the first color preset for both headings and body text; picking a color applies that fixed color to both. The color can be translucent, as for every other object. Saved blocks without an explicit color continue to use the theme’s heading and body colors. Existing saved custom colors remain fixed when switching themes. The Background dropdown offers Transparent, Card, and Glass; new text blocks use Glass in app-wide Glass mode and Card in Solid mode. Changing the app mode affects only future blocks; existing and pasted blocks retain their backgrounds. Transparent hides the surface, shadow, and preview border while preserving the editing border and the selection ring. Glass blurs the canvas behind its rounded bounds and retains a translucent surface, fine border, and faint exterior shadow during preview and editing.
 - Font size appears below Font in a Text block's options after placement, including when the block is empty. The presets are 12, 13, 14, 16, 18, 24, 32, and 48, with 14 as the default. The saved size applies to the entire block. The Markdown preview uses the same base size and keeps headings and other Markdown typography distinct. The source keeps its existing font and color.
 - **Outline item** adds or removes the Text block from the [canvas outline](canvas-outline.md) without changing its content or position on the canvas.
 - Saved font names remain valid when a font is unavailable or absent from the current catalog. The picker preserves the saved name, and previews render the bundled font until the requested font can load.
@@ -264,6 +378,7 @@ Check the finished work against every row, for each object kind it can apply to.
 ### Code blocks
 
 - Canvas Paste recognizes a single Markdown code fence surrounded only by whitespace. Open with at least three backticks or tildes and close with at least as many of the same character. The first word after the opening fence selects the language, defaulting to Plain Text for missing or unknown names. Preserve source indentation, internal line breaks, and blank lines. Multiple blocks or surrounding prose stay in one Markdown block.
+- A new Code block starts as Plain Text, unless it was pasted from a fence with a known language.
 - Use the Code tool’s fitted size and background from the start of the paste, an empty title, and visible line numbers. Center the block at the captured destination. One Undo removes it.
 
 - Code lines never wrap; long lines scroll horizontally. Wrapping is fixed off and has no user option.
@@ -276,15 +391,15 @@ Check the finished work against every row, for each object kind it can apply to.
 ### Media blocks
 
 - On Web and Linux, drag local images and PDFs onto the canvas to create new Media blocks, even over an existing block or editor. A highlighted canvas shows where drops are available. Ignore drops while the canvas is blocked, a picker, context menu, Find or Settings is open, or another route covers the canvas.
-- Accept PNG, JPEG (.jpg or .jpeg), GIF, WebP and PDF up to 10 MiB each. Skip unsupported, unreadable, oversized or corrupt items and report one error for the batch. Center the first successful file at the drop point and offset each subsequent center 24 screen pixels down and right. One Undo removes the batch.
+- Accept PNG, JPEG (.jpg or .jpeg), GIF, WebP and PDF up to 10 MiB each. Skip unsupported, unreadable, oversized or corrupt items and report one error for the batch. Pasting accepts the same images and PDFs. Center the first successful file at the drop point and offset each subsequent center 24 screen pixels down and right. One Undo removes the batch.
 - Following [ADR 0001](../adr/0001-cancel-unfinished-pastes.md), capture the session, canvas directory, position, scale and Media width before reading files. Ignore late results after session replacement or disposal and clean up newly written, unpublished attachments.
 
-- Image blocks save their aspect ratio. Importing a local image records it from the decoded file. Until the shape is known, use a 4:3 box, which is 480 by 360 at the default width, then measure the first frame and save the result without adding an undo step. A known shape keeps the block at its final size while the image loads. Changing the source clears the saved shape. An image that cannot load shows the URL panel.
+- Image blocks save their aspect ratio. Importing a local image records it from the decoded file. Until the shape is known, use a 4:3 box, which is 480 by 360 at the default width, then measure the first frame and save the result without adding an undo step. A known shape keeps the block at its final size while the image loads. Changing the source clears the saved shape. An image that cannot load keeps its box and shows a broken-image icon. Its URL stays editable.
 - Animated images play only while their block is mounted. They pause when the grid culls the block and resume when it returns.
 - Media does not switch between separate preview and editor surfaces: its content remains visible in every state.
 - Media elements save their raw source string and geometry, including the aspect ratio of images, plus [reading state and title for local PDFs](#pdf-viewing); there is no saved display kind, automatic mode, or manual Image/Link selector. Local attachments keep their exact path validation. At use time, the editor trims a copy of an external source, preserves explicit HTTP/HTTPS, maps `//host` to HTTPS, and defaults bare addresses to HTTPS. An image is shown only for a resolved HTTPS URI whose `URI.path` ends in `.png`, `.jpg`, `.jpeg`, `.gif`, or `.webp`, ignoring case; query and fragment do not affect the suffix. HTTP image-looking sources remain generic links. Unsupported schemes and unusable sources stay in the URL panel and are never loaded or opened. Do not probe remote content to infer image type. Uploading or pasting image bytes creates a local image attachment.
-- Enter or leaving the URL field applies its exact text, including surrounding whitespace, as its own undo step; typing alone does not change saved content. Applying a link can change the block's size and view, so a drag that applies a changed link does nothing else. The next drag works normally. Device selection and image paste apply immediately. Plain-text canvas paste recognizes explicit HTTP(S), protocol-relative, or link-like dotted-domain, IPv4, bracketed IPv6, or localhost text with an optional numeric port and path/query/fragment; recognition trims only for classification and stores the original clipboard string. A single fenced code block creates a Code block. Other nonblank text creates a Markdown block. Serialized clipboard, project, and library transfer preserve raw sources without URL rejection or rewriting; structural decoding and attachment validation remain enforced.
-- An image shows its URL panel with its buttons; image clicks do not open links. Unresolved sources are never opened. For generic and provider link cards, a completed, unmodified primary-button body click accepted by the canvas opens the resolved HTTP(S) destination in a new tab if the card was already the only selected object, and keeps it selected. Otherwise the click only selects the card. Opening uses the already resolved destination without awaiting metadata or another network request, and does not rewrite the raw source. The body cursor is click when a click would open the link, and default otherwise. URL fields and buttons retain their normal cursors and do not bubble interactions to the body. The card also keeps its accessible Open link action while it is the only selection.
+- Enter or leaving the URL field applies its exact text, including surrounding whitespace, as its own undo step; typing alone does not change saved content. Applying a link can change the block's size and view, so a drag that applies a changed link does nothing else. The next drag works normally. Device selection and image paste apply immediately. An image or PDF that finishes importing is its own undo step, even if you edited something else meanwhile. It never interrupts or splits a drag. Plain-text canvas paste recognizes explicit HTTP(S), protocol-relative, or link-like dotted-domain, IPv4, bracketed IPv6, or localhost text with an optional numeric port and path/query/fragment; recognition trims only for classification and stores the original clipboard string. A single fenced code block creates a Code block. Other nonblank text creates a Markdown block. Serialized clipboard, project, and library transfer preserve raw sources without URL rejection or rewriting; structural decoding and attachment validation remain enforced.
+- An image shows its URL panel with its buttons; image clicks do not open links. Unresolved sources are never opened. For generic and provider link cards, a completed primary-button body click accepted by the canvas opens the resolved HTTP(S) destination in a new tab if the card was already the only selected object, and keeps it selected. Otherwise the click only selects the card. Opening uses the already resolved destination without awaiting metadata or another network request, and does not rewrite the raw source. The body cursor is click when a click would open the link, and default otherwise. URL fields and buttons retain their normal cursors and do not bubble interactions to the body. The card also keeps its accessible Open link action while it is the only selection.
 - The device file button opens the picker with one click, including while the block is not selected. The URL field supports normal caret movement and text selection.
 - A drag never opens a destination. Ctrl/Cmd selection clicks, Space panning, secondary/menu input, middle-button navigation, non-Select tools, blocked or canceled gestures, and stale targets never launch a destination. Enter or Space on a focused link card, including semantics activation, follows the same select-then-open behavior; key repeat is ignored, and Enter in the URL field only commits the edit. No double-click timing recognizer or delay is used: rapid two clicks naturally select then open once, and a later separate click opens again. If launching fails, the card stays selected; surface failures returned or thrown by the launcher, but do not promise detection of browser popup blocking or fall back to same-tab/blank-tab navigation. Returning to the canvas leaves its controls ready; browser focus switching is not guaranteed. Rotation is available for resolved images and links.
 - Generic links display the resolved host and path without scheme, query, or fragment, while the full raw source remains saved. Raw text is only a display fallback when no usable URI exists. Only YouTube, Vimeo, Spotify, and SoundCloud links receive best-effort metadata from public CORS-enabled oEmbed endpoints. Use exact allowlisted hosts and one shared loader/parser and normalized metadata model. Automatic provider requests and thumbnails require normalized HTTPS URLs no longer than 2048 characters, no parsed user information, and either the default port or port 443. Bare provider addresses may be resolved to HTTPS for matching; explicit HTTP does not qualify. Build canonical provider requests without unrelated query parameters or fragments. Enforce bounded metadata sizes, accept only bounded plain-text metadata and explicitly HTTPS thumbnails from allowlisted hosts under the same URL, user-information, and port limits, and ignore returned HTML. Other links receive no metadata, network, or image-type probe.
@@ -307,7 +422,7 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
 ### Pen strokes
 
 - The pen remains enabled after each stroke until it is toggled off, another tool is chosen, or Escape is pressed.
-- Existing strokes have buttons but no formatting options or resize handle. Pen options apply only to newly drawn strokes.
+- An existing stroke has the color and width options. Edits affect only that stroke. It has no resize handle.
 - Strokes follow the shared [selection rules](#selecting-and-typing), including plain clicks, near their line.
 
 ### Undo and redo
@@ -322,14 +437,23 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   split it. Opening or closing an unchanged shape editor creates no content
   history entry. Text saves through the session as it changes; undo restores
   saved label content and clears editing as required by document restoration.
-  A placement is separate from subsequent typing; its automatic return to
-  Select remains part of placement.
+  A placement is separate from subsequent typing.
 
-- Explicit tool choices, switching tools, toggling a tool off, and Escape disabling a tool each form one undo step.
-- Undoing a stroke keeps the pen enabled. Another Undo reverses choosing the pen. Redo restores these actions in order.
-- Undoing object placement re-enables its placement tool. Automatically returning to Select belongs to the placement operation and does not add a separate step.
-- Tool-only undo and redo preserve canvas contents without saving the document. Drawing defaults and object selection are not history operations. Choosing Select for a paste, drop or Select all is an ordinary tool choice.
-- New tool choices or document edits clear redo. Tool choices share the latest 50 operations with document edits; switching files or replacing a document resets history and tools.
+- Undo and Redo cover canvas content only. Choosing a tool, drawing defaults and the
+  selection are not undo steps and do not clear Redo. Undo and Redo keep the current
+  tool. *Why:* the owner once included tool choices on purpose, but had no strong
+  view on it and accepted dropping them because it simplifies the code.
+  *Why (review):* undoing something and then picking the pen should not destroy Redo.
+- Dragging a slider or picking in a color field previews live and becomes one undo
+  step when you let go. Escape restores the old value. Ending on the value you
+  started with adds no step. *Why:* as long as you are dragging, it doesn't count.
+- An image, PDF or font that finishes loading while you do something else is its own
+  undo step. It neither ends nor splits what you are doing, and Escape does not remove
+  it.
+- Choosing the value an option already has does nothing, so it does not split typing
+  into two undo steps.
+- History keeps the latest 50 operations. A new edit clears Redo. Switching files or
+  replacing a document resets history and tools.
 
 ### Arrows
 
@@ -357,7 +481,10 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   Use Ctrl+D there if the canvas does not receive the drag.
 - Both actions leave the copies selected, reuse local attachment
   references and leave the clipboard unchanged. Each duplication takes one
-  undo step, including movement and any drop into a frame. See
+  undo step, including movement and any drop into a frame. A copy joins the frame it
+  lands on, with either action. *Why:* the owner was fine with either result and
+  asked for the easiest. *Why (review):* Alt-drag already works this way, and a copy
+  left out of the frame stays behind when the frame moves. See
   [Frames](frames.md#deletion-clipboard-and-undoredo) for membership, locks,
   arrow connections and Outline behavior.
 
@@ -380,14 +507,14 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
 - Focused dropdown triggers open with Up, Down, Enter, or Space. Plain dropdowns focus the selected option and use Flutter's menu navigation. Searchable dropdowns keep typing focus in the search field: Down initially highlights the first result and Up the last; subsequent arrows move one result and stop at the ends, scrolling it into view. Enter chooses the highlighted result, or the first match before navigation. Hovering results keeps search focused without moving the keyboard highlight. The search field stays visible while the results list shrinks to fit short windows. Typing resets navigation; no results makes arrows and Enter do nothing. Escape dismisses without changing the value and restores trigger focus. Open dropdowns own keyboard input before canvas commands.
 - Dropdowns, context menus, and submenus absorb pointer scrolling over their contents, search fields, and padding, including at either scroll limit or when no scrolling is needed.
 - Primary-button gestures select, open and move objects. In the Select tool, a secondary click opens the object menu; secondary dragging still pans. Drawing tools retain their secondary-button gestures.
-- Holding Space and dragging with the primary button pans the canvas in every tool except Select, including over existing elements. A drag that starts this way never draws, places or erases, even if Space is released first. Pressing Space during a drawing does not interrupt it. Changing tools while Space is held does not release it. Focused fields and controls keep their own use of Space.
+- Holding Space and dragging with the primary button pans the canvas in every tool except Select, including over existing elements. A drag that starts this way never draws, places or erases, even if Space is released first. Pressing Space during a drawing does not interrupt it. Changing tools while Space is held does not release it. Open fields keep their own use of Space. In tools other than Select, Space pans even if a button has focus; Enter presses the button.
 - Middle-button dragging pans the canvas. Middle clicks do not invoke browser defaults such as Linux primary-selection paste, including over fields; ordinary clicks and keyboard or menu paste remain unchanged.
 
 ### Stacking order
 
 - Document order runs from back to front. New and pasted non-frame objects append at the front; pasted objects preserve their internal order.
 - Typing in a non-frame object temporarily brings the whole block, including its title, above the stack for painting and pointer targeting. Selecting does not. Resize handles and arrow points always paint and respond above every object, so a covered object can still be resized.
-- Auto is a saved per-object setting, enabled by default for every non-frame element, including elements loaded without an explicit setting. Clicks, right-clicks, typing, and transforms bring Auto-on objects permanently to the front. So does a Ctrl-click that adds an object. Hover, marquee selection, a Ctrl-click that removes an object, and canvas navigation do not change layers. Saving and reopening preserve document order.
+- Auto is a saved per-object setting, enabled by default for every non-frame element, including elements loaded without an explicit setting. Clicks, right-clicks, typing, and transforms bring Auto-on objects permanently to the front. So does a Ctrl-click that adds an object. Hover, marquee selection, a Ctrl-click that removes an object, and canvas navigation do not change layers. Saving and reopening preserve document order. *Why:* the owner calls this crucial, because Auto should have no friction. If something is half covered and you want to see what it is, one click should show it. Dragging it to an empty spot, or a right-click and then Arrange, takes far too long.
 - Interaction inside an open text or code editor and Markdown link clicks also promote the block without restarting editing or changing link behavior. Content edits, including completed pastes, promote the block; restoring saved content and changing only the text selection do not.
 - Dragging a selected group promotes only its Auto-on members, retaining their relative order. Auto-off members keep their saved layers.
 - Each automatic promotion is undoable. A drag or transform and its promotion share one undo step; interactions that do not change order add no history entry.
@@ -515,7 +642,7 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
 
 Follow [Frames](frames.md) for targeting, controls and membership. F draws a
 hollow frame. Ctrl/Cmd+G wraps the selection and Ctrl/Cmd+Shift+G ungroups.
-Only the tab and seven-screen-pixel edge strips target the wrapper. Double-click
+Only the tab and the border, with the shared [click margin](#clicks), target the wrapper. Double-click
 the tab to rename. Frames start at the back with Arrange Auto fixed off and
 never lift. Manual Arrange uses the same stack. Mixed Arrange Auto affects
 only non-frames.
@@ -526,11 +653,42 @@ endpoint edits. Preview while dragging and commit with movement in one undo
 step. Explicit membership freezes ownership until Auto is enabled. Resize and
 frame motion never redetect. Delete or ungroup releases surviving members to
 Auto without immediate adoption. Mixed Ungroup removes wrappers first.
-Clipboard v5 expands frames on Copy and Cut, preserves internal relationships
+The clipboard expands frames on Copy and Cut, preserves internal relationships
 only and pastes unlocked without detection or Outline insertion. The wrapper
-menu omits Cut. Conversion preserves pins and membership.
+menu offers Cut like any other object's. Conversion preserves pins and membership.
 
 Ctrl/Cmd+Shift+L toggles explicit pins, locking all unless all are pinned.
 Locked owners prevent membership changes and pin members. Skip pinned items
 during transforms and erasing. Selection, content edits and deliberate removal
 remain available. Drawing can adopt an independently pinned Auto element.
+
+## Decided against
+
+Don't propose these again without a new argument. Reasons follow the
+[same labels](#principles) as above.
+
+| Idea | Why not | Reconsider if |
+| --- | --- | --- |
+| Remove rotation | *Why:* a key part of the app | The owner raises it |
+| Keep shape labels, or any longer text, as plain text | *Why:* the owner does not want plain text anywhere | The owner raises it |
+| Stop clicks from bringing Auto-on objects to the front | *Why:* one click should show a half-covered object, without moving it or opening Arrange | The owner raises it |
+| Show the ring while typing | *Why:* the ring is for selected objects, and selecting and typing exclude each other | The owner raises it |
+| Open Text and Code with a double-click, or labels and titles with one click | *Why:* common actions take one click, less common ones can take more, and changing it does not simplify the code | People often start typing by accident |
+| Move Arrange, Lock and Delete to the top right | *Why:* layout stays beside the object; the top right is for formatting | |
+| Leave new, pasted and duplicated objects unselected | *Why:* repeated Ctrl+D must work. The owner chose this first, then reversed it | |
+| Shift-click to add to the selection | *Why:* what other apps do is not an argument. *Why (review):* Shift-click already extends a text selection, and one key with one meaning is simpler | People miss it |
+| Restore the selection after Undo | *Why (review):* it has to be saved with every step | Undo and retry becomes a common complaint |
+| Make tool choices undo steps | *Why:* leaving them out simplifies the code | |
+| Pixel-precise marquee | *Why:* no point in being that precise, and boxes are easier | |
+| Catch every thin line during a very fast Eraser drag | *Why:* not a big deal at that speed, and it adds code | A fix removes code |
+| Let Space press a focused button while a drawing tool is on | *Why:* fine to live with unless the fix deletes code. *Why (review):* Enter still works | A fix removes code |
+| Block Alt- or Shift-clicks on an already selected link card | *Why:* Alt-drag makes copies as expected. *Why (review):* only a perfectly still click opens the link, which is rare and harmless | |
+| Wait for or cancel a slow paste that lands during a drag | *Why:* a rare case, so it is only [recorded](../backlog.md) | People run into it |
+| Measure exact sizes before centering a paste | *Why:* the real size may not be known yet. *Why (review):* it almost always is, so little would improve | Pastes land visibly off center |
+| Make a quick note a card, shorter, or the same as the Text tool's block | *Why:* it is meant to look like a quick note. The owner wants to leave it alone for now, and was unsure about making all Text transparent | The owner wants to revisit it |
+| Title the options panel "This arrow" or "New arrows" | *Why:* keep text minimal. Someone drawing an arrow won't stop to read a title, so it adds confusion and tells them little | |
+| Show real thickness on the width slider, or use 10 steps | *Why:* width is relative, and fewer steps save nothing | |
+| Save slider changes after a delay | *Why:* one step when you let go is simpler to reason about | |
+| Make deleting a frame delete its contents | *Why:* removing just the frame is easier to handle. See [Frames](frames.md#deletion-clipboard-and-undoredo) | |
+| Convert or keep opening canvases in old formats | *Why:* there are none to keep | The app has users with saved canvases |
+| Text blocks that grow with their text | *Why:* only old saved blocks did this, so it was backward compatibility | |

@@ -3,6 +3,28 @@
 Reviewed 2026-12-29 at `96234df` (combining three independent passes: Codex at
 `6f62571`, Gemini Helium XHigh, and Claude Opus 5.6 High).
 
+## Status
+
+Checked against the code at `31c0db0` on 2026-12-29, after the
+[selection rework](../archive/one-selection.md). The entries below keep their
+original findings, so their line links and session names may be out of date.
+
+| Entry | Status | What is left |
+| --- | --- | --- |
+| B1, B2, B5, B7, B8, B9, B17, D4, U7 | **Fixed** | Nothing |
+| B15 | **Mostly fixed** | Options keep the field open. Choosing the current Text value again still splits the typing into two undo steps |
+| D5 | **Partly fixed** | Ctrl-click and single-click rules are settled. Frame Delete and Cut still differ, and tool choices still use Undo |
+| D6 | **Partly fixed** | New, pasted and duplicated objects are all selected, and pen strokes select like the rest. The other gaps remain |
+| U2 | **Partly fixed** | Lock is a normal button. Arrange and Delete are not |
+| B3 | Open, next | Clicks, Ctrl-click and the Eraser need one shared hit test. Also in the [backlog](../backlog.md#bugs) |
+| B4, B6, B10 to B14, B16, B18 to B20 | Open | As described |
+| D1, D2, D3 | Open | As described, except that shape label and Text options now both keep the field open |
+| U1, U3, U4, U5, U8, U9 | Open | As described |
+| U6 | Leave as is | One rule would add code for little benefit |
+| U10 | Not rechecked | A list of small gaps |
+
+## Original summary
+
 **Start with what can be deleted or lost.** Losing focus inside an open Code,
 Text, or Media field lets Delete remove the whole block. Drawing a Shape or
 Arrow keeps an older selection aimed at Delete. Eraser and Ctrl-click hit empty
@@ -48,6 +70,8 @@ proposals.
 
 ### B1. Delete can remove an open Code, Text, or Media block after focus loss
 
+**Fixed** by the selection rework.
+
 **Reproduced (Opus); source verified at `96234df`.**
 [`_editingElement`](../../lib/canvas/editor/canvas_view.dart#L1821) checks
 `session.editing` only for `frameName` and `shapeText`. For `source`, `title`,
@@ -67,6 +91,8 @@ Base the guard on `session.editing` for every field, restore focus after Code
 option/language changes, and make Enter finish Code/PDF title editing.
 
 ### B2. New objects leave the previous selection alive
+
+**Fixed** by the selection rework.
 
 **Reproduced (Codex, Opus); source verified at `96234df`.** Ctrl-click an
 existing object, pick a tool, create a new object elsewhere, then press Delete.
@@ -126,6 +152,8 @@ drag with start/end callbacks so one gesture equals one undo step.
 
 ### B5. Left transform strip mixes group scope and single-object scope
 
+**Fixed** by the selection rework.
+
 **Reproduced (Codex); source verified at `96234df`.** When an active element
 also belongs to a multi-selection, Move and
 [Arrange](../../lib/canvas/editor/canvas_view.dart#L644) operate on the whole
@@ -146,6 +174,8 @@ helper.
 
 ### B7. Escape in Shape label custom color picker closes editor and deactivates shape
 
+**Fixed** by the selection rework.
+
 **Source (Gemini); verified routing at `96234df`.**
 [`keepsEditorOpen`](../../lib/canvas/editor/canvas_view.dart#L310) keeps
 `session.editing` on `shapeText` while focus is inside `ShapeLabelSettings`,
@@ -160,6 +190,8 @@ press. Handle Escape in the hex field before canvas Escape runs.
 ## 2. Medium bugs
 
 ### B8. Title tabs behave three ways, and locked PDF titles cannot be edited
+
+**Fixed** by the selection rework.
 
 **Reproduced (Codex, Opus); source verified at `96234df`.**
 
@@ -183,6 +215,8 @@ title on Code and PDF and keep locked PDF titles editable to match Code and
 Frame.
 
 ### B9. `toggleLock` bypasses the locked-frame rule outside the strip
+
+**Fixed** by the selection rework.
 
 **Reproduced (Opus); source verified at `96234df`.** For a member of a locked
 frame, the transform strip disables its button as **Locked by frame**
@@ -246,6 +280,8 @@ failed images and reset displayed/saved rotation when media is unresolved.
 
 ### B15. Tool-option clicks close editors and split Undo unevenly
 
+**Mostly fixed.** See [Status](#status).
+
 **Reproduced (Opus for Code); source verified at `96234df`.**
 
 - [Text options](../../lib/canvas/editor/elements/text/text_tool_settings.dart#L47)
@@ -280,6 +316,8 @@ selections even though `Ctrl/Cmd+Shift+G` works per
 visibility to command eligibility.
 
 ### B17. Code resize handle uses `canvasScaleGestures`
+
+**Fixed** by the selection rework.
 
 **Source verified at `96234df`.**
 [Code's resize handle](../../lib/canvas/editor/elements/code/code_element_view.dart#L311)
@@ -365,6 +403,8 @@ Pen sizing and cursor diameter.
 
 ### D4. Escape and Enter depth (`Reproduced` / `Specified`)
 
+**Fixed** by the selection rework.
+
 Frame Escape keeps the Frame active and selected; Media URL saves its draft on
 Escape (whereas Undo discards it); other editors close, deactivate, and clear
 selection. Escape in a drawing tool both exits the tool and clears selection.
@@ -372,6 +412,8 @@ Decide whether to adopt one layered Escape rule (field -> active -> selection
 -> tool).
 
 ### D5. Selection, Eraser, and history model (`Reproduced` / `Specified`)
+
+**Partly fixed.** See [Status](#status).
 
 - **Ctrl-click** keeps the active element outside `selectedIds`
   ([interaction-model.md](../specs/interaction-model.md#behavior)).
@@ -388,6 +430,8 @@ Decide whether to adopt one layered Escape rule (field -> active -> selection
   ([interaction-model.md](../specs/interaction-model.md#undo-and-redo)).
 
 ### D6. Search, Outline, creation, and clipboard gaps (`Specified`)
+
+**Partly fixed.** See [Status](#status).
 
 - [Find](../specs/find-in-canvas.md#match-and-rank) indexes Text, Code
   title/source, and Shape labels, skipping Frame names and PDF titles.
@@ -411,7 +455,7 @@ Decide whether to adopt one layered Escape rule (field -> active -> selection
   shows `Icons.lock_outline` when locked (**Unlock**); context menu
   ([`canvas_view.dart`](../../lib/canvas/editor/canvas_view.dart#L936)) shows
   `Icons.lock_open` when locked (**Unlock**).
-- **U2. Transform strip polish (source verified).** Lock omits
+- **U2. Transform strip polish (source verified). Partly fixed.** Lock omits
   `_canvasInputBlocked`; Arrange and Delete are raw `GestureDetector`s rather
   than focusable buttons; semantic labels call Arrow/Shape/Frame `"block"`;
   Frame's strip shifts inward by `3.5/scale`.
@@ -429,7 +473,7 @@ Decide whether to adopt one layered Escape rule (field -> active -> selection
   (others require `==`); Arrow bend pinning is mouse-only; Eraser keeps partial
   work on cancel while Marquee reverts, Move/Resize keep partial, Arrow
   endpoints revert, and too-small Shape/Frame/Arrow vanish silently.
-- **U7. Selection highlight visuals (source).** Shape keeps accent tint while
+- **U7. Selection highlight visuals (source). Fixed.** Shape keeps accent tint while
   active (hiding the outline color being edited); Arrow drops its tint while
   active; Pen draws a bounding-box rectangle.
 - **U8. Text vs Code details (source verified).** Transparent Text drops its

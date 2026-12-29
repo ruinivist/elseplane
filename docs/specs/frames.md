@@ -1,7 +1,9 @@
 # Frames
 
 Status: accepted. Selection wording here follows
-[Selecting and typing](interaction-model.md#selecting-and-typing).
+[Selecting and typing](interaction-model.md#selecting-and-typing). The
+[canvas consistency plan](../plans/canvas-consistency.md) lists accepted rules that
+are not built yet.
 
 ## Scope
 
@@ -41,8 +43,9 @@ the single grouping concept in v1.
   frame starts marquee selection, right-clicking opens the empty-canvas Paste
   menu, double-clicking creates quick text inside the frame, and Eraser drags
   over empty interior space do not hit the frame.
-- Only the header tab and a narrow border strip (6–8 logical screen pixels)
-  target the frame for clicks, drags, context menus, and Eraser.
+- Only the header tab and the border target the frame for clicks, drags, context
+  menus, and Eraser. The border uses the shared
+  [click margin](interaction-model.md#clicks) on both sides.
 - `CanvasView.overlapping` must not select a frame solely because a marquee
   rectangle overlaps its empty interior; match header/border intersection (or
   full enclosure).
@@ -56,14 +59,14 @@ the single grouping concept in v1.
 
 - **Left transform strip (`ElementTransformControls`):** Move, Arrange,
   **Lock / Unlock**, and Delete.
-- **Top-right tool options (`ToolOptions`):** **Outline item** toggle and
-  **Fit to contents** only.
+- **Top-right tool options (`ToolOptions`):** **Outline item** toggle,
+  **Fit to contents** and the frame's color.
 - **Context menu:**
   - Loose selection: **Frame selection** (`Ctrl/Cmd+G`), **Frame** submenu
     (`Auto` toggle + `Move to` / `Remove from frame`), **Lock**
     (`Ctrl/Cmd+Shift+L`), **Arrange**, **Delete**. The
     [group popup](interaction-model.md#commands) offers the shared commands too.
-  - Frame: **Rename**, **Copy**, **Paste**, **Fit to contents**, **Lock**
+  - Frame: **Rename**, **Cut**, **Copy**, **Paste**, **Fit to contents**, **Lock**
     (`Ctrl/Cmd+Shift+L`), **Arrange**, **Ungroup** (`Ctrl/Cmd+Shift+G`),
     **Delete**.
   - Frame member: **Cut**, **Copy**, **Paste**, **Frame** submenu (`Auto`
@@ -89,9 +92,9 @@ Additional membership rules:
 - **Resizing a frame** changes only frame bounds; it does not silently adopt or
   detach members.
 - **Moving a frame** reads stored `frameId` values directly and never
-  re-runs spatial detection on its own members (so offscreen/culled and
-  `height: null` Markdown blocks always move reliably, and dragging one frame
-  over another never steals its children).
+  re-runs spatial detection on its own members (so offscreen and culled blocks
+  always move reliably, and dragging one frame over another never steals its
+  children).
 - **Arrows:** do not use curved bounding-box centers. Under `autoFrame: true`,
   an arrow belongs to a frame when both endpoints are inside or attached to
   members of that frame; dragging a free arrow checks both endpoints; an arrow
@@ -191,6 +194,11 @@ alongside `TextElementData` IDs:
   together with the frame only when they are explicitly selected too (for
   example, via marquee select). Removing a frame also removes its Outline entry
   and promotes surviving Outline descendants in place.
+- **Delete and Cut differ on purpose.** Delete removes only the frame, while Cut
+  takes its contents too. *Why:* the owner prefers Delete to remove just the frame,
+  because that is easier to handle, and asked for this difference to be recorded as
+  intentional. *Why (review):* Cut has to take the contents, or Paste could not
+  bring them back.
 - **Ungroup** (`Ctrl/Cmd+Shift+G`):
   - On a frame: removes the frame wrapper and clears `frameId` on its members
     (keeping `autoFrame: true`).
@@ -213,8 +221,9 @@ alongside `TextElementData` IDs:
   before translation. Neither frames nor Text blocks are added to Outline.
   Copies keep their Auto settings and relative order within the new frames
   and the new non-frame elements.
-  - The keyboard shortcut can duplicate locked objects. It does not run
-    membership detection.
+  - The keyboard shortcut can duplicate locked objects.
+  - Its copies follow the same drop rules as an Alt-drag, so a copy joins the
+    frame it lands on.
   - A drag cannot start on a locked object or a member of a locked frame.
     Skip locked objects in a mixed selection when choosing drag targets,
     then expand each included frame to its full contents.
@@ -239,9 +248,8 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 
 ## Data model and persistence
 
-- Frames were introduced in v11. Accept documents from v10 through the current
-  version with strict JSON validation. Apply defaults for missing frame fields
-  and write the current version on save.
+- Accept only the current document version, with strict JSON validation. Apply
+  defaults for missing frame fields.
 - Add `FrameElementData` (`type: 'frame'`): `id`, `type`, `position`, `size`,
   `name`, plain border `color`, `locked` (default `false`, omitted when
   `false`), and `autoArrange` (default `false`).
@@ -302,8 +310,8 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
   the current zoom without selecting, editing, or promoting it.
 - Copy and paste a frame with members and internal arrows: fresh IDs, remapped
   `frameId` and arrow bindings, unlocked on paste, no links to originals.
-- Open v10 documents and transfer them via ZIP and GitHub. Verify that saved
-  documents use the current version and preserve their contents.
+- Transfer a canvas with frames via ZIP and GitHub and verify that its contents
+  are preserved.
 
 ## Non-goals
 
@@ -312,4 +320,3 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 - Frame fill backgrounds, scaling members on resize, or clipping child overflow.
 - Auto-layout (flex/grid snapping inside frames).
 - Cross-canvas frames or templates.
-- Indexing frame names in Find in canvas.
