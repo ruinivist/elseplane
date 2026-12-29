@@ -166,7 +166,7 @@ void main() {
         editing ? model.session.editField((id: 'code', field: EditorField.source)) : model.setSelected(value: selected);
         await tester.pumpAndSettle();
         expect(tester.getRect(surface), bounds);
-        expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, !editing);
+        expect(tester.testTextInput.hasAnyClients, editing);
         final borderless = background == BlockBackgroundKind.transparent && !editing;
         expect(border(), borderless ? BorderSide.none : isNot(BorderSide.none));
       }

@@ -211,7 +211,6 @@ class _CodeElementViewState extends State<CodeElementView> {
                     autofocus: false,
                     // Enabling wrapping reintroduces re_editor 0.10.0's scroll jump after culling.
                     wordWrap: false,
-                    readOnly: !editing,
                     shortcutsActivatorsBuilder: const _CodeShortcuts(),
                     shortcutOverrideActions: editing
                         ? {
@@ -223,7 +222,6 @@ class _CodeElementViewState extends State<CodeElementView> {
                             ),
                           }
                         : null,
-                    showCursorWhenReadOnly: false,
                     padding: const EdgeInsets.fromLTRB(
                       _codeEditorPadding,
                       _codeEditorPadding,

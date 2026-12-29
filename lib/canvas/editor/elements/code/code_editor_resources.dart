@@ -27,7 +27,8 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
 
   final controller = CodeLineEditingController(options: const CodeLineOptions(indentSize: 4));
   late final TextEditingController titleController;
-  // re_editor takes focus on any press, and accepts typing only if focus arrives after it becomes editable.
+  // Focus alone decides whether the source accepts typing. re_editor takes focus on any press, and turning off
+  // its readOnly while focused would start neither the caret nor the keyboard.
   final focusNode = FocusNode(canRequestFocus: false);
   final titleFocusNode = FocusNode();
   final scrollController = CodeScrollController(

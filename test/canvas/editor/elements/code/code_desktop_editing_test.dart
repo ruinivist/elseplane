@@ -34,6 +34,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('placing a code block or clicking one starts typing at once', (tester) async {
+    await pumpElseplaneApp(tester);
+    await placeCodeBlock(tester, const Offset(300, 200));
+    final model = codeBlock(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+    // re_editor can hold focus without a caret or a keyboard connection, so focus alone proves nothing.
+    expect(model.focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(model.editing, isFalse);
+    expect(tester.testTextInput.hasAnyClients, isFalse);
+
+    await tester.tapAt(tester.getCenter(find.byType(CodeEditor)), kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(model.focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 100));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('dragging in the source selects code, and double-clicking the title switches fields', (tester) async {
     await pumpElseplaneApp(tester);
     await placeCodeBlock(tester, const Offset(300, 200));

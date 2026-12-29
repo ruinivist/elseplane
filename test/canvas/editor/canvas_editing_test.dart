@@ -17,7 +17,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:re_editor/re_editor.dart';
 
 import '../test_helpers.dart';
 
@@ -296,9 +295,10 @@ void main() {
     await clickAt(tester, _codeBody);
     await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-handle'))));
     expect(codeBlock(tester).focusNode.hasFocus, isFalse);
-    expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, isTrue);
+    expect(tester.testTextInput.hasAnyClients, isFalse);
     await clickAt(tester, _codeBody);
     expect(codeBlock(tester).focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.hasAnyClients, isTrue);
     expect(editor.editing, (id: 'code', field: EditorField.source));
   });
 
