@@ -79,7 +79,7 @@ class SelectionPopup extends StatelessWidget {
                   : lock
                   ? 'Lock'
                   : 'Unlock',
-              lock && onLock != null ? Icons.lock_open : Icons.lock_outline,
+              lock || onLock == null ? Icons.lock_outline : Icons.lock_open,
               onLock,
             ),
             _button('Frame selection', LucideIcons.frame, onFrame),

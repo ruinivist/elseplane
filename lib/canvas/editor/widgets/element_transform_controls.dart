@@ -39,6 +39,19 @@ class ElementTransformControls extends StatelessWidget {
   final ValueGetter<Offset> rotationCenter;
 
   static const Size size = BSizes.defaultIconButtonSize;
+
+  Widget _button(String action, String tooltip, IconData icon, VoidCallback? onPressed) => SizedBox.fromSize(
+    size: size,
+    child: IconButton(
+      key: ValueKey('$elementName-block-$action-control'),
+      tooltip: tooltip,
+      onPressed: onPressed,
+      iconSize: 20,
+      padding: EdgeInsets.zero,
+      icon: Icon(icon),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -69,67 +82,32 @@ class ElementTransformControls extends StatelessWidget {
               ),
               icon: const Icon(Icons.rotate_right, size: 20),
             ),
-          Tooltip(
-            message: 'Arrange',
-            child: Builder(
-              builder: (context) => MouseRegion(
-                key: ValueKey('$elementName-block-arrange-control'),
-                cursor: SystemMouseCursors.click,
-                child: Semantics(
-                  button: true,
-                  label: 'Arrange $elementName block',
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      final box = context.findRenderObject()! as RenderBox;
-                      onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
-                    },
-                    child: SizedBox.fromSize(
-                      size: BSizes.defaultIconButtonSize,
-                      child: Icon(LucideIcons.layers, size: 20, color: BTheme.of(context).colors.textSecondary),
-                    ),
-                  ),
-                ),
-              ),
+          Builder(
+            builder: (context) => _button(
+              'arrange',
+              'Arrange',
+              LucideIcons.layers,
+              () {
+                final box = context.findRenderObject()! as RenderBox;
+                onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
+              },
             ),
           ),
-          SizedBox.fromSize(
-            size: size,
-            child: IconButton(
-              key: ValueKey('$elementName-block-lock-control'),
-              tooltip: onLock == null
-                  ? 'Locked by frame'
-                  : locked
-                  ? 'Unlock'
-                  : 'Lock',
-              onPressed: onLock,
-              iconSize: 20,
-              padding: EdgeInsets.zero,
-              icon: Icon(locked ? Icons.lock_outline : Icons.lock_open),
-            ),
+          _button(
+            'lock',
+            onLock == null
+                ? 'Locked by frame'
+                : locked
+                ? 'Unlock'
+                : 'Lock',
+            locked && onLock != null ? Icons.lock_open : Icons.lock_outline,
+            onLock,
           ),
-          Tooltip(
-            message: 'Delete',
-            child: MouseRegion(
-              key: ValueKey('$elementName-block-delete-control'),
-              cursor: SystemMouseCursors.click,
-              child: Semantics(
-                button: true,
-                label: 'Delete $elementName block',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onDelete,
-                  child: SizedBox.fromSize(
-                    size: BSizes.defaultIconButtonSize,
-                    child: Icon(
-                      Icons.delete_outline,
-                      size: 20,
-                      color: BTheme.of(context).colors.textSecondary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          _button(
+            'delete',
+            'Delete',
+            Icons.delete_outline,
+            onDelete,
           ),
         ],
       ),

@@ -4,7 +4,9 @@ import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 
 class CanvasPressScope extends InheritedWidget {
   const CanvasPressScope({required this.entry, required super.child, this.onSemanticTap, super.key});
@@ -21,26 +23,53 @@ class CanvasPressScope extends InheritedWidget {
       entry != oldWidget.entry || onSemanticTap != oldWidget.onSemanticTap;
 }
 
-/// Reports presses inside an element's text [field], which stays open for them.
+/// Reports presses inside an element's text [field], which stays open for them, and gives every field the same keys.
 ///
 /// Text fields drop their focus when a surrounding [TapRegionSurface] reports a press outside them.
 /// The field gets a surface of its own, so it never hears of those presses and the canvas alone closes it.
 class CanvasFieldRegion extends StatelessWidget {
-  const CanvasFieldRegion({required this.field, required this.child, super.key});
+  const CanvasFieldRegion({required this.field, required this.child, this.onPaste, super.key});
 
   final EditorField field;
+
+  /// Replaces the field's own paste.
+  final VoidCallback? onPaste;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => TapRegionSurface(
-    child: TextFieldTapRegion(
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (event) => CanvasPressScope.read(context)?.entry.pointerDown(event, field: field),
-        child: child,
+  Widget build(BuildContext context) {
+    final macOS = Theme.of(context).platform == TargetPlatform.macOS;
+    const undo = UndoTextIntent(SelectionChangedCause.keyboard);
+    const redo = RedoTextIntent(SelectionChangedCause.keyboard);
+    return TapRegionSurface(
+      child: TextFieldTapRegion(
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (event) => CanvasPressScope.read(context)?.entry.pointerDown(event, field: field),
+          // Flutter Web's default bindings defer these keys to the browser.
+          child: Shortcuts(
+            shortcuts: {
+              SingleActivator(LogicalKeyboardKey.keyZ, control: !macOS, meta: macOS): undo,
+              SingleActivator(LogicalKeyboardKey.keyZ, control: !macOS, meta: macOS, shift: true): redo,
+              const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
+            },
+            child: Actions(
+              actions: {
+                if (onPaste case final paste?)
+                  PasteTextIntent: CallbackAction<PasteTextIntent>(
+                    onInvoke: (_) {
+                      paste();
+                      return null;
+                    },
+                  ),
+              },
+              child: child,
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 const Set<PointerDeviceKind> _devices = {

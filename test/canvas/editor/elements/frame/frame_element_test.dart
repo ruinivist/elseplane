@@ -620,9 +620,13 @@ void main() {
       matching: find.byWidgetPredicate((w) => w is IconButton && w.tooltip == tooltip),
     );
     IconButton popupIconButton(String tooltip) => tester.widget(popupButton(tooltip));
+    // A lock button shows what it will do, and a disabled one a closed lock.
+    IconData? buttonIcon() => (lockButton().icon as Icon).icon;
+    IconData? popupIcon(String tooltip) => (popupIconButton(tooltip).icon as Icon).icon;
 
     expect(lockButton().onPressed, isNull);
     expect(lockButton().tooltip, 'Locked by frame');
+    expect(buttonIcon(), Icons.lock_outline);
     await tester.tapAt(const Offset(340, 290), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(item('Lock').onPressed, isNull);
@@ -638,6 +642,7 @@ void main() {
     session.setSelection(['s', 's2']);
     await tester.pumpAndSettle();
     expect(popupIconButton('Locked by frame').onPressed, isNull);
+    expect(popupIcon('Locked by frame'), Icons.lock_outline);
     expect(popupIconButton('Frame selection').onPressed, isNull);
 
     session
@@ -648,6 +653,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(lockButton().onPressed, isNotNull);
     expect(lockButton().tooltip, 'Unlock');
+    expect(buttonIcon(), Icons.lock_open);
     await tester.tapAt(const Offset(340, 290), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(item('Unlock').onPressed, isNotNull);
@@ -659,14 +665,21 @@ void main() {
     expect(session.element('s')!.locked, isFalse);
     expect(lockButton().onPressed, isNull);
 
-    // S27 through the popup: one member has its own lock.
     session
       ..toggleLock({'f'})
+      ..setSelection(['s']);
+    await tester.pumpAndSettle();
+    expect(lockButton().tooltip, 'Lock');
+    expect(buttonIcon(), Icons.lock_outline);
+
+    // S27 through the popup: one member has its own lock.
+    session
       ..toggleLock({'s'})
       ..toggleLock({'f'})
       ..setSelection(['s', 's2']);
     await tester.pumpAndSettle();
     expect(popupIconButton('Unlock').onPressed, isNotNull);
+    expect(popupIcon('Unlock'), Icons.lock_open);
     expect(popupIconButton('Frame selection').onPressed, isNull);
     await tester.tap(popupButton('Unlock'));
     await tester.pumpAndSettle();
@@ -679,6 +692,7 @@ void main() {
       ..toggleLock({'f'})
       ..toggleLock({'s'});
     await tester.pumpAndSettle();
+    expect(popupIcon('Lock'), Icons.lock_outline);
     await tester.tap(popupButton('Lock'));
     await tester.pumpAndSettle();
     expect(session.element('s')!.locked, isTrue);

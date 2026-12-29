@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
@@ -211,6 +212,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                     // Enabling wrapping reintroduces re_editor 0.10.0's scroll jump after culling.
                     wordWrap: false,
                     readOnly: !editing,
+                    shortcutsActivatorsBuilder: const _CodeShortcuts(),
                     shortcutOverrideActions: editing
                         ? {
                             CodeShortcutPasteIntent: CallbackAction<CodeShortcutPasteIntent>(
@@ -301,6 +303,7 @@ class _CodeElementViewState extends State<CodeElementView> {
         return Semantics(
           container: true,
           selected: widget.selected,
+          onTap: CanvasPressScope.of(context)?.onSemanticTap,
           child: SelectionRing(
             outline: widget.selected
                 ? titledBlockOutline(
@@ -406,6 +409,17 @@ Widget _codeControlTransition(Widget child, Animation<double> animation) {
   );
 }
 
+// ---------- Keys ----------
+
+class _CodeShortcuts extends DefaultCodeShortcutsActivatorsBuilder {
+  const _CodeShortcuts();
+
+  @override
+  List<ShortcutActivator>? build(CodeShortcutType type) => type == CodeShortcutType.redo
+      ? [...?super.build(type), const SingleActivator(LogicalKeyboardKey.keyY, control: true)]
+      : super.build(type);
+}
+
 // ---------- Backgrounds ----------
 
 Color _codeSurfaceColor(BColors colors, CodeElementData data) {
@@ -427,18 +441,7 @@ extension CodeClipboardEdits on CodeEditorResources {
       final text = clipboard?.text;
       if (text == null || text.isEmpty) return;
       if (intoTitle) {
-        final value = titleController.value;
-        final selection = value.selection.isValid
-            ? value.selection
-            : TextSelection.collapsed(offset: value.text.length);
-        titleController.value = FilteringTextInputFormatter.singleLineFormatter.formatEditUpdate(
-          value,
-          value
-              .replaced(selection, text)
-              .copyWith(
-                selection: TextSelection.collapsed(offset: selection.start + text.length),
-              ),
-        );
+        pasteIntoField(titleController, text, singleLine: true);
       } else {
         controller.replaceSelection(text);
       }

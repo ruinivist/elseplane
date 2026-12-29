@@ -1216,10 +1216,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         entry: target,
         onSemanticTap: switch (value) {
           TextElementData() => () => target.activateWithoutPress(edit: EditorField.markdown),
+          CodeElementData() => () => target.activateWithoutPress(edit: EditorField.source),
           MediaElementData() when !(_resources[value.id]! as MediaResources).canRotate =>
             () => target.activateWithoutPress(edit: EditorField.mediaUrl),
-          ShapeElementData() || MediaElementData() || PenElementData() => target.activateWithoutPress,
-          _ => null,
+          // A frame has its own action on its tab.
+          FrameElementData() => null,
+          _ => target.activateWithoutPress,
         },
         child: child,
       ),

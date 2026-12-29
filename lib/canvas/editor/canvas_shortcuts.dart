@@ -146,7 +146,7 @@ class CanvasShortcuts {
         }
       }
       if (plain &&
-          (event.logicalKey == LogicalKeyboardKey.delete || mac && event.logicalKey == LogicalKeyboardKey.backspace)) {
+          (event.logicalKey == LogicalKeyboardKey.delete || event.logicalKey == LogicalKeyboardKey.backspace)) {
         delete();
         return true;
       }
@@ -164,6 +164,10 @@ class CanvasShortcuts {
       } else {
         input.undo();
       }
+      return true;
+    }
+    if (const SingleActivator(LogicalKeyboardKey.keyY, control: true).accepts(event, keyboard)) {
+      input.redo();
       return true;
     }
     if (event is KeyDownEvent && plainCommand && event.logicalKey == LogicalKeyboardKey.keyD) {
@@ -191,8 +195,7 @@ class CanvasShortcuts {
         return true;
       }
     }
-    if (down &&
-        (event.logicalKey == LogicalKeyboardKey.delete || mac && event.logicalKey == LogicalKeyboardKey.backspace)) {
+    if (down && (event.logicalKey == LogicalKeyboardKey.delete || event.logicalKey == LogicalKeyboardKey.backspace)) {
       delete();
       return true;
     }

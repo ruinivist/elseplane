@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_tool_options.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
@@ -479,9 +480,8 @@ void main() {
     final drag = await tester.startGesture(_shape, kind: PointerDeviceKind.mouse);
     await drag.moveBy(const Offset(30, 20));
     // What a slow paste does once the clipboard answers.
-    media
-      ..insertPastedText('late')
-      ..commitUrl();
+    pasteIntoField(media.controller, 'late');
+    media.commitUrl();
     await drag.moveBy(const Offset(30, 20));
     await drag.up();
     await tester.pumpAndSettle();

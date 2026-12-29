@@ -1,10 +1,9 @@
 // Retains text controllers and requests accepted content edits.
 // Used by text views, clipboard insertion, and editing controls.
 
-import 'dart:math' as math;
-
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
@@ -53,23 +52,11 @@ class TextEditorResources extends ElementResources<TextElementData> {
 
   // ---------- Content insertion ----------
 
-  void insertPastedText(String text) => _insertText(text);
+  void insertPastedText(String text) => pasteIntoField(controller, text);
 
   void setCanvasDirectory(String directory) => images.setCanvasDirectory(directory);
 
   // ---------- Private helpers ----------
-
-  void _insertText(String text) {
-    final selection = controller.selection;
-    final start = selection.isValid ? selection.start : controller.text.length;
-    final end = selection.isValid ? selection.end : controller.text.length;
-    final from = math.min(start, end).clamp(0, controller.text.length);
-    final to = math.max(start, end).clamp(0, controller.text.length);
-    controller.value = TextEditingValue(
-      text: controller.text.replaceRange(from, to, text),
-      selection: TextSelection.collapsed(offset: from + text.length),
-    );
-  }
 
   @override
   void synchronizeData(TextElementData previous, {required bool restored}) {

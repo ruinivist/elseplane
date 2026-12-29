@@ -39,10 +39,6 @@ confirmed behavior.
   closed dropdowns lack visible keyboard-focus styling. Runtime behavior was
   not checked; reproduce with keyboard focus before changing the style.
   [Audit details](research/ui-consistency-audit.md#1-dropdown-triggers-lose-keyboard-focus-styling).
-- **Audit candidate — Arrange and Delete controls:** The source audit reports
-  missing shared feedback and keyboard access. Verify current controls in the
-  browser before proposing a fix.
-  [Audit details](research/ui-consistency-audit.md#2-arrange-and-delete-bypass-themed-buttons-entirely).
 - **Reported — arrow drawing over text:** An old issue says a drag starting
   over text does not draw an arrow. Reproduce and confirm expected behavior.
 - **Reported — text preview sizing:** An old issue says preview sizing differs

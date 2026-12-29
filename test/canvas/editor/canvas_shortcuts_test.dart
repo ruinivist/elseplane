@@ -80,7 +80,16 @@ void main() {
       expect(session.element('a'), isNotNull);
       await press(LogicalKeyboardKey.keyZ, shift);
       expect(session.element('a'), isNull);
+      await press(LogicalKeyboardKey.keyZ);
       await tester.sendKeyUpEvent(command);
+      await press(LogicalKeyboardKey.keyY, LogicalKeyboardKey.controlLeft);
+      expect(session.element('a'), isNull, reason: 'Ctrl+Y redoes');
+
+      session
+        ..undo()
+        ..setSelection(['a']);
+      await press(LogicalKeyboardKey.backspace);
+      expect(session.element('a'), isNull);
       await tester.pumpAndSettle();
     });
   }

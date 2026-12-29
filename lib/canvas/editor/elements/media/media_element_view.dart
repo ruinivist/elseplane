@@ -614,41 +614,33 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                 Expanded(
                   child: CanvasFieldRegion(
                     field: EditorField.mediaUrl,
+                    // A closed field leaves paste to the canvas.
+                    onPaste: editing ? widget.onPaste : null,
                     child: Row(
                       children: [
                         Expanded(
                           child: IgnorePointer(
                             // Until it opens, the free-standing panel moves by dragging anywhere on it.
                             ignoring: !editing && widget.onMove != null,
-                            child: Actions(
-                              actions: {
-                                PasteTextIntent: CallbackAction<PasteTextIntent>(
-                                  onInvoke: (_) {
-                                    widget.onPaste();
-                                    return null;
-                                  },
-                                ),
-                              },
-                              child: TextField(
-                                key: const ValueKey('media-url-field'),
-                                contextMenuBuilder: null,
-                                controller: widget.resources.controller,
-                                focusNode: widget.resources.focusNode,
-                                readOnly: !editing,
-                                canRequestFocus: editing,
-                                onTap: widget.onEdit,
-                                onSubmitted: (_) => widget.resources.finishEditing(),
-                                minLines: 1,
-                                maxLines: _MediaUrlPanel.maxLines,
-                                keyboardType: TextInputType.url,
-                                textInputAction: TextInputAction.done,
-                                cursorColor: colors.accent,
-                                style: theme.typo.body.copyWith(color: colors.textPrimary),
-                                decoration: const InputDecoration(
-                                  hintText: _MediaUrlPanel.hint,
-                                  border: InputBorder.none,
-                                  contentPadding: _MediaUrlPanel.padding,
-                                ),
+                            child: TextField(
+                              key: const ValueKey('media-url-field'),
+                              contextMenuBuilder: null,
+                              controller: widget.resources.controller,
+                              focusNode: widget.resources.focusNode,
+                              readOnly: !editing,
+                              canRequestFocus: editing,
+                              onTap: widget.onEdit,
+                              onSubmitted: (_) => widget.resources.finishEditing(),
+                              minLines: 1,
+                              maxLines: _MediaUrlPanel.maxLines,
+                              keyboardType: TextInputType.url,
+                              textInputAction: TextInputAction.done,
+                              cursorColor: colors.accent,
+                              style: theme.typo.body.copyWith(color: colors.textPrimary),
+                              decoration: const InputDecoration(
+                                hintText: _MediaUrlPanel.hint,
+                                border: InputBorder.none,
+                                contentPadding: _MediaUrlPanel.padding,
                               ),
                             ),
                           ),
@@ -746,7 +738,7 @@ extension MediaClipboardEdits on MediaResources {
       if (clipboard.file case final file?) {
         await importFile(file, canvasDirectory: canvasDirectory);
       } else if (clipboard.text case final text?) {
-        insertPastedText(text);
+        pasteIntoField(controller, text);
         if (!focusNode.hasFocus) commitUrl();
       }
     } on Object {

@@ -202,16 +202,6 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   // ---------- Private helpers ----------
 
-  void insertPastedText(String text) {
-    final selection = controller.selection;
-    controller.value = controller.value
-        .replaced(selection, text)
-        .copyWith(
-          selection: TextSelection.collapsed(offset: selection.start + text.length),
-          composing: TextRange.empty,
-        );
-  }
-
   @override
   void synchronizeData(MediaElementData previous, {required bool restored}) {
     if ((restored || previous.url != data.url) && controller.text != data.url) controller.text = data.url;

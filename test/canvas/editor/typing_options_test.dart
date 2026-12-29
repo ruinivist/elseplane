@@ -1,4 +1,4 @@
-/// Using an element's options while typing in it.
+/// Using an element's options and editing keys while typing in it.
 ///
 /// Fields select everything on focus only on desktop, and re_editor reads the platform once per isolate,
 /// so these tests need their own file and must all use a desktop platform.
@@ -10,13 +10,46 @@ import 'package:elseplane/theme/fonts.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:irondash_message_channel/irondash_message_channel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:re_editor/re_editor.dart';
+// The plugin exposes its test context only from the native implementation.
+import 'package:super_native_extensions/src/native/context.dart';
 
 import '../test_helpers.dart';
 
 void main() {
   for (final field in _fields) {
+    testWidgets('${field.name} pastes, undoes and redoes with the keys of every field', (tester) async {
+      _mockClipboards(tester);
+      await _open(tester, field);
+      final focus = FocusManager.instance.primaryFocus!;
+      _selectSome(focus);
+      await tester.pump(const Duration(seconds: 1));
+
+      // Text and Media read images and rich data as well, so they replace the field's own paste.
+      final read = field.field == EditorField.markdown || field.field == EditorField.mediaUrl ? 'RI\nCH' : 'PLA\nIN';
+      final title = field.field == EditorField.title || field.field == EditorField.frameName;
+      final pasted = title ? read.replaceAll('\n', '') : read;
+      final once = 'w${pasted}ds';
+      final twice = 'w$pasted${pasted}ds';
+      for (final expected in [once, twice]) {
+        await pressCommand(tester, LogicalKeyboardKey.keyV);
+        await tester.pump(const Duration(seconds: 1));
+        expect(_textOf(focus), expected);
+      }
+
+      await pressCommand(tester, LogicalKeyboardKey.keyZ, repeat: true);
+      expect(_textOf(focus), 'words');
+      await pressCommand(tester, LogicalKeyboardKey.keyY);
+      expect(_textOf(focus), once, reason: 'Ctrl+Y');
+      await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
+      expect(_textOf(focus), twice, reason: 'Ctrl+Shift+Z');
+      await _leave(tester);
+    }, variant: _desktop);
+  }
+
+  for (final field in _fields.where((field) => field.options.isNotEmpty)) {
     testWidgets('every option returns to typing in ${field.name} with the selection kept', (tester) async {
       final session = await _open(tester, field);
       final focus = FocusManager.instance.primaryFocus;
@@ -241,6 +274,29 @@ final List<_Field> _fields = [
       'Fit to contents': (tester) => _tap(tester, find.text('Fit to contents')),
     },
   ),
+  (
+    name: 'a PDF title',
+    element: MediaElementData(
+      id: 'element',
+      position: const Offset(400, 100),
+      width: 400,
+      url: 'attachments/00000000-0000-4000-8000-000000000000.pdf',
+      pdf: newPdfView('words'),
+    ),
+    field: EditorField.title,
+    open: (tester) => doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('pdf-title-text')))),
+    options: const {},
+  ),
+  (
+    name: 'a media URL',
+    element: MediaElementData(id: 'element', position: const Offset(400, 300), width: 400, url: ''),
+    field: EditorField.mediaUrl,
+    open: (tester) async {
+      await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
+      tester.testTextInput.enterText('words');
+    },
+    options: const {},
+  ),
 ];
 
 _Use _press(String key, {String? within}) => (tester) {
@@ -280,6 +336,43 @@ const _selected = (1, 3);
   final text = focus.context!.findAncestorWidgetOfExactType<EditableText>()!.controller
     ..selection = TextSelection(baseOffset: _selected.$1, extentOffset: _selected.$2);
   return () => (text.selection.baseOffset, text.selection.extentOffset);
+}
+
+String _textOf(FocusNode focus) =>
+    focus.context!.findAncestorWidgetOfExactType<CodeEditor>()?.controller?.text ??
+    focus.context!.findAncestorWidgetOfExactType<EditableText>()!.controller.text;
+
+/// Gives Flutter's plain clipboard and the rich one behind `SystemClipboard` different text.
+void _mockClipboards(WidgetTester tester) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async => call.method == 'Clipboard.getData' ? const {'text': 'PLA\nIN'} : null,
+  );
+  addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+  (superNativeExtensionsContext as MockMessageChannelContext)
+    ..registerMockMethodCallHandler(
+      'ClipboardReader',
+      (call) async => {'handle': 1, 'finalizableHandle': FinalizableHandle(1)},
+    )
+    ..registerMockMethodCallHandler(
+      'DataReaderManager',
+      (call) async => switch (call.method) {
+        'getItems' => <int>[1],
+        'getItemInfo' => {
+          'items': [
+            {
+              'handle': 1,
+              'formats': ['text/plain'],
+              'synthesizedFormats': <String>[],
+              'readVirtualFileFormats': <String>[],
+              'copyVirtualFileFormats': <String>[],
+            },
+          ],
+        },
+        'getItemData' => 'RI\nCH',
+        _ => null,
+      },
+    );
 }
 
 Future<void> _tap(WidgetTester tester, Finder target) async {

@@ -17,6 +17,51 @@ import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import '../test_helpers.dart';
 
 void main() {
+  testWidgets('a screen reader opens Code source and selects an Arrow', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(
+        CanvasDocument(
+          background: CanvasBackgroundKind.plain,
+          elements: [
+            CodeElementData(
+              id: 'code',
+              position: const Offset(100, 150),
+              size: const Size(400, 240),
+              language: CodeLanguage.dart,
+              source: '',
+              title: 'Snippet',
+              showLineNumbers: false,
+            ),
+            ArrowElementData(
+              id: 'arrow',
+              start: const Offset(500, 200),
+              end: const Offset(700, 300),
+              controls: const [Offset(600, 250)],
+              color: const Color(0xff000000),
+              strokeStyle: ArrowStrokeStyle.solid,
+              strokeWidth: 2,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
+
+    // The toolbar has a button with the same label.
+    tester.semantics.tap(find.semantics.byPredicate((node) => node.label == 'Arrow' && !node.flagsCollection.isButton));
+    await tester.pumpAndSettle();
+    expect(session.selectedIds, {'arrow'});
+    expect(session.editing, isNull);
+
+    tester.semantics.tap(find.semantics.byLabel('Snippet'));
+    await tester.pumpAndSettle();
+    expect(session.editing, (id: 'code', field: EditorField.source));
+    semantics.dispose();
+  });
+
   testWidgets('primary+A selects and deletes offscreen mixed children', (
     tester,
   ) async {

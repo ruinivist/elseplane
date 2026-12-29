@@ -2,11 +2,9 @@
 // Used by the canvas element stack for text display and editing.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
-import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
@@ -58,12 +56,9 @@ class TextElementView extends StatelessWidget {
           final transparent = data.style.background == BlockBackgroundKind.transparent;
           final glass = data.style.background == BlockBackgroundKind.glass;
           final body = model.editing
-              ? CanvasFieldRegion(
-                  field: EditorField.markdown,
-                  child: TextMarkdownEditor(
-                    model: resources,
-                    onInteract: onInteract,
-                  ),
+              ? TextMarkdownEditor(
+                  model: resources,
+                  onInteract: onInteract,
                 )
               : TextMarkdownPreview(
                   source: data.markdown,

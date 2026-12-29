@@ -196,37 +196,26 @@ class BlockTitleTab extends StatelessWidget {
                       Expanded(
                         child: !editing && controller.text.trim().isEmpty
                             ? Text(titleHint, maxLines: 1, style: style.copyWith(color: colors.textMuted))
-                            : Actions(
-                                actions: {
-                                  if (onPaste != null)
-                                    PasteTextIntent: CallbackAction<PasteTextIntent>(
-                                      onInvoke: (_) {
-                                        if (editing) onPaste!();
-                                        return null;
-                                      },
-                                    ),
-                                },
-                                child: TextFormField(
-                                  key: fieldKey ?? ValueKey(editing ? '$kind-title-input' : '$kind-title-text'),
-                                  contextMenuBuilder: null,
-                                  onChanged: onChanged,
-                                  onEditingComplete: finishEditing,
-                                  controller: controller,
-                                  focusNode: focusNode,
-                                  style: style,
-                                  cursorColor: colors.accent,
-                                  readOnly: !editing,
-                                  // Returning focus after an option must keep the selection.
-                                  selectAllOnFocus: false,
-                                  canRequestFocus: editing,
-                                  showCursor: editing,
-                                  enableInteractiveSelection: editing,
-                                  decoration: InputDecoration(
-                                    hintText: titleHint,
-                                    hintStyle: style.copyWith(color: colors.textMuted),
-                                    border: InputBorder.none,
-                                    isCollapsed: true,
-                                  ),
+                            : TextFormField(
+                                key: fieldKey ?? ValueKey(editing ? '$kind-title-input' : '$kind-title-text'),
+                                contextMenuBuilder: null,
+                                onChanged: onChanged,
+                                onEditingComplete: finishEditing,
+                                controller: controller,
+                                focusNode: focusNode,
+                                style: style,
+                                cursorColor: colors.accent,
+                                readOnly: !editing,
+                                // Returning focus after an option must keep the selection.
+                                selectAllOnFocus: false,
+                                canRequestFocus: editing,
+                                showCursor: editing,
+                                enableInteractiveSelection: editing,
+                                decoration: InputDecoration(
+                                  hintText: titleHint,
+                                  hintStyle: style.copyWith(color: colors.textMuted),
+                                  border: InputBorder.none,
+                                  isCollapsed: true,
                                 ),
                               ),
                       ),
@@ -242,7 +231,7 @@ class BlockTitleTab extends StatelessWidget {
     return editing
         ? Focus(
             onKeyEvent: _finishOnEnter,
-            child: CanvasFieldRegion(field: field, child: tab),
+            child: CanvasFieldRegion(field: field, onPaste: onPaste, child: tab),
           )
         : Listener(
             behavior: HitTestBehavior.opaque,

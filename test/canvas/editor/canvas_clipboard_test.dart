@@ -1006,6 +1006,7 @@ void main() {
     LogicalKeyboardKey.keyX,
     LogicalKeyboardKey.keyV,
     LogicalKeyboardKey.delete,
+    LogicalKeyboardKey.backspace,
   ]) {
     for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
       testWidgets('$platform menu shortcut $key acts on selection and menu position', (tester) async {
@@ -1021,8 +1022,9 @@ void main() {
           ),
         );
         await _openMenu(tester, const Offset(310, 310));
-        if (key == LogicalKeyboardKey.delete) {
-          await tester.sendKeyEvent(platform == TargetPlatform.macOS ? LogicalKeyboardKey.backspace : key);
+        final deletes = key == LogicalKeyboardKey.delete || key == LogicalKeyboardKey.backspace;
+        if (deletes) {
+          await tester.sendKeyEvent(key);
         } else {
           await pressCommand(tester, key, platform: platform);
         }
@@ -1031,7 +1033,7 @@ void main() {
         if (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX) {
           expect(decodeCanvasClipboard(payload!)!.elements.single.id, 'a');
         }
-        if (key == LogicalKeyboardKey.keyX || key == LogicalKeyboardKey.delete) {
+        if (key == LogicalKeyboardKey.keyX || deletes) {
           expect(_models(tester).single.data.id, 'b');
         } else if (key == LogicalKeyboardKey.keyV) {
           expect(_selectedBounds(tester).center, const Offset(310, 310));
@@ -1041,6 +1043,21 @@ void main() {
       });
     }
   }
+
+  test('pasted text replaces the selection of a field, or goes at its end', () {
+    final controller = TextEditingController(text: 'words');
+    addTearDown(controller.dispose);
+    pasteIntoField(controller, '!\n');
+    expect(controller.value, const TextEditingValue(text: 'words!\n', selection: TextSelection.collapsed(offset: 7)));
+
+    controller.value = const TextEditingValue(
+      text: 'words',
+      selection: TextSelection(baseOffset: 3, extentOffset: 1),
+      composing: TextRange(start: 0, end: 5),
+    );
+    pasteIntoField(controller, 'a\nb', singleLine: true);
+    expect(controller.value, const TextEditingValue(text: 'wabds', selection: TextSelection.collapsed(offset: 3)));
+  });
 
   testWidgets('oversized image clipboard read reports its failure', (tester) async {
     final read = Completer<CanvasClipboardSnapshot>();

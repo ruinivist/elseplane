@@ -6,7 +6,9 @@ import 'dart:async';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/services.dart';
@@ -68,20 +70,16 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
     }
   }
 
-  SingleActivator _shortcut(LogicalKeyboardKey key, {bool shift = false}) {
-    final macOS = Theme.of(context).platform == TargetPlatform.macOS;
-    return SingleActivator(key, control: !macOS, meta: macOS, shift: shift, includeRepeats: false);
-  }
-
   KeyEventResult _handleFormattingShortcut(FocusNode _, KeyEvent event) {
     final delimiter = switch (event.logicalKey) {
       LogicalKeyboardKey.keyB => '**',
       LogicalKeyboardKey.keyI => '*',
       _ => null,
     };
-    if (delimiter == null || !_shortcut(event.logicalKey).accepts(event, HardwareKeyboard.instance)) {
-      return KeyEventResult.ignored;
-    }
+    if (delimiter == null) return KeyEventResult.ignored;
+    final macOS = Theme.of(context).platform == TargetPlatform.macOS;
+    final shortcut = SingleActivator(event.logicalKey, control: !macOS, meta: macOS, includeRepeats: false);
+    if (!shortcut.accepts(event, HardwareKeyboard.instance)) return KeyEventResult.ignored;
 
     final model = widget.model;
     if (!model.editing || !model.focusNode.hasPrimaryFocus) {
@@ -117,43 +115,32 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _handleFormattingShortcut,
-      child: Shortcuts(
-        shortcuts: {
-          // Flutter Web's default bindings defer these keys to the browser.
-          _shortcut(LogicalKeyboardKey.keyZ): const UndoTextIntent(SelectionChangedCause.keyboard),
-          _shortcut(LogicalKeyboardKey.keyZ, shift: true): const RedoTextIntent(SelectionChangedCause.keyboard),
+      child: CanvasFieldRegion(
+        field: EditorField.markdown,
+        onPaste: () {
+          final clipboard = SystemClipboard.instance;
+          if (clipboard != null) unawaited(_paste(clipboard.read()));
         },
-        child: Actions(
-          actions: {
-            PasteTextIntent: CallbackAction<PasteTextIntent>(
-              onInvoke: (_) {
-                final clipboard = SystemClipboard.instance;
-                if (clipboard != null) unawaited(_paste(clipboard.read()));
-                return null;
-              },
-            ),
-          },
-          child: TextField(
-            key: const ValueKey('text-markdown-editor'),
-            contextMenuBuilder: null,
-            onTap: widget.onInteract,
-            onTapAlwaysCalled: true,
-            controller: widget.model.controller,
-            focusNode: widget.model.focusNode,
-            scrollController: widget.model.scrollController,
-            expands: widget.model.node.height != null,
-            maxLines: null,
-            cursorColor: colors.accent,
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.all(24),
-              hintText: 'Type something...',
-              maintainHintSize: false,
-              hintStyle: theme.typo.body.copyWith(color: colors.textMuted, fontSize: fontSize),
-              floatingLabelBehavior: FloatingLabelBehavior.never,
-            ),
-            style: code.copyWith(color: colors.textPrimary, fontSize: fontSize),
+        child: TextField(
+          key: const ValueKey('text-markdown-editor'),
+          contextMenuBuilder: null,
+          onTap: widget.onInteract,
+          onTapAlwaysCalled: true,
+          controller: widget.model.controller,
+          focusNode: widget.model.focusNode,
+          scrollController: widget.model.scrollController,
+          expands: widget.model.node.height != null,
+          maxLines: null,
+          cursorColor: colors.accent,
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.all(24),
+            hintText: 'Type something...',
+            maintainHintSize: false,
+            hintStyle: theme.typo.body.copyWith(color: colors.textMuted, fontSize: fontSize),
+            floatingLabelBehavior: FloatingLabelBehavior.never,
           ),
+          style: code.copyWith(color: colors.textPrimary, fontSize: fontSize),
         ),
       ),
     );
