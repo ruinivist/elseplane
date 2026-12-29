@@ -82,7 +82,6 @@ void main() {
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNull);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(model.style.fontFamily, defaultFontFamily);
-    final boundaries = countBoundaries(model);
     model.controller.text = 'changed while loading';
     model.setStyle(model.style.copyWith(color: const Color(0xffABCDEF), background: BlockBackgroundKind.glass));
     load.complete();
@@ -92,7 +91,12 @@ void main() {
     expect(model.style.color, const Color(0xffABCDEF));
     expect(model.style.background, BlockBackgroundKind.glass);
     expect(model.controller.text, 'changed while loading');
-    expect(boundaries(), 2);
+    // The font is its own step beneath the typing.
+    model.session.undo();
+    expect(model.controller.text, 'original');
+    expect(model.style.fontFamily, 'ABeeZee');
+    model.session.undo();
+    expect(model.style.fontFamily, defaultFontFamily);
   });
 
   testWidgets('failed load retains the choice and shows an error', (tester) async {
@@ -109,7 +113,6 @@ void main() {
     final model = fontModel();
     final oldLoad = Completer<void>();
     final newLoad = Completer<void>();
-    final boundaries = countBoundaries(model);
     await pumpFontSettings(tester, model, (family) => family == 'ABeeZee' ? oldLoad.future : newLoad.future);
     chooseFont(tester, 'ABeeZee');
     await tester.pump();
@@ -124,12 +127,12 @@ void main() {
     oldLoad.complete();
     await tester.pump();
     expect(model.style.fontFamily, defaultFontFamily);
-    expect(boundaries(), 0);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     newLoad.complete();
     await tester.pumpAndSettle();
     expect(model.style.fontFamily, 'Abel');
-    expect(boundaries(), 2);
+    model.session.undo();
+    expect(model.style.fontFamily, defaultFontFamily);
   });
 
   for (final stale in ['deleted', 'replaced', 'changed choice', 'inactive']) {
@@ -137,7 +140,6 @@ void main() {
       final model = fontModel();
       final replacement = fontModel();
       final load = Completer<void>();
-      final boundaries = countBoundaries(model);
       await pumpFontSettings(tester, model, (_) => load.future);
       chooseFont(tester, 'ABeeZee');
       await tester.pump();
@@ -153,7 +155,6 @@ void main() {
       load.complete();
       await tester.pumpAndSettle();
       expect(model.style.fontFamily, stale == 'changed choice' ? 'Inter' : defaultFontFamily);
-      expect(boundaries(), 0);
       expect(tester.takeException(), isNull);
     });
   }

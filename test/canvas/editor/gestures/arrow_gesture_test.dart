@@ -87,7 +87,10 @@ void main() {
     expect(committed.single.controls, preview.geometry.controls);
     final resource = testArrowFixture(committed.single);
     final bounds = resource.bounds;
-    resource.session.setArrowOptions(resource.id, strokeWidth: arrowStrokeWidthMaximum);
+    resource.session.editOption<ArrowElementData>(
+      resource.id,
+      (arrow) => arrow.copyWith(strokeWidth: arrowStrokeWidthMaximum),
+    );
     expect(resource.bounds, bounds);
 
     final tinyPointer = TestPointer(2, PointerDeviceKind.mouse);

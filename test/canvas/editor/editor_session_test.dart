@@ -444,20 +444,6 @@ void main() {
         ..undo(),
       (session) => session.redo(),
     ),
-    (
-      'undoing a tool choice',
-      (session) => session
-        ..chooseTool(CanvasTool.pen)
-        ..chooseTool(CanvasTool.select),
-      (session) => session.undo(),
-    ),
-    (
-      'redoing a tool choice',
-      (session) => session
-        ..chooseTool(CanvasTool.pen)
-        ..undo(),
-      (session) => session.redo(),
-    ),
     ('undo without a step', (_) {}, (session) => session.undo()),
     ('redo without a step', (_) {}, (session) => session.redo()),
   ]) {
@@ -727,8 +713,9 @@ void main() {
     );
     final session = _session([original]);
     const source = '  example.com/articles/design?ref=canvas#section  ';
-    expect(session.setMediaUrl('media', source), isTrue);
-    session.finishOperation();
+    session
+      ..setMediaUrl('media', source)
+      ..finishOperation();
     final changed = session.element('media')! as MediaElementData;
     expect(changed.url, source);
     expect(isLinkMediaSource(changed.url), isTrue);
@@ -748,12 +735,8 @@ void main() {
     expect(states, [(CanvasTool.select, 'new')]);
     session.undo();
     expect(session.document.elements, isEmpty);
-    expect(session.tool, CanvasTool.shape);
-    session.undo();
     expect(session.tool, CanvasTool.select);
-    session
-      ..redo()
-      ..redo();
+    session.redo();
     expect(session.document.elements.single.id, 'new');
     expect(session.tool, CanvasTool.select);
   });
@@ -829,7 +812,7 @@ void main() {
     });
   }
 
-  test('history retains fifty operations and new choices clear redo', () {
+  test('history retains fifty operations, and choosing a tool keeps redo', () {
     final session = _session([_shape('a')]);
     for (var index = 0; index < 55; index++) {
       session
@@ -844,6 +827,103 @@ void main() {
       ..chooseTool(CanvasTool.pen)
       ..redo();
     expect(session.tool, CanvasTool.pen);
+    expect((session.document.elements.single as ShapeElementData).position, const Offset(6, 0));
+  });
+
+  test('choosing the value an option already has keeps the typing in one step', () {
+    const field = (id: 'text', field: EditorField.markdown);
+    final member = _shape('a').copyWith(frameId: 'f');
+    Rect bounds(CanvasElementData _) => Offset.zero & const Size(100, 100);
+    final session = _session([f, _text('text'), member])
+      ..fitFrame('f', bounds)
+      ..move(['a'], const Offset(10, 0))
+      ..finishOperation()
+      ..undo();
+    final original = session.document;
+    for (final (name, choose) in <(String, void Function())>[
+      ('a style', () => session.editOption<TextElementData>('text', (text) => text.copyWith(style: text.style))),
+      ('Outline item', () => session.setElementInOutline('text', included: false)),
+      ('Fit to contents', () => session.fitFrame('f', bounds)),
+    ]) {
+      choose();
+      session.redo();
+      expect(session.document, isNot(original), reason: '$name keeps Redo');
+      session
+        ..undo()
+        ..editField(field)
+        ..setMarkdown('text', 'one');
+      choose();
+      expect(session.editing, field, reason: name);
+      session
+        ..setMarkdown('text', 'one two')
+        ..undo();
+      expect(session.document, original, reason: '$name keeps the typing together');
+      // Leaves a step to redo for the next option.
+      session
+        ..move(['a'], const Offset(10, 0))
+        ..undo();
+    }
+  });
+
+  group('something that finishes loading', () {
+    const imported = 'attachments/22222222-2222-4222-8222-222222222222.png';
+    const reading = (page: 2, offset: 0.5, zoom: 1.0);
+    final pdf = MediaElementData(
+      id: 'media',
+      position: Offset.zero,
+      width: 300,
+      url: 'attachments/11111111-1111-4111-8111-111111111111.pdf',
+      pdf: (title: 'Notes', height: 200, position: initialPdfPosition),
+    );
+    void load(EditorSession session) =>
+        session.applyLoaded<MediaElementData>('media', (media) => media.copyWith(url: imported), promote: true);
+    String url(EditorSession session) => (session.element('media')! as MediaElementData).url;
+
+    test('is one step beneath the open typing', () {
+      const field = (id: 'text', field: EditorField.markdown);
+      final session = _session([pdf, _text('text')])
+        ..editField(field)
+        ..setMarkdown('text', 'one')
+        ..setPdfPosition('media', reading);
+      load(session);
+      expect(session.editing, field);
+      expect(session.document.elements.map((value) => value.id), ['text', 'media'], reason: 'Auto raises it');
+      session
+        ..setMarkdown('text', 'one two')
+        ..endTyping();
+      final last = session.document;
+
+      String text() => (session.element('text')! as TextElementData).markdown;
+      session.undo();
+      expect((text(), url(session)), ('Body', imported));
+      expect(session.document.elements.map((value) => value.id), ['text', 'media']);
+      session.undo();
+      expect(session.document.elements, [pdf.withPdfPosition(reading), _text('text')]);
+      session.redo();
+      expect((text(), url(session)), ('Body', imported));
+      session.redo();
+      expect(session.document, last);
+    });
+
+    test('stays when a drag it landed in is canceled', () {
+      final session = _session([pdf, _shape('a')])..move(['a'], const Offset(10, 0));
+      load(session);
+      session
+        ..move(['a'], const Offset(10, 0))
+        ..cancelOperation(Selection());
+      expect((session.element('a')! as ShapeElementData).position, Offset.zero);
+      expect(url(session), imported);
+      session.undo();
+      expect(session.element('media'), pdf);
+    });
+
+    test('joins the open operation that added its object', () {
+      final session = _session([_shape('a')])..insert([pdf], finish: false);
+      load(session);
+      expect(url(session), imported);
+      session.undo();
+      expect(session.document.elements, [_shape('a')]);
+    });
   });
 
   test('pen movement preserves normalized local geometry', () {

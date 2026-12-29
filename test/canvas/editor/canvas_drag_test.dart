@@ -27,6 +27,7 @@ void main() {
     ('a rotation', tool: CanvasTool.select, selected: 'text', start: _handle('text-block-rotate-control'), alt: false),
     ('an arrow end', tool: CanvasTool.select, selected: 'arrow', start: _handle('arrow-end-handle'), alt: false),
     ('an arrow bend', tool: CanvasTool.select, selected: 'arrow', start: _handle('arrow-control-0-handle'), alt: false),
+    ('an option slider', tool: CanvasTool.select, selected: 'box', start: _handle('discrete-slider'), alt: false),
     ('drawing', tool: CanvasTool.pen, selected: null, start: (_) => _empty, alt: false),
     ('erasing', tool: CanvasTool.eraser, selected: null, start: (_) => _boxCenter, alt: false),
   ]) {
@@ -57,6 +58,7 @@ void main() {
         CanvasTool.pen => isA<PenGesture>(),
         CanvasTool.eraser => isA<EraserGesture>(),
         _ when from == _empty => isA<MarqueeGesture>(),
+        _ when name == 'an option slider' => isA<OptionsGesture>().having((g) => g.changed, 'changed', isTrue),
         _ => isA<WidgetGesture>().having((gesture) => gesture.transforming, 'transforming', isTrue),
       });
       if (alt) expect(session.document.elements, hasLength(undoable.length + 1));
@@ -126,6 +128,7 @@ void main() {
     ('a move', 'box', (WidgetTester _) => _boxCenter, false),
     ('an Alt-drag', 'box', (WidgetTester _) => _boxCenter, true),
     ('an arrow point drag', 'arrow', _handle('arrow-end-handle'), false),
+    ('an option slider drag', 'box', _handle('discrete-slider'), false),
   ]) {
     testWidgets('canvas commands do nothing during $name and work after it', (tester) async {
       var clipboard = 0;

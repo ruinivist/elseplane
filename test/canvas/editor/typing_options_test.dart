@@ -7,6 +7,7 @@ library;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/theme/fonts.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,71 @@ void main() {
       await _leave(tester);
     }, variant: _desktop);
   }
+
+  testWidgets('a slider drag while typing is one undo step, and Escape takes it back', (tester) async {
+    final field = _fields.singleWhere((field) => field.field == EditorField.shapeText);
+    final session = await _open(tester, field);
+    final focus = FocusManager.instance.primaryFocus;
+    final selection = _selectSome(focus!);
+    double width() => (session.element('element')! as ShapeElementData).strokeWidth;
+    final original = width();
+    final slider = tester.getCenter(find.byKey(const ValueKey('discrete-slider')));
+
+    for (final escape in [true, false]) {
+      final drag = await tester.startGesture(slider, kind: PointerDeviceKind.mouse);
+      final seen = <double>{};
+      for (var i = 0; i < 3; i++) {
+        await drag.moveBy(const Offset(20, 0));
+        await tester.pump();
+        seen.add(width());
+      }
+      expect(seen, hasLength(greaterThan(1)));
+      expect(seen, isNot(contains(original)));
+      if (escape) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await drag.moveBy(const Offset(-20, 0));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(width(), escape ? original : seen.last);
+      expect(session.editing, (id: 'element', field: field.field));
+      expect(FocusManager.instance.primaryFocus, focus);
+      expect(selection(), _selected);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
+    expect(width(), original);
+    await pumpPastSave(tester);
+    await _leave(tester);
+  }, variant: _desktop);
+
+  testWidgets('a color field drag shows the restored color after Escape', (tester) async {
+    final field = _fields.first;
+    final session = await _open(tester, field);
+    final original = session.document;
+    final panel = find.byKey(const ValueKey('text-settings-panel'));
+    await _tap(tester, find.descendant(of: panel, matching: find.byKey(const ValueKey('color-picker-toggle'))));
+    final hex = find.descendant(of: panel, matching: find.byType(TextField));
+    String shown() => tester.widget<TextField>(hex).controller!.text;
+    final before = shown();
+    final colors = find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == 'Saturation and brightness',
+    );
+    await tester.ensureVisible(colors);
+    await tester.pumpAndSettle();
+    final drag = await tester.startGesture(tester.getCenter(colors), kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(20, 20));
+    await tester.pump();
+    expect(shown(), isNot(before));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await drag.moveBy(const Offset(20, 20));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(shown(), before);
+    expect(session.document, original);
+    await _leave(tester);
+  }, variant: _desktop);
 
   testWidgets('a color picker opened while typing keeps focus in use and Delete from the element', (tester) async {
     final field = _fields.first;

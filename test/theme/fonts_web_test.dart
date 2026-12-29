@@ -81,7 +81,6 @@ void main() {
       transport.close();
     });
     final model = fontModel();
-    final boundaries = countBoundaries(model);
     await pumpFontSettings(tester, model, loadTextFont);
     chooseFont(tester, 'ABeeZee');
     await tester.pump();
@@ -106,7 +105,6 @@ void main() {
     expect(failure.toString(), contains('TimeoutException'));
     expect(transport.aborted, hasLength(2));
     expect(model.style.fontFamily, defaultFontFamily);
-    expect(boundaries(), 0);
     expect(find.text('Could not load font'), findsOneWidget);
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNotNull);
     expect(queuedLoaded, isTrue);
@@ -127,7 +125,6 @@ void main() {
     expect(transport.aborted, hasLength(4));
     expect(transport.canceledBodies, 2);
     expect(model.style.fontFamily, defaultFontFamily);
-    expect(boundaries(), 0);
     expect(find.text('Could not load font'), findsNWidgets(2));
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNotNull);
     await tester.pumpWidget(const SizedBox());
@@ -135,7 +132,6 @@ void main() {
 
     transport.stall = _Stall.headers;
     final previewModel = fontModel();
-    final previewBoundaries = countBoundaries(previewModel);
     final saved = TextNodeStyle.fromJson({
       'fontFamily': 'ABeeZee',
       'color': '#201C1A',
@@ -182,7 +178,6 @@ void main() {
     expect(styles.em!.fontStyle, FontStyle.italic);
     expect(styles.code!.fontFamily, defaultFontFamily);
     expect(previewModel.style.fontFamily, defaultFontFamily);
-    expect(previewBoundaries(), 0);
     chooseFont(tester, 'Abel');
     previewModel.setStyle(
       previewModel.style.copyWith(
@@ -194,7 +189,6 @@ void main() {
     expect(previewModel.style.fontFamily, 'Abel');
     expect(previewModel.style.color, const Color(0xffABCDEF));
     expect(previewModel.style.background, BlockBackgroundKind.glass);
-    expect(previewBoundaries(), 2);
     for (final weight in [FontWeight.w400, FontWeight.w600]) {
       for (final style in FontStyle.values) {
         expect(textFontStyle('Abel', TextStyle(fontWeight: weight, fontStyle: style)).fontFamily, 'Abel_regular');

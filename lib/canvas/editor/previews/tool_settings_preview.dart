@@ -151,6 +151,9 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
     ),
   );
 
+  void _editText(TextNodeStyle Function(TextNodeStyle) change) =>
+      _session.editOption<TextElementData>('text', (text) => text.copyWith(style: change(text.style)));
+
   T _element<T extends CanvasElementData>() => _session.document.elements.whereType<T>().single;
 
   Widget _settings() {
@@ -199,22 +202,27 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
           fontSelect: CanvasFontSelect(
             family: shape.labelFontFamily ?? defaultFontFamily,
             readFamily: () => _element<ShapeElementData>().labelFontFamily ?? defaultFontFamily,
-            onLoaded: (family) => _session.setShapeLabelStyle('shape', fontFamily: family),
+            onLoaded: (family) =>
+                _session.editOption<ShapeElementData>('shape', (shape) => shape.copyWith(labelFontFamily: family)),
           ),
           colorPickerExpanded: _labelColorExpanded,
-          onFontSizeChanged: (size) => _session.setShapeLabelStyle('shape', fontSize: size),
-          onColorChanged: (color) => _session.setShapeLabelStyle('shape', color: color),
+          onFontSizeChanged: (size) =>
+              _session.editOption<ShapeElementData>('shape', (shape) => shape.copyWith(labelFontSize: size)),
+          onColorChanged: (color) =>
+              _session.editOption<ShapeElementData>('shape', (shape) => shape.copyWith(labelColor: color)),
           onUseOutlineColor: shape.labelColor == null
               ? null
-              : () => _session.setShapeLabelStyle('shape', clearColor: true),
+              : () => _session.editOption<ShapeElementData>('shape', (shape) => shape.copyWith(clearLabelColor: true)),
           onColorPickerExpandedChanged: (expanded) => setState(() => _labelColorExpanded = expanded),
         ),
       ),
       _SettingsKind.code => CodeToolSettings(
         lineNumbers: code.showLineNumbers,
         background: code.background,
-        onLineNumbersChanged: (value) => _session.setLineNumbers('code', value: value),
-        onBackgroundChanged: (background) => _session.setCodeBackground('code', background),
+        onLineNumbersChanged: (value) =>
+            _session.editOption<CodeElementData>('code', (code) => code.copyWith(showLineNumbers: value)),
+        onBackgroundChanged: (background) =>
+            _session.editOption<CodeElementData>('code', (code) => code.copyWith(background: background)),
       ),
       _SettingsKind.text => TextToolSettings(
         style: style,
@@ -222,13 +230,12 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         fontSelect: CanvasFontSelect(
           family: style.fontFamily,
           readFamily: () => _element<TextElementData>().style.fontFamily,
-          onLoaded: (family) =>
-              _session.setTextStyle('text', _element<TextElementData>().style.copyWith(fontFamily: family)),
+          onLoaded: (family) => _editText((style) => style.copyWith(fontFamily: family)),
         ),
         colorPickerExpanded: _colorExpanded,
-        onFontSizeChanged: (size) => _session.setTextStyle('text', style.copyWith(fontSize: size)),
-        onColorChanged: (color) => _session.setTextStyle('text', style.copyWith(color: color)),
-        onBackgroundChanged: (background) => _session.setTextStyle('text', style.copyWith(background: background)),
+        onFontSizeChanged: (size) => _editText((style) => style.copyWith(fontSize: size)),
+        onColorChanged: (color) => _editText((style) => style.copyWith(color: color)),
+        onBackgroundChanged: (background) => _editText((style) => style.copyWith(background: background)),
         onOutline: (included) => _session.setElementInOutline('text', included: included),
         onColorPickerExpandedChanged: _expandColor,
       ),

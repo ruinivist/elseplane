@@ -140,11 +140,18 @@ class MediaResources extends ElementResources<MediaElementData> {
     _attachmentKey = resolveAttachmentPath(canvasDirectory, path);
     _applyingDeviceImage = true;
     try {
-      session.setMediaUrl(data.id, path, aspectRatio: ratio);
+      importSource(path, aspectRatio: ratio);
     } finally {
       _applyingDeviceImage = false;
     }
   }
+
+  /// Shows an imported file as its own undo step.
+  void importSource(String path, {PdfView? pdf, double? aspectRatio}) => session.applyLoaded<MediaElementData>(
+    data.id,
+    (media) => media.copyWith(url: path, pdf: pdf, aspectRatio: aspectRatio),
+    promote: true,
+  );
 
   void setCanvasDirectory(String directory) {
     validateAttachmentDirectory(directory);

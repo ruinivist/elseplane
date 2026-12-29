@@ -158,14 +158,12 @@ void main() {
     expect(client.results?.hits['shape']?.last, 'new label');
   });
 
-  test('tool-only undo keeps Find ready when equal content used a different snapshot', () async {
+  test('canceling a change without a net effect keeps Find ready', () async {
     final session = _session('label');
     final original = session.document;
     session
-      ..chooseTool(CanvasTool.pen)
       ..setShapeText('shape', 'temporary')
-      ..setShapeText('shape', 'label')
-      ..finishOperation();
+      ..setShapeText('shape', 'label');
     final live = session.document;
     expect(live, original);
     expect(live, isNot(same(original)));
@@ -183,9 +181,8 @@ void main() {
     });
     await _flush();
 
-    session.undo();
+    session.cancelOperation(session.interaction);
     await _flush();
-    expect(session.tool, CanvasTool.select);
     expect(session.document, same(live));
     expect(client.ready, isTrue);
     expect(client.results?.hits['shape']?.last, 'label');

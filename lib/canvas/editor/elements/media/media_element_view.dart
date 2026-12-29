@@ -206,9 +206,9 @@ class _MediaElementViewState extends State<MediaElementView> {
           isLive: () => model.attached,
         );
         if (reference != null && model.attached) {
-          model.session.setMediaUrl(model.data.id, reference, pdf: newPdfView(file.name));
-          model.session.finishOperation();
-          model.finishEditing();
+          model
+            ..importSource(reference, pdf: newPdfView(file.name))
+            ..finishEditing();
         }
         return;
       }
@@ -790,7 +790,7 @@ extension MediaClipboardEdits on MediaResources {
       if (canvasDirectory == this.canvasDirectory) {
         applyDeviceImage(bytes, image.size.aspectRatio, reference);
       } else {
-        session.setMediaUrl(data.id, reference, aspectRatio: image.size.aspectRatio);
+        importSource(reference, aspectRatio: image.size.aspectRatio);
       }
     } on Object {
       if (!attached) return;

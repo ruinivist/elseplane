@@ -1081,7 +1081,7 @@ void main() {
 
   for (final fail in [false, true]) {
     test(
-      'paste from pen ${fail ? 'leaves Select empty on error' : 'selects the result and undoes in two steps'}',
+      'paste from pen ${fail ? 'leaves Select empty on error' : 'selects the result, and Undo removes it and keeps Select'}',
       () async {
         final session = testSession(_menuDocument)..chooseTool(CanvasTool.pen);
         final errors = <String>[];
@@ -1113,8 +1113,6 @@ void main() {
           session.undo();
           expect(session.document.elements, hasLength(2));
           expect(session.tool, CanvasTool.select);
-          session.undo();
-          expect(session.tool, CanvasTool.pen);
         }
       },
     );

@@ -1,11 +1,14 @@
-import 'dart:typed_data';
+import 'dart:async';
+import 'dart:io';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -99,6 +102,55 @@ void main() {
     expect(model.data.pdf!.title, 'New title');
     expect(model.data.pdf!.position, initialPdfPosition);
   });
+
+  for (final (name, file, bytes, moves) in [
+    ('PDF', 'picked.pdf', samplePdf(), false),
+    ('image', 'picked.png', onePixelPngBytes, false),
+    ('image picked before the canvas moved to another folder', 'picked.png', onePixelPngBytes, true),
+  ]) {
+    testWidgets('a picked $name is one step beneath the typing in another object', (tester) async {
+      final directory = Directory.systemTemp.createTempSync('elseplane-test');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final path = (File('${directory.path}/$file')..writeAsBytesSync(bytes)).path;
+      final picker = Completer<List<String>>();
+      const channel = MethodChannel('plugins.flutter.io/file_selector');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (_) => picker.future);
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
+      final empty = MediaElementData(id: 'media', position: const Offset(150, 130), width: 400, url: '');
+      final shape = ShapeElementData(
+        id: 'shape',
+        position: const Offset(150, 400),
+        size: const Size(200, 100),
+        kind: ShapeKind.rectangle,
+        strokeColor: const Color(0xff000000),
+        fillColor: null,
+        strokeWidth: 2,
+      );
+      await pumpCanvas(tester, TestLibraryStore(mediaDocument(empty).copyWith(elements: [empty, shape])));
+      final model = mediaBlock(tester);
+      await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-device-picker'))));
+      const field = (id: 'shape', field: EditorField.shapeText);
+      final session = canvasSession(tester)
+        ..editField(field)
+        ..setShapeText('shape', 'one');
+      if (moves) model.setCanvasDirectory('Elsewhere');
+      picker.complete([path]);
+      await pumpUntil(
+        tester,
+        () => model.data.url.isNotEmpty && (model.data.pdf == null || find.byType(PdfPageView).evaluate().isNotEmpty),
+      );
+      expect(session.editing, field);
+      session
+        ..setShapeText('shape', 'one two')
+        ..undo();
+      expect((session.element('shape')! as ShapeElementData).text, '');
+      expect(model.data.url, isNotEmpty);
+      session.undo();
+      expect(model.data, empty);
+      await pumpPastSave(tester);
+    });
+  }
 
   testWidgets('missing PDF recovers when the same attachment is replaced', (tester) async {
     final attachments = TestAttachmentStore();

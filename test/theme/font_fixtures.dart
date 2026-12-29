@@ -68,12 +68,5 @@ Future<void> pumpFontSettings(
   ),
 );
 
-/// Counts the undo boundaries that [model]'s session sets from now on.
-int Function() countBoundaries(TextEditorResources model) {
-  var count = 0;
-  model.session.operationFinished.addListener(() => count++);
-  return () => count;
-}
-
 void chooseFont(WidgetTester tester, String family) =>
     tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged!(family);

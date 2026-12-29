@@ -1,13 +1,7 @@
-// Owns typed editor snapshots and undo operation grouping.
+// Owns completed documents and undo operation grouping.
 // Used by EditorSession independently of persistence and Flutter resources.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-
-// ---------- Snapshots ----------
-
-enum CanvasTool { select, text, code, media, shape, frame, pen, arrow, eraser }
-
-typedef EditorSnapshot = ({CanvasDocument document, CanvasTool tool});
 
 // ---------- History ----------
 
@@ -17,20 +11,20 @@ class EditorHistory {
   EditorHistory(this.current);
 
   static const limit = 50;
-  EditorSnapshot current;
-  final _undo = <EditorSnapshot>[];
-  final _redo = <EditorSnapshot>[];
+  CanvasDocument current;
+  final _undo = <CanvasDocument>[];
+  final _redo = <CanvasDocument>[];
 
   // Reading and image measurement are not edits: they survive unrelated undo,
   // while deleted blocks keep their last saved state.
-  EditorSnapshot _withLiveMedia(EditorSnapshot snapshot, EditorSnapshot live) {
+  CanvasDocument _withLiveMedia(CanvasDocument document, CanvasDocument live) {
     final media = {
-      for (final element in live.document.elements.whereType<MediaElementData>())
+      for (final element in live.elements.whereType<MediaElementData>())
         if (element.pdf != null || element.aspectRatio != null) (element.id, element.url): element,
     };
-    if (media.isEmpty) return snapshot;
+    if (media.isEmpty) return document;
     List<CanvasElementData>? updated;
-    final elements = snapshot.document.elements;
+    final elements = document.elements;
     for (final (index, value) in elements.indexed) {
       if (value is! MediaElementData) continue;
       final current = media[(value.id, value.url)];
@@ -44,10 +38,10 @@ class EditorHistory {
       }
       if (!identical(next, value)) (updated ??= elements.toList())[index] = next;
     }
-    return updated == null ? snapshot : (document: snapshot.document.copyWith(elements: updated), tool: snapshot.tool);
+    return updated == null ? document : document.copyWith(elements: updated);
   }
 
-  void finish(EditorSnapshot next) {
+  void finish(CanvasDocument next) {
     if (next == current) return;
     current = _withLiveMedia(current, next);
     if (next == current) return;
@@ -57,17 +51,23 @@ class EditorHistory {
     current = next;
   }
 
-  /// Drops what followed the last completed operation, except for live media.
-  EditorSnapshot cancel(EditorSnapshot next) => current = _withLiveMedia(current, next);
+  /// Records [change] as a completed operation beneath the unfinished one that led to [live].
+  void insert(CanvasDocument live, CanvasDocument Function(CanvasDocument) change) {
+    current = _withLiveMedia(current, live);
+    finish(change(current));
+  }
 
-  EditorSnapshot? undo(EditorSnapshot next) {
+  /// Drops what followed the last completed operation, except for live media.
+  CanvasDocument cancel(CanvasDocument next) => current = _withLiveMedia(current, next);
+
+  CanvasDocument? undo(CanvasDocument next) {
     finish(next);
     if (_undo.isEmpty) return null;
     _redo.add(current);
     return current = _withLiveMedia(_undo.removeLast(), next);
   }
 
-  EditorSnapshot? redo(EditorSnapshot next) {
+  CanvasDocument? redo(CanvasDocument next) {
     finish(next);
     if (_redo.isEmpty) return null;
     _undo.add(current);

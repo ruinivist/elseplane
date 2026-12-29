@@ -284,10 +284,10 @@ class _CodeElementViewState extends State<CodeElementView> {
                             ],
                             showBorder: false,
                             onChanged: (language) {
-                              model.session
-                                ..finishOperation()
-                                ..setCodeLanguage(model.data.id, language)
-                                ..finishOperation();
+                              model.session.editOption<CodeElementData>(
+                                model.data.id,
+                                (code) => code.copyWith(language: language),
+                              );
                               model.focusOpenField();
                             },
                           ),

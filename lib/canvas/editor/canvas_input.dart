@@ -199,7 +199,7 @@ class CanvasInput extends ChangeNotifier {
   // Known and accepted: a slow paste landing mid-drag ends the drag. It is rare, so don't
   // add waiting or cancellation for it. See "slow paste ends a drag" in docs/backlog.md.
   void _operationFinished() {
-    if (_gesture case final WidgetGesture gesture when gesture.transforming) {
+    if (_gesture case WidgetGesture(transforming: true) || OptionsGesture(changed: true)) {
       _gesture = null;
       _blockedPointers.addAll(_pointers.keys);
       notifyListeners();
@@ -216,10 +216,23 @@ class CanvasInput extends ChangeNotifier {
 
   /// Drops the gesture with everything it changed, and ignores its pointer until the release.
   void cancelGesture() {
+    final canceled = _gesture;
     // Without a gesture, interrupting leaves the operation open for the session to drop.
     _gesture = null;
     interrupt();
-    session.cancelOperation(_beforeGesture);
+    if (canceled is OptionsGesture) {
+      // Without a change, the open operation is typing from before the press.
+      if (canceled.changed) session.cancelOperation(session.interaction);
+      session.setDrawingDefaults(canceled.defaults);
+      // Ends the widget's own drag, so a color field drops the color it was dragged to.
+      GestureBinding.instance.cancelPointer(canceled.pointer);
+    } else if (session.editing == null) {
+      // A drag ends typing before it edits, so while a field is open there is only text, which stays.
+      session.cancelOperation(switch (_beforeGesture) {
+        Typing(:final field) => Selection([field.id]),
+        final selection => selection,
+      });
+    }
   }
 
   void endInteraction() {
@@ -246,10 +259,15 @@ class CanvasInput extends ChangeNotifier {
 
   /// Drops the gesture and its preview. What it already changed stays and becomes one undo step.
   void _dropGesture() {
-    final dropped = _gesture != null;
+    final dropped = _gesture;
     _gesture = null;
-    // While a field is still open, the gesture changed nothing and the typing goes on.
-    if (dropped && session.editing == null) session.finishOperation();
+    final finish = switch (dropped) {
+      null => false,
+      OptionsGesture(:final changed) => changed,
+      // While a field is still open, the gesture changed nothing and the typing goes on.
+      _ => session.editing == null,
+    };
+    if (finish) session.finishOperation();
     notifyListeners();
   }
 
@@ -423,12 +441,15 @@ class CanvasInput extends ChangeNotifier {
       // A plain button never reports one, so every control ends typing here.
       case WidgetGesture(control: true, :final pointer) when pointer == event.pointer:
         session.endTyping();
+      case OptionsGesture(:final pointer) when pointer == event.pointer:
+        _dropGesture();
       default:
     }
   }
 
   void pointerCancel(PointerCancelEvent event) {
-    if (!_supportsCanvasEditing(event.kind)) return;
+    // Flutter reports a pointer it cancels itself as touch, so the kind says nothing here.
+    if (!hasPointer(event.pointer)) return;
     cancelDoubleClick();
     _releasePointer(event.pointer);
     if (_gesture?.pointer == event.pointer) {
@@ -449,6 +470,28 @@ class CanvasInput extends ChangeNotifier {
     // The one gesture that ends by leaving the canvas: a stroke must not continue over the toolbar.
     if (_gesture case final PenGesture stroke when stroke.pointer == event.pointer) _end(stroke, event);
   }
+
+  // ---------- Options panel ----------
+
+  /// Reports a press on the options panel. Its release and cancel come through [pointerUp] and [pointerCancel].
+  void optionsPointerDown(PointerDownEvent event) {
+    cancelDoubleClick();
+    _observeDown(event);
+    if (canHandle(event)) _begin(OptionsGesture(event.pointer, session.defaults));
+  }
+
+  /// Applies an option edit. All edits of one press are one undo step, and any other edit is its own.
+  /// The panel is outside the grid, so its sliders keep reporting edits after an interruption.
+  void editOption<T extends CanvasElementData>(String id, T Function(T) change) {
+    if (_blockedPointers.isNotEmpty) return;
+    if (_gesture case final OptionsGesture press) {
+      if (session.editOption(id, change, starts: !press.changed, ends: false)) press.changed = true;
+    } else {
+      session.editOption(id, change);
+    }
+  }
+
+  // ---------- Element presses ----------
 
   void _activate(String id, {EditorField? edit}) {
     session.finishOperation();

@@ -72,7 +72,7 @@ void main() {
     var style = tester.widget<Text>(preview).style!;
     expect(style.fontSize, 14);
     expect(style.color, custom);
-    resources.session.setShapeOptions(original.id, strokeColor: Colors.red);
+    resources.session.editOption<ShapeElementData>(original.id, (shape) => shape.copyWith(strokeColor: Colors.red));
     await tester.pumpAndSettle();
     expect(tester.widget<Text>(preview).style!.color, custom);
     final reset = find.widgetWithText(TextButton, 'Use outline color');

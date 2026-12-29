@@ -10,9 +10,9 @@ import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:flutter/foundation.dart';
 
-export 'editor_history.dart' show CanvasTool;
-
 // ---------- Context and defaults ----------
+
+enum CanvasTool { select, text, code, media, shape, frame, pen, arrow, eraser }
 
 enum EditorField { markdown, source, title, mediaUrl, frameName, shapeText }
 
@@ -140,12 +140,8 @@ class EditorSession extends ChangeNotifier {
   CanvasTool get tool => _tool;
   bool get isLive => _live;
   int get restorationGeneration => _restorationGeneration;
-  EditorSnapshot get _snapshot => (
-    document: document.viewport == defaultCanvasViewport
-        ? document
-        : document.copyWith(viewport: defaultCanvasViewport),
-    tool: tool,
-  );
+  CanvasDocument get _snapshot =>
+      document.viewport == defaultCanvasViewport ? document : document.copyWith(viewport: defaultCanvasViewport);
 
   CanvasElementData? element(String id) => _byId[id];
   Object? elementLifetime(String id) => _lifetimes[id];
@@ -200,11 +196,6 @@ class EditorSession extends ChangeNotifier {
   void chooseTool(CanvasTool value) {
     if (!_live) return;
     finishOperation();
-    _applyTool(value);
-    finishOperation();
-  }
-
-  void _applyTool(CanvasTool value) {
     _interaction = Selection();
     _tool = value;
     _notifyInteraction();
@@ -220,30 +211,22 @@ class EditorSession extends ChangeNotifier {
   void undo() => _restore(_history.undo(_snapshot));
   void redo() => _restore(_history.redo(_snapshot));
 
-  /// Drops the unfinished edits of a drag and returns to the interaction state [before] it, with typing ended.
-  /// A drag ends typing before it edits, so while a field is open there is only text, which stays.
-  void cancelOperation(CanvasInteraction before) {
-    if (editing != null) return;
-    _restore(
-      _history.cancel(_snapshot),
-      select: switch (before) {
-        Selection(:final ids) => ids,
-        Typing(:final field) => [field.id],
-      },
-    );
-  }
+  /// Drops the unfinished edits and continues with [interaction].
+  void cancelOperation(CanvasInteraction interaction) => _restore(_history.cancel(_snapshot), interaction);
 
-  void _restore(EditorSnapshot? snapshot, {Iterable<String> select = const []}) {
+  void _restore(CanvasDocument? completed, [CanvasInteraction? interaction]) {
     if (!_live) return;
-    if (snapshot == null) return setSelection(const []);
-    final restored = snapshot.document.viewport == document.viewport
-        ? snapshot.document
-        : snapshot.document.copyWith(viewport: document.viewport);
+    if (completed == null) return setSelection(const []);
+    final restored = completed.viewport == document.viewport
+        ? completed
+        : completed.copyWith(viewport: document.viewport);
     final changed = document != restored;
     _restorationGeneration++;
-    _tool = snapshot.tool;
     if (changed) _setDocument(restored);
-    _interaction = Selection(select.where(_byId.containsKey));
+    _interaction = switch (interaction ?? Selection()) {
+      Selection(:final ids) => Selection(ids.where(_byId.containsKey)),
+      final typing => typing,
+    };
     _notifyInteraction();
     if (changed) _documentChanges.notifyListeners();
   }
@@ -481,9 +464,7 @@ class EditorSession extends ChangeNotifier {
     final contents = members(id).toList();
     if (contents.isEmpty) return;
     final rect = fittedFrame(contents.map(bounds));
-    finishOperation();
-    _change([id], (v) => frame.copyWith(position: rect.topLeft, size: rect.size));
-    finishOperation();
+    editOption<FrameElementData>(id, (frame) => frame.copyWith(position: rect.topLeft, size: rect.size));
   }
 
   bool canTransfer(Set<String> ids) =>
@@ -708,28 +689,10 @@ class EditorSession extends ChangeNotifier {
       _change([id], (a) => (a as TextElementData).copyWith(markdown: markdown), promote: true);
   void setShapeText(String id, String text) =>
       _change([id], (a) => (a as ShapeElementData).copyWith(text: text), promote: true);
-  void setShapeLabelStyle(String id, {double? fontSize, String? fontFamily, Color? color, bool clearColor = false}) =>
-      _change(
-        [id],
-        (a) => (a as ShapeElementData).copyWith(
-          labelFontSize: fontSize,
-          labelFontFamily: fontFamily,
-          labelColor: color,
-          clearLabelColor: clearColor,
-        ),
-      );
-  void setTextStyle(String id, TextNodeStyle style) =>
-      _change([id], (a) => (a as TextElementData).copyWith(style: style));
   void setCodeSource(String id, String source) =>
       _change([id], (a) => (a as CodeElementData).copyWith(source: source), promote: true);
   void setCodeTitle(String id, String title) =>
       _change([id], (a) => (a as CodeElementData).copyWith(title: title), promote: true);
-  void setCodeLanguage(String id, CodeLanguage language) =>
-      _change([id], (a) => (a as CodeElementData).copyWith(language: language));
-  void setCodeBackground(String id, BlockBackgroundKind background) =>
-      _change([id], (a) => (a as CodeElementData).copyWith(background: background));
-  void setLineNumbers(String id, {required bool value}) =>
-      _change([id], (a) => (a as CodeElementData).copyWith(showLineNumbers: value));
   void setPdfTitle(String id, String title) => _change([id], (value) {
     final media = value as MediaElementData;
     final pdf = media.pdf!;
@@ -749,36 +712,34 @@ class EditorSession extends ChangeNotifier {
     _change([id], (value) => (value as MediaElementData).copyWith(aspectRatio: aspectRatio));
   }
 
-  bool setMediaUrl(String id, String url, {PdfView? pdf, double? aspectRatio}) {
+  void setMediaUrl(String id, String url) =>
+      _change([id], (a) => (a as MediaElementData).copyWith(url: url), promote: true);
+
+  /// Applies an option of one element and returns whether that changed anything.
+  /// A change [starts] and [ends] an undo step. Without one, the open step, such as typing, goes on.
+  bool editOption<T extends CanvasElementData>(
+    String id,
+    T Function(T) change, {
+    bool starts = true,
+    bool ends = true,
+  }) {
     if (!_live) return false;
-    _change(
-      [id],
-      (a) => (a as MediaElementData).copyWith(url: url, pdf: pdf, aspectRatio: aspectRatio),
-      promote: true,
-    );
+    final next = _changed(document, {id}, (value) => change(value as T));
+    if (identical(next, document)) return false;
+    if (starts) finishOperation();
+    _publish(next);
+    if (ends) finishOperation();
     return true;
   }
 
-  void setShapeOptions(
-    String id, {
-    ShapeKind? kind,
-    Color? strokeColor,
-    Color? fillColor,
-    bool clearFillColor = false,
-    double? strokeWidth,
-  }) => _change(
-    [id],
-    (a) => (a as ShapeElementData).copyWith(
-      kind: kind,
-      strokeColor: strokeColor,
-      fillColor: fillColor,
-      clearFillColor: clearFillColor,
-      strokeWidth: strokeWidth,
-    ),
-  );
-  void setArrowOptions(String id, {Color? color, ArrowStrokeStyle? strokeStyle, double? strokeWidth}) => _change([
-    id,
-  ], (a) => (a as ArrowElementData).copyWith(color: color, strokeStyle: strokeStyle, strokeWidth: strokeWidth));
+  /// Applies something that finished loading as its own undo step, beneath the typing or drag in progress.
+  void applyLoaded<T extends CanvasElementData>(String id, T Function(T) change, {bool promote = false}) {
+    if (!_live) return;
+    CanvasElementData apply(CanvasElementData value) => change(value as T);
+    // Changes nothing here if the open operation added the element. Then only the edit below applies.
+    _history.insert(_snapshot, (completed) => _changed(completed, {id}, apply, promote: promote));
+    _change([id], apply, promote: promote);
+  }
 
   // ---------- Ordering ----------
 
@@ -832,9 +793,19 @@ class EditorSession extends ChangeNotifier {
     if (!_live) return;
     final targets = ids.toSet();
     if (targets.any((id) => element(id) == null)) throw ArgumentError('Unknown element');
+    _publish(_changed(document, targets, change, promote: promote));
+  }
+
+  /// Returns [source] itself if [change] changes nothing.
+  static CanvasDocument _changed(
+    CanvasDocument source,
+    Set<String> targets,
+    CanvasElementData Function(CanvasElementData) change, {
+    bool promote = false,
+  }) {
     var changed = false;
     final values = <CanvasElementData>[];
-    for (final current in document.elements) {
+    for (final current in source.elements) {
       if (!targets.contains(current.id)) {
         values.add(current);
         continue;
@@ -847,17 +818,15 @@ class EditorSession extends ChangeNotifier {
       changed |= next != current;
       values.add(next == current ? current : next);
     }
-    if (!changed) return;
+    if (!changed) return source;
     final enabled = promote
         ? values
               .where((a) => a is! FrameElementData && targets.contains(a.id) && a.autoArrange)
               .map((a) => a.id)
               .toSet()
         : <String>{};
-    _publish(
-      document.copyWith(
-        elements: [...values.where((a) => !enabled.contains(a.id)), ...values.where((a) => enabled.contains(a.id))],
-      ),
+    return source.copyWith(
+      elements: [...values.where((a) => !enabled.contains(a.id)), ...values.where((a) => enabled.contains(a.id))],
     );
   }
 

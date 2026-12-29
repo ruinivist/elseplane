@@ -97,12 +97,12 @@ void main() {
     model.controller.text = 'void main() {}';
     expect((rebuilds, documentChanges), (1, 1));
 
-    model.session.setCodeLanguage('code', CodeLanguage.python);
+    model.session.editOption<CodeElementData>('code', (code) => code.copyWith(language: CodeLanguage.python));
     expect((rebuilds, documentChanges), (2, 2));
 
-    model.session.setCodeBackground('code', BlockBackgroundKind.glass);
+    model.session.editOption<CodeElementData>('code', (code) => code.copyWith(background: BlockBackgroundKind.glass));
     expect((rebuilds, documentChanges), (3, 3));
-    model.session.setCodeBackground('code', BlockBackgroundKind.glass);
+    model.session.editOption<CodeElementData>('code', (code) => code.copyWith(background: BlockBackgroundKind.glass));
     expect((rebuilds, documentChanges), (3, 3));
   });
 
@@ -146,7 +146,7 @@ void main() {
 
   testWidgets('backgrounds and interaction states keep code in place, with borders when needed', (tester) async {
     final model = _codeModel(source: 'void main() {}')..setTitle('main.dart');
-    model.session.setLineNumbers('code', value: true);
+    model.session.editOption<CodeElementData>('code', (code) => code.copyWith(showLineNumbers: true));
     addTearDown(model.dispose);
     await tester.pumpWidget(_codeView(model));
     await tester.pumpAndSettle();
@@ -161,7 +161,7 @@ void main() {
     }
 
     for (final background in BlockBackgroundKind.values) {
-      model.session.setCodeBackground('code', background);
+      model.session.editOption<CodeElementData>('code', (code) => code.copyWith(background: background));
       for (final (editing, selected) in [(false, false), (true, false), (false, true)]) {
         editing ? model.session.editField((id: 'code', field: EditorField.source)) : model.setSelected(value: selected);
         await tester.pumpAndSettle();
@@ -182,7 +182,8 @@ void main() {
     testWidgets('inactive ${background.name} code distinguishes editing clicks from drags', (
       tester,
     ) async {
-      final model = _codeModel(source: 'first line\nsecond line')..session.setCodeBackground('code', background);
+      final model = _codeModel(source: 'first line\nsecond line')
+        ..session.editOption<CodeElementData>('code', (code) => code.copyWith(background: background));
       addTearDown(model.dispose);
       var movement = Offset.zero;
       await tester.pumpWidget(

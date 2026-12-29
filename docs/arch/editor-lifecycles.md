@@ -108,7 +108,7 @@ values and grant no mutation rights.
   switching and document replacement start a fresh editor lifetime. Shape
   resources synchronize from restored saved labels without submitting a new
   edit.
-- Retain 50 typed snapshots of document and tool choice. JSON does not
+- Retain the last 50 completed documents. JSON does not
   participate in ordinary history capture or comparison. Explicit operation
   boundaries group drags, resizes, rotations, strokes, and option changes.
   Text, code, shape-label and frame-name changes group by logical editor field; ending
@@ -116,15 +116,19 @@ values and grant no mutation rights.
   temporary browser focus loss does not. Autosave timing is independent of
   history grouping. Viewport checkpoints are excluded from history; restoring
   content preserves the current view.
-- Tool-only undo does not save and does not cancel pending clipboard or upload
-  work. Placement and its return to Select share an operation. Auto promotion
-  belongs to the interaction that caused it; manual arrangement changes order
-  and Auto settings together. No-ops preserve redo; new edits and explicit tool
-  choices clear it. Focused editors retain local text undo.
+- Tools and drawing defaults are not part of history. Choosing a tool finishes the
+  open operation, such as typing, and keeps Redo. A press on the options panel is one
+  operation, whatever its slider or color field reports in between.
+- An image, PDF or font that finishes loading is recorded beneath the open operation
+  through `EditorSession.applyLoaded`, so it neither ends nor splits it.
+- Auto promotion belongs to the interaction that caused it; manual arrangement
+  changes order and Auto settings together. No-ops preserve redo and leave the open operation
+  alone; new edits clear redo. Focused editors retain local text undo.
 - Every undo and redo clears the interaction state; pending edits to surviving
   targets may still complete. Canceling a drag with Escape drops the unfinished
   operation: it restores the last completed document, keeps the viewport and live
-  media state, returns the previous selection and leaves history unchanged. Other
+  media state, returns the previous selection and leaves history unchanged. An open
+  field stays open when the drag was in the options panel. Other
   interruptions finish the operation with the result so far.
   Rendering lift is temporary; saved order changes only through editor
   operations.

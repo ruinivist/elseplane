@@ -14,6 +14,7 @@ behavior.
 | A drag the canvas carries out, like drawing, even if it starts over an element | A new `CanvasGesture` in this folder |
 | A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../widgets/canvas_press.dart` |
 | A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)`. Releasing a control ends typing, so a plain button needs nothing else |
+| An option in the top-right panel, including a slider or color field | `CanvasInput.editOption`. `OptionsGesture` covers any press on the panel, so the control needs no start or end callback |
 | A tool that acts on one click | A function in the tool switch, like `_place` |
 | A text field inside an element | Add it to `fields` in the element's resources, then put `CanvasFieldRegion` from the same file around the whole area that counts as the field |
 | A double-click | An action passed with the press: `CanvasInputTarget.pointerDown(event, onDoubleClick: ...)`. `DoubleClick` recognizes it |
@@ -50,7 +51,8 @@ behavior.
   one undo step. Escape puts the document and selection back through
   `EditorSession.cancelOperation`. Don't restore anything in a gesture.
 - Every edit a drag makes must follow `EditorSession.endTyping`. While a field is
-  open, dropping a gesture leaves its text alone.
+  open, dropping a gesture leaves its text alone. `OptionsGesture` is the
+  exception: it keeps the field open and records its own `changed`.
 - `CanvasInput.pressing` says whether a press is in progress. Every way to run a
   canvas command from the keyboard or browser checks it.
 - Read drawing options once, on press, from `session.defaults`.

@@ -19,7 +19,7 @@ lib/
     geometry/                        # Paths, bounds, hit tests, transforms
     editor/
       editor_session.dart            # Document writes and interaction state
-      editor_history.dart            # Typed snapshots and operation grouping
+      editor_history.dart            # Completed documents and operation grouping
       canvas_input.dart              # Choose, start, end and cancel gestures
       canvas_input_viewport.dart     # What input may ask of the measured view
       canvas_shortcuts.dart          # Focus-aware keyboard actions

@@ -17,7 +17,7 @@ Update this table in the commit that finishes a step.
 | --- | --- | --- |
 | 0. Commit the specs and this plan | – | Done |
 | 1. Clicking | Small ↓ | Done |
-| 2. Undo | Medium ↓ | To do |
+| 2. Undo | Medium | Done |
 | 3. Clipboard and frames | Small | To do |
 | 4. Keys and buttons | Small ↓ | To do |
 | 5. Code and media | Small | To do |

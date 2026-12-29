@@ -1540,6 +1540,108 @@ void main() {
     expect((session.element('a')! as ShapeElementData).text, 'late');
   });
 
+  group('a press on the options panel', () {
+    const field = (id: 'a', field: EditorField.shapeText);
+    late TestPointer pointer;
+    late double width;
+    ShapeElementData shape() => session.element('a')! as ShapeElementData;
+    void press() => input.optionsPointerDown(pointer.down(const Offset(900, 100)));
+    void release() => input.pointerUp(pointer.up());
+    void setWidth(double value) =>
+        input.editOption<ShapeElementData>('a', (shape) => shape.copyWith(strokeWidth: value));
+    setUp(() {
+      pointer = TestPointer(1, PointerDeviceKind.mouse);
+      width = shape().strokeWidth;
+    });
+
+    for (final (name, end) in <(String, void Function())>[
+      ('a release', release),
+      ('a lost pointer', () => input.pointerCancel(pointer.cancel())),
+      ('an interruption', () => input.interrupt()),
+    ]) {
+      test('is one step that $name finishes, apart from the typing before and after it', () {
+        session
+          ..editField(field)
+          ..setShapeText('a', 'one');
+        press();
+        expect(input.pressing, isTrue);
+        setWidth(4);
+        setWidth(6);
+        end();
+        expect(input.gesture, isNull);
+        expect(session.editing, field);
+        session
+          ..setShapeText('a', 'one two')
+          ..undo();
+        expect((shape().text, shape().strokeWidth), ('one', 6));
+        session.undo();
+        expect((shape().text, shape().strokeWidth), ('one', width));
+        session.undo();
+        expect((shape().text, shape().strokeWidth), ('', width));
+      });
+    }
+
+    test('without a real change neither splits the typing nor clears Redo', () {
+      for (final escape in [false, true]) {
+        void end() {
+          if (escape) input.cancelGesture();
+          release();
+        }
+
+        setWidth(4);
+        session.undo();
+        press();
+        setWidth(width);
+        end();
+        session.redo();
+        expect(shape().strokeWidth, 4);
+        session
+          ..undo()
+          ..editField(field)
+          ..setShapeText('a', 'one');
+        press();
+        setWidth(width);
+        end();
+        expect((session.editing, shape().text), (field, 'one'));
+        session
+          ..setShapeText('a', 'one two')
+          ..undo();
+        expect(shape().text, '');
+      }
+    });
+
+    test('returns to its start with Escape, keeps typing and ignores what it reports until the release', () {
+      session
+        ..editField(field)
+        ..setShapeText('a', 'one');
+      final start = session.document;
+      final defaults = session.defaults;
+      void expectStart() => expect((session.document, session.defaults, session.editing), (start, defaults, field));
+      press();
+      setWidth(6);
+      session.setDrawingDefaults(defaults.copyWith(width: 8));
+      input.cancelGesture();
+      expectStart();
+      setWidth(8);
+      expectStart();
+      release();
+      expectStart();
+      session.undo();
+      expect(shape().text, '');
+      setWidth(8);
+      expect(shape().strokeWidth, 8, reason: 'the release ends the press');
+    });
+
+    test('ends when another edit finishes the operation', () {
+      press();
+      setWidth(4);
+      session.insert([shape().copyWith(id: 'pasted')]);
+      expect(input.gesture, isNull);
+      setWidth(6);
+      expect(shape().strokeWidth, 4);
+    });
+  });
+
   test('a removed and reinserted ID does not revive its old input binding', () {
     final value = session.element('a')!;
     final oldTarget = input.target('a');

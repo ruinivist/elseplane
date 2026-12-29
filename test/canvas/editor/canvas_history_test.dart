@@ -306,26 +306,23 @@ void main() {
       ..finishOperation();
 
     ShapeElementData current() => session.element(shape.id)! as ShapeElementData;
+    void style(ShapeElementData Function(ShapeElementData) change) => session.editOption(shape.id, change);
     final afterTyping = session.document;
-    expect(() => session.setShapeLabelStyle(shape.id, fontSize: 15), throwsFormatException);
-    expect(() => session.setShapeLabelStyle(shape.id, fontFamily: ' '), throwsFormatException);
-    session.setShapeLabelStyle(shape.id, fontSize: defaultShapeLabelFontSize, clearColor: true);
+    expect(() => style((shape) => shape.copyWith(labelFontSize: 15)), throwsFormatException);
+    expect(() => style((shape) => shape.copyWith(labelFontFamily: ' ')), throwsFormatException);
     expect(session.document, same(afterTyping));
 
     const color = Color(0x80123456);
-    session
-      ..setShapeLabelStyle(shape.id, fontSize: 24, fontFamily: 'Unavailable Family', color: color)
-      ..finishOperation();
+    style(
+      (shape) => shape.copyWith(labelFontSize: 24, labelFontFamily: 'Unavailable Family', labelColor: color),
+    );
     expect(session.editing, editing);
     expect(session.document.elements.map((element) => element.id), [other.id, shape.id]);
     expect(current().labelFontSize, 24);
     expect(current().labelFontFamily, 'Unavailable Family');
     expect(current().labelColor, color);
 
-    session
-      ..setShapeLabelStyle(shape.id, fontSize: 24)
-      ..finishOperation()
-      ..undo();
+    session.undo();
     expect(session.document, afterTyping);
     expect(current().labelFontSize, isNull);
     expect(current().text, 'typed');
@@ -336,11 +333,9 @@ void main() {
       ..redo();
     expect(current().labelColor, color);
     expect(current().text, 'typed');
-    session.setShapeLabelStyle(shape.id, clearColor: true);
+    style((shape) => shape.copyWith(clearLabelColor: true));
     expect(current().labelColor, isNull);
     expect(current().labelFontSize, 24);
-    session.setShapeLabelStyle(other.id, fontSize: 18);
-    expect(session.document.elements.map((element) => element.id), [other.id, shape.id]);
   });
 
   testWidgets('shape label edits stay in one history group across focus loss', (tester) async {
@@ -494,7 +489,7 @@ void main() {
     expect(_stroke(tester), same(pen));
   });
 
-  testWidgets('stroke undo keeps Pen ready and tool selection is a separate step', (tester) async {
+  testWidgets('stroke undo and redo keep Pen ready', (tester) async {
     final store = TestLibraryStore(_penDocument(0));
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
@@ -502,14 +497,12 @@ void main() {
     await _draw(tester);
     expect(find.byType(PenElementView), findsOneWidget);
 
-    await _shortcut(tester);
-    expect(find.byType(PenElementView), findsNothing);
-    expect(_toolSelected(tester, 'draw'), isTrue);
-    await _shortcut(tester);
-    expect(_toolSelected(tester, 'draw'), isFalse);
-    await _shortcut(tester, redo: true);
-    expect(_toolSelected(tester, 'draw'), isTrue);
-    expect(find.byType(PenElementView), findsNothing);
+    // The second Undo has no step to take.
+    for (var i = 0; i < 2; i++) {
+      await _shortcut(tester);
+      expect(find.byType(PenElementView), findsNothing);
+      expect(_toolSelected(tester, 'draw'), isTrue);
+    }
     await _shortcut(tester, redo: true);
     expect(find.byType(PenElementView), findsOneWidget);
     expect(_toolSelected(tester, 'draw'), isTrue);
@@ -523,44 +516,37 @@ void main() {
     expect(store.persisted!.elements.single.id, newStroke.data.id);
   });
 
-  testWidgets('tool choice, toggle, and Escape undo without saving or replacing objects', (tester) async {
+  testWidgets('tool choice, toggle, and Escape save nothing and keep Redo', (tester) async {
     final store = TestLibraryStore(_document());
     await pumpCanvas(tester, store);
-    final original = _stroke(tester)..setSelected(value: true);
-    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
-    await tester.pump();
-    expect(_toolSelected(tester, 'text'), isTrue);
-    await _shortcut(tester);
-    expect(_toolSelected(tester, 'text'), isFalse);
-    await _shortcut(tester, redo: true);
-    expect(_toolSelected(tester, 'text'), isTrue);
+    final session = canvasSession(tester);
+    Future<void> chooseTools() async {
+      await tester.tap(find.byKey(const ValueKey('toolbar-text')));
+      await tester.pump();
+      expect(_toolSelected(tester, 'text'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
+      await tester.pump();
+      expect(_toolSelected(tester, 'text'), isFalse);
+      await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(session.tool, CanvasTool.select);
+    }
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
-    await tester.pump();
-    expect(_toolSelected(tester, 'text'), isFalse);
-    await _shortcut(tester);
-    expect(_toolSelected(tester, 'text'), isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(_toolSelected(tester, 'text'), isFalse);
-    await _shortcut(tester);
-    expect(_toolSelected(tester, 'text'), isTrue);
-    await _shortcut(tester);
-    expect(_toolSelected(tester, 'text'), isFalse);
-
-    // Escape in the default tool must leave redo available.
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _shortcut(tester, redo: true);
-    expect(_toolSelected(tester, 'text'), isTrue);
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await _shortcut(tester, redo: true);
-    expect(_toolSelected(tester, 'draw'), isTrue);
-    await _shortcut(tester);
-    expect(_toolSelected(tester, 'text'), isTrue);
-    expect(_stroke(tester), same(original));
+    await chooseTools();
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
+
+    final stroke = _stroke(tester);
+    final start = stroke.data.position;
+    stroke.moveBy(const Offset(20, 10));
+    await _shortcut(tester);
+    expect(stroke.data.position, start);
+    await chooseTools();
+    await _shortcut(tester, redo: true);
+    expect(stroke.data.position, start + const Offset(20, 10));
+    await pumpPastSave(tester);
   });
 
   for (final (tool, type) in const [
@@ -570,7 +556,7 @@ void main() {
     ('shape', ShapeElementView),
     ('arrow', ArrowElementView),
   ]) {
-    testWidgets('$tool placement undo restores its tool and redo returns to Select', (tester) async {
+    testWidgets('$tool placement undo and redo keep Select', (tester) async {
       final store = TestLibraryStore(_penDocument(0));
       await pumpCanvas(tester, store);
       await tester.tap(find.byKey(ValueKey('toolbar-$tool')));
@@ -586,13 +572,9 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await _shortcut(tester);
       expect(find.byType(type), findsNothing);
-      expect(_toolSelected(tester, tool), isTrue);
+      expect(_toolSelected(tester, tool), isFalse);
       await pumpPastSave(tester);
       expect(store.persisted!.elements, isEmpty);
-      await _shortcut(tester);
-      expect(_toolSelected(tester, tool), isFalse);
-      await _shortcut(tester, redo: true);
-      expect(_toolSelected(tester, tool), isTrue);
       await _shortcut(tester, redo: true);
       expect(find.byType(type), findsOneWidget);
       expect(_toolSelected(tester, tool), isFalse);
@@ -613,7 +595,7 @@ void main() {
     expect(store.persisted, isNotNull);
   });
 
-  testWidgets('tool-only Undo interrupts held object drags and preserves Redo', (tester) async {
+  testWidgets('Undo interrupts a held object drag and preserves Redo', (tester) async {
     final store = TestLibraryStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
@@ -631,9 +613,9 @@ void main() {
       ),
     );
     await pumpCanvas(tester, store);
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
+    final session = canvasSession(tester)
+      ..setBackground(CanvasBackgroundKind.dotGrid)
+      ..finishOperation();
     await tester.pump();
     final model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
     final original = model.start;
@@ -641,18 +623,16 @@ void main() {
       tester.getCenter(find.byType(ArrowElementView)),
       kind: PointerDeviceKind.mouse,
     );
-    canvasSession(tester).undo();
+    session.undo();
     await tester.pump();
-    expect(_toolSelected(tester, 'draw'), isTrue);
+    expect(session.document.background, CanvasBackgroundKind.plain);
     await gesture.moveBy(const Offset(60, 30));
     await gesture.up();
     await tester.pump();
     expect(model.start, original);
     expect(canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data), equals(model));
     await _shortcut(tester, redo: true);
-    expect(_toolSelected(tester, 'draw'), isFalse);
-    await pumpPastSave(tester);
-    expect(store.persisted, isNull);
+    expect(session.document.background, CanvasBackgroundKind.dotGrid);
 
     await tester.drag(find.byType(ArrowElementView), const Offset(60, 30), kind: PointerDeviceKind.mouse);
     await tester.pump();

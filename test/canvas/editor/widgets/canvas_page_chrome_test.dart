@@ -176,10 +176,6 @@ void main() {
     });
     expect(selected('draw'), isFalse);
     expect(selected('shape'), isTrue);
-    session.undo();
-    await tester.pumpAndSettle();
-    expect(selected('draw'), isTrue);
-    expect(selected('shape'), isFalse);
   });
 
   testWidgets('an outline row follows its own element without rebuilding its neighbors', (tester) async {

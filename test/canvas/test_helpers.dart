@@ -113,7 +113,11 @@ Widget testToolOptions({Future<void> Function(String) loadFont = loadTextFont}) 
 
 class _IdleCanvasInput extends Fake with ChangeNotifier implements CanvasInput {
   @override
-  void cancelDoubleClick() {}
+  void optionsPointerDown(PointerDownEvent event) {}
+  @override
+  void pointerUp(PointerUpEvent event) {}
+  @override
+  void pointerCancel(PointerCancelEvent event) {}
 }
 
 class _IdleCanvasActions extends Fake implements CanvasActions {
@@ -342,7 +346,8 @@ extension CanvasModelFixture on ElementResources {
 
   void rotate(double angle) => session.rotate(data.id, angle);
   void setTitle(String title) => session.setCodeTitle(data.id, title);
-  void setStyle(TextNodeStyle style) => session.setTextStyle(data.id, style);
+  void setStyle(TextNodeStyle style) =>
+      session.editOption<TextElementData>(data.id, (text) => text.copyWith(style: style), starts: false, ends: false);
   void setSize(Size size) => session.resizeCode(data.id, size);
 }
 

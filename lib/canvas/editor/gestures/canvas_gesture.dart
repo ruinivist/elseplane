@@ -1,6 +1,7 @@
 // Defines what can own the pointer between a press and its end.
 // CanvasInput holds at most one gesture and drops it when it ends.
 
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:flutter/gestures.dart';
 
 /// One raw pointer event with its position on screen and on the canvas.
@@ -14,9 +15,9 @@ class PointerSample {
 
 /// Whatever owns the pointer now.
 ///
-/// Both kinds start from a pointer press. Their names say who follows the
-/// pointer after it: the canvas, or a widget. They are separate classes on
-/// purpose, because they end differently.
+/// Every kind starts from a pointer press. Their names say who follows the
+/// pointer after it: the canvas, a widget, or the options panel. They are
+/// separate classes on purpose, because they end differently.
 sealed class ActiveGesture {
   const ActiveGesture(this.pointer);
 
@@ -63,4 +64,13 @@ final class WidgetGesture extends ActiveGesture {
   final pendingDrop = <String, Object?>{};
   Offset pendingMove = Offset.zero;
   bool transforming = false;
+}
+
+/// A press on the options panel, whose sliders and color fields report edits until the release.
+final class OptionsGesture extends ActiveGesture {
+  OptionsGesture(super.pointer, this.defaults);
+
+  /// The drawing defaults before the press, for Escape.
+  final DrawingDefaults defaults;
+  bool changed = false;
 }
