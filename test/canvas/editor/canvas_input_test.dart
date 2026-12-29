@@ -804,6 +804,22 @@ void main() {
     });
   }
 
+  testWidgets('a placed block takes typing, although its press lasts some frames', (tester) async {
+    await pumpCanvas(tester, TestLibraryStore());
+    final editor = canvasSession(tester);
+    for (final tool in [CanvasTool.text, CanvasTool.code, CanvasTool.media]) {
+      editor.chooseTool(tool);
+      await tester.pump();
+      expect(tester.testTextInput.hasAnyClients, isFalse);
+      final press = await tester.startGesture(const Offset(120, 200), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(editor.editing?.id, editor.document.elements.last.id, reason: '$tool');
+      expect(tester.testTextInput.hasAnyClients, isTrue, reason: '$tool');
+    }
+  });
+
   testWidgets('focused editors keep double-click selection', (tester) async {
     await pumpCanvas(tester, TestLibraryStore());
     await _doubleClick(tester, const Offset(120, 200), PointerDeviceKind.mouse);

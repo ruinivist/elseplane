@@ -1022,7 +1022,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _mountElement(CanvasElementData value) {
     final resource = _createResources(value);
-    if (resource != null) _resources[value.id] = resource..canFocus = () => !_canvasInputBlocked;
+    if (resource != null) _resources[value.id] = resource..canFocus = () => _documentLoaded;
     final renderState = _renderStates[value.id] = ValueNotifier(null);
     final bounds = _bounds(value);
     final lifetime = _session.elementLifetime(value.id);
