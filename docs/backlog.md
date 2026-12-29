@@ -98,6 +98,13 @@ confirmed behavior.
   steps. Test both orders first. Settle the completion rule in
   [ADR 0004](adr/0004-delegate-canvas-input-behavior.md#alternative-to-explore)
   before resuming its deferred [plan](plans/input-delegation.md).
+- **Markdown in shape labels:** Render shape labels as Markdown, like text
+  blocks. They are plain text today, and the label field already shows its
+  real font, size and color while typing, so those options leave it open. Before
+  building this, decide whether they should still do so once the field shows
+  raw Markdown. Text blocks close their editor on any option instead. Update
+  the plain-text rule in the
+  [interaction model](specs/interaction-model.md) with the change.
 - **App-wide button styling:** Define shared primary and secondary button
   styles so paired actions align and have consistent height, padding, and
   corner radius while keeping a visible keyboard focus indicator. Use
