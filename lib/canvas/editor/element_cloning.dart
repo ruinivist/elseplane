@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:uuid/uuid.dart';
 
+/// Cut takes a frame's contents and Delete does not, on purpose; see docs/specs/frames.md.
 List<CanvasElementData> captureElements(
   EditorSession session,
   Iterable<String> targets,

@@ -19,6 +19,8 @@ import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/canvas/geometry/element_geometry.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -29,6 +31,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:super_clipboard/super_clipboard.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 import '../frame_fixture.dart';
@@ -87,7 +90,7 @@ void main() {
       writeClipboardText: (s) async {
         payload = s;
       },
-      readClipboard: () async => (text: payload, image: null),
+      readClipboard: () async => (text: payload, file: null),
     );
     await clipboard.copy(null);
     expect(decodeCanvasClipboard(payload!)!.elements, framedDocument.elements);
@@ -194,7 +197,7 @@ void main() {
       expect(blocks, hasLength(2));
       expect(blocks.first.pdf, isNull);
       expect(blocks.last.pdf!.title, 'Research.v2');
-      expect(blocks.last.position + const Offset(240, 320), point + const Offset(12, 12));
+      expect(blocks.last.position + const Offset(240, 320 - elementTitleHeight / 2), point + const Offset(12, 12));
       expect(store.files['Notes/${blocks.last.url}'], bytes);
       expect(store.files, hasLength(2));
       expect(errors, hasLength(1));
@@ -322,7 +325,7 @@ void main() {
         session,
         boundsOf: (value) => (value as TextElementData).position & Size(value.width, value.height!),
         writeClipboardText: (text) async => payload = text,
-        readClipboard: () async => (text: payload, image: null),
+        readClipboard: () async => (text: payload, file: null),
       );
       await clipboard.copy(null, cut: cut);
       expect(payload, encodeCanvasClipboard([original.elements.first], sourceDirectory: ''));
@@ -366,7 +369,7 @@ void main() {
         },
         resolveArrow: (_) => projected,
         writeClipboardText: (text) async => payload = text,
-        readClipboard: () async => (text: payload, image: null),
+        readClipboard: () async => (text: payload, file: null),
       );
       session.setSelection([
         'arrow',
@@ -427,7 +430,7 @@ void main() {
         attachments: attachments,
         canvasDirectory: 'Destination',
         onError: errors.add,
-        readClipboard: () async => (text: jsonEncode(json), image: null),
+        readClipboard: () async => (text: jsonEncode(json), file: null),
       );
       await clipboard.paste(null);
       expect(errors, ['Could not paste canvas elements']);
@@ -574,7 +577,7 @@ void main() {
     final paste = clipboard.paste(null);
     read.complete((
       text: encodeCanvasClipboard(elements, sourceDirectory: 'Source'),
-      image: null,
+      file: null,
     ));
     await paste;
 
@@ -611,7 +614,7 @@ void main() {
       invalidateAttachments: invalidations.add,
       readClipboard: () async => (
         text: encodeCanvasClipboard(elements, sourceDirectory: 'Source'),
-        image: null,
+        file: null,
       ),
     );
 
@@ -639,7 +642,7 @@ void main() {
       invalidateAttachments: (_) => invalidated = true,
       readClipboard: () async => (
         text: encodeCanvasClipboard([element], sourceDirectory: 'Same'),
-        image: null,
+        file: null,
       ),
     );
 
@@ -656,7 +659,7 @@ void main() {
       final clipboard = _clipboard(
         session,
         writeClipboardText: (text) async => payload = text,
-        readClipboard: () async => (text: payload, image: null),
+        readClipboard: () async => (text: payload, file: null),
       );
 
       await clipboard.copy(null, cut: cut);
@@ -701,7 +704,7 @@ void main() {
     await pumpCanvas(
       tester,
       store,
-      readClipboard: () async => (text: clipboard, image: null),
+      readClipboard: () async => (text: clipboard, file: null),
       writeClipboardText: (text) async {
         if (failWrite) throw StateError('write failed');
         clipboard = text;
@@ -792,7 +795,7 @@ void main() {
     await pumpCanvas(
       tester,
       TestLibraryStore(_document),
-      readClipboard: () async => (text: clipboard, image: null),
+      readClipboard: () async => (text: clipboard, file: null),
       writeClipboardText: (text) async => clipboard = text,
     );
     await pressCommand(tester, LogicalKeyboardKey.keyA);
@@ -938,7 +941,7 @@ void main() {
         await mouse.moveTo(const Offset(750, 550));
         canvas.updateScalebyDelta(0.25);
         await tester.pump();
-        read.complete((text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''), image: null));
+        read.complete((text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''), file: null));
         await tester.pumpAndSettle();
         expect(_selectedBounds(tester).center, target);
         final pasted = _models(tester).where((model) => model.selected).toList();
@@ -981,7 +984,7 @@ void main() {
         canvas.updateScalebyDelta(0.5);
         read.complete((
           text: image ? 'ordinary text' : 'https://example.com/image.png',
-          image: image ? (name: null, bytes: onePixelPngBytes, extension: 'png') : null,
+          file: image ? (name: null, bytes: onePixelPngBytes, extension: 'png') : null,
         ));
       });
       await pumpUntil(tester, () => store.persisted?.elements.length == 1);
@@ -1014,7 +1017,7 @@ void main() {
           writeClipboardText: (text) async => payload = text,
           readClipboard: () async => (
             text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''),
-            image: null,
+            file: null,
           ),
         );
         await _openMenu(tester, const Offset(310, 310));
@@ -1096,7 +1099,7 @@ void main() {
         } else {
           read.complete((
             text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''),
-            image: null,
+            file: null,
           ));
         }
         await paste;
@@ -1175,7 +1178,7 @@ void main() {
       expect(session.selectedIds, isEmpty);
       change(session, (value) => pressing = value);
       final countBefore = session.document.elements.length;
-      read.complete((text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''), image: null));
+      read.complete((text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''), file: null));
       await paste;
 
       expect(session.document.elements, hasLength(countBefore + 1));
@@ -1188,7 +1191,7 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await _openMenu(tester, const Offset(310, 310));
-    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), image: null));
+    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), file: null));
     await tester.pumpAndSettle();
     expect(find.text('Delete'), findsOneWidget);
     final session = canvasSession(tester);
@@ -1210,7 +1213,7 @@ void main() {
     await drag.moveBy(const Offset(40, 30));
     await tester.pump();
     expect(session.document.elements, hasLength(3), reason: 'the drag made a copy');
-    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), image: null));
+    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), file: null));
     await tester.pumpAndSettle();
     expect(session.document.elements, hasLength(4));
     expect(session.selectedIds, isEmpty);
@@ -1222,7 +1225,7 @@ void main() {
   testWidgets('a pasted link card opens on its first click', (tester) async {
     const url = 'https://example.com';
     final launcher = installUrlLauncher();
-    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: url, image: null));
+    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: url, file: null));
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await tester.pumpAndSettle();
     expect(mediaBlock(tester).selected, isTrue);
@@ -1264,7 +1267,7 @@ void main() {
       await tester.pumpAndSettle();
       await replaceTestEditor(tester, _menuDocument);
       await tester.pumpAndSettle();
-      read.complete((text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''), image: null));
+      read.complete((text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''), file: null));
       write.complete();
       await tester.pumpAndSettle();
       expect(canvasController(tester).childOrder, ['a', 'b']);
@@ -1282,7 +1285,7 @@ void main() {
           tester,
           store,
           attachmentStore: attachments,
-          readClipboard: () async => (text: null, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
+          readClipboard: () async => (text: null, file: (name: null, bytes: onePixelPngBytes, extension: 'png')),
         );
         await tester.runAsync(() async {
           await pressCommand(tester, LogicalKeyboardKey.keyV);
@@ -1418,7 +1421,7 @@ void main() {
     await tester.pump();
     final moved = shape.copyWith(position: const Offset(300, 200));
     expect(session.element('a'), moved);
-    read.complete((text: 'pasted', image: null));
+    read.complete((text: 'pasted', file: null));
     await tester.pumpAndSettle();
     expect(session.document.elements.whereType<TextElementData>(), hasLength(1));
     await drag.moveBy(const Offset(10, 0));
@@ -1438,7 +1441,7 @@ void main() {
       await pumpCanvas(
         tester,
         TestLibraryStore(document),
-        readClipboard: () async => (text: '~~~js\nx\n~~~', image: null),
+        readClipboard: () async => (text: '~~~js\nx\n~~~', file: null),
       );
       final point = Offset(350, inside ? 282 : 284);
       await _openMenu(tester, point);
@@ -1497,7 +1500,7 @@ void main() {
       canvas.updateScalebyDelta(-0.5, focalPoint: Offset.zero);
       await pumpCanvas(tester, store, readClipboard: () => read.future);
       await tester.pumpAndSettle();
-      read.complete((text: source, image: null));
+      read.complete((text: source, file: null));
       await tester.pumpAndSettle();
       final model = _models(tester).single;
       final block = model.data;
@@ -1515,7 +1518,7 @@ void main() {
 
   testWidgets('blank clipboard text preserves undo and malformed canvas data reports an error', (tester) async {
     var text = 'ordinary text';
-    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: text, image: null));
+    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: text, file: null));
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     final model = _models(tester).single;
     expect((model.data as TextElementData).style.background, BlockBackgroundKind.card);
@@ -1545,7 +1548,7 @@ void main() {
       await replaceTestEditor(tester, _emptyDocument);
       await tester.pumpAndSettle();
       expect(original.isLive, isFalse);
-      read.complete((text: source, image: null));
+      read.complete((text: source, file: null));
       await tester.pumpAndSettle();
       expect(original.document.elements, hasLength(2));
       expect(_models(tester), isEmpty);
@@ -1574,7 +1577,7 @@ void main() {
   ]) {
     testWidgets('canvas Paste adds $kind', (tester) async {
       final store = TestLibraryStore(_emptyDocument);
-      await pumpCanvas(tester, store, readClipboard: () async => (text: source, image: null));
+      await pumpCanvas(tester, store, readClipboard: () async => (text: source, file: null));
       await pressCommand(tester, LogicalKeyboardKey.keyV);
       await pumpPastSave(tester);
       expect(store.persisted!.elements, [expected]);
@@ -1588,7 +1591,7 @@ void main() {
       tester,
       TestLibraryStore(_emptyDocument),
       attachmentStore: attachments,
-      readClipboard: () async => (text: text, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
+      readClipboard: () async => (text: text, file: (name: null, bytes: onePixelPngBytes, extension: 'png')),
     );
     // Image decoding needs real time, so start the paste outside fake async.
     await tester.runAsync(() => pressCommand(tester, LogicalKeyboardKey.keyV));
@@ -1602,6 +1605,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ShapeElementView), findsNWidgets(2));
     expect(attachments.files, hasLength(1));
+  });
+
+  test('readCanvasClipboard prefers image over PDF and skips PDF when disabled', () async {
+    final requested = <FileFormat>[];
+    final pdf = (bytes: samplePdf(), extension: 'pdf', name: 'doc.pdf');
+    final image = (bytes: onePixelPngBytes, extension: 'png', name: 'pic.png');
+    final withBoth = _FakeClipboardReader(
+      files: {Formats.pdf: pdf, Formats.png: image},
+      text: 'hello',
+      onReadFile: requested.add,
+    );
+    final snapshot = await readCanvasClipboard(withBoth, pdf: true);
+    expect(snapshot.file, image);
+    expect(snapshot.text, 'hello');
+    expect(requested, [Formats.png]);
+
+    requested.clear();
+    final pdfAndText = _FakeClipboardReader(
+      files: {Formats.pdf: pdf},
+      text: 'keep me',
+      failPdf: true,
+      onReadFile: requested.add,
+    );
+    final textOnly = await readCanvasClipboard(pdfAndText, pdf: false);
+    expect(textOnly, (text: 'keep me', file: null));
+    expect(requested, isEmpty);
+
+    requested.clear();
+    final pdfOnly = _FakeClipboardReader(
+      files: {Formats.pdf: pdf},
+      text: 'ignored',
+      onReadFile: requested.add,
+    );
+    final pastedPdf = await readCanvasClipboard(pdfOnly, pdf: true);
+    expect(pastedPdf.file, pdf);
+    expect(requested, [Formats.pdf]);
+  });
+
+  for (final (drop, inside) in [
+    (false, true),
+    (false, false),
+    (true, true),
+    (true, false),
+  ]) {
+    test('${drop ? 'drop' : 'paste'} centers a PDF with its title and joins by body center (inside=$inside)', () async {
+      Pdfrx.cacheDirectoryPath = '.';
+      final bytes = samplePdf();
+      const targetFrame = FrameElementData(
+        id: 'f',
+        position: Offset.zero,
+        size: Size(700, 300),
+        color: defaultCanvasColor,
+      );
+      final session = testSession(_emptyDocument.copyWith(elements: [targetFrame]));
+      final store = TestAttachmentStore();
+      final errors = <String>[];
+      final pdfFile = (name: 'Notes.pdf', bytes: bytes, extension: 'pdf');
+      final clipboard = _clipboard(
+        session,
+        attachments: store,
+        onError: errors.add,
+        readClipboard: () async => (text: null, file: pdfFile),
+      );
+      final point = Offset(350, inside ? 282 : 284);
+      if (drop) {
+        await clipboard.dropMedia([() async => pdfFile], point, attached: () => true);
+      } else {
+        await clipboard.paste(null, position: point);
+      }
+      final pdf = session.document.elements.whereType<MediaElementData>().single;
+      final bounds = elementBounds(pdf, codeTitleHeight: elementTitleHeight, mediaSize: mediaBlockSize(pdf));
+      expect(bounds.center, point);
+      expect(pdfDefaultSize.center(pdf.position).dy, inside ? 299 : 301);
+      expect(pdf.frameId, inside ? 'f' : null);
+      expect(errors, isEmpty);
+      session.undo();
+      expect(session.document.elements, [targetFrame]);
+    });
+  }
+
+  test('invalid canvas PDF paste reports an error without adding a block', () async {
+    Pdfrx.cacheDirectoryPath = '.';
+    final session = testSession(_emptyDocument);
+    final store = TestAttachmentStore();
+    final errors = <String>[];
+    final clipboard = _clipboard(
+      session,
+      attachments: store,
+      onError: errors.add,
+      readClipboard: () async => (text: null, file: (name: 'bad.pdf', bytes: onePixelPngBytes, extension: 'pdf')),
+    );
+    await clipboard.paste(null, position: const Offset(200, 200));
+    expect(errors, ['Could not paste canvas elements']);
+    expect(session.document.elements, isEmpty);
+    expect(store.files, isEmpty);
   });
 }
 
@@ -1636,7 +1734,13 @@ CanvasClipboard _clipboard(
   scale: scale ?? () => 1,
   screenToCanvas: (position) => position,
   viewportSize: () => const Size(800, 600),
-  boundsOf: boundsOf ?? (value) => value is MediaElementData ? value.position & mediaBlockSize(value) : Rect.zero,
+  boundsOf:
+      boundsOf ??
+      (value) => elementBounds(
+        value,
+        codeTitleHeight: elementTitleHeight,
+        mediaSize: value is MediaElementData ? mediaBlockSize(value) : Size.zero,
+      ),
   mediaWidth: mediaWidth,
   onError: onError ?? fail,
   invalidateAttachments: invalidateAttachments,
@@ -1857,4 +1961,60 @@ class _DropItem extends Fake with Diagnosticable implements DropItem {
 
   @override
   bool canProvide(DataFormat format) => formats.contains(format);
+}
+
+class _FakeClipboardReader extends Fake implements ClipboardReader {
+  _FakeClipboardReader({required this.files, this.text, this.failPdf = false, this.onReadFile});
+
+  final Map<FileFormat, MediaFile> files;
+  final String? text;
+  final bool failPdf;
+  final ValueChanged<FileFormat>? onReadFile;
+
+  @override
+  List<DataFormat> getFormats(List<DataFormat> formats) => [
+    for (final format in files.keys)
+      if (formats.contains(format)) format,
+  ];
+
+  @override
+  ReadProgress? getFile(
+    FileFormat? format,
+    void Function(DataReaderFile) onFile, {
+    ValueChanged<Object>? onError,
+    bool allowVirtualFiles = true,
+    bool synthesizeFilesFromURIs = true,
+  }) {
+    onReadFile?.call(format!);
+    if (failPdf && format == Formats.pdf) {
+      onError?.call(const FormatException('File exceeds 10 MiB'));
+    } else {
+      onFile(_FakeDataReaderFile(files[format]!));
+    }
+    return _FakeReadProgress();
+  }
+
+  @override
+  bool canProvide(DataFormat format) => format == Formats.plainText && text != null;
+
+  @override
+  Future<T?> readValue<T extends Object>(ValueFormat<T> format) async =>
+      identical(format, Formats.plainText) ? text as T? : null;
+}
+
+class _FakeReadProgress extends Fake implements ReadProgress;
+
+class _FakeDataReaderFile extends Fake implements DataReaderFile {
+  _FakeDataReaderFile(this.file);
+
+  final MediaFile file;
+
+  @override
+  int? get fileSize => file.bytes.length;
+
+  @override
+  String? get fileName => file.name;
+
+  @override
+  Future<Uint8List> readAll() async => file.bytes;
 }

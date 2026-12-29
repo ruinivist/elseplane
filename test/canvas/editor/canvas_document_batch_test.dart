@@ -134,7 +134,7 @@ Future<void> _pumpEditor(WidgetTester tester, CanvasDocument document, ValueChan
           onImport: () async => false,
           onExportCanvas: () async => false,
           onExportLibrary: () async => false,
-          readClipboard: () async => (text: null, image: null),
+          readClipboard: () async => (text: null, file: null),
           writeClipboardText: (_) async {},
         ),
       ),

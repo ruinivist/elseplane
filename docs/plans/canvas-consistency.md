@@ -18,7 +18,7 @@ Update this table in the commit that finishes a step.
 | 0. Commit the specs and this plan | – | Done |
 | 1. Clicking | Small ↓ | Done |
 | 2. Undo | Medium | Done |
-| 3. Clipboard and frames | Small | To do |
+| 3. Clipboard and frames | Small | Done |
 | 4. Keys and buttons | Small ↓ | To do |
 | 5. Code and media | Small | To do |
 | 6a. Fixed Text height | Small ↓ | To do |
@@ -180,8 +180,10 @@ All paths are under `lib/canvas/` unless they start with `lib/`.
   the order of the source app. Dropping and pasting share one function that turns a file
   into a Media element, with the same error messages for both kinds. Pasting into a Text
   must keep ignoring PDFs. Pasting a PDF into a media URL field does what **Choose file**
-  does. `_placePastedBlock` treats a PDF like Code: the block is centered with its title,
-  and the center of its body decides the frame.
+  does.
+  - One function centers a new block at a point, with its title, and picks its frame by
+    the center of its body. Paste and every dropped file use it. Today a dropped PDF is
+    centered without its title and joins a frame by the drop point.
 - **(16) Cut in the frame menu.** Show **Cut** for a frame, below **Rename**.
 - **(17) Ctrl+D joins the frame it lands on.** `CanvasInput.duplicate` inserts the
   copies without finishing, then calls the same drop as an Alt-drag (`onDrop` with

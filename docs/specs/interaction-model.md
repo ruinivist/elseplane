@@ -256,7 +256,7 @@ one. Labels and titles are edited less often, so they can take two.
 - Every field uses the same keys: paste, Ctrl/Cmd+Z for Undo, and Ctrl/Cmd+Shift+Z
   or Ctrl+Y for Redo. The canvas uses the same Undo and Redo keys.
 - The buttons beside a media URL count as part of its field. Choosing a file there
-  ends typing and selects the block; closing the file picker without one doesn't.
+  or pasting one into the field ends typing and selects the block; closing the file picker without one doesn't.
 
 ### Selection acceptance checks
 

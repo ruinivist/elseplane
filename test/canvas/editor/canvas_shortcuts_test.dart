@@ -27,7 +27,7 @@ void main() {
         writeClipboardText: (_) async => writes++,
         readClipboard: () async {
           reads++;
-          return (text: null, image: null);
+          return (text: null, file: null);
         },
       );
       final session = canvasSession(tester);

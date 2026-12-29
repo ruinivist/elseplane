@@ -39,10 +39,11 @@ void main() {
           late Future<void> upload;
           await tester.runAsync(() async {
             upload = media
-                ? tester
-                      .widget<MediaElementView>(find.byType(MediaElementView))
-                      .resources
-                      .setDeviceImage(onePixelPngBytes, 'png', canvasDirectory: '')
+                ? tester.widget<MediaElementView>(find.byType(MediaElementView)).resources.importFile((
+                    bytes: onePixelPngBytes,
+                    extension: 'png',
+                    name: null,
+                  ), canvasDirectory: '')
                 : tester
                       .widget<TextElementView>(find.byType(TextElementView))
                       .resources
@@ -80,7 +81,7 @@ void main() {
     final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
     late Future<void> upload;
     await tester.runAsync(() async {
-      upload = model.setDeviceImage(onePixelPngBytes, 'png', canvasDirectory: '');
+      upload = model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null), canvasDirectory: '');
       await write.started.future;
     });
     model.focusNode.unfocus();
@@ -138,7 +139,7 @@ void main() {
       tester,
       store,
       attachmentStore: attachments,
-      readClipboard: () async => (text: null, image: (name: null, bytes: onePixelPngBytes, extension: 'png')),
+      readClipboard: () async => (text: null, file: (name: null, bytes: onePixelPngBytes, extension: 'png')),
     );
     await tester.runAsync(() async {
       await pressCommand(tester, LogicalKeyboardKey.keyV);
@@ -260,7 +261,7 @@ void main() {
           text: serialized
               ? encodeCanvasClipboard(_document().elements, sourceDirectory: '')
               : 'https://example.com/image.png',
-          image: null,
+          file: null,
         ));
         await tester.pumpAndSettle();
         if (serialized) {

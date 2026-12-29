@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
@@ -143,6 +144,40 @@ class MediaResources extends ElementResources<MediaElementData> {
       importSource(path, aspectRatio: ratio);
     } finally {
       _applyingDeviceImage = false;
+    }
+  }
+
+  /// Imports a picked or pasted image or PDF as its own undo step and closes the open field of this block.
+  Future<void> importFile(MediaFile file, {required String canvasDirectory}) async {
+    try {
+      if (file.extension == 'pdf') {
+        final reference = await importCanvasPdf(
+          file.bytes,
+          attachmentStore,
+          canvasDirectory: canvasDirectory,
+          isLive: () => attached,
+        );
+        if (reference == null || !attached) return;
+        importSource(reference, pdf: newPdfView(file.name ?? ''));
+        return finishEditing();
+      }
+      final image = await importCanvasImage(
+        file.bytes,
+        file.extension,
+        attachmentStore,
+        canvasDirectory: canvasDirectory,
+        isLive: () => attached,
+      );
+      if (image == null || !attached) return;
+      if (canvasDirectory == this.canvasDirectory) {
+        applyDeviceImage(file.bytes, image.size.aspectRatio, image.reference);
+      } else {
+        importSource(image.reference, aspectRatio: image.size.aspectRatio);
+      }
+      finishEditing();
+    } on Object {
+      if (!attached) return;
+      rethrow;
     }
   }
 

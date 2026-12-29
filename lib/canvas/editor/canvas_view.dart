@@ -765,17 +765,16 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               icon: Icons.edit,
               focusNode: _contextMenuFocusNode,
               onPressed: run(() => _target(frame).activateWithoutPress(edit: EditorField.frameName)),
-            )
-          else
-            ContextMenuAction(
-              label: 'Cut',
-              icon: LucideIcons.scissors,
-              shortcut: shortcut(LogicalKeyboardKey.keyX),
-              focusNode: _canCopyDirectly ? _contextMenuFocusNode : null,
-              onPressed: _canCopyDirectly
-                  ? () => _dispatchContextMenuAction(() => unawaited(_clipboard.copy(null, cut: true)))
-                  : null,
             ),
+          ContextMenuAction(
+            label: 'Cut',
+            icon: LucideIcons.scissors,
+            shortcut: shortcut(LogicalKeyboardKey.keyX),
+            focusNode: frame == null && _canCopyDirectly ? _contextMenuFocusNode : null,
+            onPressed: _canCopyDirectly
+                ? () => _dispatchContextMenuAction(() => unawaited(_clipboard.copy(null, cut: true)))
+                : null,
+          ),
           ContextMenuAction(
             label: 'Copy',
             icon: LucideIcons.copy,

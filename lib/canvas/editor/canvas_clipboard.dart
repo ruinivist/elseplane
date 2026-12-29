@@ -40,18 +40,21 @@ const canvasImageFormats = <FileFormat, String>{
 const Map<FileFormat, String> canvasMediaFormats = {...canvasImageFormats, Formats.pdf: 'pdf'};
 
 typedef MediaFile = ({Uint8List bytes, String extension, String? name});
-typedef CanvasClipboardSnapshot = ({String? text, MediaFile? image});
+typedef CanvasClipboardSnapshot = ({String? text, MediaFile? file});
 
 // ---------- Clipboard reading ----------
 
-/// Reads preferred image bytes and plain text from a clipboard snapshot.
+/// Reads plain text and an image, or a PDF if [pdf] is set and there is no image.
 /// Used by canvas paste handling before interpreting internal payloads.
 Future<CanvasClipboardSnapshot> readCanvasClipboard(
-  ClipboardReader reader,
-) async {
-  final image = await readCanvasFile(reader, canvasImageFormats);
+  ClipboardReader reader, {
+  required bool pdf,
+}) async {
+  final file =
+      await readCanvasFile(reader, canvasImageFormats) ??
+      (pdf ? await readCanvasFile(reader, const {Formats.pdf: 'pdf'}) : null);
   final text = reader.canProvide(Formats.plainText) ? await reader.readValue(Formats.plainText) : null;
-  return (text: text, image: image);
+  return (text: text, file: file);
 }
 
 // ---------- Element serialization ----------
@@ -243,23 +246,23 @@ class CanvasClipboard {
       final read = readClipboard;
       final clipboard = read != null
           ? await read()
-          : await readCanvasClipboard(await (readerFuture ?? SystemClipboard.instance!.read()));
+          : await readCanvasClipboard(await (readerFuture ?? SystemClipboard.instance!.read()), pdf: true);
       if (!session.isLive) return;
       final text = clipboard.text;
       final decoded = text == null ? null : decodeCanvasClipboard(text);
       if (decoded == null) {
-        if (clipboard.image case final image?) {
-          await _pasteImage(image, pastePosition, destinationDirectory);
+        FrameMemberData? block;
+        if (clipboard.file case final file?) {
+          block = await _importMedia(file, destinationDirectory, () => session.isLive);
         } else if (text case final source? when isCanvasLinkPasteCandidate(source)) {
-          _placePastedBlock(_newMediaData(source), pastePosition);
+          block = _newMediaData(source);
         } else if (text != null && text.trim().isNotEmpty) {
           final code = parseSingleFencedCodeBlock(text);
-          if (code != null && newCodeBlock != null) {
-            _placePastedBlock(newCodeBlock(code.source, code.language), pastePosition);
-          } else if (newTextBlock != null) {
-            _placePastedBlock(newTextBlock(text), pastePosition);
-          }
+          block = code != null && newCodeBlock != null
+              ? newCodeBlock(code.source, code.language)
+              : newTextBlock?.call(text);
         }
+        if (block != null && session.isLive) _insert([_centerAt(block, pastePosition)]);
         return;
       }
       final payload = text!;
@@ -314,16 +317,21 @@ class CanvasClipboard {
     if (written.isNotEmpty) invalidateAttachments?.call(written.toSet());
   }
 
-  Future<void> _pasteImage(MediaFile image, Offset position, String destinationDirectory) async {
+  Future<MediaElementData?> _importMedia(MediaFile file, String directory, bool Function() isLive) async {
+    if (file.extension == 'pdf') {
+      final reference = await importCanvasPdf(file.bytes, attachments, canvasDirectory: directory, isLive: isLive);
+      if (reference == null) return null;
+      return _newMediaData(reference).copyWith(width: pdfDefaultSize.width, pdf: newPdfView(file.name ?? ''));
+    }
     final imported = await importCanvasImage(
-      image.bytes,
-      image.extension,
+      file.bytes,
+      file.extension,
       attachments,
-      canvasDirectory: destinationDirectory,
-      isLive: () => session.isLive,
+      canvasDirectory: directory,
+      isLive: isLive,
     );
-    if (imported == null || !session.isLive) return;
-    _placePastedBlock(_newMediaData(imported.reference, aspectRatio: imported.size.aspectRatio), position);
+    if (imported == null) return null;
+    return _newMediaData(imported.reference, aspectRatio: imported.size.aspectRatio);
   }
 
   Future<void> dropMedia(
@@ -336,7 +344,6 @@ class CanvasClipboard {
     final directory = canvasDirectory;
     final step = const Offset(24, 24) / scale();
     final placed = <MediaElementData>[];
-    var center = position;
     bool live() => session.isLive && attached();
     var failed = false;
     for (final read in readers) {
@@ -348,27 +355,9 @@ class CanvasClipboard {
           failed = true;
           continue;
         }
-        if (file.extension == 'pdf') {
-          final reference = await importCanvasPdf(file.bytes, attachments, canvasDirectory: directory, isLive: live);
-          if (reference == null) break;
-          final pdf = newPdfView(file.name ?? '');
-          placed.add(
-            _newMediaData(reference)
-                .copyWith(width: pdfDefaultSize.width, pdf: pdf, position: center - pdfDefaultSize.center(Offset.zero)),
-          );
-        } else {
-          final imported = await importCanvasImage(
-            file.bytes,
-            file.extension,
-            attachments,
-            canvasDirectory: directory,
-            isLive: live,
-          );
-          if (imported == null) break;
-          final media = _newMediaData(imported.reference, aspectRatio: imported.size.aspectRatio);
-          placed.add(media.copyWith(position: center - boundsOf(media).center));
-        }
-        center += step;
+        final media = await _importMedia(file, directory, live);
+        if (media == null) break;
+        placed.add(media);
       } on Object {
         failed = true;
       }
@@ -384,9 +373,7 @@ class CanvasClipboard {
       return;
     }
     if (placed.isNotEmpty) {
-      _insert([
-        for (final (i, file) in placed.indexed) file.copyWith(frameId: session.frameAt(position + step * i.toDouble())),
-      ]);
+      _insert([for (final (i, media) in placed.indexed) _centerAt(media, position + step * i.toDouble())]);
     }
     if (failed) onError('Some files could not be added');
   }
@@ -399,11 +386,16 @@ class CanvasClipboard {
     aspectRatio: aspectRatio,
   );
 
-  void _placePastedBlock(FrameMemberData value, Offset position) {
+  /// Centers a new block with its title at [position]. The center of its body decides the frame.
+  CanvasElementData _centerAt(FrameMemberData value, Offset position) {
     final delta = position - boundsOf(value).center;
-    final center = value is CodeElementData ? value.size.center(value.position + delta) : position;
-    final placed = moveElement(value.copyWith(frameId: session.frameAt(center)), delta);
-    _insert([placed]);
+    final titledBody = switch (value) {
+      CodeElementData(:final position, :final size) => position & size,
+      MediaElementData(:final position, :final width, pdf: final pdf?) => position & Size(width, pdf.height),
+      _ => null,
+    };
+    final bodyCenter = titledBody == null ? position : titledBody.center + delta;
+    return moveElement(value.copyWith(frameId: session.frameAt(bodyCenter)), delta);
   }
 
   /// Selects the result only when the canvas stayed idle in Select.

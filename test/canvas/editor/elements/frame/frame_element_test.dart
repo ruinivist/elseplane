@@ -357,7 +357,15 @@ void main() {
   });
 
   testWidgets('secondary click distinguishes an empty body from its named border', (tester) async {
-    await mount(tester, [frame]);
+    final member = shape.copyWith(position: const Offset(300, 260), frameId: 'f');
+    String? cut;
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [frame, member])),
+      writeClipboardText: (text) async => cut = text,
+    );
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
     Future<void> menu(Offset point) async {
       await tester.tapAt(point, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
       await tester.pumpAndSettle();
@@ -371,13 +379,24 @@ void main() {
     await tester.pumpAndSettle();
     await menu(const Offset(260, 310));
     expect(find.text('Rename'), findsOneWidget);
-    expect(find.text('Cut'), findsNothing);
+    expect(find.text('Cut'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Cut')).dy, greaterThan(tester.getTopLeft(find.text('Rename')).dy));
+    final rename = tester.widget<MenuItemButton>(
+      find.ancestor(of: find.text('Rename'), matching: find.byType(MenuItemButton)),
+    );
+    expect(rename.focusNode!.hasPrimaryFocus, isTrue);
     Focus.of(tester.element(find.text('Arrange'))).requestFocus();
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pumpAndSettle();
     expect(find.text('Auto'), findsNothing);
     expect(find.text('Bring Forward'), findsOneWidget);
+    await tester.tap(find.text('Cut'));
+    await tester.pumpAndSettle();
+    expect(cut, isNotNull);
+    expect(session.document.elements, isEmpty);
+    session.undo();
+    expect(session.document.elements, [frame, member]);
   });
 
   testWidgets('draw, rename, pin and delete only the wrapper', (tester) async {

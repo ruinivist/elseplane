@@ -532,15 +532,22 @@ class CanvasInput extends ChangeNotifier {
     return gesture.transforming = true;
   }
 
+  /// Leaves the operation open and returns the ID of each copy by that of its original.
+  Map<String, String> _insertCopies(Iterable<String> targets, Offset offset) {
+    final copies = cloneElements(captureElements(session, targets, resolveArrow));
+    session.insert([for (final value in copies.elements) moveElement(value, offset)], finish: false);
+    return copies.ids;
+  }
+
   bool duplicate() {
     final targets = session.selectedIds;
     if (targets.isEmpty) return false;
     endInteraction();
-    final copies = cloneElements(captureElements(session, targets, resolveArrow));
-    final offset = const Offset(24, 24) / viewport.scale;
-    session.insert([
-      for (final value in copies.elements) moveElement(value, offset),
-    ], result: Selection(topLevelIds(copies.elements)));
+    final copies = _insertCopies(targets, const Offset(24, 24) / viewport.scale).values.toSet();
+    onDrop?.call(copies);
+    session
+      ..setSelection(topLevelIds(copies.map(session.element).nonNulls))
+      ..finishOperation();
     return true;
   }
 
@@ -553,10 +560,8 @@ class CanvasInput extends ChangeNotifier {
         if (session.isLocked(gesture.id) || !_endTyping(gesture)) return;
         final targets = session.isSelected(gesture.id) ? session.selectedIds : {gesture.id};
         final movable = targets.where((id) => !session.isLocked(id));
-        final copies = cloneElements(captureElements(session, movable, resolveArrow));
-        session.insert(copies.elements, finish: false);
         gesture
-          ..copies = copies.ids
+          ..copies = _insertCopies(movable, Offset.zero)
           ..transforming = true;
       }
     } else {

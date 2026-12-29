@@ -5,6 +5,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:flutter/gestures.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:super_clipboard/super_clipboard.dart';
 
 import '../../../test_helpers.dart';
 import 'media_element_fixtures.dart';
@@ -152,6 +154,22 @@ void main() {
     });
   }
 
+  test('pasting a PDF into a media URL field imports it and ends typing', () async {
+    final empty = MediaElementData(id: 'media', position: const Offset(150, 130), width: 400, url: '');
+    final store = TestAttachmentStore();
+    final model = testMediaModel(empty, store);
+    addTearDown(model.dispose);
+    final bytes = samplePdf();
+    model.session.editField((id: 'media', field: EditorField.mediaUrl));
+    await model.paste(Future.value(_PdfClipboardReader(bytes, 'Notes.pdf')));
+    expect(model.data.pdf!.title, 'Notes');
+    expect(store.files[model.data.url], bytes);
+    expect(model.session.editing, isNull);
+    expect(model.session.selectedIds, {'media'});
+    model.session.undo();
+    expect(model.data, empty);
+  });
+
   testWidgets('missing PDF recovers when the same attachment is replaced', (tester) async {
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, TestLibraryStore(mediaDocument(_block())), attachmentStore: attachments);
@@ -254,3 +272,46 @@ void main() {
 
 Future<void> _waitForPages(WidgetTester tester) =>
     pumpUntil(tester, () => find.byType(PdfPageView).evaluate().isNotEmpty);
+
+class _PdfClipboardReader extends Fake implements ClipboardReader {
+  _PdfClipboardReader(this.bytes, this.name);
+
+  final Uint8List bytes;
+  final String name;
+
+  @override
+  List<DataFormat> getFormats(List<DataFormat> formats) => [if (formats.contains(Formats.pdf)) Formats.pdf];
+
+  @override
+  ReadProgress? getFile(
+    FileFormat? format,
+    void Function(DataReaderFile) onFile, {
+    ValueChanged<Object>? onError,
+    bool allowVirtualFiles = true,
+    bool synthesizeFilesFromURIs = true,
+  }) {
+    onFile(_PdfDataReaderFile(bytes, name));
+    return _FakeReadProgress();
+  }
+
+  @override
+  bool canProvide(DataFormat format) => false;
+}
+
+class _FakeReadProgress extends Fake implements ReadProgress;
+
+class _PdfDataReaderFile extends Fake implements DataReaderFile {
+  _PdfDataReaderFile(this.bytes, this.name);
+
+  final Uint8List bytes;
+  final String name;
+
+  @override
+  int? get fileSize => bytes.length;
+
+  @override
+  String? get fileName => name;
+
+  @override
+  Future<Uint8List> readAll() async => bytes;
+}

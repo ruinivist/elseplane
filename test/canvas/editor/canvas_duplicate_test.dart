@@ -175,11 +175,38 @@ void main() {
     expect(session.document.elements, [
       _frame,
       media,
-      media.copyWith(id: id, position: _origin + const Offset(24, 24)),
+      media.copyWith(id: id, position: _origin + const Offset(24, 24), frameId: 'frame'),
     ]);
     expect(store.files.keys, [path]);
     expect(store.files[path], same(onePixelPngBytes));
   });
+
+  for (final (name, start, frameId, autoFrame, expectedFrameId) in [
+    ('into a frame', const Offset(30, 200), null, true, 'frame'),
+    ('out of a frame', const Offset(270, 200), 'frame', true, null),
+    ('with autoFrame off', const Offset(30, 200), null, false, null),
+  ]) {
+    testWidgets('Duplicate moves a copy $name in one undo step', (tester) async {
+      final original = _shape.copyWith(position: start, frameId: frameId, autoFrame: autoFrame);
+      final session = await _mount(tester, [_frame, original]);
+      session.setSelection([original.id]);
+      await pressCommand(tester, LogicalKeyboardKey.keyD);
+      await tester.pumpAndSettle();
+      final id = session.selectedIds.single;
+      expect(
+        session.element(id),
+        original.copyWith(
+          id: id,
+          position: start + const Offset(24, 24),
+          frameId: expectedFrameId,
+          clearFrameId: expectedFrameId == null,
+        ),
+      );
+      session.undo();
+      expect(session.document.elements, [_frame, original]);
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('Duplicate leaves focused fields and the object menu in control', (tester) async {
     final session = await _mount(tester, [_shape]);

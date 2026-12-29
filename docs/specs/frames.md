@@ -204,7 +204,7 @@ alongside `TextElementData` IDs:
     (keeping `autoFrame: true`).
   - On selected non-frame members: clears `frameId` and sets `autoFrame: false`
     so they stay excluded from the frame until re-added or **Auto** is enabled.
-- **Copy / Cut / Paste** (clipboard format v4 -> v5):
+- **Copy / Cut / Paste:**
   - Copying or cutting a frame captures the frame and all of its members. On
     paste, generate fresh UUIDs, remap internal `frameId` values to the new
     frame, and remap internal `ArrowAttachment` targets (matching clipboard v4).

@@ -170,9 +170,9 @@ extension TextClipboardEdits on TextEditorResources {
     try {
       final reader = await readerFuture;
       if (!attached) return;
-      final clipboard = await readCanvasClipboard(reader);
+      final clipboard = await readCanvasClipboard(reader, pdf: false);
       if (!attached) return;
-      if (clipboard.image case final image?) {
+      if (clipboard.file case final image?) {
         await insertPastedImage(
           image.bytes,
           image.extension,

@@ -853,7 +853,9 @@ void main() {
     final controller = canvasController(tester);
     final urlPanelSize = controller.getInfo(model.data.id).childSize;
     final bytes = onePixelPngBytes;
-    await tester.runAsync(() => model.setDeviceImage(bytes, 'PNG', canvasDirectory: model.canvasDirectory));
+    await tester.runAsync(
+      () => model.importFile((bytes: bytes, extension: 'PNG', name: null), canvasDirectory: model.canvasDirectory),
+    );
     await tester.pumpAndSettle();
 
     expect(model.data.url, matches(attachmentPathPattern));
@@ -881,7 +883,7 @@ void main() {
       attachmentStore: attachments,
       readClipboard: () async => (
         text: null,
-        image: (name: null, bytes: onePixelPngBytes, extension: 'png'),
+        file: (name: null, bytes: onePixelPngBytes, extension: 'png'),
       ),
     );
 

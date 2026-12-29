@@ -106,7 +106,10 @@ void main() {
           late Future<void> pending;
           await tester.runAsync(() async {
             pending = media
-                ? image!.setDeviceImage(onePixelPngBytes, 'png', canvasDirectory: image.canvasDirectory)
+                ? image!.importFile(
+                    (bytes: onePixelPngBytes, extension: 'png', name: null),
+                    canvasDirectory: image.canvasDirectory,
+                  )
                 : text!.insertPastedImage(
                     onePixelPngBytes,
                     'png',

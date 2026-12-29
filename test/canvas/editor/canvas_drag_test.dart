@@ -243,7 +243,7 @@ Future<EditorSession> _pump(WidgetTester tester, {VoidCallback? onClipboard}) as
     ),
     readClipboard: () async {
       onClipboard?.call();
-      return (text: null, image: null);
+      return (text: null, file: null);
     },
     writeClipboardText: (_) async => onClipboard?.call(),
   );

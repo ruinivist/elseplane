@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
@@ -198,26 +197,10 @@ class _MediaElementViewState extends State<MediaElementView> {
       final bytes = await file.readAsBytes();
       if (!model.attached) return;
       final extension = file.name.substring(separator + 1).toLowerCase();
-      if (extension == 'pdf') {
-        final reference = await importCanvasPdf(
-          bytes,
-          model.attachmentStore,
-          canvasDirectory: canvasDirectory,
-          isLive: () => model.attached,
-        );
-        if (reference != null && model.attached) {
-          model
-            ..importSource(reference, pdf: newPdfView(file.name))
-            ..finishEditing();
-        }
-        return;
-      }
-      await model.setDeviceImage(
-        bytes,
-        extension,
+      await model.importFile(
+        (bytes: bytes, extension: extension, name: file.name),
         canvasDirectory: canvasDirectory,
       );
-      model.finishEditing();
     } on FormatException catch (error) {
       if (!mounted || !model.attached) return;
       final message = switch (error.message) {
@@ -758,39 +741,13 @@ extension MediaClipboardEdits on MediaResources {
     try {
       final reader = await readerFuture;
       if (!attached) return;
-      final clipboard = await readCanvasClipboard(reader);
+      final clipboard = await readCanvasClipboard(reader, pdf: true);
       if (!attached) return;
-      if (clipboard.image case final image?) {
-        await setDeviceImage(image.bytes, image.extension, canvasDirectory: canvasDirectory);
+      if (clipboard.file case final file?) {
+        await importFile(file, canvasDirectory: canvasDirectory);
       } else if (clipboard.text case final text?) {
         insertPastedText(text);
         if (!focusNode.hasFocus) commitUrl();
-      }
-    } on Object {
-      if (!attached) return;
-      rethrow;
-    }
-  }
-
-  Future<void> setDeviceImage(
-    Uint8List bytes,
-    String extension, {
-    required String canvasDirectory,
-  }) async {
-    try {
-      final image = await importCanvasImage(
-        bytes,
-        extension,
-        attachmentStore,
-        canvasDirectory: canvasDirectory,
-        isLive: () => attached,
-      );
-      if (image == null || !attached) return;
-      final reference = image.reference;
-      if (canvasDirectory == this.canvasDirectory) {
-        applyDeviceImage(bytes, image.size.aspectRatio, reference);
-      } else {
-        importSource(reference, aspectRatio: image.size.aspectRatio);
       }
     } on Object {
       if (!attached) return;

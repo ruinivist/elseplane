@@ -8,7 +8,6 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
@@ -714,7 +713,10 @@ void main() {
       if (tool == 'media') {
         final model = mediaBlock(tester);
         await tester.runAsync(
-          () => model.setDeviceImage(onePixelPngBytes, 'png', canvasDirectory: model.canvasDirectory),
+          () => model.importFile(
+            (bytes: onePixelPngBytes, extension: 'png', name: null),
+            canvasDirectory: model.canvasDirectory,
+          ),
         );
       }
       await tester.pumpAndSettle();
@@ -1379,7 +1381,10 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore(_editorDocument('media')), attachmentStore: TestAttachmentStore());
     final model = mediaBlock(tester);
     await tester.runAsync(
-      () => model.setDeviceImage(onePixelPngBytes, 'png', canvasDirectory: model.canvasDirectory),
+      () => model.importFile(
+        (bytes: onePixelPngBytes, extension: 'png', name: null),
+        canvasDirectory: model.canvasDirectory,
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
