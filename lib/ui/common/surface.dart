@@ -14,7 +14,6 @@ class Surface extends StatelessWidget {
 
   const Surface({
     required this.child,
-    this.selected = false,
     this.raised = true,
     this.blurEnabled = true,
     this.kind = SurfaceKind.panel,
@@ -22,7 +21,6 @@ class Surface extends StatelessWidget {
   });
 
   final Widget child;
-  final bool selected;
   final bool raised;
   final bool blurEnabled;
   final SurfaceKind kind;
@@ -35,23 +33,15 @@ class Surface extends StatelessWidget {
     final colors = theme.colors;
     final radius = kind == SurfaceKind.menu ? theme.geo.radiusMedium : theme.geo.radiusLarge;
     if (theme.surfaceStyle == SurfaceStyle.glass) {
-      return GlassSurface(selected: selected, borderRadius: radius, blurEnabled: blurEnabled, child: child);
+      return GlassSurface(borderRadius: radius, blurEnabled: blurEnabled, child: child);
     }
     return Material(
-      color: selected
-          ? colors.accentSoft
-          : raised
-          ? colors.surfaceRaised
-          : colors.surface,
-      elevation: selected
-          ? 0
-          : kind == SurfaceKind.panel
-          ? theme.geo.elevationLow
-          : theme.geo.elevationMedium,
+      color: raised ? colors.surfaceRaised : colors.surface,
+      elevation: kind == SurfaceKind.panel ? theme.geo.elevationLow : theme.geo.elevationMedium,
       shadowColor: colors.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: selected ? BorderSide(color: colors.accent, width: 2) : BorderSide(color: colors.borderSubtle),
+        side: BorderSide(color: colors.borderSubtle),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,

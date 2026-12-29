@@ -22,18 +22,8 @@ import 'package:material_ui/material_ui.dart';
   brightness: Brightness.light,
 )
 Widget surfacePreview() => _surface(
-  const Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Surface(
-        child: Padding(padding: EdgeInsets.all(16), child: Text('Default')),
-      ),
-      SizedBox(width: 12),
-      Surface(
-        selected: true,
-        child: Padding(padding: EdgeInsets.all(16), child: Text('Selected')),
-      ),
-    ],
+  const Surface(
+    child: Padding(padding: EdgeInsets.all(16), child: Text('Default')),
   ),
 );
 

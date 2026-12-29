@@ -64,6 +64,11 @@ class ArrowGeometry {
       ..lineTo(arrowheadRight.dx, arrowheadRight.dy);
   }
 
+  /// Combines the un-dashed shaft and arrowhead for outer ring painting.
+  Path get outlinePath => Path()
+    ..addPath(shaftPath, Offset.zero)
+    ..addPath(arrowheadPath, Offset.zero);
+
   Rect paintBounds(double strokeWidth) =>
       shaftPath.getBounds().expandToInclude(arrowheadPath.getBounds()).inflate(strokeWidth / 2);
 

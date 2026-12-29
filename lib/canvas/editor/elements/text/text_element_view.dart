@@ -7,6 +7,7 @@ import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,35 +97,29 @@ class TextElementView extends StatelessWidget {
           );
           final surface = Material(
             key: const ValueKey('text-block-surface'),
-            type: transparent && !selected ? MaterialType.transparency : MaterialType.canvas,
-            color: selected
-                ? colors.accentSoft
-                : transparent
-                ? null
-                : colors.surface,
+            type: transparent ? MaterialType.transparency : MaterialType.canvas,
+            color: transparent ? null : colors.surface,
             elevation: transparent ? 0 : theme.geo.elevationLow,
             shadowColor: colors.shadow,
             shape: RoundedRectangleBorder(
               borderRadius: theme.geo.radiusLarge,
-              side: selected
-                  ? BorderSide(color: colors.accent, width: 2)
-                  : transparent && !model.editing
-                  ? BorderSide.none
-                  : BorderSide(color: colors.borderSubtle),
+              side: transparent && !model.editing ? BorderSide.none : BorderSide(color: colors.borderSubtle),
             ),
             child: surfaceBody,
           );
           return Semantics(
             container: true,
             selected: selected,
-            child: glass
-                ? GlassSurface(
-                    key: const ValueKey('text-block-surface'),
-                    selected: selected,
-                    blurEnabled: blurEnabled,
-                    child: surfaceBody,
-                  )
-                : surface,
+            child: SelectionRing(
+              outline: selected ? (size) => Path()..addRRect(theme.geo.radiusLarge.toRRect(Offset.zero & size)) : null,
+              child: glass
+                  ? GlassSurface(
+                      key: const ValueKey('text-block-surface'),
+                      blurEnabled: blurEnabled,
+                      child: surfaceBody,
+                    )
+                  : surface,
+            ),
           );
         },
       ),

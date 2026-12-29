@@ -10,6 +10,7 @@ import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
@@ -185,10 +186,11 @@ class _CodeElementViewState extends State<CodeElementView> {
         final theme = BTheme.of(context);
         final colors = theme.colors;
         final codeStyle = theme.typo.code.copyWith(color: colors.textPrimary);
-        final background = _codeSurfaceColor(colors, widget.data, widget.selected, widget.active);
+        final background = _codeSurfaceColor(colors, widget.data);
         final transparent = widget.data.background == BlockBackgroundKind.transparent;
         final card = widget.data.background == BlockBackgroundKind.card;
         final editing = widget.active;
+        final border = _codeSurfaceBorder(colors, widget.data, widget.active);
         final showTitle = editing || widget.data.title.trim().isNotEmpty;
         final titleTab = BlockTitleTab(
           kind: 'code',
@@ -196,9 +198,8 @@ class _CodeElementViewState extends State<CodeElementView> {
           focusNode: model.titleFocusNode,
           size: widget.data.size,
           glass: widget.data.background == BlockBackgroundKind.glass,
-          selected: widget.selected,
           color: background,
-          border: _codeSurfaceBorder(colors, widget.data, widget.selected, widget.active),
+          border: border,
           editing: editing,
           onInteract: widget.onInteract,
           onPaste: () => unawaited(_paste(intoTitle: true)),
@@ -302,72 +303,81 @@ class _CodeElementViewState extends State<CodeElementView> {
         return Semantics(
           container: true,
           selected: widget.selected,
-          child: SizedBox.fromSize(
-            size: model.canvasSize,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: elementTitleHeight,
-                  child: IgnorePointer(
-                    ignoring: !showTitle,
-                    child: BlockTitleBlur(
-                      enabled: widget.blurEnabled,
-                      child: AnimatedSwitcher(
-                        duration: widget.data.title.trim().isEmpty ? _codeControlAnimationDuration : Duration.zero,
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeOutCubic,
-                        transitionBuilder: _codeControlTransition,
-                        child: showTitle
-                            ? editing
-                                  ? CanvasFieldRegion(field: EditorField.title, child: titleTab)
-                                  : _previewInteraction(titleTab, key: const ValueKey('code-title-preview-surface'))
-                            : const SizedBox(key: ValueKey('code-title-hidden')),
+          child: SelectionRing(
+            outline: widget.selected
+                ? titledBlockOutline(
+                    context,
+                    showTitle: showTitle,
+                    title: widget.data.title,
+                    borderWidth: border.width,
+                  )
+                : null,
+            child: SizedBox.fromSize(
+              size: model.canvasSize,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    height: elementTitleHeight,
+                    child: IgnorePointer(
+                      ignoring: !showTitle,
+                      child: BlockTitleBlur(
+                        enabled: widget.blurEnabled,
+                        child: AnimatedSwitcher(
+                          duration: widget.data.title.trim().isEmpty ? _codeControlAnimationDuration : Duration.zero,
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeOutCubic,
+                          transitionBuilder: _codeControlTransition,
+                          child: showTitle
+                              ? editing
+                                    ? CanvasFieldRegion(field: EditorField.title, child: titleTab)
+                                    : _previewInteraction(titleTab, key: const ValueKey('code-title-preview-surface'))
+                              : const SizedBox(key: ValueKey('code-title-hidden')),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                SizedBox.fromSize(
-                  size: widget.data.size,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: widget.data.background == BlockBackgroundKind.glass
-                            ? GlassSurface(
-                                key: const ValueKey('code-block-surface'),
-                                selected: widget.selected,
-                                blurEnabled: widget.blurEnabled,
-                                borderRadius: theme.geo.radiusMedium,
-                                child: codeBody,
-                              )
-                            : Material(
-                                key: const ValueKey('code-block-surface'),
-                                type: transparent && !widget.selected ? MaterialType.transparency : MaterialType.canvas,
-                                color: transparent && !widget.selected ? null : background,
-                                elevation: card ? theme.geo.elevationLow : 0,
-                                shadowColor: colors.shadow,
-                                shape: RoundedRectangleBorder(
+                  SizedBox.fromSize(
+                    size: widget.data.size,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: widget.data.background == BlockBackgroundKind.glass
+                              ? GlassSurface(
+                                  key: const ValueKey('code-block-surface'),
+                                  blurEnabled: widget.blurEnabled,
                                   borderRadius: theme.geo.radiusMedium,
-                                  side: _codeSurfaceBorder(colors, widget.data, widget.selected, widget.active),
+                                  child: codeBody,
+                                )
+                              : Material(
+                                  key: const ValueKey('code-block-surface'),
+                                  type: transparent ? MaterialType.transparency : MaterialType.canvas,
+                                  color: transparent ? null : background,
+                                  elevation: card ? theme.geo.elevationLow : 0,
+                                  shadowColor: colors.shadow,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: theme.geo.radiusMedium,
+                                    side: border,
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: codeBody,
                                 ),
-                                clipBehavior: Clip.antiAlias,
-                                child: codeBody,
-                              ),
-                      ),
-                      if (!editing)
-                        // re_editor hardcodes a text cursor in its code-field renderer.
-                        // Keep inactive blocks on the normal canvas pointer instead.
-                        const Positioned.fill(
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.basic,
-                            opaque: false,
-                          ),
                         ),
-                    ],
+                        if (!editing)
+                          // re_editor hardcodes a text cursor in its code-field renderer.
+                          // Keep inactive blocks on the normal canvas pointer instead.
+                          const Positioned.fill(
+                            child: MouseRegion(
+                              cursor: SystemMouseCursors.basic,
+                              opaque: false,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -397,17 +407,13 @@ Widget _codeControlTransition(Widget child, Animation<double> animation) {
 
 // ---------- Backgrounds ----------
 
-Color _codeSurfaceColor(BColors colors, CodeElementData data, bool selected, bool active) {
-  if (selected) return colors.accentSoft;
+Color _codeSurfaceColor(BColors colors, CodeElementData data) {
   return data.background == BlockBackgroundKind.transparent ? Colors.transparent : colors.surface;
 }
 
-BorderSide _codeSurfaceBorder(BColors colors, CodeElementData data, bool selected, bool active) {
-  if (selected) return BorderSide(color: colors.accent, width: 2);
+BorderSide _codeSurfaceBorder(BColors colors, CodeElementData data, bool active) {
   if (data.background == BlockBackgroundKind.transparent && !active) return BorderSide.none;
-  return BorderSide(
-    color: colors.borderSubtle,
-  );
+  return BorderSide(color: colors.borderSubtle);
 }
 
 // ---------- Clipboard edits ----------

@@ -1069,7 +1069,7 @@ x+y
     expect(tester.getSize(panel), collapsedSize);
   });
 
-  testWidgets('transparent background keeps editing and selection borders', (tester) async {
+  testWidgets('transparent background keeps editing border without a selection border', (tester) async {
     final model = await _addTextBlock(tester, const Offset(120, 200));
     await tester.pumpAndSettle();
     final surface = find.byKey(const ValueKey('text-block-surface'));
@@ -1109,9 +1109,9 @@ x+y
     model.setSelected(value: true);
     await tester.pump();
 
-    expect(border(), isNot(BorderSide.none));
-    expect(tester.widget<Material>(surface).type, MaterialType.canvas);
-    expect(tester.widget<Material>(surface).color, isNotNull);
+    expect(border(), BorderSide.none);
+    expect(tester.widget<Material>(surface).type, MaterialType.transparency);
+    expect(tester.widget<Material>(surface).color, isNull);
   });
 
   testWidgets('glass blurs what is behind it in preview, selection, and editing', (tester) async {
@@ -1163,7 +1163,7 @@ x+y
     model.setSelected(value: true);
     await tester.pump();
     expectGlass();
-    expect(color(), isNot(unselected));
+    expect(color(), unselected);
 
     await tester.tap(preview, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();

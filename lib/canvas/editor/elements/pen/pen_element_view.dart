@@ -4,8 +4,8 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Rendering ----------
@@ -17,7 +17,6 @@ class PenElementView extends StatefulWidget {
     required this.resources,
     required this.data,
     required this.selected,
-    required this.active,
     required this.onMove,
     this.onTap,
     this.onChangeEnd,
@@ -27,7 +26,6 @@ class PenElementView extends StatefulWidget {
   final PenResources resources;
   final PenElementData data;
   final bool selected;
-  final bool active;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
   final VoidCallback? onTap;
@@ -41,7 +39,6 @@ class _PenElementViewState extends State<PenElementView> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = BTheme.of(context).colors.accent;
     return SizedBox.fromSize(
       size: widget.data.size,
       child: ListenableBuilder(
@@ -50,29 +47,31 @@ class _PenElementViewState extends State<PenElementView> {
           container: true,
           label: 'Drawing stroke',
           selected: widget.selected,
-          child: CanvasBodyGesture(
-            behavior: HitTestBehavior.deferToChild,
-            onTap: widget.onTap,
-            onPanStart: (details) => _dragPosition = details.globalPosition,
-            onPanUpdate: (details) {
-              final previous = _dragPosition!;
-              _dragPosition = details.globalPosition;
-              widget.onMove(details.globalPosition - previous);
-            },
-            onPanEnd: (_) {
-              _dragPosition = null;
-              widget.onChangeEnd?.call();
-            },
-            onPanCancel: () => _dragPosition = null,
-            child: CustomPaint(
-              painter: _PenStrokePainter(
-                path: widget.resources.path,
-                points: widget.data.points,
-                color: widget.data.color,
-                width: widget.data.width,
-                hitSlop: widget.data.hitSlop,
-                selected: widget.selected,
-                accent: accent,
+          child: SelectionRing(
+            outline: widget.selected ? (_) => widget.resources.path : null,
+            rounded: true,
+            child: CanvasBodyGesture(
+              behavior: HitTestBehavior.deferToChild,
+              onTap: widget.onTap,
+              onPanStart: (details) => _dragPosition = details.globalPosition,
+              onPanUpdate: (details) {
+                final previous = _dragPosition!;
+                _dragPosition = details.globalPosition;
+                widget.onMove(details.globalPosition - previous);
+              },
+              onPanEnd: (_) {
+                _dragPosition = null;
+                widget.onChangeEnd?.call();
+              },
+              onPanCancel: () => _dragPosition = null,
+              child: CustomPaint(
+                painter: _PenStrokePainter(
+                  path: widget.resources.path,
+                  points: widget.data.points,
+                  color: widget.data.color,
+                  width: widget.data.width,
+                  hitSlop: widget.data.hitSlop,
+                ),
               ),
             ),
           ),
@@ -91,8 +90,6 @@ class _PenStrokePainter extends CustomPainter {
     required this.color,
     required this.width,
     required this.hitSlop,
-    required this.selected,
-    required this.accent,
   });
 
   final Path path;
@@ -100,8 +97,6 @@ class _PenStrokePainter extends CustomPainter {
   final Color color;
   final double width;
   final double hitSlop;
-  final bool selected;
-  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -111,15 +106,6 @@ class _PenStrokePainter extends CustomPainter {
         ..color = color
         ..style = PaintingStyle.fill,
     );
-    if (selected) {
-      canvas.drawRect(
-        (Offset.zero & size).deflate(1),
-        Paint()
-          ..color = accent
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
   }
 
   @override
@@ -128,9 +114,5 @@ class _PenStrokePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PenStrokePainter oldDelegate) =>
-      oldDelegate.path != path ||
-      oldDelegate.color != color ||
-      oldDelegate.selected != selected ||
-      oldDelegate.accent != accent;
+  bool shouldRepaint(_PenStrokePainter oldDelegate) => oldDelegate.path != path || oldDelegate.color != color;
 }

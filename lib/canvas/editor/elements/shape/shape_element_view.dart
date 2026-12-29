@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -23,7 +24,6 @@ class ShapeElementView extends StatefulWidget {
     required this.data,
     required this.resources,
     required this.selected,
-    required this.active,
     required this.onActivate,
     required this.onMove,
     this.onChangeEnd,
@@ -33,7 +33,6 @@ class ShapeElementView extends StatefulWidget {
   final ShapeElementData data;
   final ShapeEditorResources resources;
   final bool selected;
-  final bool active;
   final VoidCallback onActivate;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
@@ -104,6 +103,7 @@ class _ShapeElementViewState extends State<ShapeElementView> {
         final data = widget.resources.data;
         final theme = BTheme.of(context);
         final colors = theme.colors;
+        final path = shapePath(data.kind, Offset.zero & data.size);
         final textBounds = shapeTextBounds(data.kind, data.size, data.strokeWidth);
         final textStyle = textFontStyle(
           data.labelFontFamily ?? defaultFontFamily,
@@ -118,89 +118,93 @@ class _ShapeElementViewState extends State<ShapeElementView> {
             container: true,
             label: data.kind.label,
             selected: widget.selected,
-            child: CanvasBodyGesture(
-              behavior: HitTestBehavior.deferToChild,
-              onTap: widget.onActivate,
-              onPanStart: (details) => _dragPosition = details.globalPosition,
-              onPanUpdate: (details) {
-                final previous = _dragPosition!;
-                _dragPosition = details.globalPosition;
-                widget.onMove(details.globalPosition - previous);
-              },
-              onPanEnd: (_) {
-                _dragPosition = null;
-                widget.onChangeEnd?.call();
-              },
-              onPanCancel: () => _dragPosition = null,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _ShapePainter(
-                        path: shapePath(data.kind, Offset.zero & data.size),
-                        color: widget.selected ? colors.accent : data.strokeColor,
-                        fillColor: data.fillColor,
-                        strokeWidth: data.strokeWidth,
+            child: SelectionRing(
+              outline: widget.selected ? (_) => path : null,
+              strokeWidth: data.strokeWidth,
+              child: CanvasBodyGesture(
+                behavior: HitTestBehavior.deferToChild,
+                onTap: widget.onActivate,
+                onPanStart: (details) => _dragPosition = details.globalPosition,
+                onPanUpdate: (details) {
+                  final previous = _dragPosition!;
+                  _dragPosition = details.globalPosition;
+                  widget.onMove(details.globalPosition - previous);
+                },
+                onPanEnd: (_) {
+                  _dragPosition = null;
+                  widget.onChangeEnd?.call();
+                },
+                onPanCancel: () => _dragPosition = null,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _ShapePainter(
+                          path: path,
+                          color: data.strokeColor,
+                          fillColor: data.fillColor,
+                          strokeWidth: data.strokeWidth,
+                        ),
                       ),
                     ),
-                  ),
-                  if (widget.resources.editing || !textBounds.isEmpty)
-                    Positioned.fromRect(
-                      rect: textBounds,
-                      child: ClipRect(
-                        child: widget.resources.editing
-                            ? Focus(
-                                onKeyEvent: (_, event) {
-                                  if (event is! KeyDownEvent ||
-                                      event.logicalKey != LogicalKeyboardKey.enter ||
-                                      HardwareKeyboard.instance.isShiftPressed) {
-                                    return KeyEventResult.ignored;
-                                  }
-                                  final composing = widget.resources.controller.value.composing;
-                                  if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
-                                  widget.resources.finishEditing();
-                                  return KeyEventResult.handled;
-                                },
-                                child: CanvasFieldRegion(
-                                  field: EditorField.shapeText,
-                                  child: TextField(
-                                    key: const ValueKey('shape-text-editor'),
-                                    controller: widget.resources.controller,
-                                    focusNode: widget.resources.focusNode,
-                                    scrollController: widget.resources.scrollController,
-                                    contextMenuBuilder: null,
-                                    keyboardType: TextInputType.multiline,
-                                    expands: true,
-                                    maxLines: null,
-                                    scrollPadding: EdgeInsets.zero,
-                                    textAlign: TextAlign.center,
-                                    textAlignVertical: TextAlignVertical.center,
-                                    style: textStyle,
-                                    cursorColor: colors.accent,
-                                    decoration: const InputDecoration(
-                                      border: InputBorder.none,
-                                      enabledBorder: InputBorder.none,
-                                      focusedBorder: InputBorder.none,
-                                      isCollapsed: true,
+                    if (widget.resources.editing || !textBounds.isEmpty)
+                      Positioned.fromRect(
+                        rect: textBounds,
+                        child: ClipRect(
+                          child: widget.resources.editing
+                              ? Focus(
+                                  onKeyEvent: (_, event) {
+                                    if (event is! KeyDownEvent ||
+                                        event.logicalKey != LogicalKeyboardKey.enter ||
+                                        HardwareKeyboard.instance.isShiftPressed) {
+                                      return KeyEventResult.ignored;
+                                    }
+                                    final composing = widget.resources.controller.value.composing;
+                                    if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
+                                    widget.resources.finishEditing();
+                                    return KeyEventResult.handled;
+                                  },
+                                  child: CanvasFieldRegion(
+                                    field: EditorField.shapeText,
+                                    child: TextField(
+                                      key: const ValueKey('shape-text-editor'),
+                                      controller: widget.resources.controller,
+                                      focusNode: widget.resources.focusNode,
+                                      scrollController: widget.resources.scrollController,
+                                      contextMenuBuilder: null,
+                                      keyboardType: TextInputType.multiline,
+                                      expands: true,
+                                      maxLines: null,
+                                      scrollPadding: EdgeInsets.zero,
+                                      textAlign: TextAlign.center,
+                                      textAlignVertical: TextAlignVertical.center,
+                                      style: textStyle,
+                                      cursorColor: colors.accent,
+                                      decoration: const InputDecoration(
+                                        border: InputBorder.none,
+                                        enabledBorder: InputBorder.none,
+                                        focusedBorder: InputBorder.none,
+                                        isCollapsed: true,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : IgnorePointer(
+                                  child: Align(
+                                    child: Text(
+                                      key: const ValueKey('shape-text-preview'),
+                                      data.text,
+                                      textAlign: TextAlign.center,
+                                      softWrap: true,
+                                      overflow: TextOverflow.clip,
+                                      style: textStyle,
                                     ),
                                   ),
                                 ),
-                              )
-                            : IgnorePointer(
-                                child: Align(
-                                  child: Text(
-                                    key: const ValueKey('shape-text-preview'),
-                                    data.text,
-                                    textAlign: TextAlign.center,
-                                    softWrap: true,
-                                    overflow: TextOverflow.clip,
-                                    style: textStyle,
-                                  ),
-                                ),
-                              ),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

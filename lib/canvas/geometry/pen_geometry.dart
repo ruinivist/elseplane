@@ -56,7 +56,7 @@ Path createPenPath(List<PenPointData> points, double width, double streamline) {
       (point.dy + next.dy) / 2,
     );
   }
-  return path;
+  return path..close();
 }
 
 // ---------- Persistence geometry ----------

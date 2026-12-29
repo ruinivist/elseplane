@@ -1,4 +1,7 @@
 // Shared Code, PDF, and Frame title with an optional cutout surface for the rounded body.
+import 'dart:math' as math;
+
+import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
@@ -11,6 +14,60 @@ const titleLockWidth = 20.0;
 TextStyle blockTitleStyle(BuildContext context) {
   final theme = BTheme.of(context);
   return Theme.of(context).textTheme.bodyLarge!.merge(theme.typo.body).copyWith(color: theme.colors.textHeading);
+}
+
+/// Measures the title tab width to match [BlockTitleTab]'s intrinsic layout.
+double measureBlockTitleTabWidth(
+  String title, {
+  required TextStyle style,
+  required TextScaler scaler,
+  required TextDirection direction,
+  required double borderWidth,
+  bool locked = false,
+  String hint = titleHint,
+  double inset = titleInset,
+  double lockWidth = titleLockWidth,
+}) {
+  double measure(String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textScaler: scaler,
+      textDirection: direction,
+    )..layout();
+    try {
+      return painter.maxIntrinsicWidth;
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  // RenderEditable reserves _kCaretGap (1.0) + default cursorWidth (2.0); InputDecoration keeps hint size.
+  final width = math.max(measure(hint), measure(title) + 3);
+  return width + (inset + borderWidth) * 2 + (locked ? lockWidth : 0);
+}
+
+/// Returns the outer edge for a titled block (Code or PDF), including its tab only when [showTitle].
+Path Function(Size size) titledBlockOutline(
+  BuildContext context, {
+  required bool showTitle,
+  required String title,
+  required double borderWidth,
+}) {
+  final radius = BTheme.of(context).geo.radiusMedium;
+  if (!showTitle) {
+    return (size) => Path()
+      ..addRRect(radius.toRRect(Rect.fromLTWH(0, elementTitleHeight, size.width, size.height - elementTitleHeight)));
+  }
+  final tabWidth = measureBlockTitleTabWidth(
+    title,
+    style: blockTitleStyle(context),
+    scaler: MediaQuery.textScalerOf(context),
+    direction: Directionality.of(context),
+    borderWidth: borderWidth,
+  );
+  return (size) =>
+      frameOutlinePath(size, Size(tabWidth.clamp(titleMinWidth, size.width), elementTitleHeight), radius.topLeft.x);
 }
 
 // ---------- Title ----------
@@ -34,7 +91,6 @@ class BlockTitleTab extends StatelessWidget {
     required this.glass,
     required this.color,
     required this.border,
-    required this.selected,
     required this.editing,
     this.locked = false,
     this.showSurface = true,
@@ -53,7 +109,6 @@ class BlockTitleTab extends StatelessWidget {
   final bool glass;
   final Color color;
   final BorderSide border;
-  final bool selected;
   final bool locked;
   final bool showSurface;
   final Key? fieldKey;
@@ -84,7 +139,6 @@ class BlockTitleTab extends StatelessWidget {
               child: glass
                   ? GlassSurface(
                       key: ValueKey(editing ? '$kind-title-input-tab-surface' : '$kind-title-tab-surface'),
-                      selected: selected,
                       blurEnabled: context.dependOnInheritedWidgetOfExactType<BlockTitleBlur>()!.enabled,
                       borderRadius: borderRadius,
                       clipper: _TitleSurfaceClipper(

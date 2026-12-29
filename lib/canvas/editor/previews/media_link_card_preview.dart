@@ -23,7 +23,6 @@ Widget mediaRichLinkCardPreview() => ColoredBox(
       ),
       thumbnail: null,
       thumbnailFailed: false,
-      selected: false,
     ),
   ),
 );
@@ -37,6 +36,5 @@ Widget mediaGenericLinkCardPreview() => const Center(
     metadata: null,
     thumbnail: null,
     thumbnailFailed: false,
-    selected: false,
   ),
 );

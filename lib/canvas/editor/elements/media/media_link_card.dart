@@ -15,7 +15,6 @@ class MediaLinkCard extends StatelessWidget {
     required this.metadata,
     required this.thumbnail,
     required this.thumbnailFailed,
-    required this.selected,
     this.blurEnabled = true,
     super.key,
   });
@@ -26,7 +25,6 @@ class MediaLinkCard extends StatelessWidget {
   final MediaLinkMetadata? metadata;
   final ImageProvider<Object>? thumbnail;
   final bool thumbnailFailed;
-  final bool selected;
   final bool blurEnabled;
 
   @override
@@ -43,7 +41,6 @@ class MediaLinkCard extends StatelessWidget {
     return SizedBox.fromSize(
       size: size,
       child: Surface(
-        selected: selected,
         blurEnabled: blurEnabled,
         raised: false,
         child: rich

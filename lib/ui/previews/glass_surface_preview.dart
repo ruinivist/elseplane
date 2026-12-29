@@ -38,14 +38,6 @@ Widget glassSurfacePreview() => _background(
           child: Padding(padding: EdgeInsets.all(32), child: Text('Glass')),
         ),
       ),
-      Positioned(
-        left: 132,
-        top: 92,
-        child: GlassSurface(
-          selected: true,
-          child: Padding(padding: EdgeInsets.all(32), child: Text('Selected')),
-        ),
-      ),
     ],
   ),
 );

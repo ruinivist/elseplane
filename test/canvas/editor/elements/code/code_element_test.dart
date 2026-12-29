@@ -168,7 +168,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.getRect(surface), bounds);
         expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, !active);
-        final borderless = background == BlockBackgroundKind.transparent && !active && !selected;
+        final borderless = background == BlockBackgroundKind.transparent && !active;
         expect(border(), borderless ? BorderSide.none : isNot(BorderSide.none));
       }
     }

@@ -21,29 +21,26 @@ void main() {
   testWidgets('glass without blur is the opaque equivalent of live glass', (tester) async {
     for (final theme in [starlessDarkThemeData, starlessLightThemeData]) {
       final background = theme.extension<BTheme>()!.colors.canvasBackground;
-      for (final selected in [false, true]) {
-        final fills = <bool, Color>{};
-        for (final blurEnabled in [false, true]) {
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: theme,
-              home: Center(
-                child: GlassSurface(
-                  selected: selected,
-                  blurEnabled: blurEnabled,
-                  child: const SizedBox.square(dimension: 60),
-                ),
+      final fills = <bool, Color>{};
+      for (final blurEnabled in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Center(
+              child: GlassSurface(
+                blurEnabled: blurEnabled,
+                child: const SizedBox.square(dimension: 60),
               ),
             ),
-          );
-          await tester.pumpAndSettle();
-          final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
-          expect(filter.enabled, blurEnabled);
-          fills[blurEnabled] = (filter.child! as Material).color!;
-        }
-        expect(fills[true]!.a, lessThan(1));
-        expect(fills[false], Color.alphaBlend(fills[true]!, background));
+          ),
+        );
+        await tester.pumpAndSettle();
+        final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
+        expect(filter.enabled, blurEnabled);
+        fills[blurEnabled] = (filter.child! as Material).color!;
       }
+      expect(fills[true]!.a, lessThan(1));
+      expect(fills[false], Color.alphaBlend(fills[true]!, background));
     }
   });
 

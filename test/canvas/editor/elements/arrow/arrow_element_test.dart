@@ -328,7 +328,9 @@ void main() {
       expect(find.byKey(const ValueKey('arrow-control-1-handle')), findsOneWidget);
 
       final paint = tester
-          .widget<CustomPaint>(find.descendant(of: find.byType(ArrowElementView), matching: find.byType(CustomPaint)))
+          .widget<CustomPaint>(
+            find.descendant(of: find.byType(ArrowElementView), matching: find.byType(CustomPaint)).last,
+          )
           .painter!;
       final metric = model.localGeometry.shaftPath.computeMetrics().single;
       for (final fraction in [0.25, 0.5, 0.75]) {

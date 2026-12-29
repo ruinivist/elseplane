@@ -15,6 +15,7 @@ import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
@@ -280,7 +281,6 @@ class _MediaElementViewState extends State<MediaElementView> {
                                   onPointerDown: widget.onControlPointerDown,
                                   child: _MediaUrlPanel(
                                     resources: model,
-                                    selected: widget.selected,
                                     active: widget.active,
                                     onActivate: widget.onActivate,
                                     onOpenLink: _openLink,
@@ -311,18 +311,22 @@ class _MediaElementViewState extends State<MediaElementView> {
                     onChangeEnd: widget.onChangeEnd,
                     onControlPointerDown: widget.onControlPointerDown,
                   )
-                : _MediaUrlPanel(
-                    resources: model,
-                    selected: widget.selected,
-                    active: widget.active,
-                    blurEnabled: widget.blurEnabled,
-                    onActivate: widget.onActivate,
-                    onOpenLink: _openLink,
-                    onMove: widget.onMove,
-                    onChangeEnd: widget.onChangeEnd,
-                    onPickFile: _pickFile,
-                    onPaste: _pasteFromClipboard,
-                    onControlPointerDown: widget.onControlPointerDown,
+                : SelectionRing(
+                    outline: widget.selected
+                        ? (size) => Path()..addRRect(BTheme.of(context).geo.radiusLarge.toRRect(Offset.zero & size))
+                        : null,
+                    child: _MediaUrlPanel(
+                      resources: model,
+                      active: widget.active,
+                      blurEnabled: widget.blurEnabled,
+                      onActivate: widget.onActivate,
+                      onOpenLink: _openLink,
+                      onMove: widget.onMove,
+                      onChangeEnd: widget.onChangeEnd,
+                      onPickFile: _pickFile,
+                      onPaste: _pasteFromClipboard,
+                      onControlPointerDown: widget.onControlPointerDown,
+                    ),
                   ),
           ),
         );
@@ -430,7 +434,6 @@ class _MediaBodyState extends State<_MediaBody> {
               metadata: model.linkMetadata,
               thumbnail: model.thumbnailImage,
               thumbnailFailed: model.thumbnailFailed,
-              selected: widget.selected,
               blurEnabled: widget.blurEnabled,
             ),
           );
@@ -461,16 +464,13 @@ class _MediaBodyState extends State<_MediaBody> {
           fit: StackFit.expand,
           children: [
             content,
-            if (pdf != null || (model.hasImage && widget.selected))
+            if (pdf != null)
               Positioned.fill(
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: pdf != null ? theme.geo.radiusMedium : theme.geo.radiusSmall,
-                      border: Border.all(
-                        color: widget.selected ? colors.accent : colors.borderSubtle,
-                        width: widget.selected ? 2 : 1,
-                      ),
+                      borderRadius: theme.geo.radiusMedium,
+                      border: Border.all(color: colors.borderSubtle),
                     ),
                   ),
                 ),
@@ -505,47 +505,62 @@ class _MediaBodyState extends State<_MediaBody> {
     }
     if (pdf != null) {
       final editing = widget.active && !model.locked;
+      final showTitle = editing || pdf.title.trim().isNotEmpty;
+      final border = BorderSide(color: colors.borderSubtle);
       final title = BlockTitleTab(
         kind: 'pdf',
         controller: model.titleController,
         focusNode: model.titleFocusNode,
         size: model.canvasSize,
         glass: theme.surfaceStyle == SurfaceStyle.glass,
-        color: widget.selected ? colors.accentSoft : colors.surface,
-        border: widget.selected ? BorderSide(color: colors.accent, width: 2) : BorderSide(color: colors.borderSubtle),
-        selected: widget.selected,
+        color: colors.surface,
+        border: border,
         editing: editing,
         onChanged: (text) => model.session.setPdfTitle(model.data.id, text),
       );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: elementTitleHeight,
-            child: BlockTitleBlur(
-              enabled: widget.blurEnabled,
-              child: editing
-                  ? CanvasFieldRegion(field: EditorField.title, child: title)
-                  : pdf.title.trim().isEmpty
-                  ? const SizedBox.shrink()
-                  : gestures(
-                      title,
-                      onTap: () {
-                        widget.onActivate();
-                        if (!model.active || model.locked) return;
-                        model
-                          ..session.editField((id: model.data.id, field: EditorField.title))
-                          ..focusOpenField();
-                      },
-                    ),
+      return SelectionRing(
+        outline: widget.selected
+            ? titledBlockOutline(
+                context,
+                showTitle: showTitle,
+                title: pdf.title,
+                borderWidth: border.width,
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: elementTitleHeight,
+              child: BlockTitleBlur(
+                enabled: widget.blurEnabled,
+                child: editing
+                    ? CanvasFieldRegion(field: EditorField.title, child: title)
+                    : !showTitle
+                    ? const SizedBox.shrink()
+                    : gestures(
+                        title,
+                        onTap: () {
+                          widget.onActivate();
+                          if (!model.active || model.locked) return;
+                          model
+                            ..session.editField((id: model.data.id, field: EditorField.title))
+                            ..focusOpenField();
+                        },
+                      ),
+              ),
             ),
-          ),
-          body,
-        ],
+            body,
+          ],
+        ),
       );
     }
-    return body;
+    final radius = model.hasImage ? theme.geo.radiusSmall : theme.geo.radiusLarge;
+    return SelectionRing(
+      outline: widget.selected ? (size) => Path()..addRRect(radius.toRRect(Offset.zero & size)) : null,
+      child: body,
+    );
   }
 }
 
@@ -557,7 +572,6 @@ class _MediaBodyState extends State<_MediaBody> {
 class _MediaUrlPanel extends StatefulWidget {
   const _MediaUrlPanel({
     required this.resources,
-    required this.selected,
     required this.active,
     required this.onActivate,
     required this.onOpenLink,
@@ -574,7 +588,6 @@ class _MediaUrlPanel extends StatefulWidget {
   static const hint = 'Paste link';
 
   final MediaResources resources;
-  final bool selected;
   final bool active;
   final bool blurEnabled;
   final VoidCallback onActivate;
@@ -612,7 +625,6 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
       key: const ValueKey('media-url-panel'),
       width: widget.resources.urlPanelWidth,
       child: Surface(
-        selected: widget.selected,
         blurEnabled: widget.blurEnabled,
         raised: false,
         child: Stack(

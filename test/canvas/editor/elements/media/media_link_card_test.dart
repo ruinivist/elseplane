@@ -91,7 +91,6 @@ Future<void> _pumpCard(
               : MediaLinkMetadata(title: title, providerName: 'YouTube', authorName: 'Creator'),
           thumbnail: target == null ? null : MemoryImage(onePixelPngBytes),
           thumbnailFailed: thumbnailFailed,
-          selected: false,
         ),
       ),
     ),

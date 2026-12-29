@@ -150,7 +150,7 @@ at the first step where they can pass completely.
 
 - [x] **1. Handles in the overlay.** (Medium) Move the resize handles. Keep the
   current lift for now.
-- [ ] **2. One ring.** (Medium ↓) Add the ring layer for selected objects and
+- [x] **2. One ring.** (Medium ↓) Add the ring layer for selected objects and
   remove accent painting and tints.
 - [ ] **3. Typing decides what is editable.** (Medium ↓) Every field is editable
   only while it is the open field. Focus follows it and never opens it. In the

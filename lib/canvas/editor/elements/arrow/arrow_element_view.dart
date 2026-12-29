@@ -7,6 +7,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/foundation.dart';
@@ -21,7 +22,6 @@ class ArrowElementView extends StatefulWidget {
     required this.data,
     required this.geometry,
     required this.selected,
-    required this.active,
     required this.onActivate,
     required this.onMove,
     required this.onChangeEnd,
@@ -31,7 +31,6 @@ class ArrowElementView extends StatefulWidget {
   final ArrowElementData data;
   final ArrowGeometry geometry;
   final bool selected;
-  final bool active;
   final VoidCallback onActivate;
   final ValueChanged<Offset> onMove;
   final VoidCallback onChangeEnd;
@@ -45,34 +44,40 @@ class _ArrowElementViewState extends State<ArrowElementView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = BTheme.of(context).colors;
     final bounds = widget.geometry.bounds;
+    final localGeometry = widget.geometry.shift(-bounds.topLeft);
     return SizedBox.fromSize(
       size: bounds.size,
       child: Semantics(
         container: true,
         label: 'Arrow',
         selected: widget.selected,
-        child: CanvasBodyGesture(
-          behavior: HitTestBehavior.deferToChild,
-          onTap: widget.onActivate,
-          onPanStart: (details) => _dragPosition = details.globalPosition,
-          onPanUpdate: (details) {
-            final previous = _dragPosition!;
-            _dragPosition = details.globalPosition;
-            widget.onMove(details.globalPosition - previous);
-          },
-          onPanEnd: (_) {
-            _dragPosition = null;
-            widget.onChangeEnd();
-          },
-          onPanCancel: () => _dragPosition = null,
-          child: CustomPaint(
-            painter: _ArrowPainter(
-              geometry: widget.geometry.shift(-bounds.topLeft),
-              color: widget.selected && !widget.active ? colors.accent : widget.data.color,
-              strokeStyle: widget.data.strokeStyle,
-              strokeWidth: widget.data.strokeWidth,
+        child: SelectionRing(
+          outline: widget.selected ? (_) => localGeometry.outlinePath : null,
+          strokeWidth: widget.data.strokeWidth,
+          filled: false,
+          rounded: true,
+          child: CanvasBodyGesture(
+            behavior: HitTestBehavior.deferToChild,
+            onTap: widget.onActivate,
+            onPanStart: (details) => _dragPosition = details.globalPosition,
+            onPanUpdate: (details) {
+              final previous = _dragPosition!;
+              _dragPosition = details.globalPosition;
+              widget.onMove(details.globalPosition - previous);
+            },
+            onPanEnd: (_) {
+              _dragPosition = null;
+              widget.onChangeEnd();
+            },
+            onPanCancel: () => _dragPosition = null,
+            child: CustomPaint(
+              painter: _ArrowPainter(
+                geometry: localGeometry,
+                color: widget.data.color,
+                strokeStyle: widget.data.strokeStyle,
+                strokeWidth: widget.data.strokeWidth,
+              ),
             ),
           ),
         ),

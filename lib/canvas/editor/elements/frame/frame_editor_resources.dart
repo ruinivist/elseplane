@@ -1,11 +1,10 @@
 // Retains native text editing state for a persisted frame name.
 // Owned by CanvasView across lazy culling.
 
-import 'dart:math' as math;
-
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
+import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Resources ----------
@@ -43,23 +42,17 @@ class FrameEditorResources extends ElementResources<FrameElementData> {
   }) {
     final key = (title, locked, style, scaler, direction, hint, inset, lockWidth, borderWidth);
     if (key != _tabKey) {
-      double measure(String text) {
-        final painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          maxLines: 1,
-          textScaler: scaler,
-          textDirection: direction,
-        )..layout();
-        try {
-          return painter.maxIntrinsicWidth;
-        } finally {
-          painter.dispose();
-        }
-      }
-
-      // RenderEditable reserves _kCaretGap (1.0) + default cursorWidth (2.0); InputDecoration keeps hint size.
-      final width = math.max(measure(hint), measure(title) + 3);
-      _tabWidth = width + (inset + borderWidth) * 2 + (locked ? lockWidth : 0);
+      _tabWidth = measureBlockTitleTabWidth(
+        title,
+        locked: locked,
+        style: style,
+        scaler: scaler,
+        direction: direction,
+        hint: hint,
+        inset: inset,
+        lockWidth: lockWidth,
+        borderWidth: borderWidth,
+      );
       _tabKey = key;
     }
     return _tabWidth;

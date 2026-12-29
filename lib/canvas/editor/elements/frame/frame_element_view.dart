@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -40,7 +41,7 @@ class FrameElementView extends StatefulWidget {
     required this.onChangeEnd,
     required this.toolListenable,
     required this.scale,
-    required this.active,
+    required this.selected,
     required this.highlight,
     required this.finishEditing,
     super.key,
@@ -54,7 +55,7 @@ class FrameElementView extends StatefulWidget {
   final VoidCallback onChangeEnd;
   final ValueListenable<CanvasTool> toolListenable;
   final double scale;
-  final bool active;
+  final bool selected;
   final bool highlight;
   final VoidCallback finishEditing;
 
@@ -67,11 +68,12 @@ class _FrameElementViewState extends State<FrameElementView> {
 
   @override
   Widget build(BuildContext context) {
-    final FrameElementView(:frame, :resources, :scale, :active, :highlight, :finishEditing) = widget;
+    final FrameElementView(:frame, :resources, :scale, :selected, :highlight, :finishEditing) = widget;
     final theme = BTheme.of(context);
     final geometry = frameLayout(context, frame, resources, scale);
     final origin = geometry.bounds.topLeft;
-    final color = active || highlight ? theme.colors.accent : frame.color;
+    final outlineRect = geometry.body.expandToInclude(geometry.tab).shift(-origin);
+    final color = highlight ? theme.colors.accent : frame.color;
     final border = BorderSide(color: color, width: highlight ? 2 : 1);
     final editing = resources.editing;
     void activate() {
@@ -87,107 +89,113 @@ class _FrameElementViewState extends State<FrameElementView> {
       glass: false,
       color: Colors.transparent,
       border: _frameTabBorder,
-      selected: false,
       editing: editing,
       locked: frame.locked,
       showSurface: false,
       onEditingComplete: finishEditing,
     );
     final tabColor = theme.surfaceStyle == SurfaceStyle.glass ? theme.colors.simulatedGlass : theme.colors.surface;
-    return SizedBox.fromSize(
-      size: geometry.bounds.size,
-      child: Stack(
-        children: [
-          Positioned.fromRect(
-            rect: geometry.body.expandToInclude(geometry.tab).shift(-origin),
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: _FrameOutlinePainter(
-                  tabSize: geometry.tab.size,
-                  radius: theme.geo.radiusMedium.topLeft.x,
-                  tabColor: tabColor,
-                  border: border,
+    final radius = theme.geo.radiusMedium.topLeft.x;
+    return SelectionRing(
+      strokeWidth: border.width,
+      outline: selected
+          ? (_) => frameOutlinePath(outlineRect.size, geometry.tab.size, radius).shift(outlineRect.topLeft)
+          : null,
+      child: SizedBox.fromSize(
+        size: geometry.bounds.size,
+        child: Stack(
+          children: [
+            Positioned.fromRect(
+              rect: outlineRect,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _FrameOutlinePainter(
+                    tabSize: geometry.tab.size,
+                    radius: radius,
+                    tabColor: tabColor,
+                    border: border,
+                  ),
                 ),
               ),
             ),
-          ),
-          // The canvas owns drags in every other tool, so a frame may not claim them.
-          ValueListenableBuilder(
-            valueListenable: widget.toolListenable,
-            builder: (context, tool, child) {
-              final selecting = tool == CanvasTool.select;
-              return CanvasBodyGesture(
-                behavior: HitTestBehavior.deferToChild,
-                onTap: widget.onActivate,
-                onPanStart: selecting ? (details) => _dragPosition = details.globalPosition : null,
-                onPanUpdate: selecting
-                    ? (details) {
-                        final previous = _dragPosition;
-                        _dragPosition = details.globalPosition;
-                        widget.onMove(_dragPosition - previous);
-                      }
-                    : null,
-                onPanEnd: (_) => widget.onChangeEnd(),
-                child: child!,
-              );
-            },
-            child: SizedBox.fromSize(
-              size: geometry.bounds.size,
-              child: Stack(
-                children: [
-                  for (final edge in geometry.edges)
-                    Positioned.fromRect(
-                      rect: edge.shift(-origin),
-                      child: const Listener(behavior: HitTestBehavior.opaque),
-                    ),
-                  Positioned(
-                    left: geometry.tab.left - origin.dx,
-                    top: geometry.tab.top - origin.dy,
-                    child: editing
-                        ? Focus(
-                            onKeyEvent: (_, event) {
-                              if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.enter) {
-                                return KeyEventResult.ignored;
-                              }
-                              final composing = resources.controller.value.composing;
-                              if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
-                              finishEditing();
-                              return KeyEventResult.handled;
-                            },
-                            child: CanvasFieldRegion(field: EditorField.frameName, child: tab),
-                          )
-                        : Semantics(
-                            button: true,
-                            label: frame.displayName,
-                            onTap: activate,
-                            excludeSemantics: true,
-                            child: Focus(
+            // The canvas owns drags in every other tool, so a frame may not claim them.
+            ValueListenableBuilder(
+              valueListenable: widget.toolListenable,
+              builder: (context, tool, child) {
+                final selecting = tool == CanvasTool.select;
+                return CanvasBodyGesture(
+                  behavior: HitTestBehavior.deferToChild,
+                  onTap: widget.onActivate,
+                  onPanStart: selecting ? (details) => _dragPosition = details.globalPosition : null,
+                  onPanUpdate: selecting
+                      ? (details) {
+                          final previous = _dragPosition;
+                          _dragPosition = details.globalPosition;
+                          widget.onMove(_dragPosition - previous);
+                        }
+                      : null,
+                  onPanEnd: (_) => widget.onChangeEnd(),
+                  child: child!,
+                );
+              },
+              child: SizedBox.fromSize(
+                size: geometry.bounds.size,
+                child: Stack(
+                  children: [
+                    for (final edge in geometry.edges)
+                      Positioned.fromRect(
+                        rect: edge.shift(-origin),
+                        child: const Listener(behavior: HitTestBehavior.opaque),
+                      ),
+                    Positioned(
+                      left: geometry.tab.left - origin.dx,
+                      top: geometry.tab.top - origin.dy,
+                      child: editing
+                          ? Focus(
                               onKeyEvent: (_, event) {
-                                if (event.logicalKey != LogicalKeyboardKey.enter &&
-                                    event.logicalKey != LogicalKeyboardKey.space) {
+                                if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.enter) {
                                   return KeyEventResult.ignored;
                                 }
-                                if (event is KeyDownEvent) activate();
+                                final composing = resources.controller.value.composing;
+                                if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
+                                finishEditing();
                                 return KeyEventResult.handled;
                               },
-                              child: Listener(
-                                behavior: HitTestBehavior.opaque,
-                                onPointerDown: (event) {
-                                  // The canvas owns presses in every other tool.
-                                  if (widget.toolListenable.value == CanvasTool.select) {
-                                    widget.onTitlePointerDown(event);
+                              child: CanvasFieldRegion(field: EditorField.frameName, child: tab),
+                            )
+                          : Semantics(
+                              button: true,
+                              label: frame.displayName,
+                              onTap: activate,
+                              excludeSemantics: true,
+                              child: Focus(
+                                onKeyEvent: (_, event) {
+                                  if (event.logicalKey != LogicalKeyboardKey.enter &&
+                                      event.logicalKey != LogicalKeyboardKey.space) {
+                                    return KeyEventResult.ignored;
                                   }
+                                  if (event is KeyDownEvent) activate();
+                                  return KeyEventResult.handled;
                                 },
-                                child: tab,
+                                child: Listener(
+                                  behavior: HitTestBehavior.opaque,
+                                  onPointerDown: (event) {
+                                    // The canvas owns presses in every other tool.
+                                    if (widget.toolListenable.value == CanvasTool.select) {
+                                      widget.onTitlePointerDown(event);
+                                    }
+                                  },
+                                  child: tab,
+                                ),
                               ),
                             ),
-                          ),
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -211,10 +219,7 @@ class _FrameOutlinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final tabW = tabSize.width;
     final tabH = tabSize.height;
-    final bodyH = size.height - tabH;
-    final bodyR = math.min(radius, math.min(size.width / 2, bodyH / 2));
     final tabR = math.min(radius, math.min(tabW / 2, tabH));
-    final topRightR = math.min(bodyR, math.max<double>(0, size.width - tabW));
 
     final tabPath = Path()
       ..moveTo(0, tabH)
@@ -224,35 +229,15 @@ class _FrameOutlinePainter extends CustomPainter {
       ..arcToPoint(Offset(tabW, tabR), radius: Radius.circular(tabR))
       ..lineTo(tabW, tabH)
       ..close();
-    canvas.drawPath(tabPath, Paint()..color = tabColor);
-
-    final outline = Path()
-      ..moveTo(0, size.height - bodyR)
-      ..lineTo(0, tabR)
-      ..arcToPoint(Offset(tabR, 0), radius: Radius.circular(tabR))
-      ..lineTo(tabW - tabR, 0)
-      ..arcToPoint(Offset(tabW, tabR), radius: Radius.circular(tabR));
-    if (topRightR > 0) {
-      outline
-        ..lineTo(tabW, tabH)
-        ..lineTo(size.width - topRightR, tabH)
-        ..arcToPoint(Offset(size.width, tabH + topRightR), radius: Radius.circular(topRightR));
-    } else {
-      outline.lineTo(size.width, tabH);
-    }
-    outline
-      ..lineTo(size.width, size.height - bodyR)
-      ..arcToPoint(Offset(size.width - bodyR, size.height), radius: Radius.circular(bodyR))
-      ..lineTo(bodyR, size.height)
-      ..arcToPoint(Offset(0, size.height - bodyR), radius: Radius.circular(bodyR))
-      ..close();
-    canvas.drawPath(
-      outline,
-      Paint()
-        ..color = border.color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = border.width,
-    );
+    canvas
+      ..drawPath(tabPath, Paint()..color = tabColor)
+      ..drawPath(
+        frameOutlinePath(size, tabSize, radius),
+        Paint()
+          ..color = border.color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = border.width,
+      );
   }
 
   @override

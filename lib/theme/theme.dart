@@ -40,7 +40,7 @@ class BColors {
     required this.focusRing,
     required this.shadow,
     required this.scrim,
-  }) : _glassFills = _deriveGlassFills(glassSurface, accentSoft, canvasBackground);
+  }) : simulatedGlass = Color.alphaBlend(glassSurface, canvasBackground);
 
   final Color canvasBackground;
   final Color canvasGrid;
@@ -67,27 +67,10 @@ class BColors {
   final Color shadow;
   final Color scrim;
 
-  final ({Color selected, Color clear, Color selectedClear}) _glassFills;
-
   /// Opaque fill matching [glassSurface] over [canvasBackground] for surfaces that skip live blur.
-  Color get simulatedGlass => _glassFills.clear;
+  final Color simulatedGlass;
 
-  Color glassFill({required bool selected, required bool blurEnabled}) => blurEnabled
-      ? (selected ? _glassFills.selected : glassSurface)
-      : (selected ? _glassFills.selectedClear : _glassFills.clear);
-
-  static ({Color selected, Color clear, Color selectedClear}) _deriveGlassFills(
-    Color tint,
-    Color accentSoft,
-    Color background,
-  ) {
-    final selected = Color.alphaBlend(accentSoft.withValues(alpha: 0.25), tint);
-    return (
-      selected: selected,
-      clear: Color.alphaBlend(tint, background),
-      selectedClear: Color.alphaBlend(selected, background),
-    );
-  }
+  Color glassFill({required bool blurEnabled}) => blurEnabled ? glassSurface : simulatedGlass;
 
   // ---------- Interpolation ----------
 

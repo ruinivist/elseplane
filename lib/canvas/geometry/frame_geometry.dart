@@ -27,6 +27,38 @@ Rect rotatedBounds(Rect rect, double angle) {
   );
 }
 
+/// Builds the closed outer silhouette of a body with a flush top-left tab.
+/// Shared by frame rendering and selection rings around titled blocks.
+Path frameOutlinePath(Size size, Size tabSize, double radius) {
+  final tabW = tabSize.width;
+  final tabH = tabSize.height;
+  final bodyH = size.height - tabH;
+  final bodyR = math.min(radius, math.min(size.width / 2, bodyH / 2));
+  final tabR = math.min(radius, math.min(tabW / 2, tabH));
+  final topRightR = math.min(bodyR, math.max<double>(0, size.width - tabW));
+
+  final outline = Path()
+    ..moveTo(0, size.height - bodyR)
+    ..lineTo(0, tabR)
+    ..arcToPoint(Offset(tabR, 0), radius: Radius.circular(tabR))
+    ..lineTo(tabW - tabR, 0)
+    ..arcToPoint(Offset(tabW, tabR), radius: Radius.circular(tabR));
+  if (topRightR > 0) {
+    outline
+      ..lineTo(tabW, tabH)
+      ..lineTo(size.width - topRightR, tabH)
+      ..arcToPoint(Offset(size.width, tabH + topRightR), radius: Radius.circular(topRightR));
+  } else {
+    outline.lineTo(size.width, tabH);
+  }
+  return outline
+    ..lineTo(size.width, size.height - bodyR)
+    ..arcToPoint(Offset(size.width - bodyR, size.height), radius: Radius.circular(bodyR))
+    ..lineTo(bodyR, size.height)
+    ..arcToPoint(Offset(0, size.height - bodyR), radius: Radius.circular(bodyR))
+    ..close();
+}
+
 class FrameGeometry {
   FrameGeometry(FrameElementData frame, double scale, double titleWidth, double titleHeight)
     : body = frameBody(frame),
