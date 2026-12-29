@@ -2439,11 +2439,28 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   Iterable<String> hitTest(Offset globalPosition) sync* {
     for (final model in _elements) {
       final box = _selectionKeys[model.id]?.currentContext?.findRenderObject();
-      if (box is RenderBox && box.hitTest(BoxHitTestResult(), position: box.globalToLocal(globalPosition))) {
+      if (box is RenderBox &&
+          box.hitTest(BoxHitTestResult(), position: box.globalToLocal(globalPosition)) &&
+          _hitsLine(model, screenToCanvas(globalToScreen(globalPosition)))) {
         yield model.id;
       }
     }
   }
+
+  /// Outside Select, hosts absorb presses across their whole box, but a stroke or arrow is only its line.
+  bool _hitsLine(CanvasElementData value, Offset canvasPosition) => switch (value) {
+    PenElementData(:final position, :final points, :final width, :final hitSlop) => hitTestPenStroke(
+      canvasPosition - position,
+      points: points,
+      width: width,
+      hitSlop: hitSlop,
+    ),
+    ArrowElementData(:final id, :final strokeWidth) => _arrowGeometries[id]!.hitTest(
+      canvasPosition,
+      strokeWidth: strokeWidth,
+    ),
+    _ => true,
+  };
 
   @override
   void startPan(Offset screenPosition) {

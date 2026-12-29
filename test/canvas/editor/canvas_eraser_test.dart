@@ -3,6 +3,7 @@
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
@@ -141,4 +142,57 @@ void main() {
     await pumpPastSave(tester);
     expect(store.persisted, document.copyWith(viewport: saved.viewport));
   });
+
+  for (final (name, element) in [
+    (
+      'an arrow',
+      ArrowElementData(
+        id: 'line',
+        start: const Offset(100, 200),
+        controls: const [Offset(200, 300)],
+        end: const Offset(300, 400),
+        color: const Color(0xff000000),
+        strokeStyle: ArrowStrokeStyle.solid,
+        strokeWidth: 2,
+      ),
+    ),
+    (
+      'a pen stroke',
+      PenElementData(
+        id: 'line',
+        position: const Offset(100, 200),
+        size: const Size(200, 200),
+        hitSlop: 6,
+        color: const Color(0xff000000),
+        width: 3,
+        points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(200, 200), pressure: 0.5)],
+      ),
+    ),
+  ]) {
+    testWidgets('eraser removes $name only along its line', (tester) async {
+      await pumpCanvas(
+        tester,
+        TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
+      );
+      final session = canvasSession(tester)..chooseTool(CanvasTool.eraser);
+      canvasController(tester)
+        ..updateScalebyDelta(0.25, focalPoint: Offset.zero)
+        ..scrollBy(const Offset(20, 30));
+      await tester.pumpAndSettle();
+      Offset onScreen(Offset position) {
+        final canvas = canvasController(tester);
+        return (position - canvas.offset) * canvas.scale;
+      }
+
+      for (final beside in const [Offset(260, 240), Offset(140, 360)]) {
+        await tester.tapAt(onScreen(beside), kind: PointerDeviceKind.mouse);
+        await tester.pump();
+        expect(session.document.elements, [element]);
+      }
+      await tester.tapAt(onScreen(const Offset(200, 300)), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(session.document.elements, isEmpty);
+      await pumpPastSave(tester);
+    });
+  }
 }
