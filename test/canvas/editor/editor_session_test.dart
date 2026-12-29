@@ -647,8 +647,6 @@ void main() {
       PenElementData(
         id: 'pen',
         position: Offset.zero,
-        size: const Size(40, 20),
-        hitSlop: 6,
         color: const Color(0xff000000),
         width: 3,
         points: const [PenPointData(Offset.zero, pressure: 0.5)],
@@ -929,8 +927,6 @@ void main() {
       PenElementData(
         id: 'pen',
         position: const Offset(10, 20),
-        size: const Size(61, 61),
-        hitSlop: 3,
         color: const Color(0xff000000),
         width: 2.5,
         points: const [
@@ -941,7 +937,6 @@ void main() {
     final pen = session.element('pen')! as PenElementData;
 
     expect(pen.position, const Offset(18, 16));
-    expect(pen.size, const Size(61, 61));
     expect(pen.points.single.position.dx, 5.5);
   });
 }

@@ -332,6 +332,7 @@ class _DiscreteSliderPreviewState extends State<_DiscreteSliderPreview> {
       child: DiscreteSlider(
         value: _value,
         min: 1,
+        max: 5,
         stepSize: 1,
         onChanged: (next) => setState(() => _value = next),
       ),

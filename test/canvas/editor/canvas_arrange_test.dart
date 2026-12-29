@@ -1551,8 +1551,6 @@ void main() {
           autoArrange: false,
           id: 'pen',
           position: const Offset(100, 250),
-          size: const Size(100, 30),
-          hitSlop: 6,
           color: const Color(0xff000000),
           width: 3,
           points: const [
@@ -1670,8 +1668,6 @@ CanvasDocument _autoDocument(String kind, {bool otherAuto = false}) {
     elements[0] = PenElementData(
       id: 'editor',
       position: const Offset(150, 250),
-      size: const Size(160, 30),
-      hitSlop: 6,
       points: const [PenPointData(Offset(0, 15), pressure: 0.5), PenPointData(Offset(160, 15), pressure: 0.5)],
       color: const Color(0xff000000),
       width: 3,

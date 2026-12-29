@@ -5,7 +5,6 @@ import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_popup.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
@@ -169,24 +168,26 @@ void main() {
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 4,
     );
-    final pen = positionStroke(
-      (
-        points: const [PenPointData(Offset(300, 350), pressure: 0.5), PenPointData(Offset(480, 350), pressure: 0.5)],
-        color: defaultCanvasColor,
-        width: 4,
-        streamline: 0.5,
-      ),
+    final pen = PenElementData(
       id: 'pen',
-      canvasOffset: Offset.zero,
-      canvasScale: 1,
-    ).copyWith(frameId: 'f');
+      frameId: 'f',
+      position: const Offset(300, 350),
+      points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(180, 0), pressure: 0.5)],
+      color: defaultCanvasColor,
+      width: 8,
+    );
     final session = await mount(tester, [frame, arrow, pen])
       ..setSelection(['f']);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fit to contents'));
     await tester.pumpAndSettle();
-    final ink = createPenPath(pen.points, pen.width, pen.streamline).getBounds().shift(pen.position);
-    final expected = const Rect.fromLTRB(178, 143, 402, 157).expandToInclude(ink).inflate(32);
+    // The stroke's box leaves room for full pressure: 6 around its line.
+    final expected = const Rect.fromLTRB(
+      178,
+      143,
+      402,
+      157,
+    ).expandToInclude(const Rect.fromLTRB(294, 344, 486, 356)).inflate(32);
     expect(session.element('f'), frame.copyWith(position: expected.topLeft, size: expected.size));
     session.undo();
     expect(session.element('f'), frame);

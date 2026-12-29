@@ -768,8 +768,6 @@ final class PenElementData extends FrameMemberData {
   PenElementData({
     required String id,
     required this.position,
-    required this.size,
-    required this.hitSlop,
     required List<PenPointData> points,
     required this.color,
     required this.width,
@@ -785,8 +783,6 @@ final class PenElementData extends FrameMemberData {
     required String id,
     required String type,
     required this.position,
-    required this.size,
-    required this.hitSlop,
     required List<PenPointData> points,
     required this.color,
     required this.width,
@@ -807,15 +803,11 @@ final class PenElementData extends FrameMemberData {
     bool clearFrameId = false,
     bool? autoFrame,
     Offset? position,
-    Size? size,
-    double? hitSlop,
     List<PenPointData>? points,
     Color? color,
     double? width,
     double? streamline,
   }) : position = position ?? original.position,
-       size = size ?? original.size,
-       hitSlop = hitSlop ?? original.hitSlop,
        points = points == null ? original.points : List.unmodifiable(points),
        color = color ?? original.color,
        width = width ?? original.width,
@@ -835,14 +827,14 @@ final class PenElementData extends FrameMemberData {
 
   // ---------- State ----------
 
+  /// The top left corner of [points], which are relative to it.
   @_OffsetConverter()
   final Offset position;
-  @_SizeConverter()
-  final Size size;
-  final double hitSlop;
   final List<PenPointData> points;
   @_ArgbColorConverter()
   final Color color;
+
+  /// The thickness of a line drawn at normal pressure.
   final double width;
   final double streamline;
 
@@ -862,8 +854,6 @@ final class PenElementData extends FrameMemberData {
     bool clearFrameId = false,
     bool? autoFrame,
     Offset? position,
-    Size? size,
-    double? hitSlop,
     List<PenPointData>? points,
     Color? color,
     double? width,
@@ -877,8 +867,6 @@ final class PenElementData extends FrameMemberData {
     clearFrameId: clearFrameId,
     autoFrame: autoFrame,
     position: position,
-    size: size,
-    hitSlop: hitSlop,
     points: points,
     color: color,
     width: width,
@@ -1102,8 +1090,7 @@ bool _sameElement(CanvasElementData first, CanvasElementData second) => switch (
     (a.position, a.size, a.language, a.source, a.title, a.showLineNumbers, a.background) ==
         (b.position, b.size, b.language, b.source, b.title, b.showLineNumbers, b.background),
   (final PenElementData a, final PenElementData b) =>
-    (a.position, a.size, a.hitSlop, a.color, a.width, a.streamline) ==
-            (b.position, b.size, b.hitSlop, b.color, b.width, b.streamline) &&
+    (a.position, a.color, a.width, a.streamline) == (b.position, b.color, b.width, b.streamline) &&
         _valuesEqual(a.points, b.points),
   (final ArrowElementData a, final ArrowElementData b) =>
     (a.start, a.end, a.color, a.strokeStyle, a.strokeWidth, a.startAttachment, a.endAttachment) ==
@@ -1139,8 +1126,6 @@ int _elementHash(CanvasElementData value) => switch (value) {
   ),
   final PenElementData a => Object.hash(
     a.position,
-    a.size,
-    a.hitSlop,
     a.color,
     a.width,
     a.streamline,
@@ -1208,14 +1193,9 @@ void _validateElement(CanvasElementData value) {
       size(a.size, codeBlockMinimumSize);
     case final PenElementData a:
       position(a.position);
-      size(a.size, Size.zero);
-      _validateFinite(a.hitSlop, 'hitSlop');
       _validatePositive(a.width, 'width');
       _validateFinite(a.streamline, 'streamline');
-      if (a.hitSlop < 0 ||
-          a.streamline < penStreamlineMinimum ||
-          a.streamline > penStreamlineMaximum ||
-          a.points.isEmpty) {
+      if (a.streamline < penStreamlineMinimum || a.streamline > penStreamlineMaximum || a.points.isEmpty) {
         throw const FormatException('Invalid stroke geometry');
       }
       for (final point in a.points) {

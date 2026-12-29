@@ -3,10 +3,10 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
+import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
-import 'package:elseplane/ui/common/discrete_slider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -122,11 +122,7 @@ class ShapeToolSettings extends StatelessWidget {
           onExpandedChanged: onFillColorPickerExpandedChanged,
         ),
         const SizedBox(height: 10),
-        Text('Width', style: theme.typo.label),
-        DiscreteSlider(
-          value: strokeWidth,
-          onChanged: onStrokeWidthChanged,
-        ),
+        StrokeWidthControl(width: strokeWidth, normalWidth: normalStrokeWidth, onChanged: onStrokeWidthChanged),
       ],
     );
   }

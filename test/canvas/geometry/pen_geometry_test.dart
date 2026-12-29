@@ -1,5 +1,4 @@
-// Verifies pure canvas geometry independently of tools and widgets.
-// Covers calculations shared by creation, rendering, and selection.
+// Verifies the thickness and bounds of pen strokes.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
@@ -9,28 +8,26 @@ import 'package:flutter_test/flutter_test.dart';
 // ---------- Tests ----------
 
 void main() {
-  test('positions a screen stroke in canvas coordinates', () {
-    final stroke = positionStroke(
-      (
-        points: const [
-          PenPointData(Offset(100, 200), pressure: 0.5),
-          PenPointData(Offset(200, 300), pressure: 0.5),
-        ],
-        color: const Color(0xff000000),
-        width: 5.0,
-        streamline: 0.75,
-      ),
-      id: 'pen',
-      canvasOffset: const Offset(50, -20),
-      canvasScale: 2,
-    );
+  test('a stroke is as thick as its width at normal pressure, and its bounds fit full pressure', () {
+    for (final (pressure, thickness) in [(0.5, 8.0), (1.0, 12.0)]) {
+      final points = [
+        // A different pressure at the start keeps the rest from being simulated.
+        const PenPointData(Offset(10, 20), pressure: 0.4),
+        for (final x in [40.0, 70.0, 100.0]) PenPointData(Offset(x, 20), pressure: pressure),
+      ];
+      final ink = createPenPath(points, 8, 0).getBounds();
+      expect(ink.height, closeTo(thickness, 0.3), reason: 'pressure $pressure');
+      final bounds = penBounds(points, 8);
+      expect(bounds, const Rect.fromLTRB(4, 14, 106, 26));
+      expect(bounds.expandToInclude(ink), bounds);
+    }
+  });
 
-    expect(stroke.position, const Offset(94.5, 74.5));
-    expect(stroke.size, const Size(61, 61));
-    expect(stroke.hitSlop, 3);
-    expect(stroke.width, 2.5);
-    expect(stroke.streamline, 0.75);
-    expect(stroke.points.first.position.dx, 5.5);
-    expect(stroke.points.first.position.dy, 5.5);
+  test('a single point is a circle as wide as the pen', () {
+    for (final pressure in [0.1, 0.5, 1.0]) {
+      final dot = createPenPath([PenPointData(const Offset(10, 20), pressure: pressure)], 8, 0.5);
+      expect(dot.getBounds(), Rect.fromCircle(center: const Offset(10, 20), radius: 4));
+      expect(dot.contains(const Offset(13, 23)), isFalse);
+    }
   });
 }

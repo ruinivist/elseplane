@@ -15,7 +15,6 @@ import 'package:elseplane/canvas/editor/gestures/marquee_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/pen_gesture.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -32,7 +31,7 @@ void main() {
   late List<Offset> addedText;
   late List<Offset> snapSamples;
   late List<List<String>> removalBatches;
-  late List<RawPenStroke> strokes;
+  late List<PenElementData> strokes;
   late List<ArrowElementData> arrows;
   late List<ShapeElementData> shapes;
   late List<Rect> frames;
@@ -141,7 +140,7 @@ void main() {
       expect(results(), 1);
       switch (tool) {
         case CanvasTool.pen:
-          expect(strokes.single.points.last.position, end);
+          expect(strokes.single.position + strokes.single.points.last.position, end);
         case CanvasTool.arrow:
           expect(arrows.single.end, end);
         case CanvasTool.shape:
@@ -680,8 +679,6 @@ void main() {
           PenElementData(
             id: 'stroke',
             position: Offset.zero,
-            size: const Size(120, 100),
-            hitSlop: 8,
             color: const Color(0xff000000),
             width: 3,
             points: const [
@@ -1394,7 +1391,7 @@ void main() {
       ..pointerDown(stylus.down(const Offset(10, 10)))
       ..pointerDown(touch.down(const Offset(200, 200)))
       ..pointerMove(stylus.move(const Offset(40, 30)));
-    expect((input.gesture! as PenGesture).stroke.points.last.position, const Offset(40, 30));
+    expect((input.gesture! as PenGesture).points.last.position, const Offset(40, 30));
     input
       ..pointerUp(touch.up())
       ..pointerUp(stylus.up());
@@ -1409,8 +1406,6 @@ void main() {
         PenElementData(
           id: 'pen',
           position: const Offset(100, 250),
-          size: const Size(100, 100),
-          hitSlop: 6,
           color: const Color(0xff000000),
           width: 3,
           points: const [PenPointData(Offset(0, 50), pressure: 0.5), PenPointData(Offset(100, 50), pressure: 0.5)],

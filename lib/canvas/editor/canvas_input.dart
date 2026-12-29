@@ -20,7 +20,6 @@ import 'package:elseplane/canvas/editor/gestures/toggle_gesture.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
@@ -73,7 +72,7 @@ class CanvasInput extends ChangeNotifier {
   final ValueChanged<Offset> onPlace;
   final ValueChanged<Offset> onAddText;
   final bool Function(Offset globalPosition) isOpenFieldAt;
-  final ValueChanged<RawPenStroke> onStroke;
+  final ValueChanged<PenElementData> onStroke;
   final ValueChanged<ArrowElementData> onArrow;
   final ArrowGeometry Function(ArrowElementData) resolveArrow;
   final ValueChanged<ShapeElementData> onShape;

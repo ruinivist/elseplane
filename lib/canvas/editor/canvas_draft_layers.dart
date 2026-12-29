@@ -119,7 +119,7 @@ class _ShapeDraft extends StatelessWidget {
   }
 }
 
-/// Repaints from the gesture and pointer themselves, so samples and hovering rebuild nothing.
+/// Repaints from the gesture and pointer themselves, so only panning and zooming rebuild it.
 class _PenLayer extends StatelessWidget {
   const _PenLayer();
 
@@ -131,14 +131,21 @@ class _PenLayer extends StatelessWidget {
     final gesture = _selectGesture<PenGesture>(context);
     final pointer = _selectToolPointer(context);
     if (width == null) return const SizedBox.shrink();
+    final controller = context.read<LazyCanvasController>();
+    final pointerColor = BTheme.of(context).colors.accent;
     return Positioned.fill(
-      child: CustomPaint(
-        key: const ValueKey('pen-preview'),
-        painter: PenPreviewPainter(
-          gesture: gesture,
-          pointer: pointer,
-          pointerWidth: width,
-          pointerColor: BTheme.of(context).colors.accent,
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => CustomPaint(
+          key: const ValueKey('pen-preview'),
+          painter: PenPreviewPainter(
+            gesture: gesture,
+            pointer: pointer,
+            pointerWidth: width,
+            pointerColor: pointerColor,
+            canvasOffset: controller.offset,
+            canvasScale: controller.scale,
+          ),
         ),
       ),
     );

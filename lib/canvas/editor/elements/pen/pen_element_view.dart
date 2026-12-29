@@ -40,7 +40,7 @@ class _PenElementViewState extends State<PenElementView> {
   @override
   Widget build(BuildContext context) {
     return SizedBox.fromSize(
-      size: widget.data.size,
+      size: widget.resources.bounds.size,
       child: ListenableBuilder(
         listenable: widget.resources,
         builder: (context, _) => Semantics(
@@ -70,7 +70,7 @@ class _PenElementViewState extends State<PenElementView> {
                   points: widget.data.points,
                   color: widget.data.color,
                   width: widget.data.width,
-                  hitSlop: widget.data.hitSlop,
+                  origin: widget.resources.bounds.topLeft,
                 ),
               ),
             ),
@@ -89,14 +89,16 @@ class _PenStrokePainter extends CustomPainter {
     required this.points,
     required this.color,
     required this.width,
-    required this.hitSlop,
+    required this.origin,
   });
 
   final Path path;
   final List<PenPointData> points;
   final Color color;
   final double width;
-  final double hitSlop;
+
+  /// The corner of the painted box in the coordinates of [points].
+  final Offset origin;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -109,9 +111,7 @@ class _PenStrokePainter extends CustomPainter {
   }
 
   @override
-  bool hitTest(Offset position) {
-    return hitTestPenStroke(position, points: points, width: width, hitSlop: hitSlop);
-  }
+  bool hitTest(Offset position) => hitTestPenStroke(position + origin, points: points, width: width);
 
   @override
   bool shouldRepaint(_PenStrokePainter oldDelegate) => oldDelegate.path != path || oldDelegate.color != color;

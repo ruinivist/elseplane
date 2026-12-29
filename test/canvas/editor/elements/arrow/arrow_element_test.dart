@@ -722,14 +722,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('arrow-settings-panel')), findsOneWidget);
     Slider widthSlider() => tester.widget<Slider>(find.byKey(const ValueKey('discrete-slider')));
-    expect(widthSlider().label, '5');
-    expect(widthSlider().semanticFormatterCallback!(widthSlider().min), '1');
-    expect(widthSlider().semanticFormatterCallback!(widthSlider().max), '20');
     await tester.tap(find.byKey(const ValueKey('arrow-style-dashed')));
     await tester.tap(find.byKey(const ValueKey('color-preset-Red')));
     widthSlider().onChanged!(widthSlider().min);
     await tester.pump();
-    expect(widthSlider().label, '1');
     final firstDrag = await tester.startGesture(
       const Offset(120, 200),
       kind: PointerDeviceKind.mouse,
@@ -754,7 +750,6 @@ void main() {
     expect(find.byKey(const ValueKey('arrow-settings-panel')), findsOneWidget);
     widthSlider().onChanged!(widthSlider().max);
     await tester.pump();
-    expect(widthSlider().label, '20');
     expect(first.data.strokeWidth, arrowStrokeWidthMaximum);
     await tester.tap(find.byKey(const ValueKey('arrow-style-solid')));
     await tester.pump();

@@ -12,7 +12,6 @@ import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -173,16 +172,12 @@ void main() {
         strokeStyle: ArrowStrokeStyle.solid,
         strokeWidth: 2,
       ),
-      positionStroke(
-        (
-          points: const [PenPointData(Offset(60, 290), pressure: 0.5), PenPointData(Offset(140, 290), pressure: 0.5)],
-          color: const Color(0xff3399ff),
-          width: 4,
-          streamline: 0.5,
-        ),
+      PenElementData(
         id: 'pen',
-        canvasOffset: Offset.zero,
-        canvasScale: 1,
+        position: const Offset(60, 290),
+        points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(80, 0), pressure: 0.5)],
+        color: const Color(0xff3399ff),
+        width: 8,
       ),
       TextElementData(
         id: 'text',

@@ -1880,8 +1880,6 @@ final _document = CanvasDocument(
     PenElementData(
       id: 'pen',
       position: const Offset(70, 80),
-      size: const Size(10, 10),
-      hitSlop: 0,
       color: const Color(0xff000000),
       width: 1,
       points: const [PenPointData(Offset.zero, pressure: 0)],

@@ -23,7 +23,7 @@ Update this table in the commit that finishes a step.
 | 5. Code and media | Small | Done |
 | 6a. Fixed Text height | Small ↓ | Done |
 | 6b. One rotating type | Small | Done |
-| 6c. Width and pen strokes | Medium | To do |
+| 6c. Width and pen strokes | Medium | Done |
 | 6d. One click margin | Medium | To do |
 | 6e. Colors | Small | To do |
 | 7. Markdown shape labels | Medium | To do |

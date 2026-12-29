@@ -23,8 +23,6 @@ void main() {
     PenElementData stroke(String id, Offset position) => PenElementData(
       id: id,
       position: position,
-      size: const Size(100, 100),
-      hitSlop: 6,
       color: const Color(0xff000000),
       width: 3,
       points: const [
@@ -159,8 +157,6 @@ void main() {
       PenElementData(
         id: 'line',
         position: const Offset(100, 200),
-        size: const Size(200, 200),
-        hitSlop: 6,
         color: const Color(0xff000000),
         width: 3,
         points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(200, 200), pressure: 0.5)],

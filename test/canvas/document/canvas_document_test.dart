@@ -267,8 +267,6 @@ void main() {
         PenElementData(
           id: 'pen-1',
           position: const Offset(-40, 30),
-          size: const Size(180, 90),
-          hitSlop: 6,
           color: const Color(0xff000000),
           width: 3,
           streamline: 0.75,
@@ -330,9 +328,10 @@ void main() {
     expect(node.style.background, BlockBackgroundKind.transparent);
 
     final pen = elements[2] as PenElementData;
-    expect(pen.size, const Size(180, 90));
+    expect(pen.position, const Offset(-40, 30));
+    expect(pen.width, 3);
+    expect(pen.points.single.position, const Offset(6, 6));
     expect(pen.streamline, 0.75);
-    expect(pen.hitSlop, 6);
     expect(pen.points.single.pressure, 0.4);
 
     final code = elements[3] as CodeElementData;
@@ -384,8 +383,6 @@ void main() {
     final pen = PenElementData(
       id: 'pen',
       position: Offset.zero,
-      size: const Size(20, 20),
-      hitSlop: 6,
       points: points,
       color: const Color(0xff123456),
       width: 2,
@@ -626,6 +623,14 @@ void main() {
       () => MediaElementData.fromJson({..._encodedMedia(), 'kind': 'link'}),
       _rejects('Unrecognized keys: [kind]'),
     );
+    expect(
+      () => PenElementData.fromJson({
+        ..._encodedPen(),
+        'size': {'width': 10.0, 'height': 10.0},
+        'hitSlop': 0.0,
+      }),
+      _rejects('Unrecognized keys: [size, hitSlop]'),
+    );
   });
 
   test('duplicate IDs are rejected across element types', () {
@@ -699,8 +704,8 @@ void main() {
         'Required keys are missing: y',
       ),
       (_encodedArrow(), 'controls', null, 'There is a problem with "controls"'),
-      (_encodedArrow(), 'strokeWidth', arrowStrokeWidthMinimum - 0.25, invalidArrow),
-      (_encodedArrow(), 'strokeWidth', arrowStrokeWidthMaximum + 0.25, invalidArrow),
+      (_encodedArrow(), 'strokeWidth', arrowStrokeWidthMinimum - 0.1, invalidArrow),
+      (_encodedArrow(), 'strokeWidth', arrowStrokeWidthMaximum + 0.1, invalidArrow),
     ]) {
       expect(
         () => CanvasDocument.fromJson(
@@ -913,8 +918,6 @@ Map<String, Object?> _encodedPen() => {
   'id': 'pen-1',
   'type': 'pen',
   'position': {'x': 0.0, 'y': 0.0},
-  'size': {'width': 10.0, 'height': 10.0},
-  'hitSlop': 0.0,
   'color': 0,
   'width': 1.0,
   'streamline': penStreamlineDefault,

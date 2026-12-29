@@ -43,7 +43,6 @@ import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/geometry/transforms.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -1384,8 +1383,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                   (media.isLink || media.hasImage
                       ? media.canvasSize
                       : Size(media.urlPanelWidth, _inlineUrlPanelMaxHeight)),
-      final PenElementData pen =>
-        resource is PenResources ? _bounds(pen).expandToInclude(_penPaintBounds(pen, resource)) : null,
       _ => _bounds(value),
     };
     final paintOutset = switch (value) {
@@ -1401,16 +1398,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       paintOutset: paintOutset + 1,
       glass: glass,
     );
-  }
-
-  Rect _penPaintBounds(PenElementData pen, PenResources resource) {
-    final measured = resource.data;
-    // A document notification can arrive before the retained path is synchronized.
-    final path =
-        identical(measured.points, pen.points) && measured.width == pen.width && measured.streamline == pen.streamline
-        ? resource.path
-        : createPenPath(pen.points, pen.width, pen.streamline);
-    return penPaintBounds(pen, path);
   }
 
   double _rotation(CanvasElementData value) => value is RotatingMemberData ? value.rotation : 0;
@@ -1514,7 +1501,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   Offset _center(FrameMemberData v) => _anchorFrame(v).body.center;
   Rect _fitBounds(CanvasElementData v) {
     if (v is ArrowElementData) return _resolveArrow(v).paintBounds(v.strokeWidth);
-    if (v is PenElementData) return _penPaintBounds(v, _resources[v.id]! as PenResources);
     if (v is ShapeElementData) return rotatedBounds(_bounds(v).inflate(v.strokeWidth / 2), v.rotation);
     return rotatedBounds(
       v is CodeElementData || v is MediaElementData && v.pdf != null ? _bounds(v) : _anchorFrame(v).body,
@@ -1553,15 +1539,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (ids.isNotEmpty) action(ids);
   }
 
-  void _addStroke(RawPenStroke rawStroke) {
+  void _addStroke(PenElementData value) {
     if (!_documentLoaded) return;
-    final stroke = positionStroke(
-      rawStroke,
-      id: const Uuid().v4(),
-      canvasOffset: _canvasController.offset,
-      canvasScale: _canvasController.scale,
-    );
-    _placeMember(stroke);
+    _placeMember(value);
   }
 
   void _addArrow(ArrowElementData value) {

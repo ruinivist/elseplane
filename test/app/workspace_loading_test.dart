@@ -144,8 +144,6 @@ CanvasDocument _everyElementType() => CanvasDocument(
     PenElementData(
       id: 'pen',
       position: const Offset(600, 450),
-      size: const Size(100, 40),
-      hitSlop: 8,
       points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(100, 40), pressure: 0.5)],
       color: const Color(0xffabcdef),
       width: 4,

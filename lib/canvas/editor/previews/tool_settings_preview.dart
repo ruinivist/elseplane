@@ -241,6 +241,7 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
       _SettingsKind.stroke => StrokeSettings(
         color: defaults.color,
         width: defaults.width,
+        normalWidth: normalPenWidth,
         colorPickerExpanded: _colorExpanded,
         onColorChanged: (color) => _session.setDrawingDefaults(defaults.copyWith(color: color)),
         onWidthChanged: (width) => _session.setDrawingDefaults(defaults.copyWith(width: width)),

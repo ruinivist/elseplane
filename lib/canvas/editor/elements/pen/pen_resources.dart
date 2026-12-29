@@ -12,9 +12,20 @@ import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 /// Adapts persisted pen data to a rendered path and canvas movement.
 /// Used by selection, hit testing, and stroke rendering.
 class PenResources extends ElementResources<PenElementData> {
-  PenResources(super.session, super.data) : path = createPenPath(data.points, data.width, data.streamline);
+  PenResources(super.session, super.data) {
+    _measure();
+  }
 
-  Path path;
+  /// The stroke's box, relative to its position.
+  late Rect bounds;
+
+  /// The painted line, relative to the corner of [bounds].
+  late Path path;
+
+  void _measure() {
+    bounds = penBounds(data.points, data.width);
+    path = createPenPath(data.points, data.width, data.streamline).shift(-bounds.topLeft);
+  }
 
   @override
   void synchronizeData(PenElementData previous, {required bool restored}) {
@@ -23,12 +34,12 @@ class PenResources extends ElementResources<PenElementData> {
         previous.streamline == data.streamline) {
       return;
     }
-    path = createPenPath(data.points, data.width, data.streamline);
+    _measure();
   }
 
   @override
-  Offset get canvasPosition => data.position;
+  Offset get canvasPosition => data.position + bounds.topLeft;
 
   @override
-  Size get canvasSize => data.size;
+  Size get canvasSize => bounds.size;
 }

@@ -1,4 +1,4 @@
-// Renders the options applied to future pen strokes.
+// Renders options for new and existing pen strokes.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
@@ -21,7 +21,9 @@ class PenToolSettings extends StatelessWidget {
 
   final Color color;
   final double width;
-  final double streamline;
+
+  /// Null for an existing stroke, which has no smoothing option.
+  final double? streamline;
   final bool colorPickerExpanded;
   final ValueChanged<Color> onColorChanged;
   final ValueChanged<bool> onColorPickerExpandedChanged;
@@ -36,20 +38,24 @@ class PenToolSettings extends StatelessWidget {
       StrokeSettings(
         color: color,
         width: width,
+        normalWidth: normalPenWidth,
         colorPickerExpanded: colorPickerExpanded,
         onColorChanged: onColorChanged,
         onColorPickerExpandedChanged: onColorPickerExpandedChanged,
         onWidthChanged: onWidthChanged,
       ),
-      const SizedBox(height: 10),
-      Text('Smoothing', style: BTheme.of(context).typo.label),
-      DiscreteSlider(
-        key: const ValueKey('pen-smoothing-slider'),
-        value: streamline,
-        min: penStreamlineMinimum,
-        max: penStreamlineMaximum,
-        onChanged: onStreamlineChanged,
-      ),
+      if (streamline case final streamline?) ...[
+        const SizedBox(height: 10),
+        Text('Smoothing', style: BTheme.of(context).typo.label),
+        DiscreteSlider(
+          key: const ValueKey('pen-smoothing-slider'),
+          value: streamline,
+          min: penStreamlineMinimum,
+          max: penStreamlineMaximum,
+          stepSize: 0.25,
+          onChanged: onStreamlineChanged,
+        ),
+      ],
     ],
   );
 }

@@ -33,7 +33,7 @@ typedef _ShapeOptions = ({
   _LabelOptions? label,
 });
 typedef _ArrowOptions = ({Color color, ArrowStrokeStyle strokeStyle, double strokeWidth});
-typedef _PenOptions = ({Color color, double width, double streamline});
+typedef _PenOptions = ({Color color, double width, double? streamline});
 
 /// Describes the panel to show: the element it edits and exactly the values it shows.
 /// Equal descriptions need no rebuild, so content and geometry changes never reach the panels.
@@ -73,8 +73,9 @@ final class _ArrowPanel extends _Panel<_Target?, _ArrowOptions> {
   const _ArrowPanel(super.target, super.options);
 }
 
-final class _PenPanel extends _Panel<Null, _PenOptions> {
-  const _PenPanel(_PenOptions options) : super(null, options);
+/// Edits its target, or the defaults for new strokes when that is null.
+final class _PenPanel extends _Panel<_Target?, _PenOptions> {
+  const _PenPanel(super.target, super.options);
 }
 
 /// The label style of a shape, or null while it has no visible text to style.
@@ -114,13 +115,15 @@ _Panel? _panelOf(EditorSession session) {
           strokeStyle: arrow.strokeStyle,
           strokeWidth: arrow.strokeWidth,
         ));
-      case MediaElementData() || PenElementData() || null:
+      case PenElementData(:final color, :final width):
+        return _PenPanel(target, (color: color, width: width, streamline: null));
+      case MediaElementData() || null:
         break;
     }
   }
   final defaults = session.defaults;
   return switch (session.tool) {
-    CanvasTool.pen => _PenPanel((color: defaults.color, width: defaults.width, streamline: defaults.streamline)),
+    CanvasTool.pen => _PenPanel(null, (color: defaults.color, width: defaults.width, streamline: defaults.streamline)),
     CanvasTool.shape => _ShapePanel(null, (
       kind: defaults.shapeKind,
       strokeColor: defaults.shapeColor,
@@ -258,15 +261,19 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     ),
     _ShapePanel(:final target, :final options) => _shapeSettings(target, options),
     _ArrowPanel(:final target, :final options) => _arrowSettings(target, options),
-    _PenPanel(:final options) => PenToolSettings(
+    _PenPanel(:final target, :final options) => PenToolSettings(
       key: const ValueKey('draw-settings-panel'),
       color: options.color,
       width: options.width,
       streamline: options.streamline,
       colorPickerExpanded: _penColorPickerExpanded,
-      onColorChanged: (color) => _setDefaults((defaults) => defaults.copyWith(color: color)),
+      onColorChanged: (color) => target == null
+          ? _setDefaults((defaults) => defaults.copyWith(color: color))
+          : _edit<PenElementData>(target, (pen) => pen.copyWith(color: color)),
       onColorPickerExpandedChanged: (expanded) => setState(() => _penColorPickerExpanded = expanded),
-      onWidthChanged: (width) => _setDefaults((defaults) => defaults.copyWith(width: width)),
+      onWidthChanged: (width) => target == null
+          ? _setDefaults((defaults) => defaults.copyWith(width: width))
+          : _edit<PenElementData>(target, (pen) => pen.copyWith(width: width)),
       onStreamlineChanged: (streamline) => _setDefaults((defaults) => defaults.copyWith(streamline: streamline)),
     ),
     null => null,

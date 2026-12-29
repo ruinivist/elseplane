@@ -6,6 +6,7 @@ import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 
 // ---------- Transforms ----------
 
@@ -42,7 +43,7 @@ Rect elementBounds(CanvasElementData value, {required double codeTitleHeight, re
       final MediaElementData a => a.position & mediaSize,
       final FrameElementData a => a.position & a.size,
       final ShapeElementData a => a.position & a.size,
-      final PenElementData a => a.position & a.size,
+      final PenElementData a => penBounds(a.points, a.width).shift(a.position),
       final ArrowElementData a => ArrowGeometry(start: a.start, controls: a.controls, end: a.end).bounds,
     };
 

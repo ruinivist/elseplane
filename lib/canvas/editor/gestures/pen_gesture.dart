@@ -1,5 +1,4 @@
-// Draws a freehand stroke in screen coordinates.
-// CanvasView positions the finished stroke on the canvas.
+// Draws a freehand stroke.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
@@ -7,22 +6,22 @@ import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:uuid/uuid.dart';
 
 class PenGesture extends CanvasGesture with ChangeNotifier {
-  PenGesture(PointerSample down, {required DrawingDefaults defaults, required this.onStroke})
-    : stroke = (
-        points: [_point(down.event)],
-        color: defaults.color,
-        width: defaults.width,
-        streamline: defaults.streamline,
-      ),
+  PenGesture(PointerSample down, {required this.defaults, required this.onStroke})
+    : points = [_point(down)],
+      _lastScreen = down.screen,
       super(down.event.pointer);
 
   static const _minimumPointDistanceSquared = 4.0;
 
-  /// The stroke so far. Its points grow while it is drawn.
-  final RawPenStroke stroke;
-  final ValueChanged<RawPenStroke> onStroke;
+  final DrawingDefaults defaults;
+  final ValueChanged<PenElementData> onStroke;
+
+  /// The stroke so far, on the canvas. It grows while it is drawn.
+  final List<PenPointData> points;
+  Offset _lastScreen;
 
   @override
   void move(PointerSample sample) {
@@ -33,15 +32,26 @@ class PenGesture extends CanvasGesture with ChangeNotifier {
   @override
   void end(PointerSample sample) {
     _add(sample);
-    onStroke(stroke);
+    final position = penBounds(points, 0).topLeft;
+    onStroke(
+      PenElementData(
+        id: const Uuid().v4(),
+        position: position,
+        points: [for (final point in points) PenPointData(point.position - position, pressure: point.pressure)],
+        color: defaults.color,
+        width: defaults.width,
+        streamline: defaults.streamline,
+      ),
+    );
   }
 
   void _add(PointerSample sample) {
-    final distance = (sample.screen - stroke.points.last.position).distanceSquared;
-    if (distance > _minimumPointDistanceSquared) stroke.points.add(_point(sample.event));
+    if ((sample.screen - _lastScreen).distanceSquared <= _minimumPointDistanceSquared) return;
+    _lastScreen = sample.screen;
+    points.add(_point(sample));
   }
 
-  static PenPointData _point(PointerEvent event) => PenPointData(event.localPosition, pressure: _pressure(event));
+  static PenPointData _point(PointerSample sample) => PenPointData(sample.canvas, pressure: _pressure(sample.event));
 
   static double _pressure(PointerEvent event) {
     if (event.pressureMin == event.pressureMax) return 0.5;

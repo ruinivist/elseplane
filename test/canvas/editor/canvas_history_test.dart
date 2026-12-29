@@ -919,8 +919,6 @@ CanvasDocument _penDocument(int count) => CanvasDocument(
       PenElementData(
         id: 'pen-$index',
         position: Offset(40 + index * 60, 100),
-        size: const Size(40, 40),
-        hitSlop: 6,
         color: const Color(0xff000000),
         width: 4,
         points: const [

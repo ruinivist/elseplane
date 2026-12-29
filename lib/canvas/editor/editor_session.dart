@@ -86,15 +86,15 @@ class EditorSession extends ChangeNotifier {
           defaults ??
           (
             color: initialColor,
-            width: 4,
+            width: normalPenWidth,
             streamline: penStreamlineDefault,
             shapeKind: ShapeKind.roundedRectangle,
             shapeColor: initialColor,
             shapeFill: null,
-            shapeWidth: 2,
+            shapeWidth: normalStrokeWidth,
             arrowColor: initialColor,
             arrowStyle: ArrowStrokeStyle.solid,
-            arrowWidth: 2,
+            arrowWidth: normalStrokeWidth,
           ),
       _document = document {
     _validateDocument(document);

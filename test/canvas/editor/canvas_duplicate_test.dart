@@ -3,7 +3,6 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_cloning.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -244,16 +243,12 @@ void main() {
       showLineNumbers: true,
     ),
     MediaElementData(id: 'media', position: _origin, width: 300, url: 'https://example.com'),
-    positionStroke(
-      (
-        points: const [PenPointData(Offset(170, 230), pressure: 0.5), PenPointData(Offset(280, 230), pressure: 0.5)],
-        color: defaultCanvasColor,
-        width: 4,
-        streamline: 0.5,
-      ),
+    PenElementData(
       id: 'pen',
-      canvasOffset: Offset.zero,
-      canvasScale: 1,
+      position: const Offset(170, 230),
+      points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(110, 0), pressure: 0.5)],
+      color: defaultCanvasColor,
+      width: 8,
     ),
     ArrowElementData(
       id: 'arrow',

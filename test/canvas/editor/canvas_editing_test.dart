@@ -310,8 +310,6 @@ void main() {
         PenElementData(
           id: 'pen',
           position: const Offset(100, 700),
-          size: const Size(50, 50),
-          hitSlop: 4,
           points: const [PenPointData(Offset(4, 4), pressure: 0.5), PenPointData(Offset(40, 40), pressure: 0.5)],
           color: const Color(0xff000000),
           width: 4,

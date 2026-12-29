@@ -783,7 +783,7 @@ void main() {
       ),
     );
     await tester.pump();
-    tester.widget<DiscreteSlider>(find.byType(DiscreteSlider)).onChanged!(4);
+    tester.widget<DiscreteSlider>(find.byType(DiscreteSlider)).onChanged!(20);
     await tester.pump();
 
     final edited = model();

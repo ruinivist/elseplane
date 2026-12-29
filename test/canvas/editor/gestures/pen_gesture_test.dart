@@ -1,7 +1,8 @@
 // Verifies pen sampling and pressure.
 
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/pen_gesture.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,7 +10,7 @@ import '../../test_helpers.dart';
 
 void main() {
   test('pen normalizes pressure and filters nearby points', () {
-    final strokes = <RawPenStroke>[];
+    final strokes = <PenElementData>[];
     PenGesture(
         testSample(
           const PointerDownEvent(
@@ -58,5 +59,28 @@ void main() {
     expect(strokes.single.points.first.pressure, closeTo(0.5, 0.0001));
     expect(strokes.single.points[1].pressure, closeTo(1, 0.0001));
     expect(strokes.single.points.last.pressure, 0.5);
+  });
+
+  test('pen collects canvas points and filters them by their distance on screen', () {
+    final strokes = <PenElementData>[];
+    const origin = Offset(-100, 50);
+    for (final scale in [0.25, 2.0]) {
+      PointerSample sample(PointerEvent event) => testSample(event, event.position / scale + origin);
+      PenGesture(
+          sample(const PointerDownEvent(position: Offset(10, 20))),
+          defaults: testDrawingDefaults(),
+          onStroke: strokes.add,
+        )
+        ..move(sample(const PointerMoveEvent(position: Offset(12, 20))))
+        ..move(sample(const PointerMoveEvent(position: Offset(13, 20))))
+        ..end(sample(const PointerUpEvent(position: Offset(4, 28))));
+      final stroke = strokes.removeLast();
+      expect(stroke.position, const Offset(4, 20) / scale + origin);
+      expect(
+        [for (final point in stroke.points) point.position * scale],
+        const [Offset(6, 0), Offset(9, 0), Offset(0, 8)],
+      );
+      expect(stroke.width, 8);
+    }
   });
 }

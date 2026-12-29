@@ -56,9 +56,7 @@ class ArrowToolSettings extends StatelessWidget {
         StrokeSettings(
           color: color,
           width: strokeWidth,
-          widthMinimum: arrowStrokeWidthMinimum,
-          widthMaximum: arrowStrokeWidthMaximum,
-          widthLabelOffset: -3,
+          normalWidth: normalStrokeWidth,
           colorPickerExpanded: colorPickerExpanded,
           onColorChanged: onColorChanged,
           onColorPickerExpandedChanged: onColorPickerExpandedChanged,

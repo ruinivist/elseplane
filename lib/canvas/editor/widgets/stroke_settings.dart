@@ -1,4 +1,4 @@
-// Shares color and width controls between pen and arrow settings.
+// Shares color and width controls between pen, arrow and shape settings.
 
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
@@ -9,21 +9,17 @@ class StrokeSettings extends StatelessWidget {
   const StrokeSettings({
     required this.color,
     required this.width,
+    required this.normalWidth,
     required this.colorPickerExpanded,
     required this.onColorChanged,
     required this.onColorPickerExpandedChanged,
     required this.onWidthChanged,
-    this.widthMinimum = 0.25,
-    this.widthMaximum = 5.0,
-    this.widthLabelOffset = 0,
     super.key,
   });
 
   final Color color;
   final double width;
-  final double widthMinimum;
-  final double widthMaximum;
-  final int widthLabelOffset;
+  final double normalWidth;
   final bool colorPickerExpanded;
   final ValueChanged<Color> onColorChanged;
   final ValueChanged<bool> onColorPickerExpandedChanged;
@@ -45,16 +41,34 @@ class StrokeSettings extends StatelessWidget {
           onExpandedChanged: onColorPickerExpandedChanged,
         ),
         const SizedBox(height: 10),
-        Text('Width', style: theme.typo.label),
-        DiscreteSlider(
-          key: const ValueKey('stroke-width-slider'),
-          value: width,
-          min: widthMinimum,
-          max: widthMaximum,
-          labelOffset: widthLabelOffset,
-          onChanged: onWidthChanged,
-        ),
+        StrokeWidthControl(width: width, normalWidth: normalWidth, onChanged: onWidthChanged),
       ],
     );
   }
+}
+
+/// Shows a thickness as a whole number from 1 to 20, where 10 is [normalWidth].
+class StrokeWidthControl extends StatelessWidget {
+  const StrokeWidthControl({required this.width, required this.normalWidth, required this.onChanged, super.key});
+
+  final double width;
+  final double normalWidth;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text('Width', style: BTheme.of(context).typo.label),
+      DiscreteSlider(
+        key: const ValueKey('stroke-width-slider'),
+        value: (width * 10 / normalWidth).roundToDouble().clamp(1, 20),
+        min: 1,
+        max: 20,
+        stepSize: 1,
+        onChanged: (value) => onChanged(value.round() * normalWidth / 10),
+      ),
+    ],
+  );
 }

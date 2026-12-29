@@ -6,9 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 // ---------- Geometry ----------
 
-const _defaultMinimum = 0.25;
-const _defaultMaximum = 5.0;
-const _defaultStepSize = 0.25;
 const _trackHeight = 4.0;
 const _thumbDiameter = 16.0;
 
@@ -22,10 +19,9 @@ class DiscreteSlider extends StatelessWidget {
   const DiscreteSlider({
     required this.value,
     required this.onChanged,
-    this.min = _defaultMinimum,
-    this.max = _defaultMaximum,
-    this.stepSize = _defaultStepSize,
-    this.labelOffset = 0,
+    required this.min,
+    required this.max,
+    required this.stepSize,
     super.key,
   }) : assert(min < max, 'min must be less than max'),
        assert(stepSize > 0, 'stepSize must be greater than 0'),
@@ -39,11 +35,10 @@ class DiscreteSlider extends StatelessWidget {
   final double min;
   final double max;
   final double stepSize;
-  final int labelOffset;
 
   int get divisions => ((max - min) / stepSize).round();
 
-  String _label(double value) => '${(value / stepSize).round() + labelOffset}';
+  String _label(double value) => '${(value / stepSize).round()}';
 
   // ---------- Rendering ----------
 

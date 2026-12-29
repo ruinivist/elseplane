@@ -14,27 +14,36 @@ class PenPreviewPainter extends CustomPainter {
     required this.pointer,
     required this.pointerWidth,
     required this.pointerColor,
+    required this.canvasOffset,
+    required this.canvasScale,
   }) : super(repaint: Listenable.merge([gesture, pointer]));
 
   final PenGesture? gesture;
   final ValueListenable<Offset?>? pointer;
   final double pointerWidth;
   final Color pointerColor;
+  final Offset canvasOffset;
+  final double canvasScale;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (gesture?.stroke case final stroke?) {
-      canvas.drawPath(
-        createPenPath(stroke.points, stroke.width, stroke.streamline),
-        Paint()
-          ..color = stroke.color
-          ..style = PaintingStyle.fill,
-      );
+    if (gesture case PenGesture(:final points, :final defaults)) {
+      canvas
+        ..save()
+        ..scale(canvasScale)
+        ..translate(-canvasOffset.dx, -canvasOffset.dy)
+        ..drawPath(
+          createPenPath(points, defaults.width, defaults.streamline),
+          Paint()
+            ..color = defaults.color
+            ..style = PaintingStyle.fill,
+        )
+        ..restore();
     }
     if (pointer?.value case final position?) {
       canvas.drawCircle(
         position,
-        pointerWidth / 2,
+        pointerWidth * canvasScale / 2,
         Paint()
           ..color = pointerColor
           ..style = PaintingStyle.stroke
@@ -48,5 +57,7 @@ class PenPreviewPainter extends CustomPainter {
       oldDelegate.gesture != gesture ||
       oldDelegate.pointer != pointer ||
       oldDelegate.pointerWidth != pointerWidth ||
-      oldDelegate.pointerColor != pointerColor;
+      oldDelegate.pointerColor != pointerColor ||
+      oldDelegate.canvasOffset != canvasOffset ||
+      oldDelegate.canvasScale != canvasScale;
 }

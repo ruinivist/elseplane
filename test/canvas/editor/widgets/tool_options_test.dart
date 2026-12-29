@@ -1,10 +1,14 @@
-// Verifies the tool panel's pointer scroll boundary for short and long content.
+// Verifies the tool panel's scroll boundary and the width control its panels share.
 
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../test_helpers.dart';
 
 void main() {
   for (final height in [60.0, 800.0]) {
@@ -59,4 +63,80 @@ void main() {
       expect(ancestorScrolls, 1);
     });
   }
+
+  testWidgets('pen, arrow and shape share one width scale for new and existing objects', (tester) async {
+    const color = Color(0xff000000);
+    final document = CanvasDocument(
+      background: CanvasBackgroundKind.plain,
+      elements: [
+        PenElementData(
+          id: 'pen',
+          position: const Offset(100, 100),
+          points: const [PenPointData(Offset.zero, pressure: 0.5)],
+          color: color,
+          width: 8,
+        ),
+        ArrowElementData(
+          id: 'arrow',
+          start: const Offset(100, 200),
+          controls: const [Offset(150, 200)],
+          end: const Offset(200, 200),
+          color: color,
+          strokeStyle: ArrowStrokeStyle.solid,
+          strokeWidth: 2,
+        ),
+        ShapeElementData(
+          id: 'shape',
+          kind: ShapeKind.rectangle,
+          position: const Offset(100, 300),
+          size: const Size(80, 80),
+          strokeColor: color,
+          fillColor: null,
+          strokeWidth: 2,
+        ),
+      ],
+    );
+    await pumpCanvas(tester, TestLibraryStore(document));
+    final session = canvasSession(tester);
+    Slider slider() => tester.widget<Slider>(
+      find.descendant(of: find.byKey(const ValueKey('stroke-width-slider')), matching: find.byType(Slider)),
+    );
+
+    for (final (tool, normal) in [(CanvasTool.pen, 8.0), (CanvasTool.arrow, 2.0), (CanvasTool.shape, 2.0)]) {
+      double newWidth() => switch (tool) {
+        CanvasTool.pen => session.defaults.width,
+        CanvasTool.arrow => session.defaults.arrowWidth,
+        _ => session.defaults.shapeWidth,
+      };
+      double existingWidth() => switch (session.element(tool.name)!) {
+        PenElementData(:final width) => width,
+        ArrowElementData(:final strokeWidth) || ShapeElementData(:final strokeWidth) => strokeWidth,
+        _ => throw StateError('No width'),
+      };
+      for (final (name, open, width) in [
+        ('new', () => session.chooseTool(tool), newWidth),
+        (
+          'existing',
+          () {
+            session
+              ..chooseTool(CanvasTool.select)
+              ..setSelection([tool.name]);
+          },
+          existingWidth,
+        ),
+      ]) {
+        final reason = '$name ${tool.name}';
+        open();
+        await tester.pumpAndSettle();
+        expect(slider().label, '10', reason: reason);
+        for (final (value, expected) in [(slider().min, normal / 10), (slider().max, normal * 2)]) {
+          slider().onChanged!(value);
+          await tester.pumpAndSettle();
+          expect(width(), expected, reason: reason);
+          expect(slider().label, value == slider().min ? '1' : '20', reason: reason);
+        }
+      }
+    }
+    await pumpPastSave(tester);
+  });
 }
