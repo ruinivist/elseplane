@@ -336,7 +336,6 @@ ElementFixture<ArrowElementData> testArrowFixture(ArrowElementData data) =>
 extension CanvasModelFixture on ElementResources {
   void setSelected({required bool value}) =>
       session.setSelection(value ? {...session.selectedIds, data.id} : ({...session.selectedIds}..remove(data.id)));
-  void setActive({required bool value}) => session.setActive(value ? data.id : null);
   void moveBy(Offset delta) {
     if (session.element(data.id) != null) session.move([data.id], delta);
   }
@@ -390,13 +389,12 @@ class ElementFixture<T extends CanvasElementData> {
   final String id;
   T get data => session.element(id)! as T;
   bool get selected => session.isSelected(id);
-  bool get active => session.activeId == id;
+  bool get showControls => session.controlsId == id;
   bool get autoArrange => data.autoArrange;
   Offset get canvasPosition => elementBounds(data, codeTitleHeight: elementTitleHeight, mediaSize: Size.zero).topLeft;
   Size get canvasSize => elementBounds(data, codeTitleHeight: elementTitleHeight, mediaSize: Size.zero).size;
   void setSelected({required bool value}) =>
       session.setSelection(value ? {...session.selectedIds, id} : session.selectedIds.difference({id}));
-  void setActive({required bool value}) => session.setActive(value ? id : null);
   @override
   bool operator ==(Object other) => other is ElementFixture && identical(session, other.session) && id == other.id;
   @override

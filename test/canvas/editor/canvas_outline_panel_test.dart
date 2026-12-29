@@ -44,7 +44,7 @@ void main() {
       (grid.offset + grid.canvasSize.center(Offset.zero) / grid.scale - (frame.position & frame.size).center).distance,
       lessThan(0.01),
     );
-    expect(session.activeId, isNull);
+    expect(session.controlsId, isNull);
     expect(session.selectedIds, isEmpty);
   });
 
@@ -307,7 +307,7 @@ void main() {
                       style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
                     ),
             )
-            ..setActive(id)
+            ..setSelection([id])
             ..editField((id: id, field: media ? EditorField.mediaUrl : EditorField.markdown));
       await _show(tester, session);
       await tester.tap(dismiss, kind: PointerDeviceKind.mouse);
@@ -326,7 +326,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(field.focusNode!.hasPrimaryFocus, isTrue);
       expect(field.controller!.text, draft);
-      expect(session.activeId, id);
+      expect(session.controlsId, id);
       expect(session.editing, (id: id, field: media ? EditorField.mediaUrl : EditorField.markdown));
       if (media) expect((session.element(id)! as MediaElementData).url, isEmpty);
     });
@@ -334,10 +334,7 @@ void main() {
 
   testWidgets('moves a subtree by dragging and jumps without ending canvas editing or changing zoom', (tester) async {
     setViewSize(tester, const Size(1000, 540));
-    final session = _session()
-      ..setActive('editor')
-      ..editField((id: 'editor', field: EditorField.shapeText))
-      ..setSelection(['editor']);
+    final session = _session()..editField((id: 'editor', field: EditorField.shapeText));
     await _show(tester, session);
     final grid = canvasController(tester)..updateScalebyDelta(-0.25);
     await tester.pumpAndSettle();
@@ -367,9 +364,7 @@ void main() {
     final center = target.gsPosition + target.childSize!.center(Offset.zero);
     expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - center).distance, lessThan(0.01));
     expect(grid.scale, zoom);
-    expect(session.activeId, 'editor');
     expect(session.editing, (id: 'editor', field: EditorField.shapeText));
-    expect(session.selectedIds, {'editor'});
     expect(session.document.viewport, (offset: grid.offset, scale: zoom));
     expect(session.document.copyWith(viewport: document.viewport), document);
   });
@@ -377,7 +372,6 @@ void main() {
   testWidgets('a pointer jump keeps the focused shape editor usable', (tester) async {
     setViewSize(tester, const Size(1000, 540));
     final session = _session(secondPosition: const Offset(300, 140))
-      ..setActive('editor')
       ..editField((id: 'editor', field: EditorField.shapeText));
     await _show(tester, session);
     final editor = find.byKey(const ValueKey('shape-text-editor'));
@@ -388,7 +382,7 @@ void main() {
     await tester.tap(_row('Second'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(focus.hasFocus, isTrue);
-    expect(session.activeId, 'editor');
+    expect(session.controlsId, 'editor');
     await tester.enterText(editor, 'Kept editing');
     expect((session.element('editor')! as ShapeElementData).text, 'Kept editing');
   });

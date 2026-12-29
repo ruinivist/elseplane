@@ -300,7 +300,7 @@ void main() {
     final session = testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [shape, other]));
     const editing = (id: 'shape', field: EditorField.shapeText);
     session
-      ..setActive(shape.id)
+      ..setSelection([shape.id])
       ..editField(editing)
       ..setShapeText(shape.id, 'typed')
       ..finishOperation();
@@ -606,7 +606,7 @@ void main() {
     await pumpCanvas(tester, store);
     final model = _stroke(tester)
       ..setSelected(value: true)
-      ..setActive(value: true);
+      ..setSelected(value: true);
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
 
@@ -861,7 +861,7 @@ void main() {
         .resources;
     Future<void> choose(String label) async {
       await _chooseBackground(tester, 'code-background-select', label);
-      expect(model().active, isTrue);
+      expect(model().showControls, isTrue);
     }
 
     Future<void> expectPersisted(BlockBackgroundKind background) async {
@@ -898,7 +898,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await pumpCanvas(tester, TestLibraryStore(saved));
     expect(model().background, BlockBackgroundKind.glass);
-    expect(model().active, isFalse);
+    expect(model().showControls, isFalse);
   });
 }
 

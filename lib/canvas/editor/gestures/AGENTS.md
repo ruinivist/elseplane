@@ -13,7 +13,7 @@ behavior.
 | --- | --- |
 | A drag the canvas carries out, like drawing, even if it starts over an element | A new `CanvasGesture` in this folder |
 | A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../widgets/canvas_press.dart` |
-| A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)` |
+| A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)`. Releasing a control ends typing, so a plain button needs nothing else |
 | A tool that acts on one click | A function in the tool switch, like `_place` |
 | A text field inside an element | Add it to `fields` in the element's resources, then put `CanvasFieldRegion` from the same file around the whole area that counts as the field |
 | A double-click | An action passed with the press: `CanvasInputTarget.pointerDown(event, onDoubleClick: ...)`. `DoubleClick` recognizes it |
@@ -30,15 +30,19 @@ behavior.
   `CanvasInput` decides when one may happen. Never detect one elsewhere or use
   Flutter's double-tap recognizer, which delays single taps. The innermost widget
   that reports a press owns it; without an action it ends any pending pair.
-- An accepted editing press outside the open field closes it. This one check in
-  `CanvasInputTarget.pointerDown` covers every element. Don't close fields from a
-  handle or by element type. A press is inside only if `CanvasFieldRegion`
-  reports it first. That region also stops text fields from dropping their own
-  focus on outside presses, so don't add `onTapOutside` or a `TapRegion`.
+- A press changes nothing. A click takes effect on release and a drag once it
+  moves, through `CanvasInputTarget.activate`, `move` and `transform`. Those also
+  end typing and select the element, so don't do either from a widget or by
+  element type.
+- `ToggleGesture` owns every press on an element or handle with Ctrl or Cmd held.
+  `CanvasInput` starts it, because elements ignore the pointer then.
+- A press is inside the open field only if `CanvasFieldRegion` reports it first.
+  Then it gets no gesture. That region also stops text fields from dropping their
+  own focus on outside presses, so don't add `onTapOutside` or a `TapRegion`.
 - `session.editing` alone says which field is open. Focus follows it and never
   opens or closes a field. `ElementResources` moves the focus. Override
-  `fieldOpened` only for what is different about one element, and add no branch
-  per type to the canvas.
+  `fieldOpened` and `fieldClosed` only for what is different about one element,
+  and add no branch per type to the canvas.
 - `CanvasInput` decides what pans. The grid only handles middle-drag, touch and
   scrolling. Don't pass it buttons that depend on the tool or on a held key.
 - `end` commits at most once. `cancel` never commits a new result.

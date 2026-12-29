@@ -31,7 +31,7 @@ void main() {
     ]);
     await _pumpCanvas(tester, session);
     expect(_filters(tester, _note('member')), [false]);
-    session.setActive('frame');
+    session.setSelection(['frame']);
     await tester.pumpAndSettle();
     expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
     expect(_filters(tester, _note('member')), [false]);
@@ -67,15 +67,13 @@ void main() {
     expect(_filters(tester, text), [false]);
     expect(_filters(tester, code), [true, true]);
 
-    session
-      ..setSelection(['text'])
-      ..setActive('text');
+    session.editField((id: 'text', field: EditorField.markdown));
     await tester.pumpAndSettle();
     expect(session.document.elements.map((element) => element.id), ['text', 'code', 'link']);
     expect(_filters(tester, text), [true]);
     expect(_filters(tester, code), [false, false]);
 
-    session.setActive(null);
+    session.setSelection(const []);
     await tester.pumpAndSettle();
     expect(_filters(tester, text), [false]);
     expect(_filters(tester, code), [true, true]);
@@ -115,7 +113,7 @@ void main() {
       session
         ..setMediaUrl('link', 'https://youtu.be/M7lc1UVf-VE')
         ..setSelection(['link'])
-        ..setActive('link');
+        ..setSelection(['link']);
       await tester.pumpAndSettle();
       expect(tester.widget<MediaLinkCard>(link).target, isNotNull);
       expect(_filters(tester, link), [false]);
@@ -205,13 +203,13 @@ void main() {
     final code = find.byType(CodeElementView);
     expect(_filters(tester, code), [false]);
 
-    session.setActive('code');
+    session.editField((id: 'code', field: EditorField.source));
     await tester.pumpAndSettle();
     final title = find.byKey(const ValueKey('code-title-tab-surface'));
     expect(_filters(tester, title), [true]);
     expect(_filters(tester, code), [true, true]);
 
-    session.setActive(null);
+    session.setSelection(const []);
     await tester.pump();
     expect(_filters(tester, title), [false]);
     expect(_filters(tester, code), [false, false]);

@@ -41,7 +41,7 @@ void main() {
     // The rotated left end lies above the unrotated layout rectangle.
     await tester.tapAt(const Offset(320, 190), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     expect(model.editing, isTrue);
     expect(find.byKey(const ValueKey('text-block-handle')).hitTestable(), findsOneWidget);
 
@@ -73,10 +73,10 @@ void main() {
 
     model
       ..setSelected(value: true)
-      ..setActive(value: true);
+      ..setSelected(value: true);
     expect(controller.getInfo(model.data.id).childSize, measured);
     model
-      ..setActive(value: false)
+      ..setSelected(value: false)
       ..rotate(math.pi / 4);
     expect(controller.getInfo(model.data.id).childSize, measured);
     await tester.pump();
@@ -107,7 +107,7 @@ void main() {
     final editor = find.byKey(const ValueKey('text-markdown-editor'));
 
     expect(find.byType(TextField), findsOneWidget);
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     expect(model.editing, isTrue);
     expect(find.byType(ElementTransformControls), findsOneWidget);
     expect(
@@ -145,7 +145,7 @@ void main() {
     await tester.pump();
 
     expect(model.focusNode.hasFocus, isFalse);
-    expect(model.active, isFalse);
+    expect(model.showControls, isFalse);
     expect(model.selected, isFalse);
     expect(find.byType(TextField), findsNothing);
     expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
@@ -185,7 +185,7 @@ void main() {
     expect(tester.widget<TextField>(source).style!.fontSize, 24);
     expect(model.style.fontSize, 24);
     expect(model.node.markdown, '# Heading\nBody');
-    model.session.editField(null);
+    model.session.endTyping();
     await tester.pumpAndSettle();
     final preview = tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!;
     expect(preview.p!.fontSize, 24);
@@ -294,10 +294,9 @@ void main() {
     expect(model.editing, isFalse);
   });
 
-  testWidgets('native Delete removes the selected text and keeps the block and canvas selection', (tester) async {
+  testWidgets('native Delete removes the selected text and keeps every block', (tester) async {
     await pumpCanvas(tester, TestLibraryStore());
     await placeCodeBlock(tester, const Offset(300, 200));
-    final code = codeBlock(tester)..setSelected(value: true);
     final text = await _placeTextBlock(tester, const Offset(120, 200));
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'native text');
     text.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 7);
@@ -309,7 +308,6 @@ void main() {
     expect(text.data.markdown, 'text');
     expect(find.byType(TextElementView), findsOneWidget);
     expect(find.byType(CodeElementView), findsOneWidget);
-    expect(code.selected, isTrue);
     // Let the code editor's caret timer finish.
     await tester.pump(const Duration(milliseconds: 100));
   });
@@ -341,7 +339,7 @@ void main() {
     expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
   });
 
-  testWidgets('inactive text blocks move without activating when zoomed', (
+  testWidgets('dragging text moves and selects it without typing when zoomed', (
     tester,
   ) async {
     await _addTextBlock(tester, const Offset(120, 200));
@@ -367,23 +365,15 @@ void main() {
 
     expect(canvas.scale, 2);
     expect(model.node.position, originalPosition + delta / 2);
-    expect(model.active, isFalse);
-    expect(model.editing, isFalse);
+    expect(model.selected, isTrue);
     expect(model.focusNode.hasFocus, isFalse);
     expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(find.byType(ElementTransformControls), findsNothing);
-    expect(
-      find.byKey(const ValueKey('text-block-resize-handle')),
-      findsNothing,
-    );
 
     await gesture.up();
     await tester.pump();
 
     expect(model.editing, isFalse);
     expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
-    expect(find.byType(ElementTransformControls), findsNothing);
   });
 
   testWidgets('rotated preview movement stays in screen coordinates', (
@@ -511,7 +501,7 @@ void main() {
       expect(tester.getSize(block).height, textNodeMinimumHeight);
       expect(model.scrollController.position.maxScrollExtent, greaterThan(0));
       expect(model.editing, isFalse);
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       expect(scrollbars, findsOneWidget);
       expect(
         tester.widget<Scrollbar>(scrollbars).thumbVisibility,
@@ -1121,7 +1111,7 @@ x+y
 
     await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(model.active, isFalse);
+    expect(model.showControls, isFalse);
     expectGlass();
 
     final unselected = color();
@@ -1161,7 +1151,7 @@ x+y
   });
 
   for (final picker in ['text-font-select', 'text-background-select']) {
-    testWidgets('$picker owns Escape before the active canvas block', (tester) async {
+    testWidgets('$picker owns Escape before the open text', (tester) async {
       await pumpCanvas(tester, TestLibraryStore(_rendererDocument()));
       await tester.tap(
         find.byKey(const ValueKey('text-markdown-preview-surface')),
@@ -1169,17 +1159,17 @@ x+y
       );
       await tester.pumpAndSettle();
       final model = textBlock(tester);
-      expect(model.active, isTrue);
+      expect(model.editing, isTrue);
       await tester.tap(_selectTrigger(picker));
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsWidgets);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNothing);
-      expect(model.active, isTrue);
+      expect(model.editing, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(model.active, isFalse);
+      expect(model.editing, isFalse);
     });
   }
 
@@ -1258,6 +1248,7 @@ Future<void> _pumpPreview(
               source: source,
               style: style,
               scrollController: null,
+              onActivate: () {},
               onEdit: () {},
               onMove: (_) {},
               images: testMarkdownImages(source),

@@ -23,7 +23,7 @@ void main() {
       final read = Completer<Map<String, Object>>();
       _mockClipboardRead(() => read.future);
       final model = _codeModel(source: 'old tail')
-        ..setActive(value: true)
+        ..setSelected(value: true)
         ..setTitle('old tail');
       model.controller.selection = _replacementSelection;
       model.titleController.selection = const TextSelection(baseOffset: 0, extentOffset: 3);
@@ -56,7 +56,7 @@ void main() {
   testWidgets('code paste reports a current failure and permits retry', (tester) async {
     final read = Completer<Map<String, Object>>();
     _mockClipboardRead(() => read.future);
-    final model = _codeModel(source: 'old tail')..setActive(value: true);
+    final model = _codeModel(source: 'old tail')..setSelected(value: true);
     addTearDown(model.dispose);
     final paste = model.paste();
     final checked = expectLater(paste, throwsA(isA<PlatformException>()));
@@ -64,7 +64,7 @@ void main() {
     await tester.pump();
     await checked;
     expect(model.data.source, 'old tail');
-    model.setActive(value: true);
+    model.setSelected(value: true);
     _mockClipboardRead(() async => {'text': 'NEW'});
     model.controller.selection = _replacementSelection;
     final retry = model.paste();
@@ -92,8 +92,8 @@ void main() {
 
     model
       ..setSelected(value: true)
-      ..setActive(value: true);
-    expect((rebuilds, documentChanges), (2, 0));
+      ..setSelected(value: true);
+    expect((rebuilds, documentChanges), (1, 0));
 
     rebuilds = 0;
     model.controller.text = 'void main() {}';
@@ -110,7 +110,7 @@ void main() {
 
   testWidgets('active code selection drag interacts without moving or clearing the editor', (tester) async {
     final model = _codeModel(source: 'one two three four five')
-      ..setActive(value: true)
+      ..setSelected(value: true)
       ..session.editField((id: 'code', field: EditorField.source));
     addTearDown(model.dispose);
     var interactions = 0;
@@ -164,10 +164,8 @@ void main() {
 
     for (final background in BlockBackgroundKind.values) {
       model.session.setCodeBackground('code', background);
-      for (final (editing, selected) in [(false, false), (true, false), (false, true), (true, true)]) {
-        model
-          ..session.editField(editing ? (id: 'code', field: EditorField.source) : null)
-          ..setSelected(value: selected);
+      for (final (editing, selected) in [(false, false), (true, false), (false, true)]) {
+        editing ? model.session.editField((id: 'code', field: EditorField.source)) : model.setSelected(value: selected);
         await tester.pumpAndSettle();
         expect(tester.getRect(surface), bounds);
         expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, !editing);
@@ -176,7 +174,7 @@ void main() {
       }
     }
     model
-      ..session.editField(null)
+      ..session.endTyping()
       ..setTitle('');
     await tester.pumpAndSettle();
     expect(tester.getRect(surface), bounds, reason: 'a hidden title keeps its strip');
@@ -224,7 +222,7 @@ void main() {
         SystemMouseCursors.text,
       );
 
-      model.session.editField(null);
+      model.session.endTyping();
       await tester.pump();
       expect(
         RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
@@ -289,7 +287,7 @@ Widget _codeView(
             resources: model,
             data: model.data,
             selected: model.selected,
-            showControls: model.active,
+            showControls: model.showControls,
             onActivate: () {},
             onEdit: onEdit ?? () => fail('Code must not be activated'),
             onInteract: onInteract,

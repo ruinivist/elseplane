@@ -166,7 +166,7 @@ class CanvasShortcuts {
     }
     if (event is KeyDownEvent && plainCommand && !nativeClipboard()) {
       if (event.logicalKey == LogicalKeyboardKey.keyC || event.logicalKey == LogicalKeyboardKey.keyX) {
-        if (input.session.selectedIds.isEmpty && input.session.activeId == null) return false;
+        if (input.session.selectedIds.isEmpty) return false;
         copy(cut: event.logicalKey == LogicalKeyboardKey.keyX);
         return true;
       }

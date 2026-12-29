@@ -29,10 +29,7 @@ class CallbackDrag extends Drag {
   final VoidCallback? onEnd;
 
   @override
-  void update(DragUpdateDetails details) {
-    // Flutter reports a zero delta on press, and a click must not count as a drag.
-    if (details.delta != Offset.zero) onUpdate(details.delta);
-  }
+  void update(DragUpdateDetails details) => onUpdate(details.delta);
 
   @override
   void end(DragEndDetails details) => onEnd?.call();

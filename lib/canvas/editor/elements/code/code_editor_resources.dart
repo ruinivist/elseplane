@@ -21,6 +21,7 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
   CodeEditorResources(EditorSession session, CodeElementData data) : super(session, data) {
     controller.text = data.source;
     controller.addListener(_syncSource);
+    focusNode.canRequestFocus = openField == EditorField.source;
     titleController = TextEditingController(text: data.title)..addListener(_syncTitle);
   }
 

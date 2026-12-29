@@ -166,7 +166,6 @@ void main() {
         editing: () => true,
         scale: () => zoom,
         mediaWidth: 200,
-        clearEditing: () => session.setActive(null),
         onError: errors.add,
         canvasDirectory: 'Notes',
       );
@@ -213,7 +212,6 @@ void main() {
           expect(store.files, contains('Notes/${element.url}'));
         }
         expect(session.selectedIds, unorderedEquals(placed.map((element) => element.id)));
-        expect(session.activeId, isNull);
         expect(errors, isEmpty);
         session.undo();
         expect(session.document.elements, isEmpty);
@@ -883,7 +881,7 @@ void main() {
     }
   }
 
-  testWidgets('first enabled menu items receive focus and Escape preserves selection', (tester) async {
+  testWidgets('first enabled menu items receive focus and Escape keeps the selection', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_menuDocument));
     await _openMenu(tester, const Offset(310, 310));
     MenuItemButton button(String label) => tester.widget<MenuItemButton>(
@@ -899,9 +897,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Paste'), findsNothing);
-    expect(_models(tester).first.selected, isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
     expect(_models(tester).every((model) => !model.selected), isTrue);
   });
 
@@ -932,7 +927,7 @@ void main() {
         final position = emptyCanvas ? const Offset(600, 420) : canvas.getInfo('a').ssPosition + const Offset(5, 5);
         final target = canvas.offset + position / canvas.scale;
         await _openMenu(tester, position);
-        expect(first.selected, isTrue);
+        expect(first.selected, !emptyCanvas);
         if (emptyCanvas) {
           expect(find.text('Arrange'), findsNothing);
           expect(find.text('Copy'), findsNothing);
@@ -1084,12 +1079,12 @@ void main() {
       _models(tester).map((model) => model.data.toJson()),
       _menuDocument.elements.map((data) => data.toJson()),
     );
-    _expectOnlySelected(tester, {'a'});
+    _expectOnlySelected(tester, {});
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
   });
 
-  test('pending paste completes after selection and tool changes', () async {
+  test('a paste that lands in another tool is added unselected and keeps the tool', () async {
     final session = testSession(_menuDocument);
     final read = Completer<CanvasClipboardSnapshot>();
     final clipboard = _clipboard(
@@ -1106,7 +1101,7 @@ void main() {
 
     expect(session.document.elements, hasLength(3));
     expect(session.tool, CanvasTool.text);
-    expect(session.selectedIds, {session.document.elements.last.id});
+    expect(session.selectedIds, isEmpty);
   });
 
   testWidgets('Select All preserves pending Cut when every object is already selected', (tester) async {
@@ -1210,21 +1205,19 @@ void main() {
       await pumpCanvas(tester, TestLibraryStore(original));
       final session = _models(tester).first.session;
       final ids = {'a', if (group) 'b'};
-      session.setSelection(ids);
       const point = Offset(210, 200);
       Future<void> convert(String to, String from) async {
-        session.setActive('a');
+        session.setSelection(['a']);
         await tester.pumpAndSettle();
         expect(find.byType(from == 'text' ? TextToolSettings : CodeToolSettings), findsOneWidget);
         expect(find.text('Convert to code'), findsNothing);
         expect(find.text('Convert to text'), findsNothing);
+        session.setSelection(ids);
         await _openMenu(tester, point);
         expect(find.text('Convert to $from'), findsNothing);
         await tester.tap(find.text('Convert to $to'));
         await tester.pumpAndSettle();
         expect(session.selectedIds, ids);
-        expect(session.activeId, isNull);
-        expect(session.editing, isNull);
         expect(session.document.elements.map((e) => e.id), ['a', 'arrow', 'b', 'child']);
         expect(session.element('arrow'), _boundArrow);
         expect(find.text('Convert to $to'), findsNothing);
@@ -1363,7 +1356,7 @@ void main() {
       },
     ),
   ]) {
-    testWidgets('menu Paste captures position and background for one inactive $kind block', (tester) async {
+    testWidgets('menu Paste captures position and background for one $kind block without editing it', (tester) async {
       final store = TestLibraryStore(_emptyDocument);
       final read = Completer<CanvasClipboardSnapshot>();
       await pumpCanvas(tester, store, readClipboard: () => read.future, surfaceStyle: SurfaceStyle.glass);
@@ -1384,7 +1377,6 @@ void main() {
       expectBlock(block);
       expect((model.canvasPosition & model.canvasSize).center, target);
       expect(model.selected, isTrue);
-      expect(model.session.activeId, isNull);
       expect(model.session.editing, isNull);
       model.session.undo();
       expect(model.session.document.elements, isEmpty);
@@ -1499,7 +1491,6 @@ CanvasClipboard _clipboard(
   double Function()? scale,
   Rect Function(CanvasElementData)? boundsOf,
   double mediaWidth = 100,
-  void Function()? clearEditing,
   void Function(String)? onError,
   void Function(Set<String>)? invalidateAttachments,
   Future<CanvasClipboardSnapshot> Function()? readClipboard,
@@ -1519,7 +1510,6 @@ CanvasClipboard _clipboard(
   viewportSize: () => const Size(800, 600),
   boundsOf: boundsOf ?? (value) => value is MediaElementData ? value.position & mediaBlockSize(value) : Rect.zero,
   mediaWidth: mediaWidth,
-  clearEditing: clearEditing ?? () {},
   onError: onError ?? fail,
   invalidateAttachments: invalidateAttachments,
   readClipboard: readClipboard,

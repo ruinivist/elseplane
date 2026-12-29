@@ -52,34 +52,26 @@ final class WidgetGesture extends ActiveGesture {
     super.pointer,
     this.pressedId, {
     required this.session,
-    required this.selection,
     required this.duplicate,
-    required this.modified,
     required this.control,
     required this.slop,
   });
 
   final EditorSession session;
   final String pressedId;
-  String? copyId;
-  String get id => copyId ?? pressedId;
-  Set<String> selection;
+
+  /// The copies an Alt-drag moves, by the ID of their original.
+  Map<String, String> copies = const {};
+  String get id => copies[pressedId] ?? pressedId;
   final bool duplicate;
-  final bool modified;
   final bool control;
   final double slop;
   final pendingDrop = <String, Object?>{};
   Offset pendingMove = Offset.zero;
   bool transforming = false;
 
-  /// Lets go of the pressed element, which stays active while its copy is dragged away.
-  void release() {
-    if (copyId != null && session.activeId == pressedId) session.setActive(null);
-  }
-
   @override
   void cancel() {
-    release();
     if (transforming) session.finishOperation();
   }
 }

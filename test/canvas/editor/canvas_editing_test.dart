@@ -35,7 +35,7 @@ void main() {
         _ => _empty,
       });
       expect((editor.element('text')! as TextElementData).markdown, 'typed');
-      expect(editor.activeId, next == 'empty canvas' ? isNull : next);
+      expect(editor.controlsId, next == 'empty canvas' ? isNull : next);
       expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
       expect(_undoAll(editor), 1);
       expect((editor.element('text')! as TextElementData).markdown, 'text');
@@ -122,7 +122,7 @@ void main() {
       final editor = await _pump(tester);
       _input(tester).target(id).activateWithoutPress(edit: field);
       await tester.pumpAndSettle();
-      expect(editor.activeId, id);
+      expect(editor.controlsId, id);
       expect(editor.editing, (id: id, field: field));
       final key = _fields.firstWhere((entry) => entry.field == field).key;
       final focus = FocusManager.instance.primaryFocus!.context!;
@@ -149,7 +149,7 @@ void main() {
     for (final id in ['text', 'shape', 'frame', 'code', 'link', 'pdf']) {
       activate(id);
       await tester.pumpAndSettle();
-      expect(editor.activeId, id);
+      expect(editor.controlsId, id);
       expect(editor.editing, isNull);
     }
   });
@@ -197,7 +197,7 @@ void main() {
     expect(editor.editing, (id: 'frame', field: EditorField.frameName));
     await clickAt(tester, tab.bottomLeft + const Offset(1, 60));
     expect(editor.editing, isNull);
-    expect(editor.activeId, 'frame');
+    expect(editor.controlsId, 'frame');
   });
 
   testWidgets('the buttons beside a media field keep its draft', (tester) async {
@@ -218,17 +218,17 @@ void main() {
 
   // ---------- Presses outside a field ----------
 
-  testWidgets('a press on the shape outside its label closes the label', (tester) async {
+  testWidgets('a click on the shape outside its label closes the label on release', (tester) async {
     final editor = await _pump(tester);
     await _openShapeLabel(tester);
     await tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed');
     final press = await tester.startGesture(_shapeEdge, kind: PointerDeviceKind.mouse);
-    expect(editor.editing, isNull);
-    expect(editor.activeId, 'shape');
+    await tester.pumpAndSettle();
+    expect(editor.editing, (id: 'shape', field: EditorField.shapeText));
     await press.up();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
-    expect(editor.activeId, 'shape');
+    expect(editor.selectedIds, {'shape'});
     expect(_undoAll(editor), 1);
   });
 
@@ -236,7 +236,7 @@ void main() {
 
   for (final field in _fields) {
     for (final (action, handle) in field.handles) {
-      // Only Markdown changes size when it closes, so only there a frame before the first move matters.
+      // Only Markdown changes size when it closes, so only there a frame during the drag matters.
       for (final frame in [if (field.field == EditorField.markdown) true, false]) {
         testWidgets('$action from ${field.name} leaves the field and drags, with a frame between $frame', (
           tester,
@@ -249,11 +249,13 @@ void main() {
           final finder = find.byKey(ValueKey(handle));
           final start = tester.getCenter(finder);
           final drag = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
-          expect(editor.editing, isNull);
-          expect(editor.activeId, field.id);
-          if (frame) await tester.pumpAndSettle();
+          await tester.pumpAndSettle();
+          expect(editor.editing, (id: field.id, field: field.field));
           final center = _bodyCenter(tester, editor, field.id);
           await drag.moveBy(const Offset(30, 20));
+          expect(editor.selectedIds, {field.id});
+          if (frame) await tester.pumpAndSettle();
+          final settled = _bodyCenter(tester, editor, field.id);
           await drag.moveBy(const Offset(10, 20));
           await drag.up();
           await tester.pumpAndSettle();
@@ -269,11 +271,16 @@ void main() {
             case 'resizing':
               expect(tester.getCenter(finder), offsetMoreOrLessEquals(start + delta, epsilon: 0.01));
             default:
-              final angle = (start + delta - center).direction - (start - center).direction;
+              const first = Offset(30, 20);
+              final angle =
+                  (start + first - center).direction -
+                  (start - center).direction +
+                  (start + delta - settled).direction -
+                  (start + first - settled).direction;
               expect(math.cos(_rotation(dragged) - angle), moreOrLessEquals(1, epsilon: 1e-8));
           }
           expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNull);
-          expect(editor.activeId, field.id);
+          expect(editor.selectedIds, {field.id});
           editor.undo();
           expect(editor.element(field.id), typed);
           expect(_undoAll(editor), field.type == null ? 0 : 1);
@@ -283,7 +290,7 @@ void main() {
     }
   }
 
-  testWidgets('code stays visible after a handle press ends typing, and a click resumes it', (tester) async {
+  testWidgets('code stays visible after a handle click ends typing, and a click resumes it', (tester) async {
     final editor = await _pump(tester);
     await clickAt(tester, _codeBody);
     await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-handle'))));
@@ -304,7 +311,7 @@ void main() {
     ('an image that is not loaded', 'https://example.com/other.png', ['media-resize-handle']),
   ]) {
     for (final handle in handles) {
-      testWidgets('pressing $handle only applies a typed link to $view', (tester) async {
+      testWidgets('dragging $handle only applies a typed link to $view', (tester) async {
         final editor = await _pump(tester);
         final original = editor.element('link')! as MediaElementData;
         await _openField(tester, 'link');
@@ -317,7 +324,7 @@ void main() {
         await tester.pumpAndSettle();
         final applied = original.copyWith(url: link);
         expect(editor.element('link'), applied);
-        expect(editor.activeId, 'link');
+        expect(editor.controlsId, 'link');
         expect(editor.editing, isNull);
 
         final next = await _drag(tester, 'media-block-handle');
@@ -350,13 +357,13 @@ void main() {
         typed.isEmpty ? moveElement(original, const Offset(60, 40)) : original.copyWith(url: typed),
       );
       expect(editor.editing, isNull);
-      expect(editor.activeId, 'link');
+      expect(editor.controlsId, 'link');
       editor.undo();
       expect(editor.element('link'), original);
     });
   }
 
-  testWidgets('pressing the body of a link card applies a typed link without opening one', (tester) async {
+  testWidgets('clicking the body of a link card applies a typed link without opening one', (tester) async {
     final launcher = installUrlLauncher();
     final editor = await _pump(tester);
     await _openField(tester, 'link');
@@ -375,7 +382,7 @@ void main() {
     await tester.tapAt(_empty, kind: PointerDeviceKind.mouse);
     await tester.tapAt(_text, kind: PointerDeviceKind.mouse);
     FocusManager.instance.applyFocusChangesIfNeeded();
-    expect(editor.activeId, isNull);
+    expect(editor.controlsId, isNull);
     expect(editor.editing, isNull);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
@@ -384,14 +391,14 @@ void main() {
   // ---------- Presses that are not edits ----------
 
   for (final field in _fields) {
-    testWidgets('panning, Ctrl-clicks, fingers and zooming leave ${field.name} open and typing', (tester) async {
+    testWidgets('panning, fingers and zooming leave ${field.name} open and typing', (tester) async {
       final editor = await _pump(tester);
       final original = editor.element(field.id);
       await field.open(tester);
       final focus = FocusManager.instance.primaryFocus!;
       void expectOpen(String after) {
         expect(editor.editing, (id: field.id, field: field.field), reason: after);
-        expect(editor.activeId, field.id, reason: after);
+        expect(editor.controlsId, field.id, reason: after);
         expect(focus.hasPrimaryFocus, isTrue, reason: after);
       }
 
@@ -401,15 +408,6 @@ void main() {
           : tester.testTextInput.enterText(text);
 
       final handle = tester.getCenter(find.byKey(ValueKey(field.handles.first.$2)));
-      for (final (position, selected) in [
-        (_shape, {'shape'}),
-        (_text, {'shape', 'text'}),
-        (handle, {'shape', 'text'}),
-      ]) {
-        await controlClickAt(tester, position);
-        expect(editor.selectedIds, selected);
-        expectOpen('Ctrl-click at $position');
-      }
       type('https://example.com/before');
       for (final position in [_shape, _text, _empty, handle]) {
         await tester.tapAt(position);
@@ -503,7 +501,7 @@ void main() {
         await tester.pumpAndSettle();
         final position = tester.getCenter(find.byKey(ValueKey(title)));
         await clickAt(tester, position);
-        expect(editor.activeId, id);
+        expect(editor.controlsId, id);
         expect(editor.editing, isNull);
 
         await doubleClickAt(tester, position);
@@ -511,7 +509,7 @@ void main() {
         tester.testTextInput.enterText('typed');
         await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
-        expect(editor.editing, isNull);
+        expect(editor.selectedIds, {id});
         expect(_content(editor.element(id)!, field), 'typed');
       });
     }
@@ -549,6 +547,23 @@ void main() {
       expect(_undoAll(editor), 0);
     });
   }
+
+  testWidgets('Undo closes a link field without applying what was typed', (tester) async {
+    final editor = await _pump(tester)
+      ..move(['link'], const Offset(10, 0))
+      ..finishOperation();
+    final moved = editor.document.elements;
+    await _openField(tester, 'link');
+    tester.testTextInput.enterText('https://example.com/draft');
+    await tester.pump();
+    _input(tester).undo();
+    await tester.pumpAndSettle();
+    expect(editor.editing, isNull);
+    expect((editor.element('link')! as MediaElementData).url, _link);
+    _input(tester).redo();
+    await tester.pumpAndSettle();
+    expect(editor.document.elements, moved);
+  });
 }
 
 // ---------- Helpers ----------
@@ -646,7 +661,7 @@ Future<void> _openField(WidgetTester tester, String id) async {
   final String key;
   if (id == 'link') {
     key = 'media-url-field';
-    canvasSession(tester).setActive(id);
+    canvasSession(tester).setSelection([id]);
     await tester.pumpAndSettle();
     await clickAt(tester, tester.getCenter(find.byKey(ValueKey(key))));
   } else {
@@ -768,9 +783,9 @@ CanvasInput _input(WidgetTester tester) => tester.element(find.byType(CanvasTool
 int _undoAll(EditorSession session) {
   var steps = 0;
   while (true) {
-    final generation = session.restorationGeneration;
+    final before = (session.document, session.tool);
     session.undo();
-    if (session.restorationGeneration == generation) return steps;
+    if ((session.document, session.tool) == before) return steps;
     steps++;
   }
 }

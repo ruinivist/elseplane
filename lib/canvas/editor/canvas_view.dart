@@ -67,7 +67,7 @@ typedef _ElementRenderState = ({
   bool selected,
   bool locked,
   bool candidate,
-  bool active,
+  bool showControls,
   EditorField? editing,
   ArrowGeometry? arrowGeometry,
   bool blurEnabled,
@@ -97,8 +97,8 @@ class _ObjectMenu {
   final bool arrangeOnly;
 }
 
-/// The active element painted above the others. Frames stay below their members.
-String? _foregroundIdOf(EditorSession session) => switch (session.activeId) {
+/// The element being typed in, painted above the others. Frames stay below their members.
+String? _foregroundIdOf(EditorSession session) => switch (session.editing?.id) {
   final id? when session.element(id) is! FrameElementData => id,
   _ => null,
 };
@@ -191,8 +191,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   late double _glassHaloOutset;
   late bool _mediaUsesGlass;
   late double _inlineUrlPanelMaxHeight;
-  String? _backdropActiveId;
-  CanvasElementData? get _activeElement => _elements.where((a) => a.id == _session.activeId).firstOrNull;
+  String? _backdropForegroundId;
+
+  /// The last element that showed its controls, which hosts them while they animate away.
   final ValueNotifier<String?> _controlsAnchorId = ValueNotifier(null);
   final _selectionKeys = <Object, GlobalKey>{};
   final GlobalKey _controlsPortalKey = GlobalKey();
@@ -258,7 +259,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       panSlop: (kind) => computePanSlop(kind, MediaQuery.maybeGestureSettingsOf(context)),
       onCloseMenu: _closeContextMenu,
       onOpenMenu: (id, position) => _openCanvasContextMenu(_element(id), position),
-      onEndEditing: _clearElementEditing,
       onPlace: (position) => switch (_session.tool) {
         CanvasTool.text => _addTextBlock(position),
         CanvasTool.code => _addCodeBlock(position),
@@ -301,7 +301,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       resolveArrow: _resolveArrow,
       removeElements: _removeIds,
       mediaWidth: mediaNodeDefaultWidth,
-      clearEditing: () => _setActiveElement(null),
       onError: _showCanvasError,
       canvasDirectory: widget.canvasDirectory,
       invalidateAttachments: _invalidateAttachments,
@@ -321,16 +320,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       openLibrary: () => widget.onOpenLibrary(_input),
       openFind: _openFind,
       arrange: ({required forward, required toEnd}) {
-        final targets = _arrangeTargets;
-        if (!_contextMenuController.isOpen) {
-          if (_selectedInStackingOrder.isEmpty) _setSelection(targets.toSet());
-          _clearElementEditing();
-        }
         _arrange(
           forward
               ? (toEnd ? CanvasArrange.front : CanvasArrange.forward)
               : (toEnd ? CanvasArrange.back : CanvasArrange.backward),
-          targets,
+          _commandTargets,
         );
       },
       copy: ({required cut}) {
@@ -344,28 +338,22 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         if (_canPasteDirectly) unawaited(_pasteSelection(null, position: position));
       },
       delete: () {
-        final selected = _selectedInStackingOrder;
-        final targets = _contextMenuController.isOpen
-            ? _contextMenuTargets
-            : selected.isNotEmpty
-            ? selected
-            : [?_activeElement];
+        final targets = _commandTargets;
         _closeContextMenu();
         _removeElements(targets);
       },
       closeMenu: _closeContextMenu,
       escape: () {
-        if (_session.editing?.field == EditorField.frameName) {
-          _session.editField(null);
-          return;
-        }
         if (CanvasOutlinePanel.hasPanelFocus) return;
-        if (_editingElement || _activeElement != null) {
-          _clearElementEditing();
+        // The options stay open, and one of their fields would keep the keyboard.
+        FocusManager.instance.primaryFocus?.unfocus();
+        if (_session.editing != null) {
+          _session.endTyping();
+        } else if (_session.selectedIds.isNotEmpty) {
+          _session.setSelection(const []);
         } else {
-          _input.toggleTool(_session.tool);
+          _input.chooseTool(CanvasTool.select);
         }
-        _clearSelection();
       },
       selectAll: _selectAll,
       wrap: () => _command(_wrap),
@@ -543,17 +531,17 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     }
     final discardDraft =
         _arrowEndpointDraft != null &&
-        (_arrowEndpointDraft!.id != _session.activeId || _session.isLocked(_arrowEndpointDraft!.id));
+        (_arrowEndpointDraft!.id != _session.controlsId || _session.isLocked(_arrowEndpointDraft!.id));
     if (discardDraft) {
       _arrowEndpointDraft = null;
     }
     final arrowsChanged = (elementsChanged || discardDraft) && _syncArrowGeometries();
     if (elementsChanged || arrowsChanged) {
       _updateBackdropFootprints();
-    } else if (_backdropActiveId != _foregroundIdOf(_session)) {
+    } else if (_backdropForegroundId != _foregroundIdOf(_session)) {
       _refreshGlassBackdrops();
     }
-    if (_session.activeId case final active?) _controlsAnchorId.value = active;
+    if (_session.controlsId case final id?) _controlsAnchorId.value = id;
     _publishElementRenderStates();
   }
 
@@ -571,10 +559,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   bool _canHandleCanvasPointer(PointerEvent event) => _input.canHandle(event);
-  void _handleObjectControlPointerDown(PointerDownEvent event) {
-    final active = _activeElement;
-    if (active != null) _target(active).pointerDown(event, control: true);
-  }
 
   bool _isOpenFieldAt(Offset globalPosition) {
     final editing = _session.editing;
@@ -589,35 +573,15 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (mounted && !_textInputFocused && !_controlMenuOpen) _resources[_session.editing?.id]?.focusOpenField();
   });
 
-  void _clearElementEditing({bool commitMediaDraft = true, bool keepActive = false}) {
-    if (_resources[_session.editing?.id] case final MediaResources media when commitMediaDraft) media.commitUrl();
-    _session.editField(null);
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (!keepActive) _session.setActive(null);
-  }
-
-  void _setActiveElement(CanvasElementData? model) {
-    if (model != null) _session.promoteAuto([model.id]);
-    _session.setActive(model?.id);
-  }
-
-  void _clearSelection() => _session.setSelection(const []);
-  void _setSelection(Set<Object> values) => _session.setSelection(values.cast<CanvasElementData>().map((a) => a.id));
-
   Offset _screenToCanvas(Offset position) => screenToCanvas(position);
 
   // ---------- Object context menu and ordering ----------
 
-  List<CanvasElementData> get _arrangeTargets {
-    if (_contextMenuController.isOpen) return _contextMenuTargets;
-    final selected = _selectedInStackingOrder;
-    return selected.isNotEmpty ? selected : [?_activeElement];
-  }
+  List<CanvasElementData> get _commandTargets =>
+      _contextMenuController.isOpen ? _contextMenuTargets : _selectedInStackingOrder;
 
   void _openArrangeMenu(CanvasElementData value, Rect buttonBounds) {
     if (_canvasInputBlocked || _session.element(value.id) == null || _session.tool != CanvasTool.select) return;
-    final selection = _input.selectionBeforePointer;
-    _session.setSelection(selection.contains(value.id) ? selection : [value.id]);
     final left = buttonBounds.left - ContextMenu.width - 4;
     final position = Offset(
       left >= MediaQuery.paddingOf(context).left ? left : buttonBounds.right + 4,
@@ -628,10 +592,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _openCanvasContextMenu(CanvasElementData? model, Offset position, {bool arrangeOnly = false}) {
     if ((model != null && _session.element(model.id) == null) || _session.tool != CanvasTool.select) return;
-    _clearElementEditing();
+    if (model == null || !_session.isSelected(model.id)) _session.setSelection([?model?.id]);
     if (model != null) _promoteAuto([model]);
     _finishHistoryOperation();
-    if (model != null && !_session.isSelected(model.id)) _setSelection({model});
     _dropHovering.value = false;
     // Reopening would otherwise close the old menu after the new targets are captured.
     if (_contextMenuController.isOpen) _closeContextMenu();
@@ -653,12 +616,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _handleContextMenuOutsideTap(PointerDownEvent event) {
     _contextMenuController.close();
-    // Canvas presses already capture selection for group dragging before clearing it.
+    // Canvas presses decide on release.
     if (event.kind != PointerDeviceKind.touch &&
         !_input.hasPointer(event.pointer) &&
         event.buttons == kPrimaryButton &&
         !_selectionModifierPressed.value) {
-      _clearSelection();
+      _session.setSelection(const []);
     }
   }
 
@@ -1044,10 +1007,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   /// Adds a block that opens for typing.
   void _insertOpen(FrameMemberData value, Offset position, EditorField field) {
-    _session
-      ..insert([value.copyWith(frameId: _session.frameAt(position))], returnToSelect: true)
-      ..setActive(value.id)
-      ..editField((id: value.id, field: field));
+    _session.insert([
+      value.copyWith(frameId: _session.frameAt(position)),
+    ], result: Typing((id: value.id, field: field)));
   }
 
   ElementResources? _createResources(CanvasElementData value) => switch (value) {
@@ -1108,7 +1070,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                     final state = renderState.value;
                     return state == null
                         ? const SizedBox.shrink()
-                        : _buildControlsPortal(state.data, active: state.active);
+                        : _buildControlsPortal(state.data, visible: state.showControls);
                   },
                 );
               },
@@ -1149,7 +1111,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       }
     }
     final editing = _session.editing;
-    final activeId = _session.activeId;
+    final controlsId = _session.controlsId;
     for (final value in _elements) {
       final id = value.id;
       _renderStates[id]!.value = (
@@ -1157,7 +1119,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         selected: _session.isSelected(id),
         locked: _session.isLocked(id),
         candidate: candidates.contains(id),
-        active: activeId == id,
+        showControls: controlsId == id,
         editing: editing?.id == id ? editing?.field : null,
         arrowGeometry: _arrowGeometries[id],
         blurEnabled: !_clearGlassBackdrops.contains(id),
@@ -1191,6 +1153,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         resources: _resources[a.id]! as TextEditorResources,
         selected: selected,
         blurEnabled: blurEnabled,
+        onActivate: target.activate,
         onEdit: () => target.activate(edit: EditorField.markdown),
         onInteract: target.interact,
         onMove: target.move,
@@ -1200,7 +1163,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         data: a,
         resources: _resources[a.id]! as CodeEditorResources,
         selected: selected,
-        showControls: state.active,
+        showControls: state.showControls,
         blurEnabled: blurEnabled,
         onActivate: target.activate,
         onEdit: () => target.activate(edit: EditorField.source),
@@ -1215,13 +1178,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         data: a,
         resources: _resources[a.id]! as MediaResources,
         selected: selected,
-        showControls: state.active,
+        showControls: state.showControls,
         blurEnabled: blurEnabled,
         onActivate: target.activate,
         onEditUrl: () => target.activate(edit: EditorField.mediaUrl),
-        onActivateLink: (openLink, {required fromPointer}) => fromPointer
-            ? target.activate(afterActivate: openLink, fromPointer: true)
-            : target.activateWithoutPress(afterActivate: openLink),
+        onActivateLink: (openLink, {required fromPointer}) =>
+            fromPointer ? target.activate(onReselect: openLink) : target.activateWithoutPress(onReselect: openLink),
         onMove: target.move,
         onChangeEnd: target.finish,
         onControlPointerDown: (event) => target.pointerDown(event, control: true),
@@ -1238,7 +1200,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         data: a,
         resources: _resources[a.id]! as PenResources,
         selected: selected,
-        onTap: target.interact,
+        onTap: target.activate,
         onMove: target.move,
         onChangeEnd: target.finish,
       ),
@@ -1266,8 +1228,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           TextElementData() => () => target.activateWithoutPress(edit: EditorField.markdown),
           MediaElementData() when !(_resources[value.id]! as MediaResources).canRotate =>
             () => target.activateWithoutPress(edit: EditorField.mediaUrl),
-          ShapeElementData() || MediaElementData() => target.activateWithoutPress,
-          PenElementData() => target.interactWithoutPress,
+          ShapeElementData() || MediaElementData() || PenElementData() => target.activateWithoutPress,
           _ => null,
         },
         child: child,
@@ -1317,8 +1278,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   ArrowSnap? _snapArrow(Offset requested) {
     ArrowSnap? best;
     var bestDistance = double.infinity;
-    final active = _activeElement;
-    for (final value in [?active, ..._elements.reversed.where((value) => value.id != active?.id)]) {
+    for (final value in _elements.reversed) {
       if (!isArrowAttachmentTarget(value)) continue;
       final frame = _anchorFrame(value);
       final inside = frame.contains(requested);
@@ -1432,19 +1392,19 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         ..clear()
         ..addAll(footprints);
       _refreshGlassBackdrops();
-    } else if (_backdropActiveId != _foregroundIdOf(_session)) {
+    } else if (_backdropForegroundId != _foregroundIdOf(_session)) {
       _refreshGlassBackdrops();
     }
   }
 
   void _refreshGlassBackdrops() {
-    final activeId = _foregroundIdOf(_session);
-    _backdropActiveId = activeId;
-    final active = _backdropFootprints[activeId];
+    final foregroundId = _foregroundIdOf(_session);
+    _backdropForegroundId = foregroundId;
+    final foreground = _backdropFootprints[foregroundId];
     _clearGlassBackdrops = glassCardsWithClearBackdrop([
       for (final entry in _backdropFootprints.entries)
-        if (entry.key != activeId) entry,
-      if (activeId != null && active != null) MapEntry(activeId, active),
+        if (entry.key != foregroundId) entry,
+      if (foregroundId != null && foreground != null) MapEntry(foregroundId, foreground),
     ]);
   }
 
@@ -1617,9 +1577,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     );
   }
 
-  void _placeMember(FrameMemberData v, {bool returnToSelect = true}) {
-    _session.placeMember(v, _center, _resolveArrow, returnToSelect: returnToSelect);
-  }
+  void _placeMember(FrameMemberData v, {CanvasInteraction? result}) =>
+      _session.placeMember(v, _center, _resolveArrow, result: result);
 
   Map<String, String?> _drops(Set<String> ids) {
     if (ids.isEmpty) return const {};
@@ -1644,7 +1603,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   void _command(ValueChanged<Set<String>> action) {
-    final ids = _arrangeTargets.map((v) => v.id).toSet();
+    final ids = _commandTargets.map((v) => v.id).toSet();
     _closeContextMenu();
     if (ids.isNotEmpty) action(ids);
   }
@@ -1657,7 +1616,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       canvasOffset: _canvasController.offset,
       canvasScale: _canvasController.scale,
     );
-    _placeMember(stroke, returnToSelect: false);
+    _placeMember(stroke);
   }
 
   void _addArrow(ArrowElementData value) {
@@ -1667,20 +1626,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       final target = _session.element(attachment.targetId);
       if (target == null || !isArrowAttachmentTarget(target)) return;
     }
-    _placeMember(value);
-    _setActiveElement(_elements.firstWhere((model) => model.id == value.id));
+    _placeMember(value, result: Selection([value.id]));
   }
 
   void _addShape(ShapeElementData value) {
     if (!_documentLoaded) return;
-    _placeMember(value);
-    _setActiveElement(_elements.firstWhere((model) => model.id == value.id));
-  }
-
-  void _startArrowPointEdit() {
-    if (_canvasInputBlocked || _input.modifierPressed.value) return;
-    _finishHistoryOperation();
-    _clearSelection();
+    _placeMember(value, result: Selection([value.id]));
   }
 
   void _editArrowPoint(
@@ -1693,7 +1644,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (_canvasInputBlocked || _input.modifierPressed.value) return;
     if (!_documentLoaded ||
         _session.isLocked(model.id) ||
-        _session.activeId != model.id ||
+        _session.controlsId != model.id ||
         _session.element(model.id) == null) {
       return;
     }
@@ -1718,7 +1669,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _finishArrowPointEdit(CanvasInputTarget target, ArrowElementData model, {required bool canceled}) {
     if (_arrowEndpointDraft case final draft? when draft.id == model.id && draft.press == target.pressIdentity) {
       final live = _session.element(model.id);
-      final preview = !canceled && _session.activeId == model.id && target.current && live is ArrowElementData
+      final preview = !canceled && _session.controlsId == model.id && target.current && live is ArrowElementData
           ? (_arrowGeometries[live.id]!, _arrowEndpointSnap)
           : null;
       _arrowEndpointDraft = null;
@@ -1744,6 +1695,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _selectAll() {
     if (!_documentLoaded) return;
+    _input.chooseTool(CanvasTool.select);
     _session.setSelection(_session.document.elements.map((value) => value.id));
   }
 
@@ -2088,7 +2040,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _ => null,
   };
 
-  Widget _buildControlsPortal(CanvasElementData anchor, {required bool active}) => _ElementControlsPortal(
+  Widget _buildControlsPortal(CanvasElementData anchor, {required bool visible}) => _ElementControlsPortal(
     key: _controlsPortalKey,
     overlayChildBuilder: (_, layout) {
       final locked = _session.isLocked(anchor.id);
@@ -2118,12 +2070,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeOutCubic,
                     transitionBuilder: _textEditingChromeTransition,
-                    child: active
-                        ? _ActiveElementControls(
+                    child: visible
+                        ? _LiveControls(
                             key: ValueKey(anchor.id),
                             id: anchor.id,
                             child: Listener(
-                              onPointerDown: _handleObjectControlPointerDown,
+                              onPointerDown: (event) => target.pointerDown(event, control: true),
                               child: CanvasPressScope(
                                 entry: target,
                                 child: ElementTransformControls(
@@ -2133,7 +2085,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                                   inherited: _session.ownerLocked(anchor) && !anchor.locked,
                                   onLock: _session.ownerLocked(anchor) && !anchor.locked
                                       ? null
-                                      : () => _session.toggleLock({anchor.id}),
+                                      : () => _session
+                                          ..endTyping()
+                                          ..toggleLock({anchor.id}),
                                   rotation: _rotation(anchor),
                                   onMove: (delta) => _moveSelectedChildren(anchor, delta),
                                   onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
@@ -2181,14 +2135,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                         switchOutCurve: Curves.easeOutCubic,
                         transitionBuilder: (child, animation) =>
                             _textEditingChromeTransition(child, animation, alignment: Alignment.bottomRight),
-                        child: active && !locked
-                            ? _ActiveElementControls(
+                        child: visible && !locked
+                            ? _LiveControls(
                                 key: ValueKey(anchor.id),
                                 id: anchor.id,
                                 child: Listener(
-                                  // Ctrl/Cmd-click toggles selection here, matching the arrow editor.
-                                  onPointerDown: (event) =>
-                                      target.pointerDown(event, control: !_input.modifierPressed.value),
+                                  onPointerDown: (event) => target.pointerDown(event, control: true),
                                   child: CanvasPressScope(
                                     entry: target,
                                     child: Builder(
@@ -2214,22 +2166,21 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     },
   );
 
-  Widget _buildActiveArrowEditor(BuildContext context) {
+  Widget _buildArrowEditor(BuildContext context) {
     // The lifetime differs when undo restores an equal arrow, whose press target must be renewed.
-    final active = context.select<EditorSession, ({ArrowElementData arrow, Object? lifetime})?>((session) {
-      final value = session.element(session.activeId ?? '');
+    final shown = context.select<EditorSession, ({ArrowElementData arrow, Object? lifetime})?>((session) {
+      final value = session.element(session.controlsId ?? '');
       return value is ArrowElementData && !session.isLocked(value.id)
           ? (arrow: value, lifetime: session.elementLifetime(value.id))
           : null;
     });
-    if (active == null) return const SizedBox.shrink();
-    final arrow = active.arrow;
+    if (shown == null) return const SizedBox.shrink();
+    final arrow = shown.arrow;
     final target = _target(arrow);
     return ListenableBuilder(
       listenable: Listenable.merge([_canvasController, _arrowLayout]),
       builder: (context, _) => Listener(
-        // Ctrl/Cmd-click toggles selection here, as it does on every other resize handle.
-        onPointerDown: (event) => target.pointerDown(event, control: !_input.modifierPressed.value),
+        onPointerDown: (event) => target.pointerDown(event, control: true),
         child: CanvasPressScope(
           entry: target,
           child: ArrowEditor(
@@ -2238,7 +2189,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             snapPoint: _arrowEndpointSnap?.position,
             canvasOffset: _canvasController.offset,
             canvasScale: _canvasController.scale,
-            onChangeStart: _startArrowPointEdit,
             onPointChanged: (press, point, position, globalPointer) =>
                 _editArrowPoint(press, arrow, point, position, globalPointer),
             onChangeEnd: (press) => _finishArrowPointEdit(press, arrow, canceled: false),
@@ -2311,7 +2261,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                     controller: _canvasController,
                     overlays: [
                       const Positioned.fill(child: CanvasDraftLayers()),
-                      Positioned.fill(child: Builder(builder: _buildActiveArrowEditor)),
+                      Positioned.fill(child: Builder(builder: _buildArrowEditor)),
                     ],
                   ),
                 ),
@@ -2482,18 +2432,16 @@ class _DropHighlight extends StatelessWidget {
 
 // ---------- Selection chrome ----------
 
-/// Refuses presses once [id] is no longer active, while its controls animate away.
-class _ActiveElementControls extends StatelessWidget {
-  const _ActiveElementControls({required this.id, required this.child, super.key});
+/// Refuses presses once [id] no longer shows its controls, while they animate away.
+class _LiveControls extends StatelessWidget {
+  const _LiveControls({required this.id, required this.child, super.key});
 
   final String id;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    ignoring: context.select<EditorSession, bool>(
-      (session) => session.activeId != id || session.tool != CanvasTool.select,
-    ),
+    ignoring: context.select<EditorSession, bool>((session) => session.controlsId != id),
     child: child,
   );
 }

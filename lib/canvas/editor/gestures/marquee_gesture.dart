@@ -1,4 +1,4 @@
-// Selects the elements inside a rectangle dragged over empty canvas.
+// Selects the elements inside a rectangle dragged over empty canvas. A click there clears the selection.
 
 import 'dart:ui';
 
@@ -13,9 +13,7 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
     required this.session,
     required this.viewport,
     required this.slop,
-    required this.previous,
     required this.toggle,
-    required this.onStart,
   }) : _start = down.screen,
        super(down.event.pointer);
 
@@ -23,13 +21,10 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
   final CanvasInputViewport viewport;
   final double slop;
 
-  /// The selection before the press, which [toggle] adds to or removes from.
-  final Set<String> previous;
+  /// Adds to the previous selection or removes from it, instead of replacing it.
   final bool toggle;
-
-  /// Runs once the pointer has moved far enough to be a drag.
-  final VoidCallback onStart;
   final Offset _start;
+  late final Set<String> _previous;
   Rect? _rect;
 
   /// The dragged rectangle on screen, or null while the press may still be a click.
@@ -39,7 +34,8 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
   void move(PointerSample sample) {
     if (_rect == null) {
       if ((sample.screen - _start).distance <= slop) return;
-      onStart();
+      session.endTyping();
+      _previous = session.selectedIds;
     }
     final rect = _rect = Rect.fromPoints(_start, sample.screen);
     final inside = viewport.overlapping(rect).toSet();
@@ -51,11 +47,16 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
   }
 
   @override
-  void end(PointerSample sample) => move(sample);
+  void end(PointerSample sample) {
+    move(sample);
+    if (_rect == null) toggle ? session.endTyping() : session.setSelection(const []);
+  }
 
   @override
-  void cancel() => session.setSelection(_remaining());
+  void cancel() {
+    if (_rect != null) session.setSelection(_remaining());
+  }
 
   /// Elements can be deleted from the keyboard during the drag.
-  Set<String> _remaining() => {...previous.where((id) => session.element(id) != null)};
+  Set<String> _remaining() => {..._previous.where((id) => session.element(id) != null)};
 }

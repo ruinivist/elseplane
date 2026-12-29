@@ -145,8 +145,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.selectedIds, isEmpty);
 
-    expect(await _broadRebuilds(tester, () => drag.moveTo(_boxCenter)), isEmpty);
-    expect(tester.getRect(_marquee), Rect.fromPoints(start, _boxCenter));
+    const clear = Offset(230, 190);
+    expect(await _broadRebuilds(tester, () => drag.moveTo(clear)), isEmpty);
+    expect(tester.getRect(_marquee), Rect.fromPoints(start, clear));
+    await drag.moveTo(_boxCenter);
     expect(session.selectedIds, {'box'});
     await drag.up();
     await tester.pump();
@@ -271,14 +273,14 @@ void main() {
 
   testWidgets('arrow handles work after their arrow is restored within a frame', (tester) async {
     final session = await _pump(tester);
-    session.setActive('arrow');
+    session.setSelection(['arrow']);
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('arrow-end-handle'));
     expect(tester.getCenter(handle), _arrow.end);
     session
       ..remove(['arrow'])
       ..undo()
-      ..setActive('arrow');
+      ..setSelection(['arrow']);
     await tester.pumpAndSettle();
     expect(session.element('arrow'), _arrow);
 

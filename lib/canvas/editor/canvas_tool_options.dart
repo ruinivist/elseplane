@@ -1,4 +1,4 @@
-// Chooses the options panel for the active element or drawing tool and binds its edits.
+// Chooses the options panel for the selected or edited element or drawing tool and binds its edits.
 // Used by CanvasPage; element panels and stroke controls stay independent of the canvas.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -88,7 +88,7 @@ _LabelOptions? _labelOf(ShapeElementData shape) => shape.text.trim().isEmpty
       );
 
 _Panel? _panelOf(EditorSession session) {
-  if (session.activeId case final id?) {
+  if (session.controlsId case final id?) {
     final target = (id: id, lifetime: session.elementLifetime(id)!);
     switch (session.element(id)) {
       case FrameElementData(:final locked):
@@ -139,7 +139,7 @@ _Panel? _panelOf(EditorSession session) {
 
 // ---------- Tool options ----------
 
-/// Shows the options for the active element, or for the drawing tool in use.
+/// Shows the options for the selected or edited element, or for the drawing tool in use.
 /// Keeps color pickers expanded while the user switches between panels.
 class CanvasToolOptions extends StatefulWidget {
   const CanvasToolOptions({required this.enabled, this.loadFont = loadTextFont, super.key});
@@ -172,10 +172,10 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
   void _setDefaults(DrawingDefaults Function(DrawingDefaults defaults) change) =>
       _session.setDrawingDefaults(change(_session.defaults));
 
-  // An outgoing panel animates away after its element is deactivated, deleted or replaced.
+  // An outgoing panel animates away after its element is deselected, deleted or replaced.
   bool _isCurrent(_Target target) =>
       _session.isLive &&
-      _session.activeId == target.id &&
+      _session.controlsId == target.id &&
       identical(_session.elementLifetime(target.id), target.lifetime);
 
   void _resumeTyping() => context.read<CanvasActions>().resumeEditorFocus();
@@ -342,7 +342,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     return target == null ? settings : _cancelDoubleClickOnPress(key: ObjectKey(target.lifetime), child: settings);
   }
 
-  // One key for new and active arrows keeps the panel in place when a drawn arrow becomes active.
+  // One key for new and existing arrows keeps the panel in place when a drawn arrow becomes selected.
   Widget _arrowSettings(_Target? target, _ArrowOptions options) => ArrowToolSettings(
     key: const ValueKey('arrow-settings-panel'),
     color: options.color,

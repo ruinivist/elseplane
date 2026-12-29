@@ -27,10 +27,10 @@ class TextMarkdownPreview extends StatefulWidget {
     required this.source,
     required this.style,
     required this.scrollController,
+    required this.onActivate,
     required this.onEdit,
     required this.onMove,
     required this.images,
-    this.onInteract,
     this.onChangeEnd,
     super.key,
   });
@@ -38,8 +38,8 @@ class TextMarkdownPreview extends StatefulWidget {
   final String source;
   final TextNodeStyle style;
   final ScrollController? scrollController;
+  final VoidCallback onActivate;
   final VoidCallback onEdit;
-  final VoidCallback? onInteract;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
   final TextMarkdownImages images;
@@ -107,7 +107,7 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
             checkboxBuilder: (checked) => _buildCheckbox(checked, styleSheet),
             imageBuilder: (uri, title, alt) => _buildImage(uri, alt, widget.images),
             onTapLink: (_, href, _) {
-              widget.onInteract?.call();
+              widget.onActivate();
               unawaited(_openLink(href));
             },
           );

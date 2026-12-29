@@ -92,7 +92,7 @@ void main() {
   testWidgets('clearing a label invalidates a pending font choice before retyping', (tester) async {
     final shape = _stylingShape().copyWith(text: 'Label');
     final model = _shapeFixture(shape);
-    final session = model.session..setActive(shape.id);
+    final session = model.session..setSelection([shape.id]);
     final first = Completer<void>();
     final second = Completer<void>();
     await tester.pumpWidget(
@@ -294,7 +294,7 @@ void main() {
     expect(shapeTextBounds(value.kind, value.size, value.strokeWidth).isEmpty, isTrue);
 
     session
-      ..setActive(value.id)
+      ..setSelection([value.id])
       ..editField((id: value.id, field: EditorField.shapeText));
     await tester.pumpWidget(
       MaterialApp(
@@ -506,7 +506,7 @@ void main() {
     final shape = find.byType(ShapeElementView);
     await tester.tapAt(tester.getCenter(shape), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(session.activeId, value.id);
+    expect(session.controlsId, value.id);
     expect(session.editing, isNull);
 
     await tester.tapAt(const Offset(40, 120), kind: PointerDeviceKind.mouse);
@@ -548,7 +548,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(session.editing, isNull);
-    expect(session.activeId, value.id);
+    expect(session.controlsId, value.id);
     expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
     view = tester.widget<ShapeElementView>(shape);
     expect(view.data.text, 'hello world\n');
@@ -574,7 +574,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(session.editing, isNull);
-    expect(session.activeId, value.id);
+    expect(session.controlsId, value.id);
     expect((session.element(value.id)! as ShapeElementData).position, position + const Offset(20, 10));
 
     await _doubleClick(tester, tester.getCenter(shape), start: 2000);
@@ -588,7 +588,7 @@ void main() {
     await resize.up();
     await tester.pumpAndSettle();
     expect(session.editing, isNull);
-    expect(session.activeId, value.id);
+    expect(session.controlsId, value.id);
     expect((session.element(value.id)! as ShapeElementData).size, size + const Offset(20, 10));
   });
 
@@ -695,7 +695,7 @@ void main() {
     expect((store.persisted!.elements.single as ShapeElementData).fillColor, custom);
   });
 
-  testWidgets('shape tool places one active shape per use and keeps its last options', (tester) async {
+  testWidgets('shape tool places and selects one shape per use and keeps its last options', (tester) async {
     await pumpCanvas(tester, TestLibraryStore());
     bool selected(String key) => tester.widget<ToolbarButton>(find.byKey(ValueKey(key))).selected;
     final shapes = find.byType(ShapeElementView);
@@ -719,8 +719,7 @@ void main() {
     final first = canvasElement(tester, tester.widget<ShapeElementView>(shapes).data);
     expect(first.data.kind, ShapeKind.roundedRectangle);
     expect(first.data.strokeColor, blue);
-    expect(first.active, isTrue);
-    expect(first.selected, isFalse);
+    expect(first.selected, isTrue);
     expect(selected('toolbar-shape'), isFalse);
     expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
     expect(find.byKey(const ValueKey('shape-block-rotate-control')), findsNothing);
@@ -738,6 +737,10 @@ void main() {
     expect(tester.widget<ShapeElementView>(shapes.last).data.kind, ShapeKind.roundedRectangle);
     expect(tester.widget<ShapeElementView>(shapes.last).data.strokeColor, blue);
     expect(selected('toolbar-shape'), isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pump();
+    expect(tester.widget<ShapeElementView>(shapes).data, first.data, reason: 'only the new shape was selected');
   });
 
   testWidgets('dragging a shape while zoomed out moves it in canvas units', (tester) async {
@@ -753,7 +756,7 @@ void main() {
     expect(controller.getInfo(shape.id).gsPosition, model.canvasPosition);
   });
 
-  testWidgets('active shape options edit, persist, undo, and follow selection rules', (tester) async {
+  testWidgets('shape options edit, persist, undo, and follow the selection', (tester) async {
     final store = await _pumpShape(tester, _stylingShape().copyWith(size: const Size(120, 80)));
 
     ElementFixture<ShapeElementData> model() =>
@@ -763,14 +766,7 @@ void main() {
     await tester.drag(find.byType(ShapeElementView), const Offset(60, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(model().data.position, originalPosition + const Offset(60, 40));
-    expect(model().active, isFalse);
-    expect(model().selected, isFalse);
-    expect(find.byKey(const ValueKey('shape-settings-panel')), findsNothing);
-
-    await tester.tap(find.byType(ShapeElementView), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(model().active, isTrue);
-    expect(model().selected, isFalse);
+    expect(model().selected, isTrue);
     expect(
       find.byKey(const ValueKey('shape-settings-panel')),
       findsOneWidget,
@@ -805,18 +801,8 @@ void main() {
     expect(store.persisted!.elements.single.toJson(), edited.data.toJson());
 
     await controlClickAt(tester, tester.getCenter(find.byType(ShapeElementView)));
-    expect(model().active, isTrue);
-    expect(model().selected, isTrue);
-    expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
-
-    await controlClickAt(tester, tester.getCenter(find.byType(ShapeElementView)));
-    expect(model().active, isTrue);
     expect(model().selected, isFalse);
-    expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
-
-    await tester.tapAt(const Offset(40, 120), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    expect(model().active, isFalse);
+    expect(find.byKey(const ValueKey('shape-settings-panel')), findsNothing);
 
     final marquee = await tester.startGesture(
       const Offset(100, 140),
@@ -826,8 +812,7 @@ void main() {
     await marquee.up();
     await tester.pumpAndSettle();
     expect(model().selected, isTrue);
-    expect(model().active, isFalse);
-    expect(find.byKey(const ValueKey('shape-settings-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('shape-settings-panel')), findsOneWidget);
 
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(model().data.strokeWidth, 2);

@@ -67,7 +67,6 @@ class _CodeElementViewState extends State<CodeElementView> {
   Offset? _previewPointerPosition;
   double _previewDragSlop = 0;
   bool _previewDragging = false;
-  bool _previewEditing = false;
 
   Future<void> _paste({bool intoTitle = false}) async {
     try {
@@ -79,7 +78,7 @@ class _CodeElementViewState extends State<CodeElementView> {
   }
 
   void _handlePreviewPointerDown(PointerDownEvent event, EditorField field) {
-    if (widget.canHandlePointer?.call(event) == false) return;
+    if (widget.resources.openField == field || widget.canHandlePointer?.call(event) == false) return;
     if (event.buttons != kPrimaryButton || _previewPointer != null) return;
     _previewPointer = event.pointer;
     _previewPointerStart = event.position;
@@ -89,7 +88,6 @@ class _CodeElementViewState extends State<CodeElementView> {
       MediaQuery.maybeGestureSettingsOf(context),
     );
     _previewDragging = false;
-    _previewEditing = widget.resources.openField == field;
   }
 
   void _handlePreviewPointerMove(PointerMoveEvent event) {
@@ -100,13 +98,6 @@ class _CodeElementViewState extends State<CodeElementView> {
     }
     final start = _previewPointerStart!;
     final previous = _previewPointerPosition!;
-    if (_previewEditing) {
-      if (!_previewDragging && (event.position - start).distance > _previewDragSlop) {
-        _previewDragging = true;
-        widget.onInteract?.call();
-      }
-      return;
-    }
     if (!_previewDragging) {
       if ((event.position - start).distance <= _previewDragSlop) return;
       _previewDragging = true;
@@ -120,17 +111,15 @@ class _CodeElementViewState extends State<CodeElementView> {
     _previewPointerPosition = event.position;
   }
 
-  void _handlePreviewPointerUp(PointerUpEvent event, VoidCallback onClick) {
-    if (event.pointer != _previewPointer) return;
+  void _handlePreviewPointerUp(PointerUpEvent event, EditorField field, VoidCallback onClick) {
+    if (event.pointer != _previewPointer) {
+      if (widget.resources.openField == field) widget.onInteract?.call();
+      return;
+    }
     final dragging = _previewDragging;
-    final editing = _previewEditing;
     final accepted = _hasPreviewPress(event.pointer);
     _clearPreviewPointer();
     if (widget.canHandlePointer?.call(event) == false || !accepted) return;
-    if (editing) {
-      if (!dragging) widget.onInteract?.call();
-      return;
-    }
     if (dragging) {
       widget.onChangeBoundary();
       widget.resources.controller.cancelSelection();
@@ -141,9 +130,8 @@ class _CodeElementViewState extends State<CodeElementView> {
 
   void _handlePreviewPointerCancel(PointerCancelEvent event) {
     if (event.pointer != _previewPointer) return;
-    final editing = _previewEditing;
     _clearPreviewPointer();
-    if (editing || widget.canHandlePointer?.call(event) == false) return;
+    if (widget.canHandlePointer?.call(event) == false) return;
     widget.resources.controller.cancelSelection();
   }
 
@@ -153,7 +141,6 @@ class _CodeElementViewState extends State<CodeElementView> {
     _previewPointerStart = null;
     _previewPointerPosition = null;
     _previewDragging = false;
-    _previewEditing = false;
   }
 
   bool _hasPreviewPress(int pointer) {
@@ -173,7 +160,7 @@ class _CodeElementViewState extends State<CodeElementView> {
       behavior: HitTestBehavior.translucent,
       onPointerDown: (event) => _handlePreviewPointerDown(event, field),
       onPointerMove: _handlePreviewPointerMove,
-      onPointerUp: (event) => _handlePreviewPointerUp(event, onClick),
+      onPointerUp: (event) => _handlePreviewPointerUp(event, field, onClick),
       onPointerCancel: _handlePreviewPointerCancel,
       child: child,
     );
@@ -297,9 +284,10 @@ class _CodeElementViewState extends State<CodeElementView> {
                             ],
                             showBorder: false,
                             onChanged: (language) {
-                              widget.onChangeBoundary();
-                              model.session.setCodeLanguage(model.data.id, language);
-                              widget.onChangeBoundary();
+                              model.session
+                                ..finishOperation()
+                                ..setCodeLanguage(model.data.id, language)
+                                ..finishOperation();
                               model.focusOpenField();
                             },
                           ),

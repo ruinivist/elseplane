@@ -280,7 +280,6 @@ void main() {
     expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - center).distance, lessThan(0.01));
     expect(grid.scale, zoom);
     expect(session.selectedIds, {'near'});
-    expect(session.activeId, isNull);
     expect(session.document.viewport, (offset: grid.offset, scale: zoom));
     expect(session.document.copyWith(viewport: document.viewport), document);
   });

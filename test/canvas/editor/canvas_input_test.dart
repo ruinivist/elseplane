@@ -17,6 +17,7 @@ import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -91,10 +92,6 @@ void main() {
       panSlop: (_) => 10,
       onCloseMenu: () {},
       onOpenMenu: (_, position) => menus.add(position),
-      onEndEditing: ({commitMediaDraft = true, keepActive = false}) {
-        session.editField(null);
-        if (!keepActive) session.setActive(null);
-      },
       onPlace: placed.add,
       onAddText: addedText.add,
       onDrop: drops.add,
@@ -408,10 +405,8 @@ void main() {
       ]) {
         input
           ..chooseTool(CanvasTool.select)
-          ..modifierPressed.value = true
           ..target('a').pointerDown(pointer.down(const Offset(30, 30)))
-          ..pointerUp(pointer.up())
-          ..modifierPressed.value = false;
+          ..pointerUp(pointer.up());
         expect(input.gesture, isA<WidgetGesture>(), reason: 'its recognizer may still report');
         session.chooseTool(tool);
         final next = TestPointer(2, PointerDeviceKind.mouse);
@@ -528,7 +523,7 @@ void main() {
   test('shape double-click requires one live target and preserves immediate taps', () {
     final pointer = TestPointer(41, PointerDeviceKind.mouse);
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 100);
-    expect(session.activeId, 'a');
+    expect(session.controlsId, 'a');
     expect(session.editing, isNull);
 
     _rawTargetClick(input, pointer, 'b', const Offset(35, 35), 200);
@@ -731,7 +726,7 @@ void main() {
         final value = editor.document.elements.last as TextElementData;
         expect(value.position, canvas.offset + position / canvas.scale);
         expect(value.style.background, BlockBackgroundKind.transparent);
-        expect(editor.activeId, value.id);
+        expect(editor.controlsId, value.id);
         expect(editor.editing, (id: value.id, field: EditorField.markdown));
         final view = tester
             .widgetList<TextElementView>(find.byType(TextElementView))
@@ -739,7 +734,7 @@ void main() {
         expect(view.resources.focusNode.hasFocus, isTrue);
         await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'Quick text');
         editor
-          ..editField(null)
+          ..endTyping()
           ..undo();
         expect((editor.element(value.id)! as TextElementData).markdown, '');
         editor.undo();
@@ -752,12 +747,11 @@ void main() {
           for (final element in elements) element.id,
         });
         if (surface == 'pen') {
-          expect(editor.activeId, isNull);
-          expect(editor.selectedIds, isEmpty);
+          expect(editor.selectedIds, {'stroke'});
           expect(editor.document.elements.map((element) => element.id), ['behind', 'stroke']);
         } else {
           final id = surface == 'shape' ? 'a' : 'existing';
-          expect(editor.activeId, id);
+          expect(editor.controlsId, id);
         }
         if (surface == 'text') {
           expect(editor.editing, (id: 'existing', field: EditorField.markdown));
@@ -804,7 +798,7 @@ void main() {
       );
       expect(editor.document.elements, hasLength(1));
       expect(editor.document.elements.single, isA<ShapeElementData>());
-      expect(editor.activeId, objectFirst ? isNull : 'a');
+      expect(editor.controlsId, objectFirst ? isNull : 'a');
       expect(editor.editing, isNull);
     });
   }
@@ -885,7 +879,7 @@ void main() {
           'attachments/00000000-0000-4000-8000-000000000000.png': onePixelPngBytes,
         }),
       );
-      final editor = canvasSession(tester)..setActive('existing');
+      final editor = canvasSession(tester)..setSelection(['existing']);
       await tester.pumpAndSettle();
       if (type == 'media') {
         await pumpUntil(tester, () => find.byKey(const ValueKey('media-resize-handle')).evaluate().isNotEmpty);
@@ -926,7 +920,7 @@ void main() {
     final editor = canvasSession(tester)
       ..setBackground(CanvasBackgroundKind.dotGrid)
       ..finishOperation()
-      ..setActive('text');
+      ..setSelection(['text']);
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('text-block-resize-handle'));
     await clickAt(tester, tester.getCenter(handle));
@@ -935,7 +929,7 @@ void main() {
     expect(editor.document.background, CanvasBackgroundKind.plain, reason: 'the click adds no undo step');
     editor
       ..redo()
-      ..setActive('text');
+      ..setSelection(['text']);
     await tester.pumpAndSettle();
 
     final height = tester.getSize(find.byType(TextElementView)).height;
@@ -994,182 +988,344 @@ void main() {
   });
 
   for (final releaseFirst in [false, true]) {
-    test('click promotions finish after callbacks with raw release first $releaseFirst', () {
+    test('each click selects and promotes in its own undo step with raw release first $releaseFirst', () {
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
-      var externalActivations = 0;
       for (final id in ['a', 'b']) {
         final target = input.target(id)..pointerDown(pointer.down(const Offset(30, 30)));
         if (releaseFirst) input.pointerUp(pointer.up());
-        target.activate(afterActivate: () => externalActivations++, fromPointer: true);
+        target.activate();
         if (!releaseFirst) input.pointerUp(pointer.up());
+        expect(session.selectedIds, {id});
       }
-      expect(externalActivations, 2);
       expect(session.document.elements.map((value) => value.id), ['a', 'b']);
       session.undo();
       expect(session.document.elements.map((value) => value.id), ['b', 'a']);
       session.undo();
-      expect(session.document.elements.map((value) => value.id), ['a', 'b']);
-      session.redo();
-      expect(session.document.elements.map((value) => value.id), ['b', 'a']);
-      session.redo();
       expect(session.document.elements.map((value) => value.id), ['a', 'b']);
     });
   }
 
-  test('pointer-origin activation needs its own accepted object sequence', () {
-    var externalActivations = 0;
-    final mouse = TestPointer(1, PointerDeviceKind.mouse);
-    final stylus = TestPointer(2, PointerDeviceKind.stylus);
-    final accepted = input.target('a')..pointerDown(mouse.down(const Offset(30, 30)));
-    final rejected = input.target('b')..pointerDown(stylus.down(const Offset(230, 30)));
-    input.pointerUp(stylus.up());
+  test('a click reports a reselection only if its element was the only selected one before the press', () {
+    var opened = 0;
+    void click(String id) {
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final target = input.target(id)..pointerDown(pointer.down(const Offset(30, 30)));
+      input.pointerUp(pointer.up());
+      target.activate(onReselect: () => opened++);
+      expect(session.selectedIds, {id});
+    }
 
-    rejected.activate(
-      afterActivate: () => externalActivations++,
-      fromPointer: true,
-    );
-    expect(session.activeId, isNull);
-    expect(externalActivations, 0);
+    click('a');
+    expect(opened, 0);
+    click('a');
+    expect(opened, 1);
+    session.setSelection(['a', 'b']);
+    click('a');
+    expect(opened, 1);
+    session.editField((id: 'a', field: EditorField.shapeText));
+    click('a');
+    expect(opened, 1);
 
-    input.pointerUp(mouse.up());
-    accepted.activate(
-      afterActivate: () => externalActivations++,
-      fromPointer: true,
-    );
-    expect(session.activeId, 'a', reason: 'raw pointer release preserves a completed tap sequence');
-    expect(externalActivations, 1);
-
-    input.target('b').activate(afterActivate: () => externalActivations++);
-    expect(session.activeId, 'b', reason: 'keyboard activation remains sequence-free');
-    expect(externalActivations, 2);
-
-    session.setActive(null);
-    final transformPointer = TestPointer(3, PointerDeviceKind.mouse);
-    final transforming = input.target('b')
-      ..pointerDown(transformPointer.down(const Offset(230, 30)))
-      ..transform(() => session.move(['b'], const Offset(10, 0)))
-      ..activate(afterActivate: () => externalActivations++, fromPointer: true);
-    expect(session.activeId, isNull);
-    expect(externalActivations, 2);
-    input.pointerUp(transformPointer.up());
-    transforming.finish();
+    void activateFromKeyboard() => input.target('b').activateWithoutPress(onReselect: () => opened++);
+    activateFromKeyboard();
+    expect(session.selectedIds, {'b'});
+    expect(opened, 1);
+    activateFromKeyboard();
+    expect(opened, 2);
   });
 
-  test('combined activation rejects modified, blocked, and non-Select input', () {
-    var externalActivations = 0;
-    final modified = input.target('a');
-    final modifiedPointer = TestPointer(1, PointerDeviceKind.mouse);
-    input.modifierPressed.value = true;
-    modified.pointerDown(modifiedPointer.down(const Offset(30, 30)));
-    input.modifierPressed.value = false;
-    input.pointerUp(modifiedPointer.up());
-    modified.activate(afterActivate: () => externalActivations++, fromPointer: true);
-    expect(session.activeId, isNull);
-    expect(externalActivations, 0);
+  test('a click needs its own accepted press on the object, without a drag', () {
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    final canceled = input.target('a')..pointerDown(mouse.down(const Offset(30, 30)));
+    input.pointerCancel(mouse.cancel());
+    canceled.activate();
+    expect(session.selectedIds, isEmpty);
+
+    final control = input.target('a')..pointerDown(mouse.down(const Offset(30, 30)), control: true);
+    input.pointerUp(mouse.up());
+    control.activate();
+    expect(session.selectedIds, isEmpty);
+
+    final dragged = input.target('b')
+      ..pointerDown(mouse.down(const Offset(230, 30)))
+      ..move(const Offset(20, 0));
+    session.setSelection(const []);
+    dragged.activate();
+    expect(session.selectedIds, isEmpty);
+    input.pointerUp(mouse.up());
+    dragged.finish();
+  });
+
+  test('a click does nothing while blocked, in another tool, or for a retired target', () {
+    void expectIgnored(CanvasInputTarget target) {
+      target.activate(onReselect: () => fail('a rejected click must not open anything'));
+      expect(session.selectedIds, isEmpty);
+    }
 
     enabled = false;
-    input.target('a').activate(afterActivate: () => externalActivations++);
-    expect(session.activeId, isNull);
-    expect(externalActivations, 0);
+    expectIgnored(input.target('a'));
     enabled = true;
-
-    final nonSelect = (input..chooseTool(CanvasTool.pen)).target('a');
-    final activateNonSelect = nonSelect.activate;
-    activateNonSelect(afterActivate: () => externalActivations++);
-    expect(session.activeId, isNull);
-    expect(externalActivations, 0);
-    activateNonSelect();
-    expect(session.activeId, 'a', reason: 'plain activation keeps its existing behavior');
-  });
-
-  test('combined activation rejects canceled, removed, and restored targets', () {
-    var externalActivations = 0;
-    final canceled = input.target('a');
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    canceled.pointerDown(pointer.down(const Offset(30, 30)));
-    input.pointerCancel(pointer.cancel());
-    canceled.activate(afterActivate: () => externalActivations++);
-    expect(externalActivations, 0);
+    input.chooseTool(CanvasTool.pen);
+    expectIgnored(input.target('a'));
+    input.chooseTool(CanvasTool.select);
 
     final removed = input.target('a');
     final element = session.element('a')!;
     session
       ..remove(['a'])
       ..insert([element]);
-    removed.activate(afterActivate: () => externalActivations++);
-    expect(externalActivations, 0);
+    expectIgnored(removed);
 
     final restored = input.target('b');
     session
       ..setBackground(CanvasBackgroundKind.dotGrid)
       ..finishOperation()
       ..undo();
-    restored.activate(afterActivate: () => externalActivations++);
-    expect(externalActivations, 0);
-  });
+    expectIgnored(restored);
 
-  test('combined activation rejects targets from a replaced input lifetime', () {
-    var externalActivations = 0;
-    final target = input.target('a');
+    final disposed = input.target('a');
     input.dispose();
     inputDisposed = true;
-    target.activate(afterActivate: () => externalActivations++);
-    expect(externalActivations, 0);
+    expectIgnored(disposed);
   });
 
-  group('an open field', () {
-    const open = (id: 'a', field: EditorField.shapeText);
-    late CanvasInputTarget target;
+  group('a press', () {
+    const field = (id: 'a', field: EditorField.shapeText);
+    final typing = Typing(field);
+    late TestPointer pointer;
+    setUp(() => pointer = TestPointer(1, PointerDeviceKind.mouse));
 
-    setUp(() {
-      session
-        ..setActive('a')
-        ..editField(open);
-      target = input.target('a');
-    });
+    Offset position(String id) => (session.element(id)! as ShapeElementData).position;
+    void start(CanvasInteraction before) => switch (before) {
+      Selection(:final ids) => session.setSelection(ids),
+      Typing(:final field) => session.editField(field),
+    };
 
-    test('ignores presses while the canvas is blocked', () {
-      enabled = false;
-      target.pointerDown(TestPointer(2, PointerDeviceKind.mouse).down(Offset.zero), control: true);
-      expect(session.editing, open);
-    });
-
-    test('ignores a second pointer while the first is held inside it', () {
-      target
-        ..pointerDown(TestPointer(1, PointerDeviceKind.mouse).down(Offset.zero), field: EditorField.shapeText)
-        ..pointerDown(TestPointer(2, PointerDeviceKind.stylus).down(Offset.zero), control: true);
-      expect(session.editing, open);
-    });
-
-    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
-      test('closes for a ${kind.name} press on a handle, its element, another one or empty canvas', () {
-        final pointer = TestPointer(1, kind);
-        for (final (press, active) in <(void Function(PointerDownEvent), String?)>[
-          ((down) => target.pointerDown(down, control: true), 'a'),
-          (target.pointerDown, 'a'),
-          (input.target('b').pointerDown, null),
-          (input.pointerDown, null),
+    for (final (name, before) in [
+      ('nothing', Selection()),
+      ('a selection', Selection(['a', 'b'])),
+      ('typing', typing),
+    ]) {
+      test('changes $name only once it becomes a click or drag', () {
+        start(before);
+        final unchanged = session.interaction;
+        final document = session.document;
+        final target = input.target('b');
+        for (final press in <void Function(PointerDownEvent)>[
+          target.pointerDown,
+          (down) => target.pointerDown(down, control: true),
+          input.pointerDown,
+          (down) {
+            input.modifierPressed.value = true;
+            target.pointerDown(down);
+          },
         ]) {
-          session
-            ..setActive('a')
-            ..editField(open);
           press(pointer.down(Offset.zero));
-          expect(session.editing, isNull);
-          expect(session.activeId, active);
-          input.pointerUp(pointer.up());
+          expect(session.interaction, same(unchanged));
+          input.pointerCancel(pointer.cancel());
+          expect(session.interaction, same(unchanged));
+          expect(session.document, same(document));
         }
       });
     }
+
+    test('dragging a selected object moves the whole selection, and clicking it keeps only that object', () {
+      session.setSelection(['a', 'b']);
+      final dragged = input.target('a')
+        ..pointerDown(pointer.down(Offset.zero))
+        ..move(const Offset(20, 0));
+      input.pointerUp(pointer.up());
+      dragged.finish();
+      expect(session.selectedIds, {'a', 'b'});
+      expect((position('a'), position('b')), (const Offset(20, 0), const Offset(220, 0)));
+
+      final clicked = input.target('a')..pointerDown(pointer.down(Offset.zero));
+      input.pointerUp(pointer.up());
+      clicked.activate();
+      expect(session.selectedIds, {'a'});
+    });
+
+    for (final (name, before) in [
+      ('another selection', Selection(['a'])),
+      ('typing elsewhere', typing),
+    ]) {
+      test('dragging an unselected object after $name selects and moves only that object', () {
+        start(before);
+        final dragged = input.target('b')
+          ..pointerDown(pointer.down(Offset.zero))
+          ..move(const Offset(20, 0));
+        expect(session.selectedIds, {'b'});
+        input.pointerUp(pointer.up());
+        dragged.finish();
+        expect(session.selectedIds, {'b'});
+        expect((position('a'), position('b')), (Offset.zero, const Offset(220, 0)));
+      });
+    }
+
+    test('using a handle ends typing and selects its object, dragged or not', () {
+      for (final dragged in [true, false]) {
+        session.editField(field);
+        final handle = input.target('a')..pointerDown(pointer.down(Offset.zero), control: true);
+        if (dragged) handle.transform(() => session.resizeShape('a', const Offset(10, 0)));
+        input.pointerUp(pointer.up());
+        handle.finish();
+        expect(session.editing, isNull);
+        expect(session.selectedIds, {'a'});
+      }
+      expect((session.element('a')! as ShapeElementData).size, const Size(110, 100));
+    });
+
+    test('in the open field belongs to the field', () {
+      session.editField(field);
+      final down = pointer.down(Offset.zero);
+      final target = input.target('a')
+        ..pointerDown(down, field: EditorField.shapeText)
+        // The element around the field sees the same press.
+        ..pointerDown(down);
+      expect(target.bindPress(1), isNull);
+      input
+        ..pointerDown(down)
+        ..pointerMove(pointer.move(const Offset(60, 0)))
+        ..pointerUp(pointer.up());
+      expect(session.editing, field);
+      expect(input.gesture, isNull);
+    });
+
+    test('on the object being typed in, but outside its field, selects it when clicked', () {
+      session.editField(field);
+      final target = input.target('a')..pointerDown(pointer.down(Offset.zero));
+      input.pointerUp(pointer.up());
+      target.activate();
+      expect(session.editing, isNull);
+      expect(session.selectedIds, {'a'});
+    });
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
+      test('on empty canvas clears the state on a ${kind.name} release', () {
+        final pointer = TestPointer(1, kind);
+        for (final before in [
+          Selection(['a', 'b']),
+          typing,
+        ]) {
+          start(before);
+          input
+            ..pointerDown(pointer.down(const Offset(500, 300)))
+            ..pointerUp(pointer.up());
+          expect(session.editing, isNull);
+          expect(session.selectedIds, isEmpty);
+        }
+      });
+    }
+
+    test('on empty canvas ends typing once it becomes a drag', () {
+      session.editField(field);
+      input
+        ..pointerDown(pointer.down(const Offset(500, 300)))
+        ..pointerMove(pointer.move(const Offset(505, 300)));
+      expect(session.editing, field);
+      input.pointerMove(pointer.move(const Offset(600, 400)));
+      expect(session.selectedIds, {'b'});
+      input.pointerCancel(pointer.cancel());
+      expect(session.selectedIds, {'a'}, reason: 'canceling selects the object that was being typed in');
+    });
   });
 
-  test('modified presses cannot transform after modifier release', () {
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    input.modifierPressed.value = true;
-    final target = input.target('a')..pointerDown(pointer.down(Offset.zero), control: true);
-    input.modifierPressed.value = false;
-    target.transform(() => fail('modified transform'));
-    input.pointerUp(pointer.up());
-    target.finish();
+  group('a Ctrl-click', () {
+    const field = (id: 'a', field: EditorField.shapeText);
+    late TestPointer pointer;
+    setUp(() {
+      pointer = TestPointer(1, PointerDeviceKind.mouse);
+      input.modifierPressed.value = true;
+    });
+
+    void ctrlClick(String id, {bool control = false, Offset drag = Offset.zero}) {
+      final down = pointer.down(Offset.zero);
+      input
+        ..target(id).pointerDown(down, control: control)
+        ..pointerDown(down)
+        ..pointerMove(pointer.move(drag))
+        ..pointerMove(pointer.move(Offset.zero))
+        ..pointerUp(pointer.up());
+    }
+
+    test('adds and removes on release, also on a handle', () {
+      ctrlClick('a');
+      expect(session.selectedIds, {'a'});
+      ctrlClick('b', control: true);
+      expect(session.selectedIds, {'a', 'b'});
+      ctrlClick('a');
+      expect(session.selectedIds, {'b'});
+    });
+
+    test('raises only an object that it adds, as one undo step', () {
+      ctrlClick('a');
+      expect(session.document.elements.map((value) => value.id), ['b', 'a']);
+      ctrlClick('b');
+      expect(session.document.elements.map((value) => value.id), ['a', 'b']);
+      ctrlClick('a');
+      expect(session.document.elements.map((value) => value.id), ['a', 'b']);
+      input.undo();
+      expect(session.document.elements.map((value) => value.id), ['b', 'a']);
+    });
+
+    test('counts the object being typed in as selected', () {
+      for (final (id, selected) in [
+        ('b', {'a', 'b'}),
+        ('a', {'a'}),
+      ]) {
+        session.editField(field);
+        ctrlClick(id);
+        expect(session.editing, isNull);
+        expect(session.selectedIds, selected);
+      }
+    });
+
+    test('that turns into a drag does nothing, even if the pointer returns', () {
+      session.editField(field);
+      final document = session.document;
+      for (final control in [false, true]) {
+        ctrlClick('b', control: control, drag: const Offset(40, 0));
+      }
+      expect(session.editing, field);
+      expect(session.document, same(document));
+    });
+
+    test('on empty canvas keeps the selection, or selects the object being typed in', () {
+      for (final (before, selected) in [
+        (() => session.setSelection(['a', 'b']), {'a', 'b'}),
+        (() => session.editField(field), {'a'}),
+      ]) {
+        before();
+        input
+          ..pointerDown(pointer.down(const Offset(500, 300)))
+          ..pointerUp(pointer.up());
+        expect(session.editing, isNull);
+        expect(session.selectedIds, selected);
+      }
+    });
+  });
+
+  test('Alt-drag leaves the state alone until release, then selects the copies', () async {
+    await simulateKeyDownEvent(LogicalKeyboardKey.altLeft);
+    addTearDown(() => simulateKeyUpEvent(LogicalKeyboardKey.altLeft));
+    for (final before in [
+      ['a', 'b'],
+      ['b'],
+    ]) {
+      session.setSelection(before);
+      final originals = session.document.elements.map((value) => value.id).toSet();
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final target = input.target('a')
+        ..pointerDown(pointer.down(Offset.zero))
+        ..move(const Offset(30, 0));
+      final copies = session.document.elements.map((value) => value.id).toSet().difference(originals);
+      expect(copies, hasLength(before.contains('a') ? 2 : 1));
+      expect(session.selectedIds, before.toSet());
+      input.pointerUp(pointer.up());
+      target.finish();
+      expect(session.selectedIds, copies);
+      expect((session.element('a')! as ShapeElementData).position, Offset.zero);
+    }
   });
 
   test('interrupted or replaced presses cannot drop into a later gesture', () {
@@ -1297,7 +1453,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((editor.element('code')! as CodeElementData).position, position);
 
-    editor.setActive('code');
+    editor.setSelection(['code']);
     await tester.pumpAndSettle();
     final size = (editor.element('code')! as CodeElementData).size;
     final resize = await tester.startGesture(
@@ -1377,7 +1533,7 @@ void main() {
       ..pointerDown(pointer.down(const Offset(30, 30)))
       ..activate()
       ..move(const Offset(100, 0));
-    expect(session.activeId, isNull);
+    expect(session.controlsId, isNull);
     expect((session.element('a')! as ShapeElementData).position, Offset.zero);
   });
 
@@ -1451,10 +1607,12 @@ void _rawTargetClick(CanvasInput input, TestPointer pointer, String id, Offset p
   final target = input.target(id);
   final down = pointer.down(position, timeStamp: Duration(milliseconds: time));
   target.pointerDown(down, onDoubleClick: () => target.activate(edit: EditorField.shapeText));
+  final press = target.bindPress(pointer.pointer);
   input
     ..pointerDown(down)
     ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
-  target.activate();
+  // A recognizer reports the click after the raw release, if its press still counts.
+  if (press?.current == true) target.activate();
 }
 
 class _Viewport implements CanvasInputViewport {

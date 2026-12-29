@@ -16,6 +16,7 @@ import 'package:elseplane/canvas/editor/gestures/marquee_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/pan_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/pen_gesture.dart';
 import 'package:elseplane/canvas/editor/gestures/shape_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/toggle_gesture.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
@@ -41,7 +42,6 @@ class CanvasInput extends ChangeNotifier {
     required this.panSlop,
     required this.onCloseMenu,
     required this.onOpenMenu,
-    required this.onEndEditing,
     required this.onPlace,
     required this.onAddText,
     required this.isOpenFieldAt,
@@ -69,7 +69,6 @@ class CanvasInput extends ChangeNotifier {
   final double Function(PointerDeviceKind) panSlop;
   final VoidCallback onCloseMenu;
   final void Function(String? id, Offset globalPosition) onOpenMenu;
-  final void Function({bool commitMediaDraft, bool keepActive}) onEndEditing;
   final ValueChanged<Offset> onPlace;
   final ValueChanged<Offset> onAddText;
   final bool Function(Offset globalPosition) isOpenFieldAt;
@@ -93,8 +92,8 @@ class CanvasInput extends ChangeNotifier {
   void _finishMove(WidgetGesture gesture, {required bool commit}) {
     final ids = moving;
     _gesture = null;
-    gesture.release();
     if (commit && ids.isNotEmpty) onDrop?.call(ids);
+    if (commit && gesture.copies.isNotEmpty) session.setSelection(gesture.copies.values);
     if (ids.isNotEmpty) notifyListeners();
   }
 
@@ -134,10 +133,6 @@ class CanvasInput extends ChangeNotifier {
   /// Whatever owns the pointer now. Listeners hear when it starts and ends.
   /// Follow the samples in between by listening to the gesture itself.
   ActiveGesture? get gesture => _gesture;
-  Set<String> get selectionBeforePointer => switch (_gesture) {
-    WidgetGesture(:final selection) => selection,
-    _ => session.selectedIds,
-  };
   bool hasPointer(int pointer) => _pointers.containsKey(pointer);
 
   CanvasInputTarget target(String id) => CanvasInputTarget._(this, id);
@@ -193,7 +188,6 @@ class CanvasInput extends ChangeNotifier {
   void _operationFinished() {
     if (_gesture case final WidgetGesture gesture when gesture.transforming) {
       _gesture = null;
-      gesture.release();
       _blockedPointers.addAll(_pointers.keys);
       notifyListeners();
     }
@@ -207,11 +201,12 @@ class CanvasInput extends ChangeNotifier {
     _cancelGesture();
   }
 
-  void endInteraction({bool commitMediaDraft = true}) {
+  void endInteraction() {
     onCloseMenu();
     interrupt();
-    session.finishOperation();
-    onEndEditing(commitMediaDraft: commitMediaDraft);
+    session
+      ..finishOperation()
+      ..endTyping();
   }
 
   void _begin(ActiveGesture gesture) {
@@ -256,8 +251,7 @@ class CanvasInput extends ChangeNotifier {
   void _observeDown(PointerDownEvent event) {
     if (_disposed || !_supportsCanvasEditing(event.kind)) return;
     if (_pointers.containsKey(event.pointer)) return;
-    // A widget may never report the end of its press, such as after a Ctrl-click,
-    // and a release while the canvas is blocked ends nothing.
+    // A widget may never report the end of its press, and a release while the canvas is blocked ends nothing.
     if (_gesture case final leftover? when !hasPointer(leftover.pointer)) _cancelGesture();
     _pointers[event.pointer] = event.kind;
     if (blocked) _blockedPointers.add(event.pointer);
@@ -282,7 +276,6 @@ class CanvasInput extends ChangeNotifier {
   void _addText(PointerDownEvent press) {
     final position = viewport.screenToCanvas(viewport.globalToScreen(press.position));
     endInteraction();
-    session.setSelection(const []);
     onAddText(position);
   }
 
@@ -326,7 +319,16 @@ class CanvasInput extends ChangeNotifier {
     // Pen and Eraser also work with the side button of a stylus.
     final stylus = event.kind != PointerDeviceKind.mouse;
     return switch (session.tool) {
-      CanvasTool.select => primary ? _startSelecting(down) : null,
+      CanvasTool.select =>
+        primary
+            ? MarqueeGesture(
+                down,
+                session: session,
+                viewport: viewport,
+                slop: panSlop(event.kind),
+                toggle: modifierPressed.value,
+              )
+            : null,
       CanvasTool.text || CanvasTool.code || CanvasTool.media => primary ? _place(down) : null,
       CanvasTool.frame => primary ? FrameGesture(down, onFrame: onFrame) : null,
       CanvasTool.shape => primary ? ShapeGesture(down, defaults: session.defaults, onShape: onShape) : null,
@@ -360,23 +362,6 @@ class CanvasInput extends ChangeNotifier {
     return null;
   }
 
-  CanvasGesture? _startSelecting(PointerSample down) {
-    onEndEditing();
-    final previous = session.selectedIds;
-    final toggle = modifierPressed.value;
-    if (!toggle) session.setSelection(const []);
-    if (down.event.kind != PointerDeviceKind.mouse) return null;
-    return MarqueeGesture(
-      down,
-      session: session,
-      viewport: viewport,
-      slop: panSlop(down.event.kind),
-      previous: previous,
-      toggle: toggle,
-      onStart: onEndEditing,
-    );
-  }
-
   void pointerMove(PointerMoveEvent event) {
     if (!canHandle(event)) return;
     pointerPosition.value = event.localPosition;
@@ -400,9 +385,20 @@ class CanvasInput extends ChangeNotifier {
     if (_doubleClick.pressOn(_emptyCanvas) case final press? when viewport.hitTest(press.position).isNotEmpty) {
       cancelDoubleClick();
     }
-    if (_doubleClick.release(event)) return;
-    // A WidgetGesture stays until its recognizer reports the end, which is usually after this.
-    if (_gesture case final CanvasGesture gesture when gesture.pointer == event.pointer) _end(gesture, event);
+    if (_doubleClick.release(event)) {
+      // The action took the press, so its widget must not also report a click.
+      _cancelGesture();
+      return;
+    }
+    switch (_gesture) {
+      case final CanvasGesture gesture when gesture.pointer == event.pointer:
+        _end(gesture, event);
+      // A WidgetGesture stays until its recognizer reports the end, which is usually after this.
+      // A plain button never reports one, so every control ends typing here.
+      case WidgetGesture(control: true, :final pointer) when pointer == event.pointer:
+        session.endTyping();
+      default:
+    }
   }
 
   void pointerCancel(PointerCancelEvent event) {
@@ -429,63 +425,76 @@ class CanvasInput extends ChangeNotifier {
   }
 
   void _activate(String id, {EditorField? edit}) {
-    if (blocked || session.element(id) == null) return;
-    if (session.editing != null && session.editing?.id != id) session.editField(null);
+    session.finishOperation();
     _promotingForActivation = true;
     try {
       session.promoteAuto([id]);
     } finally {
       _promotingForActivation = false;
     }
-    session.setActive(id);
-    if (edit != null) session.editField((id: id, field: edit));
+    edit == null ? session.setSelection([id]) : session.editField((id: id, field: edit));
   }
 
-  void _beginTransform(WidgetGesture gesture) {
-    if (gesture.transforming) return;
+  /// Adds [id] to the selection or removes it. While typing, the object being typed in counts as selected.
+  void _toggle(String id) {
+    final removing = session.isSelected(id);
+    final selected = {...session.selectedIds, ?session.editing?.id};
+    session
+      ..finishOperation()
+      ..setSelection(removing ? selected.difference({id}) : {...selected, id});
+    if (!removing) session.promoteAuto([id]);
     session.finishOperation();
-    gesture.transforming = true;
+  }
+
+  /// Ends typing before [gesture] edits anything, and returns whether it may go on.
+  bool _endTyping(WidgetGesture gesture) {
+    final pressed = session.element(gesture.pressedId);
+    session.endTyping();
+    // Leaving a media field applies its link, which can replace the pressed handle with another view.
+    if (identical(pressed, session.element(gesture.pressedId))) return true;
+    interrupt();
+    return false;
+  }
+
+  bool _beginTransform(WidgetGesture gesture) {
+    if (gesture.transforming) return true;
+    if (!_endTyping(gesture)) return false;
+    session.finishOperation();
+    return gesture.transforming = true;
   }
 
   bool duplicate() {
-    final targets = session.selectionOrActive;
+    final targets = session.selectedIds;
     if (targets.isEmpty) return false;
     endInteraction();
     final copies = cloneElements(captureElements(session, targets, resolveArrow));
     final offset = const Offset(24, 24) / viewport.scale;
-    session
-      ..insert([for (final value in copies.elements) moveElement(value, offset)])
-      ..setSelection(copies.ids.values);
+    session.insert([
+      for (final value in copies.elements) moveElement(value, offset),
+    ], result: Selection(copies.ids.values));
     return true;
   }
 
   void _move(WidgetGesture gesture, Offset screenDelta) {
     if (blocked || session.tool != CanvasTool.select || modifierPressed.value || screenDelta == Offset.zero) return;
     if (session.element(gesture.id) == null) return;
-    if (gesture.duplicate && !gesture.transforming) {
-      if (session.isLocked(gesture.id)) return;
-      final targets = gesture.selection.contains(gesture.id) ? gesture.selection : {gesture.id};
-      final movable = targets.where((id) => !session.isLocked(id));
-      // A Move handle must stay mounted until its recognizer releases the press.
-      onEndEditing(keepActive: gesture.control);
-      final copies = cloneElements(captureElements(session, movable, resolveArrow));
-      final copyId = copies.ids[gesture.pressedId];
-      if (copyId == null) return;
-      session.insert(copies.elements, finish: false);
-      gesture
-        ..copyId = copyId
-        ..selection = copies.ids.values.toSet()
-        ..transforming = true;
+    if (gesture.duplicate) {
+      // The originals keep the selection and their handles until the copies are dropped.
+      if (!gesture.transforming) {
+        if (session.isLocked(gesture.id) || !_endTyping(gesture)) return;
+        final targets = session.isSelected(gesture.id) ? session.selectedIds : {gesture.id};
+        final movable = targets.where((id) => !session.isLocked(id));
+        final copies = cloneElements(captureElements(session, movable, resolveArrow));
+        session.insert(copies.elements, finish: false);
+        gesture
+          ..copies = copies.ids
+          ..transforming = true;
+      }
+    } else {
+      if (!_beginTransform(gesture)) return;
+      if (!session.isSelected(gesture.id)) session.setSelection([gesture.id]);
     }
-    final id = gesture.id;
-    var selected = session.isSelected(id);
-    if (gesture.selection.contains(id)) {
-      session.setSelection(gesture.selection.where((id) => session.element(id) != null));
-      selected = true;
-    }
-    if (!selected) session.setSelection(const []);
-    final ids = selected ? session.selectedIds : {id};
-    _beginTransform(gesture);
+    final ids = gesture.duplicate ? gesture.copies.values.toSet() : session.selectedIds;
     for (final member in session.dropMembers(ids)) {
       gesture.pendingDrop[member.id] = session.elementLifetime(member.id);
     }
@@ -493,12 +502,14 @@ class CanvasInput extends ChangeNotifier {
   }
 
   void undo() {
-    endInteraction(commitMediaDraft: false);
+    onCloseMenu();
+    interrupt();
     session.undo();
   }
 
   void redo() {
-    endInteraction(commitMediaDraft: false);
+    onCloseMenu();
+    interrupt();
     session.redo();
   }
 
@@ -538,103 +549,67 @@ class CanvasInputTarget {
   CanvasInputTarget? bindPress(int pointer) => attached ? input.bindObjectPress(id, pointer) : null;
   Object? get pressIdentity => current ? _sequence : null;
 
-  void activateWithoutPress({EditorField? edit, VoidCallback? afterActivate}) {
-    if (attached) input.target(id).activate(edit: edit, afterActivate: afterActivate);
-  }
-
-  void interactWithoutPress() {
-    if (attached) input.target(id).interact();
+  void activateWithoutPress({EditorField? edit, VoidCallback? onReselect}) {
+    if (attached) input.target(id).activate(edit: edit, onReselect: onReselect);
   }
 
   /// Reports a press on this element, inside [field] if it landed on a text field.
   /// [onDoubleClick] runs if the press completes a double-click here.
+  /// Nested widgets see a press innermost first, so only the first report of a pointer counts.
   void pointerDown(PointerDownEvent event, {bool control = false, EditorField? field, VoidCallback? onDoubleClick}) {
-    if (!attached || !_supportsCanvasEditing(event.kind)) return;
+    if (!attached || !_supportsCanvasEditing(event.kind) || input.hasPointer(event.pointer)) return;
     input
       .._observeDown(event)
       .._pressForDoubleClick(event, target: _lifetime, action: onDoubleClick);
-    if (!input.canHandle(event) || !attached) return;
-    if (input._gesture case WidgetGesture(:final pointer, id: final target)
-        when pointer == event.pointer && target == id) {
-      _sequence = input._gesture;
-      return;
-    }
+    if (!input.canHandle(event)) return;
     if (input._startsPan(event)) {
       input._beginPan(event, input.viewport.globalToScreen(event.position), menuTarget: id);
       _sequence = input._gesture;
       return;
     }
-    if (event.buttons != kPrimaryButton || input.session.tool != CanvasTool.select) return;
     final session = input.session;
-    final value = session.element(id);
-    if (value == null) return;
-    final selection = session.selectedIds;
+    if (event.buttons != kPrimaryButton || session.tool != CanvasTool.select) return;
+    final slop = input.panSlop(event.kind);
+    if (input.modifierPressed.value) {
+      input._begin(
+        ToggleGesture(
+          event,
+          slop: slop,
+          onToggle: () {
+            if (attached) input._toggle(id);
+          },
+        ),
+      );
+      return;
+    }
+    // The open field handles its own clicks and drags.
+    if (field != null && session.editing == (id: id, field: field)) return;
     input._begin(
       _sequence = WidgetGesture(
         event.pointer,
         id,
         session: session,
-        selection: selection,
         duplicate: input.altPressed,
-        modified: input.modifierPressed.value,
         control: control,
-        slop: input.panSlop(event.kind),
+        slop: slop,
       ),
     );
-    if (input.modifierPressed.value) {
-      if (control) return;
-      session
-        ..finishOperation()
-        ..setSelection(selection.contains(id) ? selection.difference({id}) : {...selection, id})
-        ..promoteAuto([id])
-        ..finishOperation();
-      return;
-    }
-    final active = session.activeId == id;
-    final editing = session.editing;
-    final inside = editing?.id == id && editing?.field == field;
-    if (!inside && (editing != null || !active)) {
-      input.onEndEditing(keepActive: active);
-      // Leaving a media field applies its link, which can replace the pressed handle with another view.
-      if (control && !identical(session.element(id), value)) {
-        input.interrupt();
-        return;
-      }
-    }
-    session.setSelection(const []);
   }
 
-  /// Applies a click on this element, opening its [edit] field if given.
-  void activate({EditorField? edit, VoidCallback? afterActivate, bool fromPointer = false}) {
-    if (!attached || input.blocked || input.modifierPressed.value) return;
-    final sequence = _sequence;
-    if (sequence is WidgetGesture && (sequence.modified || sequence.control || sequence.copyId != null)) {
-      return;
-    }
-    if (afterActivate != null) {
-      if (input.session.tool != CanvasTool.select || sequence != null && !current) {
-        return;
-      }
-      if (fromPointer && (sequence is! WidgetGesture || sequence.id != id || sequence.transforming || !current)) {
-        return;
-      }
-    }
-    final generation = input._generation;
+  /// Applies a click on this element, which selects it or opens its [edit] field.
+  /// [onReselect] runs if it already was the only selected element.
+  void activate({EditorField? edit, VoidCallback? onReselect}) {
+    if (!attached || input.blocked || input.modifierPressed.value || input.session.tool != CanvasTool.select) return;
+    final press = _sequence;
+    if (press != null && (!current || press is! WidgetGesture || press.control || press.transforming)) return;
+    final before = input.session.selectedIds;
     input._activate(id, edit: edit);
-    _finishClick();
-    if (afterActivate != null &&
-        attached &&
-        !input.blocked &&
-        !input.modifierPressed.value &&
-        input.session.tool == CanvasTool.select &&
-        generation == input._generation &&
-        input.session.activeId == id) {
-      afterActivate();
-    }
+    _finish(commit: true);
+    if (before.singleOrNull == id) onReselect?.call();
   }
 
   void move(Offset delta) {
-    if (_sequence case final WidgetGesture gesture when current && !gesture.modified) {
+    if (_sequence case final WidgetGesture gesture when current) {
       // A copy appears only once the pointer is clearly away from the press. Move handles
       // report the first pixel, and object bodies count travel even if the pointer returns.
       if (gesture.duplicate && !gesture.transforming) {
@@ -650,14 +625,12 @@ class CanvasInputTarget {
     final gesture = _sequence;
     if (!current ||
         gesture is! WidgetGesture ||
-        gesture.modified ||
         gesture.id != id ||
         input.modifierPressed.value ||
         input.session.isLocked(id)) {
       return;
     }
-    input._beginTransform(gesture);
-    edit();
+    if (input._beginTransform(gesture)) edit();
   }
 
   void cancel() => _finish(commit: false);
@@ -673,17 +646,8 @@ class CanvasInputTarget {
     _sequence = null;
   }
 
+  /// Raises the element for a click inside its open field, without splitting the typing into two undo steps.
   void interact() {
-    if (!attached || input.blocked) return;
-    input.session.promoteAuto([id]);
-    _finishClick();
-  }
-
-  void _finishClick() {
-    // Focused content editors retain their logical typing operation. A callback
-    // from another pointer sequence cannot finish the current gesture's edits.
-    if (input._gesture case WidgetGesture(transforming: false) when current && input.session.editing == null) {
-      finish();
-    }
+    if (attached && !input.blocked) input.session.promoteAuto([id]);
   }
 }

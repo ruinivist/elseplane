@@ -64,7 +64,7 @@ void main() {
   test('frontmost unlocked frame wins placement, drop and enabling Auto', () {
     final session = _session([f, f.copyWith(id: 'front'), f.copyWith(id: 'locked', locked: true)]);
     expect(session.frameAt(const Offset(50, 50)), 'front');
-    session.placeMember(_shape('a'), center, resolve, returnToSelect: true);
+    session.placeMember(_shape('a'), center, resolve, result: Selection());
     expect(session.members('front').single.id, 'a');
     session.transfer({'a'}, 'f');
     expect(session.dropMembers({'a'}), isEmpty);
@@ -199,9 +199,7 @@ void main() {
       title: '',
       showLineNumbers: true,
     );
-    final session = _session([text])
-      ..setActive('a')
-      ..editField((id: 'a', field: EditorField.markdown));
+    final session = _session([text])..editField((id: 'a', field: EditorField.markdown));
     final lifetime = session.elementLifetime('a');
     expect(() => session.convertElements([code, code]), throwsArgumentError);
     expect(() => session.convertElements([code, code.copyWith(id: 'missing')]), throwsArgumentError);
@@ -210,7 +208,6 @@ void main() {
     expect(session.editing?.id, 'a');
     session.convertElements([code]);
     expect(session.elementLifetime('a'), isNot(same(lifetime)));
-    expect(session.activeId, isNull);
     expect(session.editing, isNull);
     expect(session.selectedIds, {'a'});
     session
@@ -243,8 +240,6 @@ void main() {
     ]);
     final elements =
         (session
-              ..setActive('text')
-              ..setSelection(['text', 'shape'])
               ..editField((id: 'text', field: EditorField.markdown))
               ..setMarkdown('text', 'Changed'))
             .document
@@ -253,8 +248,7 @@ void main() {
     expect(session.document.outline.map((node) => node.elementId), ['text']);
     expect(session.isElementInOutline('text'), isTrue);
     expect(session.document.elements, same(elements));
-    expect(session.selectedIds, {'text', 'shape'});
-    expect(session.activeId, 'text');
+    expect(session.editing, (id: 'text', field: EditorField.markdown));
 
     session.undo();
     final undone = session.document;
@@ -284,10 +278,7 @@ void main() {
       session.setElementInOutline(id, included: true);
     }
     const editing = (id: 'a', field: EditorField.markdown);
-    session
-      ..setActive('a')
-      ..setSelection(['a', 'b'])
-      ..editField(editing);
+    session.editField(editing);
     final elements = session.document.elements;
     expect(session.moveOutlineNode('c', 'b', CanvasOutlineDropPosition.inside), isTrue);
     final subtree = session.document.outline[1];
@@ -298,8 +289,6 @@ void main() {
     expect(session.moveOutlineNode('d', 'c', CanvasOutlineDropPosition.before), isTrue);
     expect(session.document.outline.last.children.map((node) => node.elementId), ['d', 'c']);
     expect(session.document.elements, same(elements));
-    expect(session.activeId, 'a');
-    expect(session.selectedIds, {'a', 'b'});
     expect(session.editing, editing);
     final moved = session.document;
     session.undo();
@@ -405,31 +394,79 @@ void main() {
     expect(session.document, same(removed));
   });
 
-  test('tool and active ID changes ignore geometry and follow editor transitions', () {
-    final session = _session([_shape('a')]);
-    final tools = <CanvasTool>[];
-    final activeIds = <String?>[];
-    session.toolListenable.addListener(() => tools.add(session.toolListenable.value));
-    session.addListener(() {
-      if (session.activeId != activeIds.lastOrNull) activeIds.add(session.activeId);
+  // ---------- Selecting and typing ----------
+
+  for (final (action, prepare, act) in <(String, void Function(EditorSession), void Function(EditorSession))>[
+    ('choosing a tool', (_) {}, (session) => session.chooseTool(CanvasTool.pen)),
+    ('undoing a change', (session) => session.move(['a'], const Offset(10, 0)), (session) => session.undo()),
+    (
+      'redoing a change',
+      (session) => session
+        ..move(['a'], const Offset(10, 0))
+        ..undo(),
+      (session) => session.redo(),
+    ),
+    (
+      'undoing a tool choice',
+      (session) => session
+        ..chooseTool(CanvasTool.pen)
+        ..chooseTool(CanvasTool.select)
+        ..undo()
+        ..redo()
+        ..chooseTool(CanvasTool.select),
+      (session) => session.undo(),
+    ),
+    (
+      'redoing a tool choice',
+      (session) => session
+        ..chooseTool(CanvasTool.pen)
+        ..undo(),
+      (session) => session.redo(),
+    ),
+    ('undo without a step', (_) {}, (session) => session.undo()),
+    ('redo without a step', (_) {}, (session) => session.redo()),
+  ]) {
+    test('$action clears the selection and ends typing', () {
+      for (final typing in [false, true]) {
+        final session = _session([_shape('a'), _text('b')]);
+        prepare(session);
+        typing ? session.editField((id: 'b', field: EditorField.markdown)) : session.setSelection(['a', 'b']);
+        act(session);
+        expect(session.editing, isNull);
+        expect(session.selectedIds, isEmpty);
+      }
     });
+  }
 
+  test('selecting and typing replace each other, and only a single object shows controls', () {
+    final session = _session([_shape('a'), _text('b')])..setSelection(['a', 'b']);
+    expect(session.controlsId, isNull);
+    session.editField((id: 'b', field: EditorField.markdown));
+    expect(session.selectedIds, isEmpty);
+    expect(session.controlsId, 'b');
+    session.endTyping();
+    expect(session.editing, isNull);
+    expect(session.selectedIds, {'b'});
+    expect(session.controlsId, 'b');
     session
-      ..setActive('a')
-      ..setSelection(['a'])
-      ..move(['a'], const Offset(10, 0));
-    expect(activeIds, ['a']);
-    expect(tools, isEmpty);
+      ..setSelection(['a', 'b'])
+      ..endTyping();
+    expect(session.selectedIds, {'a', 'b'});
+  });
 
-    session
-      ..chooseTool(CanvasTool.shape)
-      ..insert([_shape('b')], returnToSelect: true)
-      ..setActive('b')
-      ..undo()
-      ..setActive('a')
+  test('removing an object removes only that object from the state', () {
+    final session = _session([_shape('a'), _text('b'), _text('c')])
+      ..setSelection(['a', 'b'])
       ..remove(['a']);
-    expect(tools, [CanvasTool.shape, CanvasTool.select, CanvasTool.shape]);
-    expect(activeIds, ['a', null, 'b', null, 'a', null]);
+    expect(session.selectedIds, {'b'});
+    const editing = (id: 'b', field: EditorField.markdown);
+    session
+      ..editField(editing)
+      ..remove(['c']);
+    expect(session.editing, editing);
+    session.remove(['b']);
+    expect(session.editing, isNull);
+    expect(session.selectedIds, isEmpty);
   });
 
   test('insertion validates relationships against the prospective document', () {
@@ -547,7 +584,7 @@ void main() {
     session.setShapeText('shape', text);
     expect(publications, 1);
     session
-      ..editField(null)
+      ..endTyping()
       ..undo();
     expect(session.editing, isNull);
     expect(session.document.elements.map((element) => element.id), ['shape', 'other']);
@@ -667,26 +704,14 @@ void main() {
     expect(session.element('media'), changed);
   });
 
-  test('tool-only history preserves selection without document publication', () {
-    final session = _session([_shape('a')]);
-    var writes = 0;
+  test('placement, its selection and the return to Select share one operation', () {
+    final session = _session([])..chooseTool(CanvasTool.shape);
+    final states = <(CanvasTool, String?)>[];
     session
-      ..documentChanges.addListener(() => writes++)
-      ..setSelection(['a'])
-      ..chooseTool(CanvasTool.pen)
-      ..undo();
-    expect(session.tool, CanvasTool.select);
-    expect(session.selectedIds, {'a'});
-    session.redo();
-    expect(session.tool, CanvasTool.pen);
-    expect(writes, 0);
-  });
-
-  test('placement and automatic Select transition share one operation', () {
-    final session = _session([])
-      ..chooseTool(CanvasTool.shape)
-      ..insert([_shape('new')], returnToSelect: true)
-      ..undo();
+      ..addListener(() => states.add((session.toolListenable.value, session.selectedIds.singleOrNull)))
+      ..insert([_shape('new')], result: Selection(['new']));
+    expect(states, [(CanvasTool.select, 'new')]);
+    session.undo();
     expect(session.document.elements, isEmpty);
     expect(session.tool, CanvasTool.shape);
     session.undo();
@@ -717,7 +742,7 @@ void main() {
           ..setCodeSource('code', 'two')
           ..editField((id: 'code', field: EditorField.title))
           ..setCodeTitle('code', 'title')
-          ..editField(null)
+          ..endTyping()
           ..undo();
     final afterTitle = session.document.elements.single as CodeElementData;
     expect(afterTitle.source, 'two');

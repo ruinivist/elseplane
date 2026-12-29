@@ -93,7 +93,6 @@ class ArrowEditor extends StatelessWidget {
     required this.snapPoint,
     required this.canvasOffset,
     required this.canvasScale,
-    required this.onChangeStart,
     required this.onPointChanged,
     required this.onChangeEnd,
     required this.onCancel,
@@ -104,7 +103,6 @@ class ArrowEditor extends StatelessWidget {
   final Offset? snapPoint;
   final Offset canvasOffset;
   final double canvasScale;
-  final VoidCallback onChangeStart;
   final void Function(CanvasInputTarget press, int point, Offset position, Offset globalPointer) onPointChanged;
   final ValueChanged<CanvasInputTarget> onChangeEnd;
   final ValueChanged<CanvasInputTarget> onCancel;
@@ -151,7 +149,6 @@ class ArrowEditor extends StatelessWidget {
               isControl: point > 0 && point < points.length - 1,
               position: canvasPoints[point],
               canvasScale: canvasScale,
-              onChangeStart: onChangeStart,
               onChanged: (press, position, pointer) => onPointChanged(press, point, position, pointer),
               onChangeEnd: onChangeEnd,
               onCancel: onCancel,
@@ -168,7 +165,6 @@ class _ArrowPointHandle extends StatefulWidget {
     required this.isControl,
     required this.position,
     required this.canvasScale,
-    required this.onChangeStart,
     required this.onChanged,
     required this.onChangeEnd,
     required this.onCancel,
@@ -182,7 +178,6 @@ class _ArrowPointHandle extends StatefulWidget {
   final bool isControl;
   final Offset position;
   final double canvasScale;
-  final VoidCallback onChangeStart;
   final void Function(CanvasInputTarget press, Offset position, Offset globalPointer) onChanged;
   final ValueChanged<CanvasInputTarget> onChangeEnd;
   final ValueChanged<CanvasInputTarget> onCancel;
@@ -205,10 +200,7 @@ class _ArrowPointHandleState extends State<_ArrowPointHandle> {
         label: 'Move arrow ${widget.label} point',
         child: CanvasBodyGesture(
           onPress: (press) => _press = press,
-          onPanStart: (_) {
-            _requestedPosition = widget.position;
-            widget.onChangeStart();
-          },
+          onPanStart: (_) => _requestedPosition = widget.position,
           onPanUpdate: (details) {
             final position = _requestedPosition! + details.delta / widget.canvasScale;
             _requestedPosition = position;

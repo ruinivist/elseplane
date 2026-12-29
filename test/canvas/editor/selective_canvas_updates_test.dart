@@ -156,12 +156,13 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(resources.selected, isTrue);
-    expect(resources.active, isFalse);
+    resources.session.setSelection(const []);
+    await tester.pumpAndSettle();
 
     tester.semantics.tap(find.semantics.byLabel('Rectangle'));
     await tester.pumpAndSettle();
     semantics.dispose();
-    expect(resources.active, isTrue);
+    expect(resources.selected, isTrue);
   });
 
   testWidgets('a second press on a resize handle does not join or stop the edit', (tester) async {

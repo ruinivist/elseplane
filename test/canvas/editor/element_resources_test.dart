@@ -94,7 +94,7 @@ void main() {
       TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
     );
     final initial = tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources
-      ..session.setActive(value.id)
+      ..session.setSelection([value.id])
       ..session.editField((id: value.id, field: EditorField.shapeText));
     await tester.pumpAndSettle();
     initial.scrollController.jumpTo(100);
@@ -156,10 +156,10 @@ void main() {
       expect(loaded, isA<MemoryImage>());
       expect(tester.widgetList<Image>(find.byType(Image)).every((widget) => identical(widget.image, loaded)), isTrue);
       text.session
-        ..setActive('text')
+        ..setSelection(['text'])
         ..editField((id: 'text', field: EditorField.markdown));
       await tester.pumpAndSettle();
-      text.session.editField(null);
+      text.session.endTyping();
       await tester.pumpAndSettle();
       text.session
         ..move(['text'], const ui.Offset(5, 0))
@@ -431,7 +431,7 @@ void main() {
   testWidgets('closing an element leaves the open field of another alone', (tester) async {
     final (:session, :shape, :frame) = await _pumpFields(tester);
     session
-      ..setActive('shape')
+      ..setSelection(['shape'])
       ..editField((id: 'shape', field: EditorField.shapeText));
     await _pumpFrame(tester);
     frame.finishEditing();
@@ -444,14 +444,14 @@ void main() {
     testWidgets('a pending focus is dropped when $change', (tester) async {
       final (:session, :shape, :frame) = await _pumpFields(tester);
       session
-        ..setActive('shape')
+        ..setSelection(['shape'])
         ..editField((id: 'shape', field: EditorField.shapeText));
       switch (change) {
         case 'the field closes':
-          session.editField(null);
+          session.endTyping();
         case 'another field opens':
           session
-            ..setActive('frame')
+            ..setSelection(['frame'])
             ..editField((id: 'frame', field: EditorField.frameName));
         case 'the element is replaced':
           _replaceShape(session);

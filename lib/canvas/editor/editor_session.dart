@@ -20,6 +20,20 @@ enum CanvasOutlineDropPosition { before, inside, after }
 
 typedef EditorContext = ({String id, EditorField field});
 
+/// What the user is working on: selected objects, or the one field being typed in.
+sealed class CanvasInteraction;
+
+/// An empty selection means that nothing is selected or being typed in.
+final class Selection extends CanvasInteraction {
+  Selection([Iterable<String> ids = const []]) : ids = Set.unmodifiable(ids);
+  final Set<String> ids;
+}
+
+final class Typing extends CanvasInteraction {
+  Typing(this.field);
+  final EditorContext field;
+}
+
 typedef DrawingDefaults = ({
   Color color,
   double width,
@@ -99,9 +113,7 @@ class EditorSession extends ChangeNotifier {
   Listenable get operationFinished => _operationFinished;
   final _documentChanges = ChangeNotifier();
   final _toolChanges = ValueNotifier<CanvasTool>(CanvasTool.select);
-  final _selectedIds = <String>{};
-  String? _activeId;
-  EditorContext? _editing;
+  CanvasInteraction _interaction = Selection();
   CanvasTool _tool = CanvasTool.select;
   bool _live = true;
   int _restorationGeneration = 0;
@@ -110,11 +122,21 @@ class EditorSession extends ChangeNotifier {
   CanvasDocument get document => _document;
   Listenable get documentChanges => _documentChanges;
   ValueListenable<CanvasTool> get toolListenable => _toolChanges;
-  Set<String> get selectedIds => Set.unmodifiable(_selectedIds);
-  Set<String> get selectionOrActive => _selectedIds.isEmpty ? {?activeId} : selectedIds;
-  bool isSelected(String id) => _selectedIds.contains(id);
-  String? get activeId => _activeId;
-  EditorContext? get editing => _editing;
+  CanvasInteraction get interaction => _interaction;
+
+  /// Empty while typing.
+  Set<String> get selectedIds => switch (_interaction) {
+    Selection(:final ids) => ids,
+    Typing() => const {},
+  };
+  bool isSelected(String id) => selectedIds.contains(id);
+  EditorContext? get editing => switch (_interaction) {
+    Typing(:final field) => field,
+    Selection() => null,
+  };
+
+  /// The object that shows its buttons and options: the one being typed in, or the only selected one.
+  String? get controlsId => editing?.id ?? selectedIds.singleOrNull;
   CanvasTool get tool => _tool;
   bool get isLive => _live;
   int get restorationGeneration => _restorationGeneration;
@@ -136,47 +158,43 @@ class EditorSession extends ChangeNotifier {
 
   // ---------- Interaction state and history ----------
 
+  /// Selects exactly [ids], which ends typing.
   void setSelection(Iterable<String> ids) {
     if (!_live) return;
-    final next = ids.toSet();
-    if (setEquals(next, _selectedIds)) return;
-    if (next.any((id) => element(id) == null)) throw ArgumentError('Unknown selected element');
-    _selectedIds
-      ..clear()
-      ..addAll(next);
-    notifyListeners();
-  }
-
-  void setActive(String? id) {
-    if (!_live) return;
-    if (id != null && element(id) == null) throw ArgumentError('Unknown active element');
-    if (_activeId == id) return;
-    if (_editing != null && _editing!.id != id) {
+    final next = Selection(ids);
+    assert(next.ids.isEmpty || tool == CanvasTool.select, 'Only the Select tool can have a selection');
+    if (next.ids.any((id) => element(id) == null)) throw ArgumentError('Unknown selected element');
+    if (editing != null) {
       finishOperation();
-      _editing = null;
+    } else if (setEquals(next.ids, selectedIds)) {
+      return;
     }
-    _activeId = id;
-    _notifyInteraction();
+    _interaction = next;
+    notifyListeners();
   }
 
-  void editField(EditorContext? value) {
-    if (!_live) return;
-    if (value == _editing) return;
-    if (value != null) {
-      final target = element(value.id);
-      final valid = switch (value.field) {
-        EditorField.markdown => target is TextElementData,
-        EditorField.source => target is CodeElementData,
-        EditorField.title => target is CodeElementData || target is MediaElementData && target.pdf != null,
-        EditorField.mediaUrl => target is MediaElementData,
-        EditorField.frameName => target is FrameElementData,
-        EditorField.shapeText => target is ShapeElementData,
-      };
-      if (!valid) throw ArgumentError('Unknown editing field');
-    }
+  /// Starts typing in [field].
+  void editField(EditorContext field) {
+    if (!_live || field == editing) return;
+    assert(tool == CanvasTool.select, 'Only the Select tool can open a field');
+    final target = element(field.id);
+    final valid = switch (field.field) {
+      EditorField.markdown => target is TextElementData,
+      EditorField.source => target is CodeElementData,
+      EditorField.title => target is CodeElementData || target is MediaElementData && target.pdf != null,
+      EditorField.mediaUrl => target is MediaElementData,
+      EditorField.frameName => target is FrameElementData,
+      EditorField.shapeText => target is ShapeElementData,
+    };
+    if (!valid) throw ArgumentError('Unknown editing field');
     finishOperation();
-    _editing = value;
+    _interaction = Typing(field);
     notifyListeners();
+  }
+
+  /// Selects the object being typed in, if any.
+  void endTyping() {
+    if (editing case final field?) setSelection([field.id]);
   }
 
   void chooseTool(CanvasTool value) {
@@ -187,8 +205,7 @@ class EditorSession extends ChangeNotifier {
   }
 
   void _applyTool(CanvasTool value) {
-    _editing = null;
-    _activeId = null;
+    _interaction = Selection();
     _tool = value;
     _notifyInteraction();
   }
@@ -199,23 +216,21 @@ class EditorSession extends ChangeNotifier {
     _operationFinished.notifyListeners();
   }
 
+  // Without a step to take, both still clear the interaction state.
   void undo() => _restore(_history.undo(_snapshot));
   void redo() => _restore(_history.redo(_snapshot));
 
   void _restore(EditorSnapshot? snapshot) {
-    if (!_live || snapshot == null) return;
+    if (!_live) return;
+    if (snapshot == null) return setSelection(const []);
     final restored = snapshot.document.viewport == document.viewport
         ? snapshot.document
         : snapshot.document.copyWith(viewport: document.viewport);
     final changed = document != restored;
     _restorationGeneration++;
-    _activeId = null;
-    _editing = null;
+    _interaction = Selection();
     _tool = snapshot.tool;
-    if (changed) {
-      _selectedIds.clear();
-      _setDocument(restored);
-    }
+    if (changed) _setDocument(restored);
     _notifyInteraction();
     if (changed) _documentChanges.notifyListeners();
   }
@@ -313,15 +328,17 @@ class EditorSession extends ChangeNotifier {
     return listEquals(nodes, next) ? nodes : next;
   }
 
-  void insert(List<CanvasElementData> values, {bool returnToSelect = false, bool finish = true}) {
+  /// With a [result], also returns to Select and applies it in the same operation.
+  void insert(List<CanvasElementData> values, {CanvasInteraction? result, bool finish = true}) {
     if (!_live || values.isEmpty) return;
     final next = document.copyWith(
       elements: [...values.whereType<FrameElementData>(), ...document.elements, ...values.whereType<FrameMemberData>()],
     );
     _validateDocument(next);
     finishOperation();
-    if (returnToSelect) {
+    if (result != null) {
       _tool = CanvasTool.select;
+      _interaction = result;
     }
     _publish(next);
     if (finish) finishOperation();
@@ -348,11 +365,7 @@ class EditorSession extends ChangeNotifier {
     );
     _validateDocument(next);
     finishOperation();
-    if (converted.containsKey(_activeId)) _activeId = null;
-    if (converted.containsKey(_editing?.id)) _editing = null;
-    _selectedIds
-      ..clear()
-      ..addAll(converted.keys);
+    _interaction = Selection(converted.keys);
     _publish(next);
     finishOperation();
   }
@@ -380,9 +393,11 @@ class EditorSession extends ChangeNotifier {
       }
       elements.add(value);
     }
-    _selectedIds.removeAll(removed);
-    if (removed.contains(_activeId)) _activeId = null;
-    if (removed.contains(_editing?.id)) _editing = null;
+    _interaction = switch (_interaction) {
+      Selection(:final ids) => Selection(ids.difference(removed)),
+      Typing(:final field) when removed.contains(field.id) => Selection(),
+      final typing => typing,
+    };
     _publish(document.copyWith(elements: elements, outline: _pruneOutline(document.outline, removed)));
   }
 
@@ -492,11 +507,11 @@ class EditorSession extends ChangeNotifier {
     FrameMemberData value,
     Offset Function(FrameMemberData) center,
     ArrowGeometry Function(ArrowElementData) resolve, {
-    required bool returnToSelect,
+    CanvasInteraction? result,
   }) {
     if (!_live) return;
     final owner = value.autoFrame ? resolveFrames([value], center, resolve)[value.id] : null;
-    insert([value.copyWith(frameId: owner)], returnToSelect: returnToSelect);
+    insert([value.copyWith(frameId: owner)], result: result);
   }
 
   Map<String, String?> resolveFrames(
@@ -605,9 +620,7 @@ class EditorSession extends ChangeNotifier {
     _validateDocument(next);
     finishOperation();
     _tool = CanvasTool.select;
-    _selectedIds.clear();
-    _editing = null;
-    _activeId = frame.id;
+    _interaction = Selection([frame.id]);
     _publish(next);
     finishOperation();
   }

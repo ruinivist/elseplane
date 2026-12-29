@@ -17,6 +17,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
       _targetLifetime = session.elementLifetime(data.id) {
     _interaction = _currentInteraction;
     session.addListener(_synchronize);
+    if (editing) focusOpenField();
   }
 
   final EditorSession session;
@@ -29,7 +30,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
   bool get disposed => _disposed;
   T get data => _data;
   bool get selected => attached && session.isSelected(data.id);
-  bool get active => attached && session.activeId == data.id;
+  bool get showControls => attached && session.controlsId == data.id;
   bool get locked => attached && session.isLocked(data.id);
   bool get autoArrange => data.autoArrange;
   bool get attached =>
@@ -39,7 +40,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
       session.isLive &&
       identical(_targetLifetime, session.elementLifetime(data.id));
 
-  (bool, bool, bool, EditorField?) get _currentInteraction => (selected, active, locked, openField);
+  (bool, bool, bool, EditorField?) get _currentInteraction => (selected, showControls, locked, openField);
 
   void _synchronize() {
     if (!attached) {
@@ -60,6 +61,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
     notifyListeners();
     if (openField == previousField) return;
     fields[previousField]?.unfocus();
+    if (previousField != null) fieldClosed();
     if (openField == null) return;
     fieldOpened();
     focusOpenField();
@@ -90,9 +92,13 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
   @protected
   void fieldOpened() {}
 
-  /// Closes the open field if it belongs to this element.
+  /// Applies what the field that just closed still holds back.
+  @protected
+  void fieldClosed() {}
+
+  /// Closes the open field if it belongs to this element, which selects the element.
   void finishEditing() {
-    if (editing) session.editField(null);
+    if (editing) session.endTyping();
   }
 
   /// Focuses the open field after this frame has built it.

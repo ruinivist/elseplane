@@ -64,7 +64,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('ctrl-click multi-selects without activating blocks', (
+  testWidgets('ctrl-click selects several blocks without typing in them', (
     tester,
   ) async {
     await pumpElseplaneApp(tester);
@@ -81,21 +81,21 @@ void main() {
     );
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump();
-    expect(code.active, isTrue);
+    expect(code.showControls, isTrue);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     await tester.tapAt(textTapPosition, kind: PointerDeviceKind.mouse);
     await tester.pump();
-    await tester.tapAt(codeSurfaceCenter, kind: PointerDeviceKind.mouse);
-    await tester.pump();
+    // Code was being typed in, so it stays selected.
     expect(text.selected, isTrue);
     expect(code.selected, isTrue);
-    expect(text.active, isFalse);
-    expect(code.active, isTrue);
+    expect(text.showControls, isFalse);
+    expect(code.showControls, isFalse);
     await tester.tapAt(codeSurfaceCenter, kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(text.selected, isTrue);
+    expect(text.showControls, isTrue);
     expect(code.selected, isFalse);
     await tester.tapAt(codeSurfaceCenter, kind: PointerDeviceKind.mouse);
     await tester.pump();
@@ -121,8 +121,8 @@ void main() {
 
     await tester.tapAt(textTapPosition, kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(text.active, isTrue);
-    expect(code.active, isFalse);
+    expect(text.showControls, isTrue);
+    expect(code.showControls, isFalse);
     expect(text.editing, isTrue);
     expect(text.selected, isFalse);
     expect(code.selected, isFalse);
@@ -174,7 +174,7 @@ void main() {
       expect(media.data.position, mediaPosition + delta / controller.scale);
       expect(text.data.position, textPosition + delta / controller.scale);
       expect(media.session.selectedIds, {'media', 'text'});
-      expect(media.active, isFalse);
+      expect(media.showControls, isFalse);
       expect(media.focusNode.hasFocus, isFalse);
 
       media.session.undo();
@@ -209,9 +209,9 @@ void main() {
     final strokePosition = tester.getTopLeft(strokeFinder);
 
     await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('text-markdown-preview-surface'))));
-    await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-surface'))));
     await controlClickAt(tester, tester.getCenter(strokeFinder));
 
+    // Code was being typed in, so it stays selected.
     expect(text.selected, isTrue);
     expect(code.selected, isTrue);
     expect(stroke.selected, isTrue);
@@ -238,7 +238,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('resizing a selected widget clears the rest of the selection', (
+  testWidgets('dragging an unselected object selects only that object and moves it alone', (
     tester,
   ) async {
     await pumpElseplaneApp(tester);
@@ -246,38 +246,7 @@ void main() {
     await placeTextBlock(tester, const Offset(40, 350));
     await placeCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
-
-    final text = textBlock(tester);
-    final code = codeBlock(tester);
-    await controlClickAt(tester, _exposedText(tester));
-    await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-surface'))));
-
-    expect(text.selected, isTrue);
-    expect(code.selected, isTrue);
-    final originalSize = code.size;
-    await tester.drag(
-      find.byKey(const ValueKey('code-block-resize-handle')),
-      const Offset(80, 60),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-
-    expect(code.size, isNot(originalSize));
-    expect(text.selected, isFalse);
-    expect(code.selected, isFalse);
-
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump(const Duration(milliseconds: 100));
-  });
-
-  testWidgets('dragging an unselected child clears selection and moves alone', (
-    tester,
-  ) async {
-    await pumpElseplaneApp(tester);
-
-    await placeTextBlock(tester, const Offset(40, 350));
-    await placeCodeBlock(tester, const Offset(120, 140));
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
 
@@ -300,7 +269,8 @@ void main() {
     expect(tester.getTopLeft(textFinder), textPosition);
     expect(tester.getTopLeft(codeFinder), codePosition + delta);
     expect(text.selected, isFalse);
-    expect(code.selected, isFalse);
+    expect(code.selected, isTrue);
+    expect(code.editing, isFalse);
 
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));

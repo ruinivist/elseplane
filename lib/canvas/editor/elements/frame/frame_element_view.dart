@@ -72,9 +72,6 @@ class _FrameElementViewState extends State<FrameElementView> {
     final color = highlight ? theme.colors.accent : frame.color;
     final border = BorderSide(color: color, width: highlight ? 2 : 1);
     final editing = resources.editing;
-    void activate() {
-      if (widget.toolListenable.value == CanvasTool.select) widget.onActivateWithoutPress();
-    }
 
     final tab = BlockTitleTab(
       kind: 'frame',
@@ -152,7 +149,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                           : Semantics(
                               button: true,
                               label: frame.displayName,
-                              onTap: activate,
+                              onTap: widget.onActivateWithoutPress,
                               excludeSemantics: true,
                               child: Focus(
                                 onKeyEvent: (_, event) {
@@ -160,7 +157,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                                       event.logicalKey != LogicalKeyboardKey.space) {
                                     return KeyEventResult.ignored;
                                   }
-                                  if (event is KeyDownEvent) activate();
+                                  if (event is KeyDownEvent) widget.onActivateWithoutPress();
                                   return KeyEventResult.handled;
                                 },
                                 child: tab,

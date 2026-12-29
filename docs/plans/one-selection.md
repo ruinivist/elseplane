@@ -164,7 +164,7 @@ at the first step where they can pass completely.
     editor. The shortcut check uses the open field, not focus.
 
   Covers S22, S23.
-- [ ] **4. One state.** (Large ↓) Add the sealed value, move every caller, and
+- [x] **4. One state.** (Large ↓) Add the sealed value, move every caller, and
   apply the press, click and drag rules, including Ctrl-click in `CanvasInput`.
   New objects are selected. Tool changes, Undo and Redo clear the state. Limit the
   lift to typing. Delete `activeId`, `setActive`, `selectionOrActive`,

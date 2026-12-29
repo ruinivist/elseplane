@@ -94,7 +94,7 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
-    testWidgets('Duplicate uses the active frame then cascades the selection at zoom on $platform', (tester) async {
+    testWidgets('Duplicate cascades the selection on $platform', (tester) async {
       await pumpCanvas(
         tester,
         TestLibraryStore(framedDocument),
@@ -108,7 +108,7 @@ void main() {
       await tester.sendKeyDownEvent(command);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
       expect(session.document, framedDocument);
-      session.setActive('frame');
+      session.setSelection(['frame']);
       for (var i = 1; i <= 2; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
         await tester.pump();
@@ -118,7 +118,7 @@ void main() {
         final frame = copies.first as FrameElementData;
         expect(frame.position, const Offset(16, 16) * i.toDouble());
         expect(copies.whereType<FrameMemberData>().every((m) => m.frameId == frame.id), isTrue);
-        expect(session.activeId, isNull);
+        expect(session.controlsId, isNull);
         expect(session.editing, isNull);
         expect(session.document.outline, framedDocument.outline);
         expect(session.document.elements, hasLength(4 * (i + 1)));
@@ -137,15 +137,35 @@ void main() {
     });
   }
 
-  testWidgets('Duplicate prefers selection over activation and reuses the original attachment', (tester) async {
+  testWidgets('Duplicate twice selects the second copy and never starts typing', (tester) async {
+    final text = TextElementData(
+      id: 'text',
+      position: const Offset(400, 200),
+      width: 200,
+      height: 100,
+      markdown: 'Text',
+      style: const TextNodeStyle(fontFamily: 'Inter'),
+    );
+    final session = await _mount(tester, [_shape, text]);
+    for (final original in [_shape, text]) {
+      session.setSelection([original.id]);
+      final before = session.document.elements;
+      await pressCommand(tester, LogicalKeyboardKey.keyD);
+      await pressCommand(tester, LogicalKeyboardKey.keyD);
+      await tester.pumpAndSettle();
+      expect(session.document.elements, hasLength(before.length + 2));
+      expect(session.document.elements.last.type, original.type);
+      expect(session.selectedIds, {session.document.elements.last.id});
+    }
+  });
+
+  testWidgets('Duplicate selects the copy and reuses the original attachment', (tester) async {
     const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
     final media = MediaElementData(id: 'media', position: _origin, width: 280, url: path);
     final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: [_frame, media]);
     final store = TestAttachmentStore({path: onePixelPngBytes});
     await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: store);
-    final session = canvasSession(tester)
-      ..setActive('frame')
-      ..setSelection(['media']);
+    final session = canvasSession(tester)..setSelection(['media']);
     await pressCommand(tester, LogicalKeyboardKey.keyD);
     await tester.pumpAndSettle();
     final id = session.selectedIds.single;
@@ -156,14 +176,11 @@ void main() {
     ]);
     expect(store.files.keys, [path]);
     expect(store.files[path], same(onePixelPngBytes));
-    expect(session.activeId, isNull);
   });
 
   testWidgets('Duplicate leaves focused fields and the object menu in control', (tester) async {
     final session = await _mount(tester, [_shape]);
-    session
-      ..setActive('shape')
-      ..editField((id: 'shape', field: EditorField.shapeText));
+    session.editField((id: 'shape', field: EditorField.shapeText));
     await tester.pumpAndSettle();
     for (final menu in [false, true]) {
       if (menu) {
@@ -226,7 +243,7 @@ void main() {
       const delta = Offset(42, 21);
       await drag.moveBy(delta);
       await tester.pump();
-      final id = session.selectedIds.single;
+      final id = session.document.elements.last.id;
       expect(session.element(id), moveElement(value.copyWith(id: id), delta));
       await tester.sendKeyUpEvent(_alt);
       await drag.moveBy(delta);
@@ -235,7 +252,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(session.document.elements, [value, moveElement(value.copyWith(id: id), delta * 2)]);
       expect(session.selectedIds, {id});
-      expect(session.activeId, isNull);
       expect(session.editing, isNull);
       session.undo();
       expect(session.document.elements, [value]);
@@ -286,7 +302,7 @@ void main() {
     expect(frame, _frame.copyWith(id: frame.id, position: _frame.position + delta));
     expect(copy, member.copyWith(id: copy.id, frameId: frame.id, position: _origin + delta, locked: false));
     expect(session.selectedIds, {frame.id, copy.id});
-    expect(session.activeId, isNull);
+    expect(session.controlsId, isNull);
     session.undo();
     expect(session.document.elements, [_frame, member]);
     await tester.pumpAndSettle();
@@ -300,7 +316,7 @@ void main() {
     final drag = await _start(tester, _press);
     await drag.moveBy(const Offset(300, 0));
     await tester.pump();
-    final id = session.selectedIds.single;
+    final id = session.document.elements.last.id;
     expect((session.element(id)! as ShapeElementData).frameId, isNull);
     await drag.up();
     await tester.sendKeyUpEvent(_alt);
@@ -315,9 +331,9 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Alt-drag keeps the Move handle alive through release and ends activation', (tester) async {
+  testWidgets('Alt-drag keeps the Move handle alive through release and selects the copy', (tester) async {
     final session = await _mount(tester, [_shape])
-      ..setActive('shape');
+      ..setSelection(['shape']);
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('shape-block-handle'));
     final drag = await _start(tester, tester.getCenter(handle));
@@ -332,7 +348,6 @@ void main() {
     await tester.pumpAndSettle();
     final id = session.selectedIds.single;
     expect(session.element(id), _shape.copyWith(id: id, position: const Offset(250, 200)));
-    expect(session.activeId, isNull);
     session.undo();
     expect(session.document.elements, [_shape]);
     await tester.pumpAndSettle();
@@ -368,7 +383,7 @@ void main() {
     await drag.cancel();
     await tester.sendKeyUpEvent(_alt);
     await tester.pumpAndSettle();
-    final id = session.selectedIds.single;
+    final id = session.document.elements.last.id;
     expect(session.element(id), _shape.copyWith(id: id));
     session.undo();
     expect(session.document.elements, [_frame, shape]);
@@ -397,7 +412,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Alt-dragging an active empty media strip ignores jitter and adopts on drop', (tester) async {
+  testWidgets('Alt-dragging a selected empty media strip ignores jitter and adopts on drop', (tester) async {
     const frame = FrameElementData(
       id: 'frame',
       position: Offset(0, 120),
@@ -406,7 +421,7 @@ void main() {
     );
     final media = MediaElementData(id: 'media', position: const Offset(400, 200), width: 480, url: '');
     final session = await _mount(tester, [frame, media]);
-    session.setActive('media');
+    session.setSelection(['media']);
     await tester.pumpAndSettle();
     final strip = tester.getCenter(find.byKey(const ValueKey('media-panel-drag-strip')));
     final jitter = await _start(tester, strip);
@@ -423,7 +438,6 @@ void main() {
     await tester.sendKeyUpEvent(_alt);
     await tester.pumpAndSettle();
     final id = session.selectedIds.single;
-    expect(session.activeId, isNull);
     expect(session.element(id), media.copyWith(id: id, position: const Offset(40, 200), frameId: 'frame'));
     session.undo();
     expect(session.document.elements, [frame, media]);

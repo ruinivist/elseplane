@@ -43,7 +43,7 @@ void main() {
   });
 
   for (final kind in ['text', 'code', 'title']) {
-    testWidgets('Auto active $kind tap promotes without restarting editing', (tester) async {
+    testWidgets('Auto open $kind tap promotes without restarting editing', (tester) async {
       final document = _autoDocument(kind, otherAuto: true);
       final store = TestLibraryStore(document);
       await pumpCanvas(tester, store);
@@ -62,7 +62,7 @@ void main() {
       await clickAt(tester, point);
       focus.removeListener(trackFocus);
       expect(canvasController(tester).childOrder, ['other', 'editor']);
-      expect(text?.active ?? code!.active, isTrue);
+      expect(text?.showControls ?? code!.showControls, isTrue);
       expect(text?.controller.text ?? code!.controller.text, 'contents');
       if (kind != 'title') {
         expect(focus.hasFocus, isTrue);
@@ -124,7 +124,7 @@ void main() {
   }
 
   for (final kind in ['text', 'code']) {
-    testWidgets('Auto active $kind canceled click preserves saved order', (tester) async {
+    testWidgets('Auto open $kind canceled click preserves saved order', (tester) async {
       final document = _autoDocument(kind, otherAuto: true);
       await pumpCanvas(tester, TestLibraryStore(document));
       await clickAt(tester, _autoHitPoint(tester, kind));
@@ -170,7 +170,7 @@ void main() {
           await clickAt(tester, point);
           expect(canvasController(tester).childOrder, auto ? ['other', 'editor'] : ['editor', 'other']);
           final model = textBlock(tester);
-          expect((model.active, model.editing), (false, false));
+          expect((model.selected, model.editing), (true, false));
           expect(find.text('Could not open link'), findsOneWidget);
           if (auto) {
             await pressCommand(tester, LogicalKeyboardKey.keyZ);
@@ -182,7 +182,7 @@ void main() {
   }
 
   for (final kind in ['shape', 'text', 'code', 'title', 'media', 'pen', 'arrow']) {
-    testWidgets('Auto $kind click promotes permanently without changing activation rules', (tester) async {
+    testWidgets('Auto $kind click promotes permanently', (tester) async {
       final document = _autoDocument(kind);
       final target = document.elements.first.id;
       final store = TestLibraryStore(document);
@@ -190,9 +190,6 @@ void main() {
       await clickAt(tester, _autoHitPoint(tester, kind));
       final expected = [...document.elements.skip(1).map((element) => element.id), target];
       expect(canvasController(tester).childOrder, expected);
-      if (kind == 'pen') {
-        expect(tester.widget<PenElementView>(find.byType(PenElementView)).resources.active, isFalse);
-      }
       await clickAt(tester, const Offset(790, 590));
       expect(canvasController(tester).childOrder, expected);
       await pumpPastSave(tester);
@@ -221,6 +218,21 @@ void main() {
       expect(controller.getInfo(target).gsPosition, position + const Offset(45, 30));
     });
   }
+
+  testWidgets('without Auto, a covered object stays behind when selected, with working handles', (tester) async {
+    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await clickAt(tester, const Offset(305, 305));
+    expect(canvasSession(tester).selectedIds, {'a'});
+    expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
+    await tester.drag(
+      find.byKey(const ValueKey('shape-resize-handle')),
+      const Offset(20, 10),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(_models(tester)['a']!.data.size, const Size(160, 130));
+    expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'd']);
+  });
 
   testWidgets('Auto mixed group drag promotes only enabled members in relative order', (tester) async {
     var document = _document();
@@ -253,17 +265,15 @@ void main() {
     }
   });
 
-  testWidgets('Auto modifier-click and right-click promote without activation', (tester) async {
+  testWidgets('Auto modifier-click and right-click promote', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_document(auto: true)));
     await controlClickAt(tester, const Offset(305, 305));
     expect(canvasController(tester).childOrder, ['b', 'c', 'd', 'a']);
-    expect(_models(tester)['a']!.active, isFalse);
     expect(_models(tester)['a']!.selected, isTrue);
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'd']);
     await _open(tester, const Offset(305, 305));
     expect(canvasController(tester).childOrder, ['b', 'c', 'd', 'a']);
-    expect(_models(tester)['a']!.active, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
@@ -348,14 +358,14 @@ void main() {
   testWidgets('Auto switch applies to a mixed group and promotes immediately in one step', (tester) async {
     final document = _document().withElements((elements) => elements[2] = elements[2].copyWith(autoArrange: true));
     await pumpCanvas(tester, TestLibraryStore(document));
-    await clickAt(tester, const Offset(305, 305));
     _models(tester)['a']!.setSelected(value: true);
     _models(tester)['c']!.setSelected(value: true);
-    await _openArrangePopover(tester);
+    await _open(tester, const Offset(305, 305));
+    await _openArrange(tester);
     expect(_autoSwitch(tester).value, isFalse);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.tap(find.text('Auto'));
     await tester.pumpAndSettle();
-    expect(find.byType(MenuSurface), findsOneWidget);
+    expect(find.byType(MenuSurface), findsNWidgets(2));
     expect(canvasController(tester).childOrder, ['b', 'd', 'a', 'c']);
     expect(_models(tester)['a']!.autoArrange, isTrue);
     expect(_models(tester)['c']!.autoArrange, isTrue);
@@ -460,94 +470,15 @@ void main() {
     expect(store.persisted, isNull);
   });
 
-  testWidgets('direct Arrange outside the selection targets only the active block', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
-    await clickAt(tester, const Offset(305, 305));
-    _models(tester)['c']!.setSelected(value: true);
-    _models(tester)['d']!.setSelected(value: true);
-    await _openArrangePopover(tester);
-    expect(canvasSession(tester).selectedIds, {'a'});
-    await _dismissMenu(tester);
-    expect(canvasSession(tester).selectedIds, {'a'});
-    expect(_models(tester)['a']!.active, isFalse);
-  });
-
-  for (final escape in [false, true]) {
-    testWidgets('direct group Arrange restores selection and dismisses with Escape $escape', (tester) async {
-      final store = TestLibraryStore(_document());
-      await pumpCanvas(tester, store);
-      await clickAt(tester, const Offset(305, 305));
-      final models = _models(tester);
-      models['a']!.setSelected(value: true);
-      models['c']!.setSelected(value: true);
-      await tester.pump();
-      final click = await tester.startGesture(
-        tester.getCenter(find.byTooltip('Arrange')),
-        kind: PointerDeviceKind.mouse,
-      );
-      expect(models['a']!.selected, isFalse);
-      expect(models['c']!.selected, isFalse);
-      await click.up();
-      await tester.pumpAndSettle();
-      expect(models['a']!.selected, isTrue);
-      expect(models['c']!.selected, isTrue);
-      expect(models['b']!.selected, isFalse);
-      expect(models['a']!.active, isFalse);
-      expect(find.byType(MenuSurface), findsOneWidget);
-      expect(find.byType(ElementTransformControls), findsNothing);
-      expect(_autoSwitch(tester).focusNode!.hasFocus, isTrue);
-      if (escape) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      } else {
-        await tester.tapAt(const Offset(790, 590), kind: PointerDeviceKind.mouse);
-      }
-      await tester.pumpAndSettle();
-      expect(find.byType(MenuSurface), findsNothing);
-      expect(models['a']!.selected, escape);
-      expect(models['c']!.selected, escape);
-      await pumpPastSave(tester);
-      expect(store.persisted, isNull);
-    });
-  }
-
-  testWidgets('direct mixed group Arrange captures targets and saves order and Auto in one step', (tester) async {
-    final document = _document().withElements((elements) => elements[2] = elements[2].copyWith(autoArrange: true));
-    final store = TestLibraryStore(document);
-    await pumpCanvas(tester, store);
-    await clickAt(tester, const Offset(305, 305));
-    final models = _models(tester);
-    models['a']!.setSelected(value: true);
-    models['c']!.setSelected(value: true);
-    await tester.pump();
-    await _openArrangePopover(tester);
-    expect(_autoSwitch(tester).value, isFalse);
-    models['a']!.setSelected(value: false);
-    models['c']!.setSelected(value: false);
-    models['b']!.setSelected(value: true);
-    await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
-    expect(canvasController(tester).childOrder, ['b', 'd', 'a', 'c']);
-    expect(models['a']!.autoArrange, isFalse);
-    expect(models['c']!.autoArrange, isFalse);
-    await pumpPastSave(tester);
-    expect(_order(store.persisted!), ['b', 'd', 'a', 'c']);
-    await _dismissMenu(tester);
-    await pressCommand(tester, LogicalKeyboardKey.keyZ);
-    expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'd']);
-    expect(models['c']!.autoArrange, isTrue);
-    await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
-    expect(canvasController(tester).childOrder, ['b', 'd', 'a', 'c']);
-    expect(models['c']!.autoArrange, isFalse);
-  });
-
   for (final editor in ['text', 'code', 'title', 'media']) {
-    testWidgets('direct $editor Arrange ends editing and transfers focus', (tester) async {
+    testWidgets('direct $editor Arrange ends editing, selects and transfers focus', (tester) async {
       await pumpCanvas(tester, TestLibraryStore(_editorDocument(editor)));
       final preview = tester.getCenter(_editorPreview(editor));
       await (editor == 'title' ? doubleClickAt(tester, preview) : clickAt(tester, preview));
       final focus = _editorFocus(tester, editor);
       await _openArrangePopover(tester);
       expect(focus.hasFocus, isFalse);
-      expect(find.byType(ElementTransformControls), findsNothing);
+      expect(canvasSession(tester).selectedIds, {'editor'});
       expect(_autoSwitch(tester).focusNode!.hasFocus, isTrue);
       if (editor == 'text') {
         final model = textBlock(tester);
@@ -626,8 +557,9 @@ void main() {
     });
   }
 
+  // The buttons that open the popover belong to a single object.
   for (final direct in [false, true]) {
-    for (final group in [false, true]) {
+    for (final group in [false, if (!direct) true]) {
       testWidgets(
         '${direct ? 'direct' : 'submenu'} Arrange repeats and refreshes ${group ? 'group' : 'single'} actions',
         (tester) async {
@@ -740,12 +672,10 @@ void main() {
         await _openArrange(tester);
       } else {
         await clickAt(tester, const Offset(330, 330));
-        expect(session.activeId, 'b');
         await _openArrangePopover(tester);
         expect(find.byType(SubmenuButton), findsNothing);
         expect(find.byType(MenuItemButton), findsNWidgets(5));
         expect(find.text('Arrange'), findsOneWidget);
-        expect(find.byType(ElementTransformControls), findsNothing);
         expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
         expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
       }
@@ -753,7 +683,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(MenuSurface), findsNWidgets(group ? 2 : 1));
       expect(session.selectedIds, group ? {'b', 'c'} : {'b'});
-      expect(session.activeId, isNull);
 
       final order = group ? ['a', 'd', 'b', 'c'] : ['a', 'c', 'd', 'b'];
       final byId = {for (final element in document.elements) element.id: element};
@@ -853,13 +782,12 @@ void main() {
       await mouse.up();
       await tester.pumpAndSettle();
       expect(find.byType(MenuSurface), findsOneWidget);
-      expect(model.active, isFalse);
       expect(tester.takeException(), isNull);
       await mouse.removePointer();
     });
   }
 
-  testWidgets('code title and body share temporary foreground and saved arrangement', (tester) async {
+  testWidgets('typing lifts code with its title, and selecting it keeps the saved arrangement', (tester) async {
     var document = _editorDocument('code');
     document = document.withElements(
       (elements) => elements[elements.length - 1] = (elements.last as ShapeElementData).copyWith(
@@ -906,26 +834,22 @@ void main() {
 
     await expectCovered(covered: true);
     await clickAt(tester, title);
-    expect(model.active, isFalse);
-    expect(_models(tester)['other']!.active, isTrue);
+    expect(_models(tester)['other']!.selected, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(400, 350), kind: PointerDeviceKind.mouse); // Exposed code body.
     await tester.pumpAndSettle();
-    expect(model.active, isTrue);
+    expect(model.editing, isTrue);
     expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, 'editor');
     await expectCovered(covered: false);
     await clickAt(tester, title);
-    expect(model.active, isTrue);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+    expect(model.selected, isTrue);
     await expectCovered(covered: true);
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
 
     await clickAt(tester, const Offset(400, 350));
     await _open(tester, title); // Capture lifted code before revealing the covering shape.
-    expect(model.active, isFalse);
     expect(model.selected, isTrue);
     expect(_models(tester)['other']!.selected, isFalse);
     await expectCovered(covered: true);
@@ -933,10 +857,9 @@ void main() {
     await tester.tap(find.text('Bring Forward'));
     await tester.pumpAndSettle();
     expect(canvas.childOrder, ['other', 'editor']);
-    expect(model.active, isFalse);
     await _dismissMenu(tester);
     await clickAt(tester, title);
-    expect(model.active, isTrue);
+    expect(model.selected, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(canvas.childOrder, ['other', 'editor']);
@@ -966,7 +889,7 @@ void main() {
           (title.localToGlobal(Offset(0, title.size.height)) - body().localToGlobal(Offset.zero)).distance,
           lessThan(0.001),
         );
-        if (model.active) {
+        if (model.showControls) {
           final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
           expect((controls.rotationCenter() - center).distance, lessThan(0.001));
           final controlsBox = tester.renderObject<RenderBox>(find.byType(ElementTransformControls));
@@ -984,10 +907,8 @@ void main() {
       await drag.up();
       await tester.pumpAndSettle();
       expect((model.data.position - original - delta / scale).distance, lessThan(0.001));
-      expect(model.active, isFalse);
+      expect(model.showControls, isTrue);
       expectGeometry();
-      await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-text'))));
-      expect(model.active, isTrue);
       final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
       controls.onMove(const Offset(-20, -10));
       controls.onRotate!(math.pi / 3);
@@ -1010,13 +931,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(model.size.width, greaterThan(oldSize.width));
       expect(model.size.height, greaterThan(oldSize.height));
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       expectGeometry();
       final bounds = (model.canvasPosition, model.canvasSize);
       model.setTitle('');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(model.active, isFalse);
+      expect(model.showControls, isFalse);
       expect((model.canvasPosition, model.canvasSize), bounds);
       expect(find.byKey(const ValueKey('code-title-hidden')), findsOneWidget);
     });
@@ -1066,7 +987,7 @@ void main() {
     ('title', true, true),
   ]) {
     testWidgets(
-      '$kind outside click activates after ${sameObject ? 'same' : 'other'} object menu, group=$multiple',
+      '$kind outside click acts on it after ${sameObject ? 'same' : 'other'} object menu, group=$multiple',
       (tester) async {
         await pumpCanvas(tester, TestLibraryStore(_editorDocument(kind)));
         final point = _autoHitPoint(tester, kind);
@@ -1077,8 +998,8 @@ void main() {
         await _open(tester, sameObject ? point : const Offset(555, 405));
         await clickAt(tester, point - const Offset(25, 0));
         expect(find.byType(MenuSurface), findsNothing);
-        expect(model.active, isTrue);
-        expect(model.selected, isFalse);
+        expect(model.showControls, isTrue);
+        expect(model.selected, kind == 'title');
         expect(other.selected, isFalse);
         if (kind == 'text') {
           final text = textBlock(tester);
@@ -1106,7 +1027,7 @@ void main() {
     expect(models['a']!.selected, isTrue);
     expect(models['b']!.selected, isTrue);
     expect(models['c']!.selected, isTrue);
-    expect(models.values.every((model) => !model.active), isTrue);
+    expect(models.values.every((model) => !model.showControls), isTrue);
 
     await _open(tester, const Offset(355, 355));
     final before = {for (final entry in models.entries) entry.key: entry.value.canvasPosition};
@@ -1120,7 +1041,7 @@ void main() {
     for (final id in ['a', 'b', 'c']) {
       expect(models[id]!.selected, isTrue);
       expect(models[id]!.canvasPosition, before[id]! - const Offset(40, 20));
-      expect(models[id]!.active, isFalse);
+      expect(models[id]!.showControls, isFalse);
     }
     expect(models['d']!.canvasPosition, before['d']);
   });
@@ -1164,7 +1085,7 @@ void main() {
     final model = codeBlock(tester);
     expect(find.byType(MenuSurface), findsNothing);
     expect(model.selected, isFalse);
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     expect(model.focusNode.hasFocus, isTrue);
   });
 
@@ -1172,7 +1093,7 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     final model = _models(tester)['a']!;
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     await _open(tester, const Offset(305, 305));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.moveTo(const Offset(790, 590));
@@ -1181,7 +1102,7 @@ void main() {
     expect(find.text('Bring Forward'), findsOneWidget);
     await clickAt(tester, const Offset(790, 590));
     expect(model.selected, isFalse);
-    expect(model.active, isFalse);
+    expect(model.showControls, isFalse);
     expect(find.text('Arrange'), findsNothing);
     await mouse.removePointer();
   });
@@ -1209,7 +1130,6 @@ void main() {
       expect(find.text('Arrange'), findsOneWidget);
       expect(models['a']!.selected, isFalse);
       expect(models['c']!.selected, isTrue);
-      expect(models['c']!.active, isFalse);
     });
 
     testWidgets('right-drag commits beyond four pixels even when returning to the press at zoom $scale', (
@@ -1238,10 +1158,11 @@ void main() {
     });
   }
 
-  testWidgets('empty-canvas right-click jitter ends activation and preserves selection', (tester) async {
+  testWidgets('empty-canvas right-click with jitter clears the selection', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_document()));
     await clickAt(tester, const Offset(305, 305));
-    final model = _models(tester)['a']!..setSelected(value: true);
+    final model = _models(tester)['a']!;
+    expect(model.selected, isTrue);
     final canvas = canvasController(tester);
     final before = canvas.offset;
     final click = await tester.startGesture(
@@ -1253,8 +1174,7 @@ void main() {
     await click.up();
     await tester.pumpAndSettle();
     expect(canvas.offset, before);
-    expect(model.active, isFalse);
-    expect(model.selected, isTrue);
+    expect(model.selected, isFalse);
     expect(find.text('Arrange'), findsNothing);
     expect(find.text('Paste'), findsOneWidget);
   });
@@ -1325,14 +1245,13 @@ void main() {
   });
 
   for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
-    testWidgets('$platform shortcuts support all commands, repeats, and active fallback', (tester) async {
+    testWidgets('$platform shortcuts support all commands and repeats', (tester) async {
       await pumpCanvas(tester, TestLibraryStore(_document()), platform: platform);
       await clickAt(tester, const Offset(305, 305));
       final model = _models(tester)['a']!;
       final canvas = canvasController(tester);
       await pressCommand(tester, LogicalKeyboardKey.bracketLeft, platform: platform);
       expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
-      expect(model.active, isFalse);
       expect(model.selected, isTrue);
       await pressCommand(tester, LogicalKeyboardKey.bracketRight, platform: platform);
       expect(canvas.childOrder, ['b', 'a', 'c', 'd']);
@@ -1345,7 +1264,6 @@ void main() {
       await pressCommand(tester, LogicalKeyboardKey.bracketRight, platform: platform, shift: true);
       expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
       expect(_models(tester)['a'], equals(model));
-      expect(model.active, isFalse);
       expect(model.selected, isTrue);
       await pressCommand(tester, LogicalKeyboardKey.braceLeft, platform: platform, shift: true);
       expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
@@ -1380,7 +1298,7 @@ void main() {
   });
 
   for (final editor in ['text', 'code', 'title', 'media']) {
-    testWidgets('$editor right-click transfers focus and deactivates without changing content', (tester) async {
+    testWidgets('$editor right-click ends typing and selects without changing content', (tester) async {
       final store = TestLibraryStore(_editorDocument(editor));
       await pumpCanvas(tester, store);
       final preview = tester.getCenter(_editorPreview(editor));
@@ -1402,18 +1320,13 @@ void main() {
       expect(find.text('Arrange'), findsOneWidget);
       expect(focus.hasFocus, isFalse);
       expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+      expect(canvasSession(tester).selectedIds, {'editor'});
       if (editor == 'text') {
-        final model = textBlock(tester);
-        expect(model.active, isFalse);
-        expect(model.editing, isFalse);
-        expect(model.controller.text, 'contents');
+        expect(textBlock(tester).controller.text, 'contents');
       } else if (editor == 'code' || editor == 'title') {
         final model = codeBlock(tester);
-        expect(model.active, isFalse);
         expect(model.controller.text, 'contents');
         expect(model.title, 'Title');
-      } else {
-        expect(mediaBlock(tester).active, isFalse);
       }
       await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
       expect(canvasController(tester).childOrder, ['other', 'editor']);
@@ -1425,7 +1338,7 @@ void main() {
     });
   }
 
-  testWidgets('image Arrange ends activation and reopening captures the inactive image', (tester) async {
+  testWidgets('image Arrange keeps the image selected and reopening targets it again', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_editorDocument('media')), attachmentStore: TestAttachmentStore());
     final model = mediaBlock(tester);
     await tester.runAsync(
@@ -1434,21 +1347,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     await _open(tester, tester.getCenter(find.byKey(const ValueKey('media-image'))));
     await _openArrange(tester);
     await tester.tap(find.text('Bring to Front'));
     await tester.pumpAndSettle();
-    expect(model.active, isFalse);
     expect(model.selected, isTrue);
     expect(canvasController(tester).childOrder, ['other', 'editor']);
     await _open(tester, tester.getCenter(find.byKey(const ValueKey('media-image'))));
     expect(find.text('Arrange'), findsOneWidget);
-    expect(model.active, isFalse);
-    expect(model.focusNode.hasFocus, isFalse);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    expect(model.active, isFalse);
+    expect(model.selected, isTrue);
   });
 
   testWidgets('unknown layout sizes disable overlap commands but allow ends', (tester) async {
@@ -1568,7 +1476,7 @@ void main() {
   testWidgets('target deletion and document replacement close menus', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_document()));
     await clickAt(tester, const Offset(305, 305));
-    expect(_models(tester)['a']!.active, isTrue);
+    expect(_models(tester)['a']!.showControls, isTrue);
     final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
     await _open(tester, const Offset(305, 305));
     controls.onDelete();
@@ -1641,19 +1549,13 @@ void main() {
     await tester.tapAt(tester.getCenter(penFinder), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(elementIds(), ['pen', 'arrow']);
-    expect(pen.active, isFalse);
-    expect(pen.selected, isFalse);
-    expect(find.byKey(const ValueKey('pen-block-handle')), findsNothing);
-    expect(find.byKey(const ValueKey('pen-block-delete-control')), findsNothing);
-    expect(find.byKey(const ValueKey('pen-block-rotate-control')), findsNothing);
+    expect(pen.selected, isTrue);
 
     final penPosition = tester.getTopLeft(penFinder);
     const penDelta = Offset(32, 18);
     await tester.drag(penFinder, penDelta, kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(tester.getTopLeft(penFinder), penPosition + penDelta);
-    expect(pen.active, isFalse);
-    expect(pen.selected, isFalse);
 
     final arrowStart =
         tester.getTopLeft(arrowFinder) +
@@ -1664,22 +1566,17 @@ void main() {
     await tester.tapAt(arrowStart, kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(elementIds(), ['pen', 'arrow']);
-    expect(pen.active, isFalse);
-    expect(arrow.active, isTrue);
-    expect(arrow.selected, isFalse);
+    expect(pen.selected, isFalse);
+    expect(arrow.selected, isTrue);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     await tester.tapAt(tester.getCenter(penFinder), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(elementIds(), ['pen', 'arrow']);
-    expect(pen.selected, isTrue);
-
-    await tester.tapAt(arrowStart, kind: PointerDeviceKind.mouse);
-    await tester.pump();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     expect(elementIds(), ['pen', 'arrow']);
+    expect(pen.selected, isTrue);
     expect(arrow.selected, isTrue);
 
     await tester.pump(const Duration(milliseconds: 320));
@@ -1690,8 +1587,13 @@ void main() {
 
 // ---------- Helpers ----------
 
+/// Raises the other element without ending typing.
 Future<void> _promoteOther(WidgetTester tester) async {
-  await controlClickAt(tester, const Offset(555, 405));
+  canvasSession(tester)
+    ..finishOperation()
+    ..promoteAuto(['other'])
+    ..finishOperation();
+  await tester.pumpAndSettle();
   expect(canvasController(tester).childOrder, ['editor', 'other']);
 }
 
@@ -1772,7 +1674,9 @@ Map<String, ElementFixture<ShapeElementData>> _models(WidgetTester tester) => {
 
 List<String> _order(CanvasDocument document) => document.elements.map((element) => element.id).toList();
 
-LabeledSwitch _autoSwitch(WidgetTester tester) => tester.widget<LabeledSwitch>(find.byType(LabeledSwitch));
+LabeledSwitch _autoSwitch(WidgetTester tester) => tester.widget<LabeledSwitch>(
+  find.descendant(of: find.byType(MenuSurface), matching: find.byType(LabeledSwitch)),
+);
 
 MenuItemButton _button(WidgetTester tester, String label) => tester.widget<MenuItemButton>(
   find.ancestor(of: find.text(label), matching: find.byType(MenuItemButton)),

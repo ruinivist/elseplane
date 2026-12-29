@@ -114,8 +114,8 @@ void main() {
     chooseFont(tester, 'ABeeZee');
     await tester.pump();
     model
-      ..setActive(value: false)
-      ..setActive(value: true);
+      ..setSelected(value: false)
+      ..setSelected(value: true);
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNotNull);
@@ -146,7 +146,7 @@ void main() {
       } else if (stale == 'replaced') {
         await pumpFontSettings(tester, replacement, (_) async {});
       } else if (stale == 'inactive') {
-        model.setActive(value: false);
+        model.setSelected(value: false);
       } else {
         model.setStyle(model.style.copyWith(fontFamily: 'Inter'));
       }

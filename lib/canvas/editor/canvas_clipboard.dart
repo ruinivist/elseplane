@@ -144,7 +144,6 @@ class CanvasClipboard {
     required this.viewportSize,
     required this.boundsOf,
     required this.mediaWidth,
-    required this.clearEditing,
     required this.onError,
     String canvasDirectory = '',
     this.invalidateAttachments,
@@ -175,7 +174,6 @@ class CanvasClipboard {
     _canvasDirectory = value;
   }
 
-  final void Function() clearEditing;
   final void Function(String) onError;
   final void Function(Set<String>)? invalidateAttachments;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
@@ -196,7 +194,7 @@ class CanvasClipboard {
     if (!enabled() || (targets == null && (menuOpen() || editing()))) {
       return;
     }
-    final ids = targets ?? session.selectionOrActive;
+    final ids = targets ?? session.selectedIds;
     if (ids.isEmpty) return;
     final sourceDirectory = canvasDirectory;
     try {
@@ -288,9 +286,7 @@ class CanvasClipboard {
       }
       _lastPastedPayload = payload;
       _pointerReference = (payload, pointer);
-      clearEditing();
-      session.insert([for (final value in pasted) moveElement(value, _pasteOffset)]);
-      session.setSelection(pasted.map((value) => value.id));
+      _insert([for (final value in pasted) moveElement(value, _pasteOffset)]);
     } on Object {
       if (!session.isLive) return;
       onError('Could not paste canvas elements');
@@ -393,15 +389,9 @@ class CanvasClipboard {
       return;
     }
     if (placed.isNotEmpty) {
-      session.finishOperation();
-      clearEditing();
-      session
-        ..insert([
-          for (final (i, file) in placed.indexed)
-            file.copyWith(frameId: session.frameAt(position + step * i.toDouble())),
-        ])
-        ..setSelection(placed.map((file) => file.id))
-        ..finishOperation();
+      _insert([
+        for (final (i, file) in placed.indexed) file.copyWith(frameId: session.frameAt(position + step * i.toDouble())),
+      ]);
     }
     if (failed) onError('Some files could not be added');
   }
@@ -419,9 +409,11 @@ class CanvasClipboard {
     final delta = position - boundsOf(value).center;
     final center = value is CodeElementData ? value.size.center(value.position + delta) : position;
     final placed = moveElement(value.copyWith(frameId: session.frameAt(center)), delta);
-    clearEditing();
-    session
-      ..insert([placed])
-      ..setSelection([placed.id]);
+    _insert([placed]);
   }
+
+  /// Any other tool stays on, and only Select can have a selection.
+  void _insert(List<CanvasElementData> values) => session
+    ..endTyping()
+    ..insert(values, result: session.tool == CanvasTool.select ? Selection(values.map((value) => value.id)) : null);
 }

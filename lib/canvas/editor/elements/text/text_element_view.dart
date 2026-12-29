@@ -26,6 +26,7 @@ class TextElementView extends StatelessWidget {
     required this.resources,
     required this.data,
     required this.selected,
+    required this.onActivate,
     required this.onEdit,
     required this.onMove,
     this.onInteract,
@@ -38,6 +39,7 @@ class TextElementView extends StatelessWidget {
   final TextElementData data;
   final bool selected;
   final bool blurEnabled;
+  final VoidCallback onActivate;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
   final ValueChanged<Offset> onMove;
@@ -68,7 +70,7 @@ class TextElementView extends StatelessWidget {
                   style: data.style,
                   scrollController: data.height == null ? null : model.scrollController,
                   onEdit: onEdit,
-                  onInteract: onInteract,
+                  onActivate: onActivate,
                   onMove: onMove,
                   onChangeEnd: onChangeEnd,
                   images: model.images,

@@ -75,7 +75,7 @@ class MediaElementView extends StatefulWidget {
   final VoidCallback? onChangeEnd;
   final VoidCallback onActivate;
   final VoidCallback onEditUrl;
-  final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
+  final void Function(VoidCallback openLink, {required bool fromPointer}) onActivateLink;
   final PointerDownEventListener? onControlPointerDown;
 
   static double inlineUrlPanelMaxHeight(BuildContext context) {
@@ -186,7 +186,7 @@ class _MediaElementViewState extends State<MediaElementView> {
   Future<void> _pickFile() async {
     final model = widget.resources;
     final canvasDirectory = model.canvasDirectory;
-    widget.onActivate();
+    if (!model.editing) widget.onActivate();
     try {
       final file = await openFile(acceptedTypeGroups: const [_mediaTypes]);
       if (file == null || !model.attached) return;
@@ -323,6 +323,7 @@ class _MediaElementViewState extends State<MediaElementView> {
                       resources: model,
                       showControls: widget.showControls,
                       blurEnabled: widget.blurEnabled,
+                      onActivate: widget.onActivate,
                       onEdit: widget.onEditUrl,
                       onOpenLink: _openLink,
                       onMove: widget.onMove,
@@ -384,12 +385,7 @@ class _MediaBodyState extends State<_MediaBody> {
     _activateLink(fromPointer: true);
   }
 
-  void _activateLink({bool fromPointer = false}) {
-    final wasActive = widget.resources.active;
-    widget.onActivateLink(() {
-      if (wasActive) widget.onOpenLink();
-    }, fromPointer: fromPointer);
-  }
+  void _activateLink({bool fromPointer = false}) => widget.onActivateLink(widget.onOpenLink, fromPointer: fromPointer);
 
   @override
   Widget build(BuildContext context) {
@@ -430,7 +426,7 @@ class _MediaBodyState extends State<_MediaBody> {
           )
         : MouseRegion(
             key: const ValueKey('media-link-body-cursor'),
-            cursor: model.active ? SystemMouseCursors.click : SystemMouseCursors.basic,
+            cursor: model.showControls && !model.editing ? SystemMouseCursors.click : SystemMouseCursors.basic,
             child: MediaLinkCard(
               url: model.data.url,
               width: model.data.width,
@@ -575,6 +571,7 @@ class _MediaUrlPanel extends StatefulWidget {
     required this.onPickFile,
     required this.onPaste,
     this.blurEnabled = true,
+    this.onActivate,
     this.onMove,
     this.onChangeEnd,
     this.onControlPointerDown,
@@ -587,6 +584,7 @@ class _MediaUrlPanel extends StatefulWidget {
   final MediaResources resources;
   final bool showControls;
   final bool blurEnabled;
+  final VoidCallback? onActivate;
   final VoidCallback onEdit;
   final VoidCallback onOpenLink;
   final VoidCallback onPickFile;
@@ -656,9 +654,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                                 readOnly: !editing,
                                 canRequestFocus: editing,
                                 onTap: widget.onEdit,
-                                onSubmitted: (_) => widget.resources
-                                  ..commitUrl()
-                                  ..finishEditing(),
+                                onSubmitted: (_) => widget.resources.finishEditing(),
                                 minLines: 1,
                                 maxLines: _MediaUrlPanel.maxLines,
                                 keyboardType: TextInputType.url,
@@ -727,9 +723,9 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
         ),
       ),
     );
-    if (editing || widget.onMove == null) return panel;
+    if (widget.onMove == null) return panel;
     return CanvasBodyGesture(
-      onTap: widget.onEdit,
+      onTap: editing ? widget.onActivate : widget.onEdit,
       onPanStart: (details) => _dragPosition = details.globalPosition,
       onPanUpdate: (details) {
         final position = details.globalPosition;

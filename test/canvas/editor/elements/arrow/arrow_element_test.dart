@@ -85,7 +85,7 @@ void main() {
       ),
     );
     ArrowElementView view() => tester.widget(find.byType(ArrowElementView));
-    final model = canvasElement(tester, arrow)..setActive(value: true);
+    final model = canvasElement(tester, arrow)..setSelected(value: true);
     final tip = find.byKey(const ValueKey('arrow-end-handle'));
     await tester.pump();
     final before = model.session.document;
@@ -124,9 +124,9 @@ void main() {
     expect(model.data.endAttachment, arrow.endAttachment);
   });
 
-  testWidgets('Ctrl-click on an arrow handle toggles selection and never edits the arrow', (tester) async {
+  testWidgets('Ctrl on an arrow handle toggles selection on a click, and a drag does nothing', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_arrowDocument()));
-    final model = canvasElement(tester, _arrowDocument().elements.single as ArrowElementData)..setActive(value: true);
+    final model = canvasElement(tester, _arrowDocument().elements.single as ArrowElementData)..setSelected(value: true);
     await tester.pump();
     final before = model.data;
 
@@ -136,18 +136,14 @@ void main() {
       final center = tester.getCenter(find.byKey(ValueKey('arrow-$handle-handle')));
       await tester.tapAt(center, kind: PointerDeviceKind.mouse);
       await tester.pump();
-      expect(model.selected, isTrue, reason: handle);
-      expect(model.active, isTrue, reason: handle);
-      await tester.dragFrom(center, const Offset(60, 60), kind: PointerDeviceKind.mouse);
-      await tester.pump();
       expect(model.selected, isFalse, reason: handle);
+      await tester.tapAt(before.start, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(model.selected, isTrue, reason: handle);
       await tester.dragFrom(center, const Offset(60, 60), kind: PointerDeviceKind.mouse);
       await tester.pump();
       expect(model.selected, isTrue, reason: handle);
       expect(model.data, before, reason: handle);
-      await tester.tapAt(center, kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      expect(model.selected, isFalse, reason: handle);
     }
 
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -165,7 +161,7 @@ void main() {
       TestLibraryStore(_arrowDocument().copyWith(elements: [arrow, _box('target', const Offset(540, 270))])),
     );
     ArrowElementView view() => tester.widget(find.byType(ArrowElementView));
-    final model = canvasElement(tester, arrow)..setActive(value: true);
+    final model = canvasElement(tester, arrow)..setSelected(value: true);
     final tip = find.byKey(const ValueKey('arrow-end-handle'));
     await tester.pump();
     const cursor = Offset(540, 310);
@@ -318,7 +314,7 @@ void main() {
       expect(find.byType(ArrowElementView), findsOneWidget);
       expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-arrow'))).selected, isFalse);
       var model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       expect(model.controls, const [Offset(100, 150), Offset(180, 110)]);
       expect(model.end, const Offset(260, 170));
       await tester.sendEventToBinding(pointer.up());
@@ -360,7 +356,7 @@ void main() {
       final guides = find.byKey(const ValueKey('arrow-bezier-guides'));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(model.active, isFalse);
+      expect(model.showControls, isFalse);
       expect(handles, findsNothing);
       expect(guides, findsNothing);
 
@@ -368,7 +364,7 @@ void main() {
       final shaft = model.localGeometry.shaftPath.computeMetrics().single;
       final onCurve = model.canvasPosition + shaft.getTangentForOffset(shaft.length / 2)!.position;
       await clickAt(tester, onCurve * controller.scale);
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       for (final handle in ['start', 'control-0', 'control-1', 'end']) {
         expect(find.byKey(ValueKey('arrow-$handle-handle')), findsOneWidget, reason: handle);
       }
@@ -398,7 +394,7 @@ void main() {
     },
   );
 
-  testWidgets('dragging an inactive arrow moves it without activation, and a click activates it and clears selection', (
+  testWidgets('dragging or clicking an arrow selects it without lifting it', (
     tester,
   ) async {
     final store = TestLibraryStore(_arrowDocument());
@@ -409,19 +405,17 @@ void main() {
     final drag = await tester.startGesture(model.start, kind: PointerDeviceKind.mouse);
     await drag.moveBy(delta);
     await tester.pump();
-    expect(model.active, isFalse);
-    expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
+    expect(model.selected, isTrue);
     await drag.up();
     await tester.pumpAndSettle();
-    expect(model.active, isFalse);
-    expect(model.selected, isFalse);
+    expect(model.selected, isTrue);
     expect(model.start, start + delta);
-    model.setSelected(value: true);
+    model.setSelected(value: false);
+    await tester.pumpAndSettle();
     await tester.tapAt(model.start, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(model.active, isTrue);
-    expect(model.selected, isFalse);
-    expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, model.data.id);
+    expect(model.selected, isTrue);
+    expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
   });
 
   testWidgets('empty space in an arrow box belongs to whatever is below, with or without Ctrl', (tester) async {
@@ -449,12 +443,12 @@ void main() {
     await tester.dragFrom(arrow.start, const Offset(40, 30), kind: PointerDeviceKind.mouse);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    expect(session.selectedIds, {'below', 'arrow'});
+    expect(session.selectedIds, {'below'});
     expect((session.element('arrow')! as ArrowElementData).start, arrow.start);
-    expect(session.activeId, isNull);
 
+    await clickAt(tester, arrow.start);
     await clickAt(tester, overShape);
-    expect(session.activeId, 'below');
+    expect(session.selectedIds, {'below'});
   });
 
   testWidgets('an arrow drag at zoom promotes, moves and joins a frame in one undo step', (tester) async {
@@ -587,7 +581,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(arrow().start, start + delta);
         expect(arrow().frameId, isNull);
-        expect(session.activeId, isNull);
 
         final next = await tester.startGesture(start + delta, kind: PointerDeviceKind.mouse);
         await next.moveBy(const Offset(20, 0));
@@ -631,14 +624,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(canvasController(tester).offset, const Offset(-40, -20));
     expect(session.document.elements, [arrow, front]);
-    expect(session.activeId, isNull);
+    expect(session.controlsId, isNull);
 
     for (var click = 0; click < 2; click++) {
       await tester.tapAt(gap + const Offset(40, 20), kind: PointerDeviceKind.mouse);
       await tester.pump(const Duration(milliseconds: 80));
     }
     await tester.pumpAndSettle();
-    expect(session.activeId, 'arrow');
+    expect(session.controlsId, 'arrow');
     expect(session.editing, isNull);
     expect(session.document.elements, [front, arrow]);
     await pumpPastSave(tester);
@@ -680,8 +673,8 @@ void main() {
       await tester.tapAt(first.start, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       expect(find.byType(MenuSurface), findsNothing);
-      expect(first.active, isTrue);
-      expect(models.every((model) => !model.selected), isTrue);
+      expect(first.selected, isTrue);
+      expect(second.selected, isFalse);
 
       await openMenu();
       final modifier = platform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
@@ -691,7 +684,7 @@ void main() {
       await tester.sendKeyUpEvent(modifier);
       await tester.pumpAndSettle();
       expect(find.byType(MenuSurface), findsNothing);
-      expect(models.every((model) => model.selected && !model.active), isTrue);
+      expect(models.every((model) => model.selected && !model.showControls), isTrue);
 
       await openMenu();
       final starts = models.map((model) => model.start).toList();
@@ -702,12 +695,12 @@ void main() {
       for (var index = 0; index < models.length; index++) {
         expect(models[index].start, starts[index] + delta);
         expect(models[index].selected, isTrue);
-        expect(models[index].active, isFalse);
+        expect(models[index].showControls, isFalse);
       }
     });
   }
 
-  testWidgets('arrows place once, activate by click, select by marquee, and move', (
+  testWidgets('arrows place once, select by click and marquee, and move', (
     tester,
   ) async {
     await pumpElseplaneApp(tester);
@@ -775,8 +768,7 @@ void main() {
         );
     await tester.tapAt(startPoint, kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(first.active, isTrue);
-    expect(first.selected, isFalse);
+    expect(first.selected, isTrue);
     expect(find.byKey(const ValueKey('arrow-block-handle')), findsWidgets);
     expect(find.byKey(const ValueKey('arrow-block-delete-control')), findsWidgets);
     expect(find.byKey(const ValueKey('arrow-block-rotate-control')), findsNothing);

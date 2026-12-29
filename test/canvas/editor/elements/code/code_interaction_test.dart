@@ -29,25 +29,23 @@ void main() {
     await tester.pump();
     final code = codeBlock(tester);
     expect(tester.getTopLeft(find.byKey(const ValueKey('code-block-surface'))), const Offset(120, 200));
-    expect(code.active, isTrue);
+    expect(code.showControls, isTrue);
     expect(code.focusNode.hasFocus, isTrue);
 
     code.controller
       ..text = 'final answer = 42;'
       ..selectAll();
     expect(code.controller.selection.isCollapsed, isFalse);
-    code.setSelected(value: true);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.byType(CodeElementView), findsOneWidget);
-    expect(code.active, isFalse);
     expect(code.focusNode.hasFocus, isFalse);
     expect(code.controller.selection.isCollapsed, isTrue);
-    expect(code.selected, isFalse);
+    expect(code.selected, isTrue);
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('code controls follow editing and persisted display settings', (
+  testWidgets('code controls follow the selection and persisted display settings', (
     tester,
   ) async {
     final model = await _addCodeBlock(tester, const Offset(120, 140));
@@ -77,6 +75,10 @@ void main() {
           .dy,
       codeArea.top,
     );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-language-picker')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('code-title-tab')), findsNothing);
@@ -115,8 +117,9 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(model.active, isFalse);
+    expect(model.showControls, isFalse);
     expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
     expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
     expect(find.byKey(const ValueKey('code-language-picker')), findsNothing);
@@ -126,7 +129,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('code-block-preview-surface')), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
     expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
     expect(find.byKey(const ValueKey('code-line-numbers')), findsNothing);
@@ -152,7 +155,7 @@ void main() {
     await tester.pump();
 
     expect(model.data.position, originalPosition + moveDelta);
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
 
     final rotate = find.byKey(const ValueKey('code-block-rotate-control'));
@@ -172,7 +175,7 @@ void main() {
     await tester.pump();
 
     expect(model.rotation.abs(), closeTo(math.pi / 2, 0.01));
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
     expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
@@ -212,23 +215,6 @@ void main() {
     await tester.pump();
     expect(model.canvasPosition, before + const Offset(60, 40));
     expect(controller.getInfo(model.data.id).gsPosition, model.canvasPosition);
-    expect(model.active, isFalse);
-  });
-
-  testWidgets('delete removes an active unselected code block', (
-    tester,
-  ) async {
-    final model = await _addCodeBlock(tester, const Offset(120, 140));
-
-    final block = find.byType(CodeElementView);
-    model.session.editField(null);
-    await tester.pump();
-
-    expect(model.active, isTrue);
-    expect(model.selected, isFalse);
-    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-    await tester.pumpAndSettle();
-    expect(block, findsNothing);
   });
 
   testWidgets('code blocks resize from the bottom-right handle', (
@@ -324,11 +310,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('inactive code blocks move from the surface without selecting', (
+  testWidgets('dragging the code surface moves and selects the block without typing', (
     tester,
   ) async {
     final model = await _addCodeBlock(tester, const Offset(120, 140));
     await tester.pump(const Duration(milliseconds: 100));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
 
@@ -342,6 +329,8 @@ void main() {
     await tester.pump();
 
     expect(model.data.position, originalPosition + delta);
+    expect(model.selected, isTrue);
+    expect(model.editing, isFalse);
 
     await tester.tapAt(const Offset(24, 200), kind: PointerDeviceKind.mouse);
     await tester.pump();

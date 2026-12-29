@@ -163,8 +163,8 @@ void main() {
     chooseFont(tester, 'ABeeZee');
     await tester.pump();
     previewModel
-      ..setActive(value: false)
-      ..setActive(value: true);
+      ..setSelected(value: false)
+      ..setSelected(value: true);
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(transport.aborted, hasLength(4));

@@ -40,7 +40,7 @@ bool highlighted(WidgetTester tester) => tester.widget<FrameElementView>(find.by
 void main() {
   testWidgets('frame settings only toggle Outline and gate Fit', (tester) async {
     final session = await mount(tester, [frame])
-      ..setActive('f');
+      ..setSelection(['f']);
     await tester.pumpAndSettle();
     TextButton fit() => tester.widget(find.widgetWithText(TextButton, 'Fit to contents'));
     expect(fit().onPressed, isNull);
@@ -53,7 +53,7 @@ void main() {
     }
     session
       ..insert([shape.copyWith(frameId: 'f')])
-      ..setActive('f');
+      ..setSelection(['f']);
     await tester.pumpAndSettle();
     expect(fit().onPressed, isNotNull);
     session.toggleLock({'f'});
@@ -99,7 +99,7 @@ void main() {
     expect(session.editing, (id: 'f', field: EditorField.frameName));
     expect(tester.getSize(tab), currentGeometry().tab.size);
     expect(tester.state<EditableTextState>(field).renderEditable.maxScrollExtent, 0);
-    session.editField(null);
+    session.endTyping();
     await tester.pumpAndSettle();
 
     session.toggleLock({'f'});
@@ -121,7 +121,7 @@ void main() {
 
   testWidgets('frame name Enter waits for IME composition to finish', (tester) async {
     final session = await mount(tester, [frame])
-      ..setActive('f');
+      ..setSelection(['f']);
     await tester.pumpAndSettle();
     await doubleClickAt(tester, const Offset(285, 180));
     await tester.pumpAndSettle();
@@ -141,9 +141,9 @@ void main() {
   testWidgets('header Enter, Space and semantics activate without editing', (tester) async {
     final session = await mount(tester, [frame.copyWith(name: 'Section')]);
     for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space, null]) {
-      session.setActive(null);
+      session.setSelection(const []);
       await tester.pumpAndSettle();
-      expect(session.activeId, isNull);
+      expect(session.controlsId, isNull);
       if (key == null) {
         tester.semantics.tap(find.semantics.byLabel('Section'));
       } else {
@@ -152,7 +152,7 @@ void main() {
         await tester.sendKeyEvent(key);
       }
       await tester.pumpAndSettle();
-      expect(session.activeId, 'f');
+      expect(session.controlsId, 'f');
       expect(session.editing, isNull);
     }
   });
@@ -180,7 +180,7 @@ void main() {
       canvasScale: 1,
     ).copyWith(frameId: 'f');
     final session = await mount(tester, [frame, arrow, pen])
-      ..setActive('f');
+      ..setSelection(['f']);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fit to contents'));
     await tester.pumpAndSettle();
@@ -253,9 +253,9 @@ void main() {
     });
   }
 
-  testWidgets('frame resize requires Select and an unmodified handle press', (tester) async {
+  testWidgets('frame resize requires an unmodified handle press', (tester) async {
     final session = await mount(tester, [frame])
-      ..setActive('f');
+      ..setSelection(['f']);
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('frame-resize-handle'));
     Future<void> drag() async {
@@ -265,36 +265,25 @@ void main() {
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
-    await tester.tapAt(tester.getCenter(handle), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(session.selectedIds, {'f'});
     await drag();
-    expect(session.selectedIds, isEmpty);
+    expect(session.selectedIds, {'f'});
     expect(session.element('f'), frame);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     await drag();
     final resized = session.element('f')! as FrameElementData;
     expect(resized.size, const Size(360, 310));
-    session
-      ..chooseTool(CanvasTool.shape)
-      ..setActive('f');
-    await tester.pumpAndSettle();
-    await drag();
-    expect(session.element('f'), resized);
-    expect(session.document.elements.whereType<ShapeElementData>(), hasLength(1));
   });
 
-  testWidgets('releasing Control before frame pointer-up preserves selection without activation', (tester) async {
+  testWidgets('a Control-click on a frame toggles on release, even if Control is released first', (tester) async {
     final session = await mount(tester, [frame]);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     final press = await tester.startGesture(const Offset(260, 300), kind: PointerDeviceKind.mouse);
-    expect(session.selectedIds, {'f'});
+    expect(session.selectedIds, isEmpty);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await press.up();
     await tester.pumpAndSettle();
     expect(session.selectedIds, {'f'});
-    expect(session.activeId, isNull);
   });
 
   testWidgets('large frame keeps its far border after pan, zoom and culling', (tester) async {
@@ -310,10 +299,10 @@ void main() {
     expect(grid.getInfo('f').childSize!.width, greaterThan(1600));
     await tester.tapAt(corner - const Offset(2, 2), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(session.activeId, 'f');
+    expect(session.controlsId, 'f');
     await tester.tapAt(corner - const Offset(50, 50), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(session.activeId, isNull);
+    expect(session.controlsId, isNull);
   });
 
   testWidgets('eraser ignores interior and pinned members, then releases survivors on edge hit', (tester) async {
@@ -338,7 +327,7 @@ void main() {
 
   testWidgets('canceling a Move handle drag discards the pending drop', (tester) async {
     final session = await mount(tester, [frame, shape])
-      ..setActive('s');
+      ..setSelection(['s']);
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('shape-block-handle'));
     final drag = await tester.startGesture(tester.getCenter(handle), kind: PointerDeviceKind.mouse);
@@ -397,7 +386,7 @@ void main() {
     await tester.dragFrom(const Offset(50, 200), const Offset(450, 250), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     final f = session.document.elements.first as FrameElementData;
-    expect(session.activeId, f.id);
+    expect(session.controlsId, f.id);
     expect(session.tool, CanvasTool.select);
     expect(session.document.outline.single.elementId, f.id);
     expect((session.element('s')! as ShapeElementData).frameId, f.id);
@@ -432,13 +421,13 @@ void main() {
     for (final (first, second) in [(border, border), (title, border), (border, title)]) {
       await click(first, 100);
       await click(second, 200);
-      expect(session.activeId, 'f');
+      expect(session.controlsId, 'f');
       expect(session.editing, isNull);
       // Ends the pair, so the next one starts clean.
       await click(const Offset(700, 500), 300);
     }
     await click(title, 100);
-    expect(session.activeId, 'f');
+    expect(session.controlsId, 'f');
     expect(session.editing, isNull);
     await click(title, 200);
     expect(session.editing, (id: 'f', field: EditorField.frameName));
@@ -464,7 +453,7 @@ void main() {
     await tester.dragFrom(const Offset(260, 300), const Offset(40, 0), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect((session.element('f')! as FrameElementData).position, const Offset(300, 200));
-    expect(session.activeId, isNull);
+    expect(session.selectedIds, {'f'});
     await doubleClickAt(tester, const Offset(370, 290));
     expect(session.document.elements.whereType<TextElementData>().single.frameId, 'f');
   });
@@ -520,7 +509,7 @@ void main() {
       startAttachment: const ArrowAttachment(targetId: 's', side: ArrowAnchorSide.right),
     );
     final session = await mount(tester, [frame, member, arrow]);
-    session.setActive('a');
+    session.setSelection(['a']);
     await tester.pumpAndSettle();
     final startCenter = tester.getCenter(find.byKey(const ValueKey('arrow-start-handle')));
     for (final cancel in [false, true]) {
@@ -549,7 +538,7 @@ void main() {
       strokeWidth: 2,
     );
     final session = await mount(tester, [frame, arrow])
-      ..setActive('a');
+      ..setSelection(['a']);
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('arrow-end-handle'));
     final endCenter = tester.getCenter(handle);
@@ -604,7 +593,7 @@ void main() {
       autoArrange: false,
     );
     final session = await mount(tester, [frame, cover])
-      ..setActive('f');
+      ..setSelection(['f']);
     await tester.pumpAndSettle();
     final handle = find.byKey(const ValueKey('frame-resize-handle'));
     await tester.dragFrom(tester.getCenter(handle), const Offset(40, 30), kind: PointerDeviceKind.mouse);

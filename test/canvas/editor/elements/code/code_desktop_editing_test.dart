@@ -15,10 +15,10 @@ import 'package:re_editor/re_editor.dart';
 import '../../../test_helpers.dart';
 
 void main() {
-  testWidgets('native Delete removes the selected code and keeps the block and canvas selection', (tester) async {
+  testWidgets('native Delete removes the selected code and keeps the block', (tester) async {
     await pumpElseplaneApp(tester);
     await placeCodeBlock(tester, const Offset(300, 200));
-    final model = codeBlock(tester)..setSelected(value: true);
+    final model = codeBlock(tester);
     model.controller.text = 'native code';
     model.focusNode.requestFocus();
     await tester.pump();
@@ -30,7 +30,6 @@ void main() {
     expect(model.controller.text, 'code');
     expect(model.data.source, 'code');
     expect(find.byType(CodeElementView), findsOneWidget);
-    expect(model.selected, isTrue);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));

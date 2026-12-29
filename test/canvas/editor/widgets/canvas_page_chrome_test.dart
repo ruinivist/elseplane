@@ -33,7 +33,7 @@ void main() {
       expect(panel().strokeWidth, arrow.strokeWidth);
     }
 
-    session.setActive('arrow');
+    session.setSelection(['arrow']);
     await tester.pumpAndSettle();
     expectShown(_arrow);
 
@@ -46,17 +46,17 @@ void main() {
 
     session
       ..undo()
-      ..setActive('arrow');
+      ..setSelection(['arrow']);
     await tester.pumpAndSettle();
     expectShown(_arrow.copyWith(color: Colors.green, strokeStyle: ArrowStrokeStyle.dashed));
     session
       ..undo()
       ..undo()
-      ..setActive('arrow');
+      ..setSelection(['arrow']);
     await tester.pumpAndSettle();
     expectShown(_arrow);
 
-    session.setActive('other-arrow');
+    session.setSelection(['other-arrow']);
     await tester.pumpAndSettle();
     expectShown(_otherArrow);
     panel().onStrokeWidthChanged(1.5);
@@ -69,7 +69,7 @@ void main() {
   for (final id in ['shape', 'text', 'code']) {
     testWidgets('dragging the active $id rebuilds no chrome', (tester) async {
       final session = await _pump(tester);
-      session.setActive(id);
+      session.setSelection([id]);
       await tester.pumpAndSettle();
       expect(find.byType(CanvasOutlinePanel), findsOneWidget);
       expect(
@@ -108,7 +108,7 @@ void main() {
       ('code', () => session.setCodeSource('code', 'changed')),
       ('code', () => session.resizeCode('code', const Size(400, 300))),
     ]) {
-      session.setActive(id);
+      session.setSelection([id]);
       await tester.pumpAndSettle();
       final before = session.element(id);
       final rebuilt = await _rebuiltChrome(tester, () async => change());
@@ -120,17 +120,17 @@ void main() {
 
   testWidgets('outgoing options no longer edit a deactivated element', (tester) async {
     final session = await _pump(tester);
-    session.setActive('code');
+    session.setSelection(['code']);
     await tester.pumpAndSettle();
     final code = tester.widget<CodeToolSettings>(find.byType(CodeToolSettings));
-    session.setActive('text');
+    session.setSelection(['text']);
     await tester.pumpAndSettle();
     final text = tester.widget<TextToolSettings>(find.byType(TextToolSettings));
-    session.setActive('shape');
+    session.setSelection(['shape']);
     await tester.pumpAndSettle();
     final shape = tester.widget<ShapeToolSettings>(find.byType(ShapeToolSettings));
     final label = tester.widget<ShapeLabelSettings>(find.byType(ShapeLabelSettings));
-    session.setActive(null);
+    session.setSelection(const []);
     await tester.pump();
 
     final document = session.document;
@@ -149,7 +149,7 @@ void main() {
     expect(session.document, same(document));
 
     // The same choices apply while the element is active.
-    session.setActive('text');
+    session.setSelection(['text']);
     text.onFontSizeChanged(48);
     expect((session.element('text')! as TextElementData).style.fontSize, 48);
     await tester.pumpAndSettle();
@@ -201,7 +201,7 @@ void main() {
 
   testWidgets('frame options follow membership and lock state', (tester) async {
     final session = await _pump(tester);
-    session.setActive('frame');
+    session.setSelection(['frame']);
     await tester.pumpAndSettle();
     bool canFit() => tester.widget<FrameToolSettings>(find.byType(FrameToolSettings)).onFit != null;
     expect(canFit(), isFalse);
@@ -231,7 +231,7 @@ void main() {
         tester,
       ) async {
         setViewSize(tester, const Size(1400, 900));
-        final session = testSession(_document())..setActive(id);
+        final session = testSession(_document())..setSelection([id]);
         await tester.pumpWidget(_page(session));
         await tester.pumpAndSettle();
         final outgoing = find.byType(panel);

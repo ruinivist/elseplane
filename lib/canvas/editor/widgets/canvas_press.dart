@@ -311,7 +311,8 @@ class _BoundDrag extends Drag {
 
   @override
   void update(DragUpdateDetails details) {
-    if (press.current) drag.update(details);
+    // Flutter reports a zero delta on press, and a click must not count as a drag.
+    if (press.current && details.delta != Offset.zero) drag.update(details);
   }
 
   @override

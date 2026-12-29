@@ -58,6 +58,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(session.element('element'), isNotNull);
       expect(session.editing, (id: 'element', field: field.field));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(session.selectedIds, {'element'});
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
+      expect(session.document, before);
       await _leave(tester);
     }, variant: _desktop);
   }

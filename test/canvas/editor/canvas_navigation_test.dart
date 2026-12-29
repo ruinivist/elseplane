@@ -133,7 +133,7 @@ void main() {
         void expectOnlyPanned() {
           expect(find.byKey(const ValueKey('drag-selection-marquee')), findsNothing);
           expect(session.selectedIds, isEmpty);
-          expect(session.activeId, isNull);
+          expect(session.controlsId, isNull);
           expect(session.tool, tool);
           expect(session.document.elements, elements);
           final input = tester.element(find.byType(LazyCanvas)).read<CanvasInput>();

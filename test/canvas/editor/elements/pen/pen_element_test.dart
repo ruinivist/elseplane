@@ -1,6 +1,7 @@
 // Verifies persisted pen interaction, options, and ink selection.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
@@ -36,7 +37,7 @@ void main() {
     expect(find.byType(PenElementView), findsNothing);
   });
 
-  testWidgets('pen commits inactive strokes and stays enabled', (tester) async {
+  testWidgets('pen strokes are not selected, and the pen stays on', (tester) async {
     await pumpElseplaneApp(tester);
 
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
@@ -46,10 +47,8 @@ void main() {
     await tester.pump();
 
     expect(find.byType(PenElementView), findsNWidgets(2));
-    expect(
-      tester.widgetList<PenElementView>(find.byType(PenElementView)).map((stroke) => stroke.resources.active),
-      everyElement(isFalse),
-    );
+    expect(canvasSession(tester).selectedIds, isEmpty);
+    expect(canvasSession(tester).tool, CanvasTool.pen);
     expect(find.byKey(const ValueKey('pen-preview')), findsOneWidget);
     expect(find.byKey(const ValueKey('pen-block-handle')), findsNothing);
     expect(find.byKey(const ValueKey('pen-block-delete-control')), findsNothing);
@@ -185,8 +184,6 @@ void main() {
     );
     await tester.pump();
     expect(tester.getTopLeft(strokeFinder), selectedStrokePosition);
-    await tester.tapAt(tester.getCenter(strokeFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
     expect(stroke.selected, isTrue);
     expect(
       find.descendant(
@@ -199,10 +196,7 @@ void main() {
     );
 
     await placeCodeBlock(tester, const Offset(180, 140));
-    await tester.tapAt(
-      tester.getCenter(find.byKey(const ValueKey('code-block-surface'))),
-      kind: PointerDeviceKind.mouse,
-    );
+    await tester.tapAt(tester.getCenter(strokeFinder), kind: PointerDeviceKind.mouse);
     await tester.pump();
     final code = codeBlock(tester);
     expect(stroke.selected, isTrue);

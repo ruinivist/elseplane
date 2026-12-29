@@ -20,7 +20,7 @@ TextEditorResources fontModel() {
       markdown: 'original',
       style: const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
     ),
-  )..setActive(value: true);
+  )..setSelected(value: true);
   addTearDown(() {
     if (!model.disposed) model.dispose();
   });
@@ -41,6 +41,7 @@ Widget fontPreview(String source, TextNodeStyle style) => TextMarkdownPreview(
   source: source,
   style: style,
   scrollController: null,
+  onActivate: () {},
   onEdit: () {},
   onMove: (_) {},
   images: testMarkdownImages(),

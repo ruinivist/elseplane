@@ -56,20 +56,20 @@ void main() {
         tester.getCenter(find.byKey(const ValueKey('code-block-surface'))),
         pointerKind: PointerDeviceKind.mouse,
       );
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       await click(tester.getCenter(trigger));
       expect(search, findsOneWidget);
       expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
 
       await click(outsideBlock(search));
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       expect(search, findsOneWidget);
       expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
       await tester.enterText(search, 'no matching language');
       await tester.pumpAndSettle();
       expect(find.text('No results'), findsOneWidget);
       await click(outsideBlock(find.text('No results')));
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       expect(search, findsOneWidget);
 
       await click(outsideBlock(search));
@@ -85,7 +85,7 @@ void main() {
 
       await click(outsideBlock(results));
       expect(model.language, CodeLanguage.python);
-      expect(model.active, isTrue);
+      expect(model.showControls, isTrue);
       expect(search, findsNothing);
       expect(model.controller.text, source);
 
@@ -94,7 +94,7 @@ void main() {
       await click(const Offset(700, 500));
       expect(search, findsNothing);
       await click(const Offset(700, 500), pointerKind: PointerDeviceKind.mouse);
-      expect(model.active, isFalse);
+      expect(model.showControls, isFalse);
 
       await click(
         tester.getCenter(find.byKey(const ValueKey('code-block-surface'))),
@@ -104,10 +104,11 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(search, findsNothing);
-      expect(model.active, isTrue);
+      expect(model.editing, isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(model.active, isFalse);
+      expect(model.editing, isFalse);
+      expect(model.selected, isTrue);
       expect(model.controller.text, source);
     });
   }

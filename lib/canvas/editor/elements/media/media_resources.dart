@@ -182,6 +182,12 @@ class MediaResources extends ElementResources<MediaElementData> {
     }
   }
 
+  @override
+  void fieldClosed() {
+    commitUrl();
+    session.finishOperation();
+  }
+
   void _commitOnFocusLost() {
     if (!focusNode.hasFocus) commitUrl();
   }

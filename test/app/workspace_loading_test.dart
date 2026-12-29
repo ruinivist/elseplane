@@ -41,7 +41,7 @@ void main() {
     expect(find.byType(MediaElementView), findsOneWidget);
 
     expect(session.selectedIds, isEmpty);
-    expect(session.activeId, isNull);
+    expect(session.controlsId, isNull);
     expect(session.editing, isNull);
     expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
     expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.focusNode.hasFocus, isFalse);

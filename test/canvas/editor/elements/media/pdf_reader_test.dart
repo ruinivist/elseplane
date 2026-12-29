@@ -196,7 +196,7 @@ void main() {
     expect(notifications, 1);
     expect(model.session.editing, isNull, reason: 'page controls are outside the title field');
     expect(model.titleFocusNode.hasFocus, isFalse);
-    expect(model.active, isTrue);
+    expect(model.showControls, isTrue);
   });
 }
 
