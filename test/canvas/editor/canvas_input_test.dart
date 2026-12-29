@@ -91,7 +91,10 @@ void main() {
       panSlop: (_) => 10,
       onCloseMenu: () {},
       onOpenMenu: (_, position) => menus.add(position),
-      onEndEditing: ({commitMediaDraft = true, keepActive = false}) {},
+      onEndEditing: ({commitMediaDraft = true, keepActive = false}) {
+        session.editField(null);
+        if (!keepActive) session.setActive(null);
+      },
       onEndShapeEditing: () {},
       onFocusElement: (id, {edit = false}) {
         if (edit) session.editField((id: id, field: EditorField.shapeText));
@@ -1013,6 +1016,29 @@ void main() {
       expect(session.document.elements.map((value) => value.id), ['b', 'a']);
       session.redo();
       expect(session.document.elements.map((value) => value.id), ['a', 'b']);
+    });
+
+    test('typing in one element after another stays in separate steps with raw release first $releaseFirst', () {
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      String text(String id) => (session.element(id)! as ShapeElementData).text;
+      session
+        ..setAutoArrange(['a', 'b'], value: false)
+        ..finishOperation();
+      for (final (id, typed) in [('a', 'first'), ('b', 'second'), ('a', 'third')]) {
+        final target = input.target(id)..pointerDown(pointer.down(const Offset(30, 30)));
+        if (releaseFirst) input.pointerUp(pointer.up());
+        target.activate(edit: true);
+        if (!releaseFirst) input.pointerUp(pointer.up());
+        session
+          ..setShapeText(id, typed.substring(0, 2))
+          ..setShapeText(id, typed);
+      }
+      session.undo();
+      expect((text('a'), text('b')), ('first', 'second'));
+      session.undo();
+      expect((text('a'), text('b')), ('first', ''));
+      session.undo();
+      expect((text('a'), text('b')), ('', ''));
     });
   }
 
