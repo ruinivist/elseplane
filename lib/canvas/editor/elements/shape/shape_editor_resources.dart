@@ -1,25 +1,29 @@
-// Retains native text editing state for a persisted shape label.
+// Retains the Markdown field of a shape label.
 // Owned by CanvasView across lazy culling.
 
+import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
-import 'package:elseplane/ui/common/retained_scroll_controller.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Resources ----------
 
 class ShapeEditorResources extends ElementResources<ShapeElementData> {
-  ShapeEditorResources(EditorSession session, ShapeElementData data) : super(session, data) {
-    controller = TextEditingController(text: data.text)..addListener(_syncText);
+  ShapeEditorResources(
+    EditorSession session,
+    ShapeElementData data,
+    AttachmentStore attachmentStore, {
+    String canvasDirectory = '',
+  }) : super(session, data) {
+    field = TextMarkdownField(this, data.text, attachmentStore, canvasDirectory: canvasDirectory);
   }
 
-  late final TextEditingController controller;
-  final FocusNode focusNode = FocusNode();
-  final RetainedScrollController scrollController = RetainedScrollController();
+  late final TextMarkdownField field;
 
   @override
-  late final fields = {EditorField.shapeText: focusNode};
+  late final fields = {EditorField.markdown: field.focusNode};
 
   @override
   Offset get canvasPosition => data.position;
@@ -28,29 +32,22 @@ class ShapeEditorResources extends ElementResources<ShapeElementData> {
   Size get canvasSize => data.size;
 
   @override
-  void fieldOpened() => controller.selection = TextSelection.collapsed(offset: controller.text.length);
+  void fieldOpened() => field.controller.selection = TextSelection.collapsed(offset: field.controller.text.length);
 
   @override
   void synchronizeData(ShapeElementData previous, {required bool restored}) {
-    if (controller.text == data.text) return;
-    controller.value = TextEditingValue(
-      text: data.text,
-      selection: TextSelection.collapsed(offset: data.text.length),
-    );
+    if (previous.text != data.text) field.synchronize(data.text);
   }
 
-  void _syncText() {
-    if (!attached || data.text == controller.text) return;
-    session.setShapeText(data.id, controller.text);
+  @override
+  void detach() {
+    field.images.retire();
+    super.detach();
   }
 
   @override
   void dispose() {
-    controller
-      ..removeListener(_syncText)
-      ..dispose();
-    focusNode.dispose();
-    scrollController.dispose();
+    field.dispose();
     super.dispose();
   }
 }

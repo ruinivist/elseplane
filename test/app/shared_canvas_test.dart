@@ -10,7 +10,6 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
@@ -126,7 +125,7 @@ void main() {
 
     final text = textBlock(tester);
     await tester.runAsync(
-      () => text.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: text.canvasDirectory),
+      () => text.field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: text.field.images.canvasDirectory),
     );
     final pasted = canvasAttachmentPaths([text.data]).singleWhere((path) => path != _image);
     expect(await sharedImages.read('Guides/$pasted'), onePixelPngBytes);

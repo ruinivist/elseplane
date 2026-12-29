@@ -44,7 +44,7 @@ void main() {
     expect(session.controlsId, isNull);
     expect(session.editing, isNull);
     expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
-    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.focusNode.hasFocus, isFalse);
+    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.focusNode.hasFocus, isFalse);
     expect(tester.widget<CodeElementView>(find.byType(CodeElementView)).resources.focusNode.hasFocus, isFalse);
     expect(store.persisted, isNull, reason: 'Opening a canvas must not rewrite it.');
   });
@@ -87,14 +87,14 @@ void main() {
       ..failSaves = true
       ..saveError = () => error;
 
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' changed');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' changed');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();
 
     final card = find.descendant(of: find.byType(NotificationHost), matching: find.text('Could not save canvas'));
     expect(card, findsOneWidget);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' again');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' again');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();

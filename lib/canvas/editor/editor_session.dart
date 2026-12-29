@@ -14,7 +14,7 @@ import 'package:flutter/foundation.dart';
 
 enum CanvasTool { select, text, code, media, shape, frame, pen, arrow, eraser }
 
-enum EditorField { markdown, source, title, mediaUrl, frameName, shapeText }
+enum EditorField { markdown, source, title, mediaUrl, frameName }
 
 enum CanvasOutlineDropPosition { before, inside, after }
 
@@ -175,12 +175,11 @@ class EditorSession extends ChangeNotifier {
     assert(tool == CanvasTool.select, 'Only the Select tool can open a field');
     final target = element(field.id);
     final valid = switch (field.field) {
-      EditorField.markdown => target is TextElementData,
+      EditorField.markdown => target is TextElementData || target is ShapeElementData,
       EditorField.source => target is CodeElementData,
       EditorField.title => target is CodeElementData || target is MediaElementData && target.pdf != null,
       EditorField.mediaUrl => target is MediaElementData,
       EditorField.frameName => target is FrameElementData,
-      EditorField.shapeText => target is ShapeElementData,
     };
     if (!valid) throw ArgumentError('Unknown editing field');
     finishOperation();
@@ -670,10 +669,12 @@ class EditorSession extends ChangeNotifier {
         : arrow.copyWith(end: point, endAttachment: attachment, clearEndAttachment: attachment == null);
   }, promote: true);
 
-  void setMarkdown(String id, String markdown) =>
-      _change([id], (a) => (a as TextElementData).copyWith(markdown: markdown), promote: true);
-  void setShapeText(String id, String text) =>
-      _change([id], (a) => (a as ShapeElementData).copyWith(text: text), promote: true);
+  /// Changes the text of a Text block or a shape label.
+  void setMarkdown(String id, String markdown) => _change(
+    [id],
+    (a) => a is ShapeElementData ? a.copyWith(text: markdown) : (a as TextElementData).copyWith(markdown: markdown),
+    promote: true,
+  );
   void setCodeSource(String id, String source) =>
       _change([id], (a) => (a as CodeElementData).copyWith(source: source), promote: true);
   void setCodeTitle(String id, String title) =>

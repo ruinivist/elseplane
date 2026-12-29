@@ -1,13 +1,10 @@
-// Provides Markdown text entry and clipboard insertion for text blocks.
-// Used by the text tool whenever a text element enters editing mode.
+// Provides Markdown source entry for Text blocks and shape labels.
+// Used while either is open for typing.
 
 import 'dart:async';
 
-import 'package:elseplane/attachments/image_import.dart';
-import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -19,15 +16,26 @@ import 'package:super_clipboard/super_clipboard.dart';
 // ---------- Editor ----------
 
 /// Renders the focused Markdown source editor and handles rich paste data.
-/// Used by the text tool through the active [TextEditorResources].
 class TextMarkdownEditor extends StatefulWidget {
   const TextMarkdownEditor({
-    required this.model,
+    required this.field,
+    required this.fontSize,
+    this.color,
+    this.centered = false,
+    this.padding = EdgeInsets.zero,
+    this.hintText,
     this.onInteract,
     super.key,
   });
 
-  final TextEditorResources model;
+  final TextMarkdownField field;
+  final double fontSize;
+
+  /// Null means the theme's color.
+  final Color? color;
+  final bool centered;
+  final EdgeInsets padding;
+  final String? hintText;
   final VoidCallback? onInteract;
 
   @override
@@ -56,14 +64,13 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
   // ---------- Event handlers ----------
 
   void _onWebPaste(ClipboardReadEvent event) {
-    if (!widget.model.focusNode.hasFocus) return;
+    if (!widget.field.focusNode.hasFocus) return;
     unawaited(_paste(event.getClipboardReader()));
   }
 
   Future<void> _paste(Future<ClipboardReader> readerFuture) async {
-    final canvasDirectory = widget.model.canvasDirectory;
     try {
-      await widget.model.paste(readerFuture, canvasDirectory: canvasDirectory);
+      await widget.field.paste(readerFuture);
     } on Object {
       if (!mounted) return;
       context.read<NotificationController>().showError('Could not paste image');
@@ -81,11 +88,11 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
     final shortcut = SingleActivator(event.logicalKey, control: !macOS, meta: macOS, includeRepeats: false);
     if (!shortcut.accepts(event, HardwareKeyboard.instance)) return KeyEventResult.ignored;
 
-    final model = widget.model;
-    if (!model.editing || !model.focusNode.hasPrimaryFocus) {
+    final field = widget.field;
+    if (!field.resources.editing || !field.focusNode.hasPrimaryFocus) {
       return KeyEventResult.ignored;
     }
-    final value = model.controller.value;
+    final value = field.controller.value;
     final selection = value.selection;
     if (value.composing.isValid || !selection.isValid || selection.isCollapsed || selection.end > value.text.length) {
       return KeyEventResult.ignored;
@@ -93,7 +100,7 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
 
     final start = selection.start;
     final end = selection.end;
-    model.controller.value = value.copyWith(
+    field.controller.value = value.copyWith(
       text: value.text.replaceRange(start, end, '$delimiter${value.text.substring(start, end)}$delimiter'),
       selection: selection.copyWith(
         baseOffset: selection.baseOffset + delimiter.length,
@@ -109,8 +116,6 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final colors = theme.colors;
-    final code = theme.typo.code;
-    final fontSize = widget.model.style.fontSize ?? defaultTextFontSize;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -126,73 +131,25 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
           contextMenuBuilder: null,
           onTap: widget.onInteract,
           onTapAlwaysCalled: true,
-          controller: widget.model.controller,
-          focusNode: widget.model.focusNode,
-          scrollController: widget.model.scrollController,
+          controller: widget.field.controller,
+          focusNode: widget.field.focusNode,
+          scrollController: widget.field.scrollController,
           expands: true,
           maxLines: null,
+          textAlign: widget.centered ? TextAlign.center : TextAlign.start,
+          textAlignVertical: widget.centered ? TextAlignVertical.center : null,
           cursorColor: colors.accent,
           decoration: InputDecoration(
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.all(24),
-            hintText: 'Type something...',
+            contentPadding: widget.padding,
+            hintText: widget.hintText,
             maintainHintSize: false,
-            hintStyle: theme.typo.body.copyWith(color: colors.textMuted, fontSize: fontSize),
+            hintStyle: theme.typo.body.copyWith(color: colors.textMuted, fontSize: widget.fontSize),
             floatingLabelBehavior: FloatingLabelBehavior.never,
           ),
-          style: code.copyWith(color: colors.textPrimary, fontSize: fontSize),
+          style: theme.typo.code.copyWith(color: widget.color ?? colors.textPrimary, fontSize: widget.fontSize),
         ),
       ),
     );
-  }
-}
-
-// ---------- Clipboard edits ----------
-
-extension TextClipboardEdits on TextEditorResources {
-  Future<void> paste(
-    Future<ClipboardReader> readerFuture, {
-    required String canvasDirectory,
-  }) async {
-    try {
-      final reader = await readerFuture;
-      if (!attached) return;
-      final clipboard = await readCanvasClipboard(reader, pdf: false);
-      if (!attached) return;
-      if (clipboard.file case final image?) {
-        await insertPastedImage(
-          image.bytes,
-          image.extension,
-          canvasDirectory: canvasDirectory,
-        );
-      } else if (clipboard.text case final text?) {
-        insertPastedText(text);
-      }
-    } on Object {
-      if (!attached) return;
-      rethrow;
-    }
-  }
-
-  Future<void> insertPastedImage(
-    Uint8List bytes,
-    String extension, {
-    required String canvasDirectory,
-  }) async {
-    try {
-      final image = await importCanvasImage(
-        bytes,
-        extension,
-        images.attachmentStore,
-        canvasDirectory: canvasDirectory,
-        isLive: () => attached,
-      );
-      if (image == null || !attached) return;
-      final reference = image.reference;
-      insertPastedText('![pasted image]($reference)');
-    } on Object {
-      if (!attached) return;
-      rethrow;
-    }
   }
 }

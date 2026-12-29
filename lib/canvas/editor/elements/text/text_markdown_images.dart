@@ -1,5 +1,5 @@
-// Retains inline image loads and streams for one text element.
-// Owned by TextEditorResources rather than lazily culled Markdown widgets.
+// Retains inline image loads and streams for one Markdown field.
+// Owned by TextMarkdownField rather than lazily culled Markdown widgets.
 
 import 'dart:async';
 

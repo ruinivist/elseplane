@@ -5,9 +5,9 @@ import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
-import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -18,6 +18,7 @@ import 'package:elseplane/ui/common/discrete_slider.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,7 +31,7 @@ void main() {
     final shape = find.byType(ShapeElementView);
     await _doubleClick(tester, tester.getCenter(shape));
     final resources = tester.widget<ShapeElementView>(shape).resources;
-    final editor = find.byKey(const ValueKey('shape-text-editor'));
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
     final size = find.byKey(const ValueKey('shape-label-size-select'));
     final color = find.byKey(const ValueKey('shape-label-color'));
     expect(size, findsNothing);
@@ -38,7 +39,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(size, findsNothing);
     await tester.enterText(editor, 'Label');
-    resources.controller.selection = const TextSelection.collapsed(offset: 2);
+    resources.field.controller.selection = const TextSelection.collapsed(offset: 2);
     await tester.pumpAndSettle();
     expect(size, findsOneWidget);
     expect(find.byKey(const ValueKey('shape-label-font-select')), findsOneWidget);
@@ -52,8 +53,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(resources.focusNode.hasFocus, isTrue);
-    expect(resources.controller.selection, const TextSelection.collapsed(offset: 2));
+    expect(resources.field.focusNode.hasFocus, isTrue);
+    expect(resources.field.controller.selection, const TextSelection.collapsed(offset: 2));
     expect(tester.widget<TextField>(editor).style!.fontSize, 14);
 
     const custom = Color(0xff0000ff);
@@ -67,24 +68,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(editor).style!.color, custom);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    final preview = find.byKey(const ValueKey('shape-text-preview'));
-    var style = tester.widget<Text>(preview).style!;
-    expect(style.fontSize, 14);
-    expect(style.color, custom);
+    TextStyle style() => tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!.p!;
+    expect(style().fontSize, 14);
+    expect(style().color, custom);
     resources.session.editOption<ShapeElementData>(original.id, (shape) => shape.copyWith(strokeColor: Colors.red));
     await tester.pumpAndSettle();
-    expect(tester.widget<Text>(preview).style!.color, custom);
+    expect(style().color, custom);
     final reset = find.widgetWithText(TextButton, 'Use outline color');
     await tester.ensureVisible(reset);
     await tester.tap(reset, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     resources.session.setSelection([original.id]);
     await tester.pumpAndSettle();
-    style = tester.widget<Text>(preview).style!;
-    expect(style.color, Colors.red);
-    expect(style.fontSize, 14);
+    expect(style().color, Colors.red);
+    expect(style().fontSize, 14);
     expect(resources.data.size, original.size);
     await pumpPastSave(tester);
     expect((store.persisted!.elements.single as ShapeElementData).labelFontSize, 14);
@@ -111,8 +110,8 @@ void main() {
         tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged!(family);
     choose('Abel');
     session
-      ..setShapeText(shape.id, '')
-      ..setShapeText(shape.id, 'New label');
+      ..setMarkdown(shape.id, '')
+      ..setMarkdown(shape.id, 'New label');
     await tester.pump();
     choose('ABeeZee');
     await tester.pump();
@@ -131,7 +130,7 @@ void main() {
     await _pumpShape(tester, original);
     await _doubleClick(tester, tester.getCenter(find.byType(ShapeElementView)));
     final session = canvasSession(tester);
-    final editor = find.byKey(const ValueKey('shape-text-editor'));
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
     final size = find.byWidgetPredicate((widget) => widget is Select<double>);
     String text() => (session.element(original.id)! as ShapeElementData).text;
 
@@ -141,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(editor, 'Label one two');
     await tester.pumpAndSettle();
-    expect(session.editing, (id: original.id, field: EditorField.shapeText));
+    expect(session.editing, (id: original.id, field: EditorField.markdown));
     session.undo();
     await tester.pumpAndSettle();
     expect(text(), 'Label');
@@ -158,8 +157,8 @@ void main() {
     final shape = find.byType(ShapeElementView);
     await _doubleClick(tester, tester.getCenter(shape));
     final resources = tester.widget<ShapeElementView>(shape).resources;
-    final editor = find.byKey(const ValueKey('shape-text-editor'));
-    resources.controller.selection = const TextSelection.collapsed(offset: 2);
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
+    resources.field.controller.selection = const TextSelection.collapsed(offset: 2);
     await tester.pump();
 
     final font = find.byKey(const ValueKey('shape-label-font-select'));
@@ -175,8 +174,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(resources.data.labelFontFamily, defaultFontFamily);
-    expect(resources.focusNode.hasFocus, isTrue);
-    expect(resources.controller.selection, const TextSelection.collapsed(offset: 2));
+    expect(resources.field.focusNode.hasFocus, isTrue);
+    expect(resources.field.controller.selection, const TextSelection.collapsed(offset: 2));
 
     final labelColor = find.byKey(const ValueKey('shape-label-color'));
     final custom = find.descendant(of: labelColor, matching: find.byKey(const ValueKey('color-picker-toggle')));
@@ -191,7 +190,7 @@ void main() {
     expect(editor, findsOneWidget);
     expect(tester.widget<TextField>(hex).focusNode!.hasFocus, isTrue);
     expect(tester.widget<TextField>(editor).style!.color, const Color(0xff112233));
-    expect(resources.controller.selection, const TextSelection.collapsed(offset: 2));
+    expect(resources.field.controller.selection, const TextSelection.collapsed(offset: 2));
   });
 
   testWidgets('maximum label size fits the tray on a short viewport without resizing the shape', (tester) async {
@@ -219,9 +218,9 @@ void main() {
     await tester.tap(maxSize, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
 
-    final label = tester.widget<Text>(find.byKey(const ValueKey('shape-text-preview')));
-    expect(label.style!.fontFamily, defaultFontFamily);
-    expect(label.style!.fontSize, 48);
+    final label = tester.widget<MarkdownBody>(find.byType(MarkdownBody));
+    expect(label.styleSheet!.p!.fontFamily, defaultFontFamily);
+    expect(label.styleSheet!.p!.fontSize, 48);
     expect(label.data, small.text);
     expect(tester.getSize(shape), small.size);
     expect(tester.takeException(), isNull);
@@ -239,9 +238,9 @@ void main() {
       final shape = find.byType(ShapeElementView);
       await _doubleClick(tester, tester.getCenter(shape) + const Offset(0, -12));
       final resources = tester.widget<ShapeElementView>(shape).resources;
-      expect(session.editing, (id: value.id, field: EditorField.shapeText));
-      expect(find.byKey(const ValueKey('shape-text-editor')), findsOneWidget);
-      expect(resources.focusNode.hasFocus, isTrue);
+      expect(session.editing, (id: value.id, field: EditorField.markdown));
+      expect(find.byKey(const ValueKey('text-markdown-editor')), findsOneWidget);
+      expect(resources.field.focusNode.hasFocus, isTrue);
 
       const text = 'native label input';
       tester.testTextInput.updateEditingValue(
@@ -253,7 +252,7 @@ void main() {
       await tester.pumpAndSettle();
       expect((session.element(value.id)! as ShapeElementData).text, text);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(session.editing, isNull);
       await pumpPastSave(tester);
@@ -269,13 +268,13 @@ void main() {
     final shape = find.byType(ShapeElementView);
     await _doubleClick(tester, tester.getCenter(shape));
     final resources = tester.widget<ShapeElementView>(shape).resources;
-    final position = resources.scrollController.position;
+    final position = resources.field.scrollController.position;
     final canvasOffset = canvas.offset;
     expect(position.maxScrollExtent, position.minScrollExtent);
 
     await tester.sendEventToBinding(
       PointerScrollEvent(
-        position: tester.getCenter(find.byKey(const ValueKey('shape-text-editor'))),
+        position: tester.getCenter(find.byKey(const ValueKey('text-markdown-editor'))),
         scrollDelta: const Offset(0, 20),
       ),
     );
@@ -283,20 +282,20 @@ void main() {
 
     expect(position.pixels, position.minScrollExtent);
     expect(canvas.offset, canvasOffset + const Offset(0, 20));
-    expect(resources.focusNode.hasFocus, isTrue);
+    expect(resources.field.focusNode.hasFocus, isTrue);
   });
 
   testWidgets('collapsed shape text field accepts keyboard input', (tester) async {
     final value = _stylingShape().copyWith(size: const Size.square(32), strokeWidth: 1000);
     final model = _shapeFixture(value);
     final session = model.session;
-    final resources = ShapeEditorResources(session, value);
+    final resources = ShapeEditorResources(session, value, TestAttachmentStore());
     addTearDown(resources.dispose);
     expect(shapeTextBounds(value.kind, value.size, value.strokeWidth).isEmpty, isTrue);
 
     session
       ..setSelection([value.id])
-      ..editField((id: value.id, field: EditorField.shapeText));
+      ..editField((id: value.id, field: EditorField.markdown));
     await tester.pumpWidget(
       MaterialApp(
         theme: starlessLightThemeData,
@@ -316,13 +315,13 @@ void main() {
         ),
       ),
     );
-    expect(session.editing, (id: value.id, field: EditorField.shapeText));
-    final editor = find.byKey(const ValueKey('shape-text-editor'));
+    expect(session.editing, (id: value.id, field: EditorField.markdown));
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
     expect(editor, findsOneWidget);
     expect(tester.getRect(editor).size, Size.zero);
-    resources.focusNode.requestFocus();
+    resources.field.focusNode.requestFocus();
     await tester.pump();
-    expect(resources.focusNode.hasFocus, isTrue);
+    expect(resources.field.focusNode.hasFocus, isTrue);
 
     const text = 'collapsed bounds input';
     tester.testTextInput.updateEditingValue(
@@ -335,11 +334,10 @@ void main() {
     expect((session.element(value.id)! as ShapeElementData).text, text);
     expect(value.text, isEmpty);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    session.endTyping();
     await tester.pump();
-    expect(session.editing, isNull);
     expect(editor, findsNothing);
-    expect(find.byKey(const ValueKey('shape-text-preview')), findsNothing);
+    expect(find.byKey(const ValueKey('text-markdown-preview')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -347,7 +345,7 @@ void main() {
     final model = _shapeFixture(
       _stylingShape().copyWith(kind: ShapeKind.ellipse, size: const Size(200, 100)),
     );
-    final resources = ShapeEditorResources(model.session, model.data);
+    final resources = ShapeEditorResources(model.session, model.data, TestAttachmentStore());
     addTearDown(resources.dispose);
     var backgroundTaps = 0;
     var shapeTaps = 0;
@@ -449,30 +447,80 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('shape labels center in the shape and clip long text to its bounds', (tester) async {
-    final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'Centered label');
+  testWidgets('labels show Markdown, centered while it fits and clipped from the top when it does not', (tester) async {
+    final value = _stylingShape().copyWith(
+      size: const Size(300, 200),
+      text: '# Big\n\nA **bold** paragraph that is long enough to wrap\n\n- item',
+    );
     await _pumpShape(tester, value);
-    final shape = find.byType(ShapeElementView);
-    final preview = find.byKey(const ValueKey('shape-text-preview'));
-    expect(tester.widget<Text>(preview).data, value.text);
-    expect(tester.getRect(preview).center.dx, closeTo(tester.getRect(shape).center.dx, 0.5));
-    expect(tester.getRect(preview).center.dy, closeTo(tester.getRect(shape).center.dy, 0.5));
+    final bounds = shapeTextBounds(
+      value.kind,
+      value.size,
+      value.strokeWidth,
+    ).shift(tester.getTopLeft(find.byType(ShapeElementView)));
+    final preview = find.byType(TextMarkdownPreview);
+    expect(tester.getCenter(preview), offsetMoreOrLessEquals(bounds.center, epsilon: 0.5));
+    for (final text in ['Big', 'A bold paragraph that is long enough to wrap']) {
+      final block = find.text(text, findRichText: true).first;
+      expect(tester.getCenter(block).dx, closeTo(bounds.center.dx, 0.5), reason: text);
+      expect(tester.widget<RichText>(block).textAlign, TextAlign.center, reason: text);
+    }
+    expect(find.text('•'), findsOneWidget);
+    expect(find.text('item', findRichText: true), findsOneWidget);
 
-    final longText = List.filled(40, 'long label line').join('\n');
-    canvasSession(tester).setShapeText(value.id, longText);
+    canvasSession(tester).setMarkdown(value.id, List.filled(40, 'long label line').join('\n\n'));
     await tester.pumpAndSettle();
-    final overflow = tester.widget<Text>(preview);
-    expect(overflow.data, longText);
-    expect(overflow.overflow, TextOverflow.clip);
-    final shapeBounds = tester.getRect(shape);
-    final textBounds = shapeTextBounds(value.kind, value.size, value.strokeWidth);
-    final previewBounds = tester.getRect(preview);
-    expect(previewBounds.left, greaterThanOrEqualTo(shapeBounds.left + textBounds.left - 0.1));
-    expect(previewBounds.top, greaterThanOrEqualTo(shapeBounds.top + textBounds.top - 0.1));
-    expect(previewBounds.right, lessThanOrEqualTo(shapeBounds.left + textBounds.right + 0.1));
-    expect(previewBounds.bottom, lessThanOrEqualTo(shapeBounds.top + textBounds.bottom + 0.1));
+    expect(tester.getTopLeft(preview).dy, closeTo(bounds.top, 0.1));
+    expect(tester.getSize(preview).height, greaterThan(bounds.height));
+    final clip = find.ancestor(of: preview, matching: find.byType(SingleChildScrollView)).first;
+    expect(tester.getSize(clip).height, closeTo(bounds.height, 0.1));
+
+    canvasSession(tester).setMarkdown(value.id, ' \n ');
+    await tester.pumpAndSettle();
+    expect(preview, findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the wheel and drags over a closed label go to the canvas and the shape', (tester) async {
+    final code = '```\n${'wide code ' * 20}\n```';
+    final value = _stylingShape().copyWith(text: List.filled(20, code).join('\n\n'));
+    await _pumpShape(tester, value);
+    final canvas = canvasController(tester);
+    final session = canvasSession(tester);
+    final position = tester.getCenter(find.byType(ShapeElementView));
+    final offset = canvas.offset;
+    for (final delta in [const Offset(0, 20), const Offset(20, 0)]) {
+      await tester.sendEventToBinding(PointerScrollEvent(position: position, scrollDelta: delta));
+      await tester.pumpAndSettle();
+    }
+    expect(canvas.offset, offset + const Offset(20, 20));
+
+    await tester.dragFrom(position, const Offset(40, 30), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect((session.element(value.id)! as ShapeElementData).position, value.position + const Offset(40, 30));
+    expect(session.selectedIds, {value.id});
+    expect(session.editing, isNull);
+  });
+
+  testWidgets('the scrollbar of wide code in a closed label leaves drags to the shape', (tester) async {
+    final value = _stylingShape().copyWith(text: '```\n${'wide code ' * 20}\n```');
+    await _pumpShape(tester, value);
+    final code = find.descendant(of: find.byType(ShapeElementView), matching: find.byType(Scrollbar));
+    final position = tester.getRect(code).bottomLeft + const Offset(10, -4);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: position);
+    // The second hover shows the scrollbar.
+    for (final x in [1.0, 2.0]) {
+      await mouse.moveTo(position + Offset(x, 0));
+      await tester.pumpAndSettle();
+    }
+    await mouse.down(position);
+    await mouse.moveBy(const Offset(40, 30));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    final moved = canvasSession(tester).element(value.id)! as ShapeElementData;
+    expect(moved.position, value.position + const Offset(40, 30));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('bounded shape editor centers fitting text and keeps overflow caret visible at zoom', (
     tester,
@@ -485,7 +533,7 @@ void main() {
     expect(canvas.scale, closeTo(1.43, 0.0001));
 
     final shape = find.byType(ShapeElementView);
-    final preview = find.byKey(const ValueKey('shape-text-preview'));
+    final preview = find.byKey(const ValueKey('text-markdown-preview'));
     final previewCenter = tester.getRect(preview).center;
     await _doubleClick(tester, tester.getCenter(shape));
     final resources = tester.widget<ShapeElementView>(shape).resources;
@@ -494,7 +542,7 @@ void main() {
       final editable = tester.state<EditableTextState>(find.byType(EditableText)).renderEditable;
       final start = editable.getLocalRectForCaret(const TextPosition(offset: 0));
       final end = editable.getLocalRectForCaret(
-        TextPosition(offset: resources.controller.selection.extentOffset),
+        TextPosition(offset: resources.field.controller.selection.extentOffset),
       );
       return editable.localToGlobal(Offset((start.center.dx + end.center.dx) / 2, end.center.dy));
     }
@@ -510,16 +558,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final editorBounds = tester.getRect(find.byKey(const ValueKey('shape-text-editor')));
+    final editorBounds = tester.getRect(find.byKey(const ValueKey('text-markdown-editor')));
     final editable = tester.state<EditableTextState>(find.byType(EditableText)).renderEditable;
     final caretRect = editable.getLocalRectForCaret(
-      TextPosition(offset: resources.controller.selection.extentOffset),
+      TextPosition(offset: resources.field.controller.selection.extentOffset),
     );
     final caretGlobal = Rect.fromPoints(
       editable.localToGlobal(caretRect.topLeft),
       editable.localToGlobal(caretRect.bottomRight),
     );
-    expect(resources.scrollController.offset, greaterThan(0));
+    expect(resources.field.scrollController.offset, greaterThan(0));
     expect(caretGlobal.top, greaterThanOrEqualTo(editorBounds.top - 1));
     expect(caretGlobal.bottom, lessThanOrEqualTo(editorBounds.bottom + 1));
 
@@ -535,7 +583,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shape text enters natively, preserves selection, and finishes on Enter', (tester) async {
+  testWidgets('shape text enters natively, preserves selection, adds lines on Enter, and finishes on Escape', (
+    tester,
+  ) async {
     final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'hello world');
     await _pumpShape(tester, value);
     final session = canvasSession(tester);
@@ -550,74 +600,34 @@ void main() {
     await _doubleClick(tester, tester.getCenter(shape));
     var view = tester.widget<ShapeElementView>(shape);
     final resources = view.resources;
-    final editor = find.byKey(const ValueKey('shape-text-editor'));
-    expect(session.editing, (id: value.id, field: EditorField.shapeText));
-    expect(resources.focusNode.hasFocus, isTrue);
-    expect(resources.controller.selection, TextSelection.collapsed(offset: value.text.length));
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
+    expect(session.editing, (id: value.id, field: EditorField.markdown));
+    expect(resources.field.focusNode.hasFocus, isTrue);
+    expect(resources.field.controller.selection, TextSelection.collapsed(offset: value.text.length));
 
     await _doubleClick(tester, tester.getCenter(editor), start: 1000);
-    expect(resources.controller.selection.isCollapsed, isFalse);
+    expect(resources.field.controller.selection.isCollapsed, isFalse);
 
-    resources.controller.value = const TextEditingValue(
+    resources.field.controller.value = const TextEditingValue(
       text: 'hello world',
       selection: TextSelection.collapsed(offset: 11),
     );
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.pump();
-    expect(session.editing, (id: value.id, field: EditorField.shapeText));
+    // The platform adds the line, so the key must reach it.
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+    expect(tester.testTextInput.setClientArgs!['inputAction'], 'TextInputAction.newline');
     tester.testTextInput.updateEditingValue(
       const TextEditingValue(text: 'hello world\n', selection: TextSelection.collapsed(offset: 12)),
     );
     await tester.pump();
-    expect(resources.controller.text, 'hello world\n');
+    expect(session.editing, (id: value.id, field: EditorField.markdown));
 
-    resources.controller.value = resources.controller.value.copyWith(
-      composing: const TextRange(start: 0, end: 5),
-    );
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(session.editing, (id: value.id, field: EditorField.shapeText));
-
-    resources.controller.value = resources.controller.value.copyWith(composing: TextRange.empty);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(session.editing, isNull);
     expect(session.controlsId, value.id);
-    expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
+    expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
     view = tester.widget<ShapeElementView>(shape);
     expect(view.data.text, 'hello world\n');
-  });
-
-  testWidgets('focused shape paste keeps URL-looking content as label text', (tester) async {
-    final attachments = TestAttachmentStore();
-    final store = await _pumpShape(tester, _stylingShape().copyWith(text: 'label '), attachments: attachments);
-    final shape = tester.widget<ShapeElementView>(find.byType(ShapeElementView));
-    await _doubleClick(tester, tester.getCenter(find.byType(ShapeElementView)));
-    expect(shape.resources.focusNode.hasFocus, isTrue);
-    shape.resources.controller.selection = const TextSelection.collapsed(offset: 6);
-
-    const url = 'https://example.com/article?source=paste';
-    const pastedText = 'label $url';
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async => call.method == 'Clipboard.getData' ? const {'text': url} : null,
-    );
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-    await tester.state<EditableTextState>(find.byType(EditableText)).pasteText(SelectionChangedCause.keyboard);
-    await tester.pumpAndSettle();
-    expect(shape.resources.controller.text, pastedText);
-    expect(shape.resources.data.text, pastedText);
-    expect(find.byType(MediaElementView), findsNothing);
-    expect(attachments.files, isEmpty);
-    await pumpPastSave(tester);
-    expect((store.persisted!.elements.single as ShapeElementData).text, pastedText);
   });
 
   for (final width in [1200.0, 500.0]) {
@@ -832,13 +842,9 @@ ShapeElementData _stylingShape() => ShapeElementData(
   strokeWidth: 2,
 );
 
-Future<TestLibraryStore> _pumpShape(
-  WidgetTester tester,
-  ShapeElementData shape, {
-  TestAttachmentStore? attachments,
-}) async {
+Future<TestLibraryStore> _pumpShape(WidgetTester tester, ShapeElementData shape) async {
   final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [shape]));
-  await pumpCanvas(tester, store, attachmentStore: attachments);
+  await pumpCanvas(tester, store);
   return store;
 }
 

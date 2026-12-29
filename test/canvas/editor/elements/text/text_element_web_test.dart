@@ -18,7 +18,7 @@ void main() {
       'first line\nsecond line',
     );
     await tester.pump();
-    expect(model.focusNode.hasFocus, isTrue);
+    expect(model.field.focusNode.hasFocus, isTrue);
 
     for (final key in [
       LogicalKeyboardKey.arrowLeft,
@@ -30,7 +30,7 @@ void main() {
     }
 
     expect(model.editing, isTrue);
-    expect(model.node.markdown, 'first line\nsecond line');
+    expect(model.data.markdown, 'first line\nsecond line');
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
   });

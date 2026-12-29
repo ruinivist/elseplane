@@ -441,7 +441,7 @@ void main() {
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
 
     await _closeSync(tester);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' usable');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' usable');
     await pumpPastSave(tester);
     expect(_markdown(store.library.current.document), 'saved usable');
     heldRead.complete(http.Response('', 503));
@@ -745,7 +745,7 @@ void main() {
     var navigations = 0;
     final api = _signedOutApi(requests: requests);
     await _pumpWorkspace(tester, store, api, navigate: (_) => navigations++);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' unsaved');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' unsaved');
     await tester.pump();
     store.failSaves = true;
 
@@ -761,7 +761,7 @@ void main() {
     expect(requests, isNot(contains(_startAuthorization)));
     expect(navigations, 0);
     expect(find.text('Could not save canvas. GitHub authorization was not started.'), findsOneWidget);
-    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.node.markdown, 'before unsaved');
+    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.data.markdown, 'before unsaved');
     store.failSaves = false;
   });
 
@@ -770,7 +770,7 @@ void main() {
     final api = _commitApi();
     await _pumpWorkspace(tester, store, api);
     await _waitForEnabledButton(tester, _commitAction);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' edited');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' edited');
     await tester.pump();
     store.failSaves = true;
 
@@ -789,7 +789,7 @@ void main() {
     Uri? navigation;
     final api = _signedOutApi(requests: requests);
     await _pumpWorkspace(tester, store, api, navigate: (uri) => navigation = uri);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' after');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' after');
     await tester.pump();
 
     await _openSync(tester);
@@ -817,7 +817,7 @@ void main() {
     final server = _CommitServer()..confirm();
     await _pumpWorkspace(tester, store, server.api);
     await _waitForEnabledButton(tester, _commitAction);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' edited');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' edited');
     await tester.pump();
     tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller
       ..scrollBy(const Offset(60, 20))

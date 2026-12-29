@@ -162,7 +162,7 @@ Sync content without importing the GitHub feature.
   that two values have the same meaning.
 - Use descriptive `snake_case` Dart filenames and one element vocabulary:
   `TextElement` is saved data, `TextElementView` renders it,
-  `TextEditorResources` retains Flutter resources, `PenGesture` draws one stroke,
+  `TextMarkdownField` retains Flutter resources, `PenGesture` draws one stroke,
   `EditorSession` owns an editing lifetime, `LibraryStore` persists, and
   `DocumentCodec` converts representations. Avoid vague `manager`, `helpers`,
   and `utils` buckets.

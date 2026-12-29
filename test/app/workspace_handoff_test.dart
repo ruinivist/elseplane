@@ -11,7 +11,6 @@ import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
@@ -47,6 +46,7 @@ void main() {
                 : tester
                       .widget<TextElementView>(find.byType(TextElementView))
                       .resources
+                      .field
                       .insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: '');
             await write.started.future;
           });
@@ -58,7 +58,8 @@ void main() {
             } else {
               write.release.complete();
             }
-            await upload;
+            // Pasting ignores this error once the block is gone.
+            await (failed && !media ? expectLater(upload, throwsStateError) : upload);
           });
           await tester.pumpAndSettle();
           expect(attachments.files, isEmpty);
@@ -103,7 +104,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, store, attachmentStore: attachments);
     final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    await tester.runAsync(() => model.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: ''));
+    await tester.runAsync(() => model.field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: ''));
     store.failSaves = true;
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();

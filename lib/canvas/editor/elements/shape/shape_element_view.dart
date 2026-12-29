@@ -1,19 +1,16 @@
 // Renders persisted shapes with movement, resizing, and hit testing.
 // Used by the canvas element stack for saved shape models.
 
-import 'dart:async';
-
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/theme.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Rendering ----------
@@ -44,57 +41,6 @@ class ShapeElementView extends StatefulWidget {
 
 class _ShapeElementViewState extends State<ShapeElementView> {
   Offset? _dragPosition;
-  String? _requestedFamily;
-  int _fontRequest = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.resources.addListener(_syncLabelFont);
-    _syncLabelFont();
-  }
-
-  @override
-  void didUpdateWidget(covariant ShapeElementView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.resources == widget.resources) return;
-    oldWidget.resources.removeListener(_syncLabelFont);
-    _requestedFamily = null;
-    _fontRequest++;
-    widget.resources.addListener(_syncLabelFont);
-    _syncLabelFont();
-  }
-
-  @override
-  void dispose() {
-    widget.resources.removeListener(_syncLabelFont);
-    super.dispose();
-  }
-
-  void _syncLabelFont() {
-    final resources = widget.resources;
-    final data = resources.data;
-    var family = data.labelFontFamily;
-    if (family != null &&
-        (!resources.attached ||
-            data.text.trim().isEmpty ||
-            shapeTextBounds(data.kind, data.size, data.strokeWidth).isEmpty)) {
-      family = null;
-    }
-    if (family == _requestedFamily) return;
-    _requestedFamily = family;
-    final request = ++_fontRequest;
-    if (family != null) unawaited(_loadLabelFont(family, request));
-  }
-
-  Future<void> _loadLabelFont(String family, int request) async {
-    try {
-      await loadTextFont(family);
-      if (mounted && request == _fontRequest && widget.resources.attached) setState(() {});
-    } on Object {
-      // Keep the saved family and render the bundled fallback.
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,17 +48,10 @@ class _ShapeElementViewState extends State<ShapeElementView> {
       listenable: widget.resources,
       builder: (context, _) {
         final data = widget.resources.data;
-        final theme = BTheme.of(context);
-        final colors = theme.colors;
         final path = shapePath(data.kind, Offset.zero & data.size);
         final textBounds = shapeTextBounds(data.kind, data.size, data.strokeWidth);
-        final textStyle = textFontStyle(
-          data.labelFontFamily ?? defaultFontFamily,
-          theme.typo.body.copyWith(
-            color: data.labelColor ?? data.strokeColor,
-            fontSize: data.labelFontSize ?? defaultShapeLabelFontSize,
-          ),
-        );
+        final labelSize = data.labelFontSize ?? defaultShapeLabelFontSize;
+        final labelColor = data.labelColor ?? data.strokeColor;
         return SizedBox.fromSize(
           size: data.size,
           child: Semantics(
@@ -148,60 +87,42 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                         ),
                       ),
                     ),
-                    if (widget.resources.editing || !textBounds.isEmpty)
+                    if (widget.resources.editing)
                       Positioned.fromRect(
                         rect: textBounds,
-                        child: ClipRect(
-                          child: widget.resources.editing
-                              ? Focus(
-                                  onKeyEvent: (_, event) {
-                                    if (event is! KeyDownEvent ||
-                                        event.logicalKey != LogicalKeyboardKey.enter ||
-                                        HardwareKeyboard.instance.isShiftPressed) {
-                                      return KeyEventResult.ignored;
-                                    }
-                                    final composing = widget.resources.controller.value.composing;
-                                    if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
-                                    widget.resources.finishEditing();
-                                    return KeyEventResult.handled;
-                                  },
-                                  child: CanvasFieldRegion(
-                                    field: EditorField.shapeText,
-                                    child: TextField(
-                                      key: const ValueKey('shape-text-editor'),
-                                      controller: widget.resources.controller,
-                                      focusNode: widget.resources.focusNode,
-                                      scrollController: widget.resources.scrollController,
-                                      contextMenuBuilder: null,
-                                      keyboardType: TextInputType.multiline,
-                                      expands: true,
-                                      maxLines: null,
-                                      scrollPadding: EdgeInsets.zero,
-                                      textAlign: TextAlign.center,
-                                      textAlignVertical: TextAlignVertical.center,
-                                      style: textStyle,
-                                      cursorColor: colors.accent,
-                                      decoration: const InputDecoration(
-                                        border: InputBorder.none,
-                                        enabledBorder: InputBorder.none,
-                                        focusedBorder: InputBorder.none,
-                                        isCollapsed: true,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                              : IgnorePointer(
-                                  child: Align(
-                                    child: Text(
-                                      key: const ValueKey('shape-text-preview'),
-                                      data.text,
-                                      textAlign: TextAlign.center,
-                                      softWrap: true,
-                                      overflow: TextOverflow.clip,
-                                      style: textStyle,
-                                    ),
-                                  ),
+                        child: TextMarkdownEditor(
+                          field: widget.resources.field,
+                          fontSize: labelSize,
+                          color: labelColor,
+                          centered: true,
+                        ),
+                      )
+                    else if (!textBounds.isEmpty && data.text.trim().isNotEmpty)
+                      Positioned.fromRect(
+                        rect: textBounds,
+                        child: ScrollConfiguration(
+                          // Also stops wide code and tables, so the wheel always reaches the canvas.
+                          behavior: const MaterialScrollBehavior().copyWith(
+                            physics: const NeverScrollableScrollPhysics(),
+                            scrollbars: false,
+                          ),
+                          // Wide code brings its own scrollbar, which must leave drags to the shape.
+                          child: ScrollbarTheme(
+                            data: const ScrollbarThemeData(interactive: false),
+                            child: Align(
+                              child: SingleChildScrollView(
+                                child: TextMarkdownPreview(
+                                  source: data.text,
+                                  images: widget.resources.field.images,
+                                  fontFamily: data.labelFontFamily ?? defaultFontFamily,
+                                  fontSize: labelSize,
+                                  color: labelColor,
+                                  centered: true,
+                                  onActivate: widget.onActivate,
                                 ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                   ],

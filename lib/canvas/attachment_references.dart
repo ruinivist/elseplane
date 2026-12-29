@@ -9,8 +9,8 @@ import 'package:markdown/markdown.dart' as md;
 Set<String> canvasAttachmentPaths(Iterable<CanvasElementData> elements) {
   final paths = <String>{};
   for (final element in elements) {
-    if (element case TextElementData(:final markdown)) {
-      for (final image in _markdownImages(markdown)) {
+    if (element case TextElementData(markdown: final source) || ShapeElementData(text: final source)) {
+      for (final image in _markdownImages(source)) {
         final path = image.attributes['src']!;
         if (isImageReference(path)) paths.add(path);
       }

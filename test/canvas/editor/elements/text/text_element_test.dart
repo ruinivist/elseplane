@@ -3,10 +3,13 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -90,10 +93,10 @@ void main() {
       find.byKey(const ValueKey('text-block-delete-control')),
       findsOneWidget,
     );
-    expect(model.focusNode.hasFocus, isTrue);
+    expect(model.field.focusNode.hasFocus, isTrue);
     await tester.enterText(editor, 'focused typing');
     await tester.pump();
-    expect(model.node.markdown, 'focused typing');
+    expect(model.data.markdown, 'focused typing');
     expect(
       tester.getTopLeft(editor),
       const Offset(120, 200),
@@ -111,14 +114,14 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
 
-    expect(model.focusNode.hasFocus, isFalse);
+    expect(model.field.focusNode.hasFocus, isFalse);
     expect(find.byType(TextField), findsNothing);
     expect(model.selected, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
 
-    expect(model.focusNode.hasFocus, isFalse);
+    expect(model.field.focusNode.hasFocus, isFalse);
     expect(model.showControls, isFalse);
     expect(model.selected, isFalse);
     expect(find.byType(TextField), findsNothing);
@@ -148,17 +151,17 @@ void main() {
     await tester.enterText(source, '# Heading\nBody');
     await tester.pump();
     expect(model.editing, isTrue);
-    expect(model.focusNode.hasFocus, isTrue);
+    expect(model.field.focusNode.hasFocus, isTrue);
 
     final trigger = _selectTrigger('text-font-size-select');
     await tester.tap(trigger, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(MenuItemButton, '24'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(model.focusNode.hasFocus, isTrue);
+    expect(model.field.focusNode.hasFocus, isTrue);
     expect(tester.widget<TextField>(source).style!.fontSize, 24);
-    expect(model.style.fontSize, 24);
-    expect(model.node.markdown, '# Heading\nBody');
+    expect(model.data.style.fontSize, 24);
+    expect(model.data.markdown, '# Heading\nBody');
     model.session.endTyping();
     await tester.pumpAndSettle();
     final preview = tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!;
@@ -185,39 +188,86 @@ void main() {
     model.session.undo();
     await tester.pumpAndSettle();
     expect(model.session.isElementInOutline(model.data.id), isFalse);
-    expect(model.node.markdown, '# Heading\nBody');
+    expect(model.data.markdown, '# Heading\nBody');
   });
 
-  testWidgets('text formatting shortcuts wrap selections and retain direction', (tester) async {
-    final model = await _addTextBlock(tester, const Offset(120, 200), platform: TargetPlatform.linux);
-    await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'abcdef');
+  for (final label in [false, true]) {
+    final name = label ? 'a shape label' : 'a Text';
 
-    model.controller.selection = const TextSelection(baseOffset: 5, extentOffset: 2, isDirectional: true);
-    await pressCommand(tester, LogicalKeyboardKey.keyB);
-    expect(model.node.markdown, 'ab**cde**f');
-    expect(model.controller.selection.baseOffset, 7);
-    expect(model.controller.selection.extentOffset, 4);
-    expect(model.controller.selection.isDirectional, isTrue);
+    testWidgets('formatting shortcuts in $name wrap selections and retain direction', (tester) async {
+      final field = await _pumpField(tester, 'abcdef', label: label);
+      await _open(tester, field);
+      for (final (key, text, base, extent) in [
+        (LogicalKeyboardKey.keyB, 'ab**cde**f', 7, 4),
+        (LogicalKeyboardKey.keyI, 'ab*cde*f', 6, 3),
+      ]) {
+        field.controller
+          ..text = 'abcdef'
+          ..selection = const TextSelection(baseOffset: 5, extentOffset: 2, isDirectional: true);
+        await pressCommand(tester, key);
+        expect(field.controller.text, text);
+        expect(
+          field.controller.selection,
+          TextSelection(baseOffset: base, extentOffset: extent, isDirectional: true),
+        );
+      }
+    });
 
-    model.controller.text = 'abcdef';
-    model.controller.selection = const TextSelection(baseOffset: 5, extentOffset: 2, isDirectional: true);
-    await pressCommand(tester, LogicalKeyboardKey.keyI);
-    expect(model.node.markdown, 'ab*cde*f');
-    expect(model.controller.selection.baseOffset, 6);
-    expect(model.controller.selection.extentOffset, 3);
-    expect(model.controller.selection.isDirectional, isTrue);
-  });
+    testWidgets('an image pasted into $name is imported, shown and kept with the canvas', (tester) async {
+      final store = TestAttachmentStore();
+      final field = await _pumpField(tester, '', label: label, attachmentStore: store);
+      await _open(tester, field);
+      await tester.runAsync(() => field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: ''));
+      await clickAt(tester, const Offset(30, 540));
+      expect(store.files.values, [onePixelPngBytes]);
+      expect(tester.widget<Image>(find.byType(Image)).image, isA<MemoryImage>());
+      expect(canvasAttachmentPaths(canvasSession(tester).document.elements), store.files.keys.toSet());
+    });
+
+    testWidgets('a link in $name opens and selects without typing', (tester) async {
+      final launcher = installUrlLauncher();
+      final field = await _pumpField(
+        tester,
+        '[safe](https://example.com) [unsafe](javascript:alert(1))',
+        label: label,
+      );
+      final links = find.byWidgetPredicate(
+        (widget) => widget is Text && widget.textSpan?.toPlainText() == 'safe unsafe',
+      );
+      Offset linkPoint(int start, int end) => tester
+          .renderObject<RenderParagraph>(links)
+          .localToGlobal(
+            tester
+                .renderObject<RenderParagraph>(links)
+                .getBoxesForSelection(TextSelection(baseOffset: start, extentOffset: end))
+                .single
+                .toRect()
+                .center,
+          );
+
+      for (final (start, end) in [(0, 4), (5, 11)]) {
+        canvasSession(tester).setSelection([]);
+        await tester.tapAt(linkPoint(start, end), kind: PointerDeviceKind.mouse);
+        await tester.pump();
+        expect(launcher.launched, ['https://example.com']);
+        expect(launcher.options.single.mode, PreferredLaunchMode.externalApplication);
+        expect(field.resources.selected, isTrue);
+        expect(field.resources.editing, isFalse);
+      }
+      expect(find.text('Could not open link'), findsOneWidget);
+    });
+  }
 
   testWidgets('text formatting shortcuts use Cmd on macOS', (tester) async {
     final model = await _addTextBlock(tester, const Offset(120, 200), platform: TargetPlatform.macOS);
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'abcdef');
-    model.controller.selection = const TextSelection(baseOffset: 5, extentOffset: 2, isDirectional: true);
+    model.field.controller.selection = const TextSelection(baseOffset: 5, extentOffset: 2, isDirectional: true);
     await pressCommand(tester, LogicalKeyboardKey.keyI, platform: TargetPlatform.macOS);
 
-    expect(model.node.markdown, 'ab*cde*f');
-    expect(model.controller.selection.baseOffset, 6);
-    expect(model.controller.selection.extentOffset, 3);
-    expect(model.controller.selection.isDirectional, isTrue);
+    expect(model.data.markdown, 'ab*cde*f');
+    expect(model.field.controller.selection.baseOffset, 6);
+    expect(model.field.controller.selection.extentOffset, 3);
+    expect(model.field.controller.selection.isDirectional, isTrue);
   });
 
   testWidgets('text formatting ignores missing selections and active composition', (tester) async {
@@ -225,16 +275,16 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'hello');
 
     await pressCommand(tester, LogicalKeyboardKey.keyB);
-    expect(model.controller.text, 'hello');
+    expect(model.field.controller.text, 'hello');
 
     for (final composing in [const TextRange(start: 0, end: 5), const TextRange.collapsed(2)]) {
-      model.controller.value = model.controller.value.copyWith(
+      model.field.controller.value = model.field.controller.value.copyWith(
         selection: const TextSelection(baseOffset: 0, extentOffset: 5),
         composing: composing,
       );
       await pressCommand(tester, LogicalKeyboardKey.keyB);
-      expect(model.controller.text, 'hello');
-      expect(model.controller.value.composing, composing);
+      expect(model.field.controller.text, 'hello');
+      expect(model.field.controller.value.composing, composing);
     }
   });
 
@@ -243,28 +293,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'hello');
     await tester.pump(const Duration(milliseconds: 600));
-    model.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
+    model.field.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
     await pressCommand(tester, LogicalKeyboardKey.keyB);
     await tester.pump(const Duration(milliseconds: 600));
-    expect(model.node.markdown, '**hello**');
+    expect(model.data.markdown, '**hello**');
 
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
-    expect(model.controller.text, 'hello');
+    expect(model.field.controller.text, 'hello');
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
-    expect(model.controller.text, isEmpty);
+    expect(model.field.controller.text, isEmpty);
     await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
-    expect(model.controller.text, 'hello');
+    expect(model.field.controller.text, 'hello');
     await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
-    expect(model.controller.text, '**hello**');
+    expect(model.field.controller.text, '**hello**');
 
     await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(model.editing, isFalse);
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
-    expect(model.node.markdown, isEmpty);
+    expect(model.data.markdown, isEmpty);
     expect(model.editing, isFalse);
     await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
-    expect(model.node.markdown, '**hello**');
+    expect(model.data.markdown, '**hello**');
     expect(model.editing, isFalse);
   });
 
@@ -273,12 +323,12 @@ void main() {
     await placeCodeBlock(tester, const Offset(300, 200));
     final text = await _placeTextBlock(tester, const Offset(120, 200));
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'native text');
-    text.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 7);
+    text.field.controller.selection = const TextSelection(baseOffset: 0, extentOffset: 7);
     await tester.pump();
 
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.pump();
-    expect(text.controller.text, 'text');
+    expect(text.field.controller.text, 'text');
     expect(text.data.markdown, 'text');
     expect(find.byType(TextElementView), findsOneWidget);
     expect(find.byType(CodeElementView), findsOneWidget);
@@ -293,15 +343,15 @@ void main() {
     final handle = find.byKey(const ValueKey('text-block-handle'));
     final model = textBlock(tester);
     final originalTopLeft = tester.getTopLeft(block);
-    final originalWidth = model.node.size.width;
+    final originalWidth = model.data.size.width;
     const delta = Offset(80, 60);
 
     await tester.drag(handle, delta, kind: PointerDeviceKind.mouse);
     await tester.pump();
 
     expect(tester.getTopLeft(block), originalTopLeft + delta);
-    expect(model.node.position, const Offset(200, 260));
-    expect(model.node.size.width, originalWidth);
+    expect(model.data.position, const Offset(200, 260));
+    expect(model.data.size.width, originalWidth);
     expect(model.editing, isFalse);
 
     expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
@@ -324,7 +374,7 @@ void main() {
     await tester.pump();
 
     final model = textBlock(tester);
-    final originalPosition = model.node.position;
+    final originalPosition = model.data.position;
     const delta = Offset(80, 60);
 
     final gesture = await tester.startGesture(
@@ -338,9 +388,9 @@ void main() {
     await tester.pump();
 
     expect(canvas.scale, 2);
-    expect(model.node.position, originalPosition + delta / 2);
+    expect(model.data.position, originalPosition + delta / 2);
     expect(model.selected, isTrue);
-    expect(model.focusNode.hasFocus, isFalse);
+    expect(model.field.focusNode.hasFocus, isFalse);
     expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
 
     await gesture.up();
@@ -359,7 +409,7 @@ void main() {
     await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
     await tester.pump();
 
-    final originalPosition = model.node.position;
+    final originalPosition = model.data.position;
     const delta = Offset(40, 0);
     final gesture = await tester.startGesture(
       tester.getCenter(
@@ -370,7 +420,7 @@ void main() {
     await gesture.moveBy(delta);
     await tester.pump();
 
-    expect(model.node.position, originalPosition + delta);
+    expect(model.data.position, originalPosition + delta);
     expect(model.editing, isFalse);
 
     await gesture.up();
@@ -406,7 +456,7 @@ void main() {
         );
         await tester.pump();
         if (step == 2) {
-          expect(model.node.rotation.abs(), closeTo(math.pi, 0.01));
+          expect(model.data.rotation.abs(), closeTo(math.pi, 0.01));
           final rotatedControl = tester.getCenter(rotate);
           expect(rotatedControl.dx, closeTo((center - controlOffset).dx, 1));
           expect(rotatedControl.dy, closeTo((center - controlOffset).dy, 1));
@@ -415,7 +465,7 @@ void main() {
       await gesture.up();
       await tester.pump();
 
-      expect(model.node.rotation.abs(), closeTo(math.pi * 1.5, 0.01));
+      expect(model.data.rotation.abs(), closeTo(math.pi * 1.5, 0.01));
       expect(model.editing, isFalse);
       expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
     },
@@ -435,8 +485,8 @@ void main() {
         of: block,
         matching: find.byType(Scrollbar),
       );
-      final position = model.node.position;
-      final style = model.node.style;
+      final position = model.data.position;
+      final style = model.data.style;
       final originalHeight = tester.getSize(block).height;
       const source =
           'word word word word word word word word word word word word word '
@@ -449,8 +499,8 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
 
-      final originalWidth = model.node.size.width;
-      expect(model.node.size.height, textNodeDefaultHeight);
+      final originalWidth = model.data.size.width;
+      expect(model.data.size.height, textNodeDefaultHeight);
       expect(scrollbars, findsOneWidget);
       final resizeHandle = find.byKey(
         const ValueKey('text-block-resize-handle'),
@@ -459,19 +509,19 @@ void main() {
       await tester.drag(resizeHandle, const Offset(80, 40), kind: PointerDeviceKind.mouse);
       await tester.pump();
 
-      expect(model.node.size, Size(originalWidth + 80, originalHeight + 40));
+      expect(model.data.size, Size(originalWidth + 80, originalHeight + 40));
       expect(tester.getSize(block).width, originalWidth + 80);
       expect(tester.getSize(block).height, originalHeight + 40);
-      expect(model.node.position, position);
-      expect(model.node.markdown, source);
-      expect(model.node.style, same(style));
+      expect(model.data.position, position);
+      expect(model.data.markdown, source);
+      expect(model.data.style, same(style));
 
       await tester.drag(resizeHandle, const Offset(-1000, -1000), kind: PointerDeviceKind.mouse);
       await tester.pump();
 
-      expect(model.node.size, const Size(textNodeMinimumWidth, textNodeMinimumHeight));
+      expect(model.data.size, const Size(textNodeMinimumWidth, textNodeMinimumHeight));
       expect(tester.getSize(block).height, textNodeMinimumHeight);
-      expect(model.scrollController.position.maxScrollExtent, greaterThan(0));
+      expect(model.field.scrollController.position.maxScrollExtent, greaterThan(0));
       expect(model.editing, isFalse);
       expect(model.showControls, isTrue);
       expect(scrollbars, findsOneWidget);
@@ -479,20 +529,20 @@ void main() {
         tester.widget<Scrollbar>(scrollbars).thumbVisibility,
         isTrue,
       );
-      expect(model.node.position, position);
-      expect(model.node.markdown, source);
-      expect(model.node.style, same(style));
+      expect(model.data.position, position);
+      expect(model.data.markdown, source);
+      expect(model.data.style, same(style));
 
       await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
       await tester.pump();
       expect(tester.getSize(block).height, textNodeMinimumHeight);
-      expect(model.scrollController.position.maxScrollExtent, greaterThan(0));
+      expect(model.field.scrollController.position.maxScrollExtent, greaterThan(0));
       expect(model.editing, isFalse);
       expect(scrollbars, findsOneWidget);
 
       final canvas = canvasController(tester);
       final canvasOffset = canvas.offset;
-      final scroll = model.scrollController;
+      final scroll = model.field.scrollController;
       scroll.jumpTo(scroll.position.minScrollExtent);
       await tester.pump();
       final preview = find.byKey(const ValueKey('text-markdown-preview-surface'));
@@ -519,7 +569,7 @@ void main() {
       await tester.pump();
       expect(model.editing, isTrue);
       expect(tester.getSize(block), const Size(textNodeMinimumWidth, textNodeMinimumHeight));
-      expect(model.scrollController.position.maxScrollExtent, greaterThan(0));
+      expect(model.field.scrollController.position.maxScrollExtent, greaterThan(0));
     },
   );
 
@@ -542,14 +592,14 @@ void main() {
     final handlePosition =
         child.ssPosition +
         Offset(
-          (model.node.size.width - handleSize.width / 2) * canvas.scale,
+          (model.data.size.width - handleSize.width / 2) * canvas.scale,
           (blockSize.height - handleSize.height / 2) * canvas.scale,
         );
     await tester.dragFrom(handlePosition, const Offset(80, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
 
     expect(canvas.scale, 2);
-    expect(model.node.size, Size(originalSize.width + 40, originalSize.height + 20));
+    expect(model.data.size, Size(originalSize.width + 40, originalSize.height + 20));
   });
 
   testWidgets('text source survives preview edit cycles', (tester) async {
@@ -561,7 +611,7 @@ void main() {
       source,
     );
     final model = textBlock(tester);
-    expect(model.node.markdown, source);
+    expect(model.data.markdown, source);
 
     await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pump();
@@ -576,13 +626,13 @@ void main() {
     );
     await tester.pump();
     await tester.pumpAndSettle();
-    expect(model.focusNode.hasFocus, isTrue);
+    expect(model.field.focusNode.hasFocus, isTrue);
     expect(model.editing, isTrue);
     expect(find.byKey(const ValueKey('text-markdown-editor')), findsOneWidget);
     expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
     expect(find.byType(ElementTransformControls), findsOneWidget);
-    expect(model.controller.text, source);
-    expect(model.node.markdown, source);
+    expect(model.field.controller.text, source);
+    expect(model.data.markdown, source);
 
     const editedSource = '$source\n\nedited';
     await tester.enterText(
@@ -590,7 +640,7 @@ void main() {
       editedSource,
     );
     await tester.pump();
-    expect(model.node.markdown, editedSource);
+    expect(model.data.markdown, editedSource);
 
     await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
     await tester.pump();
@@ -832,50 +882,6 @@ x+y
     );
   });
 
-  testWidgets('rendered link gestures do not enter text editing', (
-    tester,
-  ) async {
-    final launcher = installUrlLauncher();
-    await _addTextBlock(tester, const Offset(120, 200));
-    await tester.enterText(
-      find.byKey(const ValueKey('text-markdown-editor')),
-      '[safe](https://example.com) [unsafe](javascript:alert(1))',
-    );
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    final model = textBlock(tester);
-    final links = find.byWidgetPredicate(
-      (widget) => widget is Text && widget.textSpan?.toPlainText() == 'safe unsafe',
-    );
-    expect(links, findsOneWidget);
-    final linksTopLeft = tester.getTopLeft(links);
-    final renderedLinks = tester.renderObject<RenderParagraph>(links);
-    Offset linkPoint(int start, int end) =>
-        linksTopLeft +
-        renderedLinks
-            .getBoxesForSelection(
-              TextSelection(baseOffset: start, extentOffset: end),
-            )
-            .single
-            .toRect()
-            .center;
-
-    await tester.tapAt(linkPoint(0, 4), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(launcher.launched, ['https://example.com']);
-    expect(launcher.options.single.mode, PreferredLaunchMode.externalApplication);
-    expect(model.focusNode.hasFocus, isFalse);
-    expect(find.byType(TextField), findsNothing);
-
-    await tester.tapAt(linkPoint(5, 11), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(launcher.launched, ['https://example.com']);
-    expect(model.focusNode.hasFocus, isFalse);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.text('Could not open link'), findsOneWidget);
-  });
-
   testWidgets('linked images keep their enclosing link gesture', (
     tester,
   ) async {
@@ -898,7 +904,7 @@ x+y
     await tester.pump();
 
     expect(launcher.launched, ['https://example.com/image']);
-    expect(model.focusNode.hasFocus, isFalse);
+    expect(model.field.focusNode.hasFocus, isFalse);
     expect(find.byType(TextField), findsNothing);
   });
 
@@ -940,7 +946,7 @@ x+y
         findsOneWidget,
       );
 
-      model.setStyle(model.style.copyWith(fontFamily: 'ABeeZee'));
+      model.setStyle(model.data.style.copyWith(fontFamily: 'ABeeZee'));
       await tester.pump();
       await tester.tap(_selectTrigger('text-font-select'));
       await tester.pump();
@@ -949,8 +955,8 @@ x+y
       await tester.tap(find.text(defaultFontFamily).last);
       await tester.pumpAndSettle();
 
-      expect(model.style.fontFamily, defaultFontFamily);
-      expect(model.node.markdown, source);
+      expect(model.data.style.fontFamily, defaultFontFamily);
+      expect(model.data.markdown, source);
       expect(model.editing, isTrue);
       expect(find.byType(ElementTransformControls), findsOneWidget);
 
@@ -961,16 +967,16 @@ x+y
       final orange = presetColors.singleWhere(
         (swatch) => swatch.label == 'Orange',
       );
-      expect(model.style.color, orange.color);
-      expect(model.node.markdown, source);
+      expect(model.data.style.color, orange.color);
+      expect(model.data.markdown, source);
 
-      expect(model.style.background, BlockBackgroundKind.glass);
+      expect(model.data.style.background, BlockBackgroundKind.glass);
       for (final background in BlockBackgroundKind.values) {
         await _chooseBackground(tester, background);
-        expect(model.style.background, background);
-        expect(model.style.fontFamily, defaultFontFamily);
-        expect(model.style.color, orange.color);
-        expect(model.node.markdown, source);
+        expect(model.data.style.background, background);
+        expect(model.data.style.fontFamily, defaultFontFamily);
+        expect(model.data.style.color, orange.color);
+        expect(model.data.markdown, source);
         expect(model.editing, isTrue);
       }
     },
@@ -995,18 +1001,18 @@ x+y
     final control = tester.widget<ColorControl>(controlFinder);
     control.onChanged(const Color(0xff123456));
     await tester.pump();
-    expect(first.style.color, const Color(0xff123456));
+    expect(first.data.style.color, const Color(0xff123456));
 
     final opacity = find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Alpha');
     await tester.ensureVisible(opacity);
     await tester.pumpAndSettle();
     await tester.tap(opacity);
     await tester.pump();
-    expect(first.style.color, const Color(0x80123456));
+    expect(first.data.style.color, const Color(0x80123456));
 
     final second = await _placeTextBlock(tester, const Offset(480, 360));
     await tester.pumpAndSettle();
-    expect(second.style.color, presetColors.first.color);
+    expect(second.data.style.color, presetColors.first.color);
     expect(pickerFinder, findsOneWidget);
     expect(
       tester.widget<ColorControl>(controlFinder).color,
@@ -1028,9 +1034,9 @@ x+y
 
     BorderSide border() => (tester.widget<Material>(surface).shape! as RoundedRectangleBorder).side;
 
-    expect(model.style.background, BlockBackgroundKind.glass);
+    expect(model.data.style.background, BlockBackgroundKind.glass);
     await _chooseBackground(tester, BlockBackgroundKind.transparent);
-    expect(model.style.background, BlockBackgroundKind.transparent);
+    expect(model.data.style.background, BlockBackgroundKind.transparent);
     expect(model.editing, isTrue);
     expect(tester.widget<Material>(surface).type, MaterialType.transparency);
     expect(
@@ -1167,8 +1173,8 @@ x+y
     final first = await _placeTextBlock(tester, const Offset(120, 200));
     final second = await _placeTextBlock(tester, const Offset(480, 360));
     await tester.pumpAndSettle();
-    first.setStyle(first.style.copyWith(fontFamily: 'Inter'));
-    second.setStyle(second.style.copyWith(fontFamily: 'ABeeZee'));
+    first.setStyle(first.data.style.copyWith(fontFamily: 'Inter'));
+    second.setStyle(second.data.style.copyWith(fontFamily: 'ABeeZee'));
     await tester.pump();
 
     tester
@@ -1176,11 +1182,11 @@ x+y
         .onChanged!
         .call(defaultFontFamily);
     await tester.pump();
-    expect(second.style.fontFamily, defaultFontFamily);
-    expect(first.style.fontFamily, 'Inter');
+    expect(second.data.style.fontFamily, defaultFontFamily);
+    expect(first.data.style.fontFamily, 'Inter');
     await _chooseBackground(tester, BlockBackgroundKind.transparent);
-    expect(second.style.background, BlockBackgroundKind.transparent);
-    expect(first.style.background, BlockBackgroundKind.glass);
+    expect(second.data.style.background, BlockBackgroundKind.transparent);
+    expect(first.data.style.background, BlockBackgroundKind.glass);
 
     await tester.tap(
       find.byKey(const ValueKey('text-markdown-preview-surface')).first,
@@ -1196,16 +1202,16 @@ x+y
         .onChanged!
         .call(defaultFontFamily);
     await tester.pump();
-    expect(first.style.fontFamily, defaultFontFamily);
-    expect(second.style.fontFamily, defaultFontFamily);
+    expect(first.data.style.fontFamily, defaultFontFamily);
+    expect(second.data.style.fontFamily, defaultFontFamily);
     expect(
       tester.widget<Select<BlockBackgroundKind>>(find.byKey(const ValueKey('text-background-select'))).value,
       BlockBackgroundKind.glass,
     );
     await _chooseBackground(tester, BlockBackgroundKind.transparent);
     await _chooseBackground(tester, BlockBackgroundKind.card);
-    expect(first.style.background, BlockBackgroundKind.card);
-    expect(second.style.background, BlockBackgroundKind.transparent);
+    expect(first.data.style.background, BlockBackgroundKind.card);
+    expect(second.data.style.background, BlockBackgroundKind.transparent);
   });
 }
 
@@ -1221,32 +1227,71 @@ Future<void> _pumpPreview(
   TextNodeStyle style = const TextNodeStyle(fontFamily: defaultFontFamily),
   ThemeData? theme,
   double? width,
-}) {
-  final scroll = ScrollController();
-  addTearDown(scroll.dispose);
-  return tester.pumpWidget(
-    provideEditor(
-      child: MaterialApp(
-        theme: theme ?? starlessLightThemeData,
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: SizedBox(
-              width: width,
-              child: TextMarkdownPreview(
-                source: source,
-                style: style,
-                scrollController: scroll,
-                onActivate: () {},
-                onEdit: () {},
-                onMove: (_) {},
-                images: testMarkdownImages(source),
-              ),
+}) => tester.pumpWidget(
+  provideEditor(
+    child: MaterialApp(
+      theme: theme ?? starlessLightThemeData,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: SizedBox(
+            width: width,
+            child: TextMarkdownPreview(
+              source: source,
+              images: testMarkdownImages(source),
+              fontFamily: style.fontFamily,
+              fontSize: style.fontSize ?? defaultTextFontSize,
+              color: style.color,
+              onActivate: () {},
             ),
           ),
         ),
       ),
     ),
+  ),
+);
+
+/// Shows [markdown] in a Text block, or in a shape label.
+Future<TextMarkdownField> _pumpField(
+  WidgetTester tester,
+  String markdown, {
+  required bool label,
+  AttachmentStore? attachmentStore,
+}) async {
+  const position = Offset(120, 200);
+  const size = Size(420, 220);
+  final element = label
+      ? ShapeElementData(
+          id: 'element',
+          kind: ShapeKind.rectangle,
+          position: position,
+          size: size,
+          strokeColor: const Color(0xff201C1A),
+          fillColor: null,
+          strokeWidth: 2,
+          text: markdown,
+        )
+      : TextElementData(
+          id: 'element',
+          position: position,
+          size: size,
+          markdown: markdown,
+          style: const TextNodeStyle(fontFamily: defaultFontFamily),
+        );
+  await pumpCanvas(
+    tester,
+    TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
+    attachmentStore: attachmentStore,
+    platform: TargetPlatform.linux,
   );
+  return label
+      ? tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources.field
+      : textBlock(tester).field;
+}
+
+Future<void> _open(WidgetTester tester, TextMarkdownField field) async {
+  await doubleClickAt(tester, const Offset(330, 310));
+  expect(field.resources.editing, isTrue);
+  expect(tester.testTextInput.hasAnyClients, isTrue);
 }
 
 Finder _selectTrigger(String key) => find.descendant(

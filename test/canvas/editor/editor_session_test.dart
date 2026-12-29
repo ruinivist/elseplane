@@ -195,7 +195,7 @@ void main() {
     expect(session.element('a'), before.elements[1]);
     expect((session.element('f')! as FrameElementData).size, f.size);
     expect((session.element('c')! as ShapeElementData).position, const Offset(5, 5));
-    session.setShapeText('a', 'editable');
+    session.setMarkdown('a', 'editable');
     expect((session.element('a')! as ShapeElementData).text, 'editable');
   });
   test('manual membership, immediate Auto, bridges and removal compose with endpoint detachment', () {
@@ -588,20 +588,20 @@ void main() {
   test('shape text edits validate fields, promote, and group history', () {
     final shape = _shape('shape', auto: true);
     final other = _shape('other');
-    final session = _session([shape, other])..editField((id: 'shape', field: EditorField.shapeText));
-    expect(session.editing?.field, EditorField.shapeText);
-    expect(() => session.editField((id: 'other', field: EditorField.shapeText)), returnsNormally);
-    expect(() => session.editField((id: 'missing', field: EditorField.shapeText)), throwsArgumentError);
-    expect(() => session.editField((id: 'other', field: EditorField.markdown)), throwsArgumentError);
-    session.editField((id: 'shape', field: EditorField.shapeText));
+    final session = _session([shape, other])..editField((id: 'shape', field: EditorField.markdown));
+    expect(session.editing?.field, EditorField.markdown);
+    expect(() => session.editField((id: 'other', field: EditorField.markdown)), returnsNormally);
+    expect(() => session.editField((id: 'missing', field: EditorField.markdown)), throwsArgumentError);
+    expect(() => session.editField((id: 'other', field: EditorField.source)), throwsArgumentError);
+    session.editField((id: 'shape', field: EditorField.markdown));
 
     var publications = 0;
     session.documentChanges.addListener(() => publications++);
     const text = 'label — 世界 🌿';
-    session.setShapeText('shape', text);
+    session.setMarkdown('shape', text);
     expect(session.document.elements.map((element) => element.id), ['other', 'shape']);
     expect((session.element('shape')! as ShapeElementData).text, text);
-    session.setShapeText('shape', text);
+    session.setMarkdown('shape', text);
     expect(publications, 1);
     session
       ..endTyping()
@@ -618,7 +618,7 @@ void main() {
       ..move(['shape'], const Offset(10, 0))
       ..finishOperation()
       ..undo()
-      ..setShapeText('shape', '')
+      ..setMarkdown('shape', '')
       ..finishOperation()
       ..redo();
     expect((session.element('shape')! as ShapeElementData).position, const Offset(10, 0));

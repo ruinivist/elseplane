@@ -102,7 +102,7 @@ void main() {
   testWidgets('changing content or size leaves the options panel alone', (tester) async {
     final session = await _pump(tester);
     for (final (id, change) in <(String, VoidCallback)>[
-      ('shape', () => session.setShapeText('shape', 'Longer label')),
+      ('shape', () => session.setMarkdown('shape', 'Longer label')),
       ('text', () => session.setMarkdown('text', '# Changed')),
       ('text', () => session.resize('text', const Offset(20, 20))),
       ('code', () => session.setCodeSource('code', 'changed')),

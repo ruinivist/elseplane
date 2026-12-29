@@ -1,5 +1,5 @@
-// Renders Markdown, LaTeX, images, and links for text blocks.
-// Used by the text tool whenever a text element is not being edited.
+// Renders Markdown, LaTeX, images, and links for Text blocks and shape labels.
+// Used while neither is open for typing.
 
 import 'dart:async';
 import 'dart:convert';
@@ -8,7 +8,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/code_fence.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
-import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -21,39 +20,34 @@ import 'package:url_launcher/url_launcher.dart';
 
 // ---------- Preview ----------
 
-/// Renders styled Markdown and translates surface drags into canvas movement.
-/// Used by the text tool for inactive text elements.
+/// Renders styled Markdown in which only links react.
 class TextMarkdownPreview extends StatefulWidget {
   const TextMarkdownPreview({
     required this.source,
-    required this.style,
-    required this.scrollController,
-    required this.onActivate,
-    required this.onEdit,
-    required this.onMove,
     required this.images,
-    this.onChangeEnd,
+    required this.fontFamily,
+    required this.fontSize,
+    required this.onActivate,
+    this.color,
+    this.centered = false,
     super.key,
   });
 
   final String source;
-  final TextNodeStyle style;
-  final ScrollController scrollController;
-  final VoidCallback onActivate;
-  final VoidCallback onEdit;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback? onChangeEnd;
   final TextMarkdownImages images;
+  final String fontFamily;
+  final double fontSize;
+
+  /// Null means the theme's colors.
+  final Color? color;
+  final bool centered;
+  final VoidCallback onActivate;
 
   @override
   State<TextMarkdownPreview> createState() => _TextMarkdownPreviewState();
 }
 
 class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
-  // ---------- State ----------
-
-  Offset? _dragPosition;
-
   @override
   void initState() {
     super.initState();
@@ -63,14 +57,14 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
   @override
   void didUpdateWidget(covariant TextMarkdownPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.style.fontFamily != widget.style.fontFamily) unawaited(_loadFont());
+    if (oldWidget.fontFamily != widget.fontFamily) unawaited(_loadFont());
   }
 
   Future<void> _loadFont() async {
-    final family = widget.style.fontFamily;
+    final family = widget.fontFamily;
     try {
       await loadTextFont(family);
-      if (mounted && widget.style.fontFamily == family) setState(() {});
+      if (mounted && widget.fontFamily == family) setState(() {});
     } on Object {
       // Keep the saved choice and render the bundled fallback after failure.
     }
@@ -93,44 +87,21 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
 
   @override
   Widget build(BuildContext context) {
-    final styleSheet = _styleSheet(context, widget.style);
-    final content = widget.source.isEmpty
-        ? _EmptyTextMarkdownPreview(
-            key: const ValueKey('text-markdown-preview'),
-            style: widget.style,
-          )
-        : MarkdownBody(
-            key: const ValueKey('text-markdown-preview'),
-            data: widget.source,
-            inlineSyntaxes: [TextImageSyntax()],
-            styleSheet: styleSheet,
-            syntaxHighlighter: _MarkdownCodeHighlighter(styleSheet.code!, BTheme.of(context).syntaxTheme),
-            checkboxBuilder: (checked) => _buildCheckbox(checked, styleSheet),
-            imageBuilder: (uri, title, alt) => _buildImage(uri, alt, widget.images),
-            onTapLink: (_, href, _) {
-              widget.onActivate();
-              unawaited(_openLink(href));
-            },
-          );
-    return CanvasBodyGesture(
-      key: const ValueKey('text-markdown-preview-surface'),
-      onTap: widget.onEdit,
-      onPanStart: (details) => _dragPosition = details.globalPosition,
-      onPanUpdate: (details) {
-        final position = details.globalPosition;
-        widget.onMove(position - _dragPosition!);
-        _dragPosition = position;
+    final styleSheet = _styleSheet(context, widget);
+    return MarkdownBody(
+      key: const ValueKey('text-markdown-preview'),
+      data: widget.source,
+      // Short paragraphs only center in the label if they fill its width.
+      fitContent: !widget.centered,
+      inlineSyntaxes: [TextImageSyntax()],
+      styleSheet: styleSheet,
+      syntaxHighlighter: _MarkdownCodeHighlighter(styleSheet.code!, BTheme.of(context).syntaxTheme),
+      checkboxBuilder: (checked) => _buildCheckbox(checked, styleSheet),
+      imageBuilder: (uri, title, alt) => _buildImage(uri, alt, widget.images),
+      onTapLink: (_, href, _) {
+        widget.onActivate();
+        unawaited(_openLink(href));
       },
-      onPanEnd: (_) {
-        _dragPosition = null;
-        widget.onChangeEnd?.call();
-      },
-      onPanCancel: () => _dragPosition = null,
-      child: SingleChildScrollView(
-        controller: widget.scrollController,
-        padding: const EdgeInsets.all(24),
-        child: content,
-      ),
     );
   }
 }
@@ -201,39 +172,24 @@ class _MarkdownCodeRenderer implements HighlightRenderer {
   void closeNode(DataNode node) => _scopes.removeLast();
 }
 
-// ---------- Empty state ----------
-
-class _EmptyTextMarkdownPreview extends StatelessWidget {
-  const _EmptyTextMarkdownPreview({required this.style, super.key});
-
-  final TextNodeStyle style;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = BTheme.of(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Text(
-        'Click to edit',
-        style: _fontStyle(context, style).copyWith(color: theme.colors.textMuted),
-      ),
-    );
-  }
-}
-
 // ---------- Markdown styling ----------
 
-MarkdownStyleSheet _styleSheet(BuildContext context, TextNodeStyle style) {
+MarkdownStyleSheet _styleSheet(BuildContext context, TextMarkdownPreview preview) {
   final theme = BTheme.of(context);
   final colors = theme.colors;
-  final fontSize = style.fontSize ?? defaultTextFontSize;
-  final font = _fontStyle(context, style);
+  final fontSize = preview.fontSize;
+  final fontFamily = preview.fontFamily;
+  final align = preview.centered ? WrapAlignment.center : WrapAlignment.start;
+  final font = textFontStyle(
+    fontFamily,
+    TextStyle(fontSize: fontSize, color: preview.color ?? colors.textPrimary),
+  );
   final base = font.copyWith(height: 1.5);
   final scale = fontSize / defaultTextFontSize;
   double scaledSize(double size) => size * scale;
-  final semibold = textFontStyle(style.fontFamily, base.copyWith(fontWeight: FontWeight.w600));
-  final heading = semibold.copyWith(color: style.color == null ? colors.textHeading : base.color);
-  final italic = textFontStyle(style.fontFamily, base.copyWith(fontStyle: FontStyle.italic));
+  final semibold = textFontStyle(fontFamily, base.copyWith(fontWeight: FontWeight.w600));
+  final heading = semibold.copyWith(color: preview.color == null ? colors.textHeading : base.color);
+  final italic = textFontStyle(fontFamily, base.copyWith(fontStyle: FontStyle.italic));
   final code = theme.typo.code.copyWith(
     color: colors.textPrimary,
     fontSize: scaledSize(13),
@@ -242,6 +198,13 @@ MarkdownStyleSheet _styleSheet(BuildContext context, TextNodeStyle style) {
   final table = base.copyWith(fontSize: scaledSize(13), height: 1.45);
 
   return MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
+    textAlign: align,
+    h1Align: align,
+    h2Align: align,
+    h3Align: align,
+    h4Align: align,
+    h5Align: align,
+    h6Align: align,
     a: base.copyWith(color: colors.accent),
     p: base,
     latex: font.copyWith(fontSize: fontSize * 1.2),
@@ -284,14 +247,6 @@ Widget _buildCheckbox(bool checked, MarkdownStyleSheet styleSheet) => Padding(
     textAlign: TextAlign.center,
   ),
 );
-
-TextStyle _fontStyle(BuildContext context, TextNodeStyle style) {
-  final base = TextStyle(
-    fontSize: style.fontSize ?? defaultTextFontSize,
-    color: style.color ?? BTheme.of(context).colors.textPrimary,
-  );
-  return textFontStyle(style.fontFamily, base);
-}
 
 // ---------- Images ----------
 

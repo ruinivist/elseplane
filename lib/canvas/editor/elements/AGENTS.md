@@ -10,11 +10,14 @@
   Request saved changes through `EditorSession` operations.
 - `CanvasView` retains resources by ID and type outside lazily culled widgets.
   Text, code, media, shape, frame, and pen have resource owners; arrows render directly
-  from values. Shape text controllers, focus, and scroll state survive culling.
+  from values. Typing state survives culling.
   Removal invalidates resources immediately; dispose controllers and focus nodes
   after consumers detach.
-- Inline Markdown attachments and HTTPS image loads belong to retained text
-  resources. Load lazily, retain surviving sources across culling and
+- Text blocks and shape labels share one Markdown field: `TextMarkdownField` holds
+  its state, `TextMarkdownEditor` and `TextMarkdownPreview` show it. Give them a
+  parameter where the two differ, not a second version.
+- Inline Markdown attachments and HTTPS image loads belong to the retained
+  `TextMarkdownField`. Load lazily, retain surviving sources across culling and
   restoration, and keep storage reads out of preview widgets.
 - Keep clipboard and device-image edit workflows with their editor. Resource
   owners retain controllers, drafts, image display loads, and geometry caches.

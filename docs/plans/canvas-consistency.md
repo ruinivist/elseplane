@@ -26,7 +26,7 @@ Update this table in the commit that finishes a step.
 | 6c. Width and pen strokes | Medium | Done |
 | 6d. One click margin | Medium | Done |
 | 6e. Colors | Small | Done |
-| 7. Markdown shape labels | Medium | To do |
+| 7. Markdown shape labels | Medium | Done |
 | 8. Try it by hand and close | – | To do |
 
 Size at the start, without generated code: 32,441 lines in `lib/` and 37,917 in

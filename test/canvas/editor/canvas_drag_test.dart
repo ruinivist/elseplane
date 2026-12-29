@@ -104,8 +104,8 @@ void main() {
     final session = await _pump(tester);
     for (final start in [_empty, _boxCenter]) {
       session
-        ..editField((id: 'box', field: EditorField.shapeText))
-        ..setShapeText('box', 'typed at $start');
+        ..editField((id: 'box', field: EditorField.markdown))
+        ..setMarkdown('box', 'typed at $start');
       await tester.pumpAndSettle();
       // The edge of the shape is outside its label.
       final drag = await tester.startGesture(start == _empty ? start : _boxEdge, kind: PointerDeviceKind.mouse);

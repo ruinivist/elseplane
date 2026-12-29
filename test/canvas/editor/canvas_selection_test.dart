@@ -155,7 +155,7 @@ void main() {
     expect(text.selected, isTrue);
     expect(code.selected, isTrue);
     expect(text.editing, isFalse);
-    expect(text.focusNode.hasFocus, isFalse);
+    expect(text.field.focusNode.hasFocus, isFalse);
     expect(code.focusNode.hasFocus, isFalse);
     final selectedSemantics = find.byWidgetPredicate(
       (widget) => widget is Semantics && widget.properties.selected == true,
@@ -341,10 +341,10 @@ void main() {
         .map((block) => block.resources)
         .toList();
     final insideText = texts.singleWhere(
-      (model) => model.node.position.dx == 40,
+      (model) => model.data.position.dx == 40,
     );
     final outsideText = texts.singleWhere(
-      (model) => model.node.position.dx == 500,
+      (model) => model.data.position.dx == 500,
     );
     final code = codeBlock(tester);
     final stroke = tester.widget<PenElementView>(find.byType(PenElementView)).resources;

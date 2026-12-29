@@ -114,7 +114,7 @@ void main() {
 
   for (final (id, field) in [
     ('text', EditorField.markdown),
-    ('shape', EditorField.shapeText),
+    ('shape', EditorField.markdown),
     ('frame', EditorField.frameName),
     ('code', EditorField.source),
     ('link', EditorField.mediaUrl),
@@ -134,7 +134,7 @@ void main() {
           .widget<EditableText>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText)))
           .controller;
       controller().selection = const TextSelection.collapsed(offset: 0);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyEvent(id == 'shape' ? LogicalKeyboardKey.escape : LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(editor.editing, isNull);
       expect(find.byKey(ValueKey(key)), findsNothing);
@@ -222,13 +222,13 @@ void main() {
   testWidgets('a click on the shape outside its label closes the label on release', (tester) async {
     final editor = await _pump(tester);
     await _openShapeLabel(tester);
-    await tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed');
+    await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'typed');
     final press = await tester.startGesture(_shapeEdge, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(editor.editing, (id: 'shape', field: EditorField.shapeText));
+    expect(editor.editing, (id: 'shape', field: EditorField.markdown));
     await press.up();
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
+    expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
     expect(editor.selectedIds, {'shape'});
     expect(_undoAll(editor), 1);
   });
@@ -648,10 +648,10 @@ final List<_Field> _fields = [
   (
     name: 'a shape label',
     id: 'shape',
-    field: EditorField.shapeText,
-    key: 'shape-text-editor',
+    field: EditorField.markdown,
+    key: 'text-markdown-editor',
     open: _openShapeLabel,
-    type: (tester) => tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed'),
+    type: (tester) => tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'typed'),
     handles: _handles('shape'),
   ),
   (

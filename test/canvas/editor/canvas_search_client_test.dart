@@ -64,14 +64,14 @@ void main() {
       ..setQuery('initial')
       ..start();
     await _flush();
-    session.setShapeText('shape', 'second');
+    session.setMarkdown('shape', 'second');
     worker.startup.complete(_Channel());
     await _flush();
     expect(worker.updates, [
       {'shape': 'second'},
     ]);
     expect(client.ready, isFalse);
-    session.setShapeText('shape', 'third');
+    session.setMarkdown('shape', 'third');
     worker.updated.single.complete();
     await _flush();
     expect(worker.updates, [
@@ -139,7 +139,7 @@ void main() {
     client
       ..setQuery('la')
       ..setQuery('label');
-    session.setShapeText('shape', 'new label');
+    session.setMarkdown('shape', 'new label');
     worker.searched.single.complete({
       'shape': ['shapeLabel', '', 'old label'],
     });
@@ -161,8 +161,8 @@ void main() {
     final session = _session('label');
     final original = session.document;
     session
-      ..setShapeText('shape', 'temporary')
-      ..setShapeText('shape', 'label');
+      ..setMarkdown('shape', 'temporary')
+      ..setMarkdown('shape', 'label');
     final live = session.document;
     expect(live, original);
     expect(live, isNot(same(original)));

@@ -429,8 +429,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _clipboard.canvasDirectory = directory;
     for (final resource in _resources.values) {
       switch (resource) {
-        case final TextEditorResources text:
-          text.setCanvasDirectory(directory);
+        case TextEditorResources(:final field) || ShapeEditorResources(:final field):
+          field.images.setCanvasDirectory(directory);
         case final MediaResources media:
           media.setCanvasDirectory(directory);
         default:
@@ -452,8 +452,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (!mounted || paths.isEmpty) return;
     for (final resource in _resources.values) {
       switch (resource) {
-        case final TextEditorResources text:
-          text.images.invalidateAttachmentPaths(paths);
+        case TextEditorResources(:final field) || ShapeEditorResources(:final field):
+          field.images.invalidateAttachmentPaths(paths);
         case final MediaResources media:
           media.invalidateAttachmentPaths(paths);
         default:
@@ -985,7 +985,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       canvasDirectory: widget.canvasDirectory,
     ),
     final PenElementData a => PenResources(_session, a),
-    final ShapeElementData a => ShapeEditorResources(_session, a),
+    final ShapeElementData a => ShapeEditorResources(
+      _session,
+      a,
+      _attachmentStore,
+      canvasDirectory: widget.canvasDirectory,
+    ),
     _ => null,
   };
 
@@ -1168,7 +1173,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       modifierPressed: _selectionModifierPressed,
       onPointerDown: (event) => target.pointerDown(
         event,
-        onDoubleClick: value is ShapeElementData ? () => target.activate(edit: EditorField.shapeText) : null,
+        onDoubleClick: value is ShapeElementData ? () => target.activate(edit: EditorField.markdown) : null,
       ),
       child: CanvasPressScope(
         entry: target,

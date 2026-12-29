@@ -217,7 +217,7 @@ void main() {
     for (final field in <EditorContext>[
       (id: 'text', field: EditorField.markdown),
       (id: 'code', field: EditorField.source),
-      (id: 'shape', field: EditorField.shapeText),
+      (id: 'shape', field: EditorField.markdown),
       (id: 'frame', field: EditorField.frameName),
       (id: 'media', field: EditorField.mediaUrl),
     ]) {

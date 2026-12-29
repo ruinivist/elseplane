@@ -14,6 +14,8 @@ import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,11 +57,11 @@ void main() {
     final image = media.image;
     expect(media.hasImage, isTrue);
     expect(attachments.reads, hasLength(1));
-    text.scrollController.jumpTo(80);
+    text.field.scrollController.jumpTo(80);
     code.scrollController.verticalScroller.jumpTo(120);
     final horizontal = code.scrollController.horizontalScroller;
     await tester.pumpAndSettle();
-    final textOffset = text.scrollController.offset;
+    final textOffset = text.field.scrollController.offset;
     final codeOffset = code.scrollController.verticalScroller.offset;
     final measured = canvas.getInfo('code').childSize;
     await _pan(tester, -20000);
@@ -71,7 +73,7 @@ void main() {
     expect(textBlock(tester), same(text));
     expect(codeBlock(tester), same(code));
     expect(mediaBlock(tester), same(media));
-    expect(text.scrollController.offset, textOffset);
+    expect(text.field.scrollController.offset, textOffset);
     expect(code.scrollController.horizontalScroller, same(horizontal));
     expect(media.image, same(image));
     expect(attachments.reads, hasLength(1));
@@ -79,27 +81,18 @@ void main() {
   });
 
   testWidgets('shape editor controller, focus node, and scroll offset survive culling', (tester) async {
-    final value = ShapeElementData(
-      id: 'shape',
-      position: const ui.Offset(30, 80),
-      size: const ui.Size(300, 200),
-      kind: ShapeKind.rectangle,
-      strokeColor: const ui.Color(0xff000000),
-      strokeWidth: 2,
-      fillColor: null,
-      text: List.generate(80, (index) => 'Shape label line $index').join('\n'),
-    );
+    final value = _shape(List.generate(80, (index) => 'Shape label line $index').join('\n'));
     await pumpCanvas(
       tester,
       TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
     );
     final initial = tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources
       ..session.setSelection([value.id])
-      ..session.editField((id: value.id, field: EditorField.shapeText));
+      ..session.editField((id: value.id, field: EditorField.markdown));
     await tester.pumpAndSettle();
-    initial.scrollController.jumpTo(100);
+    initial.field.scrollController.jumpTo(100);
     await tester.pumpAndSettle();
-    final scrollOffset = initial.scrollController.offset;
+    final scrollOffset = initial.field.scrollController.offset;
     expect(scrollOffset, greaterThan(0));
 
     await _pan(tester, -20000);
@@ -107,9 +100,9 @@ void main() {
     await _pan(tester, 20000);
     final restored = tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources;
     expect(restored, same(initial));
-    expect(restored.controller.text, value.text);
-    expect(restored.focusNode, same(initial.focusNode));
-    expect(restored.scrollController.offset, scrollOffset);
+    expect(restored.field.controller.text, value.text);
+    expect(restored.field.focusNode, same(initial.field.focusNode));
+    expect(restored.field.scrollController.offset, scrollOffset);
     expect(tester.takeException(), isNull);
   });
 
@@ -132,7 +125,7 @@ void main() {
       );
       final text = textBlock(tester);
       final uri = Uri.parse(path);
-      final provider = text.images.resolve(uri).provider;
+      final provider = text.field.images.resolve(uri).provider;
       expect(attachments.reads, hasLength(1));
       text.session.setSelection(['text']);
       await tester.pumpAndSettle();
@@ -152,7 +145,7 @@ void main() {
         delay.complete(onePixelPngBytes);
         await tester.pumpAndSettle();
       }
-      final loaded = text.images.resolve(uri).provider;
+      final loaded = text.field.images.resolve(uri).provider;
       expect(loaded, isA<MemoryImage>());
       expect(tester.widgetList<Image>(find.byType(Image)).every((widget) => identical(widget.image, loaded)), isTrue);
       text.session
@@ -166,7 +159,7 @@ void main() {
         ..finishOperation()
         ..undo();
       await tester.pumpAndSettle();
-      expect(text.images.resolve(uri).provider, same(loaded));
+      expect(text.field.images.resolve(uri).provider, same(loaded));
       expect(attachments.reads, hasLength(1));
       expect(tester.takeException(), isNull);
     });
@@ -188,14 +181,14 @@ void main() {
       ),
     );
     final text = textBlock(tester);
-    final provider = text.images.resolve(Uri.parse(url)).provider;
+    final provider = text.field.images.resolve(Uri.parse(url)).provider;
     expect(provider, isA<NetworkImage>());
     await _pan(tester, -20000);
     expect(find.byType(Image), findsNothing);
     PaintingBinding.instance.imageCache.clear();
     expect(PaintingBinding.instance.imageCache.statusForKey(key).live, isTrue);
     await _pan(tester, 20000);
-    expect(text.images.resolve(Uri.parse(url)).provider, same(provider));
+    expect(text.field.images.resolve(Uri.parse(url)).provider, same(provider));
     expect(tester.widget<Image>(find.byType(Image)).image, same(provider));
     expect(tester.takeException(), isNull);
   });
@@ -213,10 +206,10 @@ void main() {
       );
       expect(attachments.reads, isEmpty);
       final uri = Uri.parse(path);
-      expect(text.images.resolve(uri).provider, isNull);
+      expect(text.field.images.resolve(uri).provider, isNull);
       expect(attachments.reads, hasLength(1));
       var completions = 0;
-      text.images.addListener(() => completions++);
+      text.field.images.addListener(() => completions++);
       if (change == 'source') {
         text.session.setMarkdown('text', '![replacement]($other)');
       } else if (change == 'removal') {
@@ -228,8 +221,8 @@ void main() {
       delay.complete(onePixelPngBytes);
       await tester.pumpAndSettle();
       expect(completions, 0);
-      expect(text.images.resolve(uri).provider, isNull);
-      expect(text.images.resolve(uri).failed, isTrue);
+      expect(text.field.images.resolve(uri).provider, isNull);
+      expect(text.field.images.resolve(uri).failed, isTrue);
       if (!text.disposed) text.dispose();
     });
   }
@@ -245,24 +238,24 @@ void main() {
     );
     addTearDown(text.dispose);
     final uri = Uri.parse(path);
-    expect(text.images.resolve(Uri.parse(ignored)).failed, isTrue);
+    expect(text.field.images.resolve(Uri.parse(ignored)).failed, isTrue);
     expect(attachments.reads, isEmpty);
-    text.images.resolve(uri);
+    text.field.images.resolve(uri);
     await tester.pumpAndSettle();
-    final provider = text.images.resolve(uri).provider;
+    final provider = text.field.images.resolve(uri).provider;
     text.session
       ..setMarkdown('text', 'Different prose\n\n![same][ref]\n\n[ref]: $path')
       ..finishOperation()
       ..undo();
-    expect(text.images.resolve(uri).provider, same(provider));
+    expect(text.field.images.resolve(uri).provider, same(provider));
     expect(attachments.reads, hasLength(1));
     text.session
       ..setMarkdown('text', 'No image')
       ..finishOperation()
       ..undo();
-    expect(text.images.resolve(uri).provider, isNull);
+    expect(text.field.images.resolve(uri).provider, isNull);
     await tester.pumpAndSettle();
-    expect(text.images.resolve(uri).provider, isA<MemoryImage>());
+    expect(text.field.images.resolve(uri).provider, isA<MemoryImage>());
     expect(attachments.reads, hasLength(2));
   });
 
@@ -275,100 +268,108 @@ void main() {
     );
     addTearDown(text.dispose);
     final uri = Uri.parse(path);
-    text.images.resolve(uri);
+    text.field.images.resolve(uri);
     await tester.pumpAndSettle();
-    expect(text.images.resolve(uri).failed, isTrue);
-    expect(text.images.resolve(uri).failed, isTrue);
+    expect(text.field.images.resolve(uri).failed, isTrue);
+    expect(text.field.images.resolve(uri).failed, isTrue);
     expect(attachments.reads, hasLength(1));
   });
 
-  testWidgets('directory changes and full-key invalidation refresh retained local images', (tester) async {
-    await _cacheImage(tester);
-    const reference = 'attachments/11111111-1111-4111-8111-111111111111.png';
-    const oldPath = 'Old/Folder/$reference';
-    const newPath = 'New/Folder/$reference';
-    final delayedOldRead = Completer<Uint8List>();
-    final attachments = _ContextAttachments(oldPath, delayedOldRead);
-    final document = CanvasDocument(
-      background: CanvasBackgroundKind.plain,
-      elements: [
-        _text('![local]($reference)'),
-        MediaElementData(id: 'media', position: const ui.Offset(30, 360), width: 120, url: reference),
-      ],
-    );
-    final session = testSession(document);
-    void Function(Set<String>)? invalidate;
-    void registerInvalidator(void Function(Set<String>)? value) => invalidate = value;
-    Widget canvas(String directory) => provideEditor(
-      session: session,
-      attachmentStore: attachments,
-      child: MaterialApp(
-        theme: starlessLightThemeData,
-        home: Scaffold(
-          body: CanvasView(
-            key: const ValueKey('canvas-view'),
-            session: session,
-            canvasDirectory: directory,
-            onAttachmentInvalidatorChanged: registerInvalidator,
-            chrome: const SizedBox.shrink(),
-            onOpenLibrary: (_) async {},
+  for (final label in [false, true]) {
+    testWidgets(
+      'directory changes and full-key invalidation refresh images in ${label ? 'a label' : 'a Text'} and Media',
+      (tester) async {
+        await _cacheImage(tester);
+        const reference = 'attachments/11111111-1111-4111-8111-111111111111.png';
+        const oldPath = 'Old/Folder/$reference';
+        const newPath = 'New/Folder/$reference';
+        final delayedOldRead = Completer<Uint8List>();
+        final attachments = _ContextAttachments(oldPath, delayedOldRead);
+        final document = CanvasDocument(
+          background: CanvasBackgroundKind.plain,
+          elements: [
+            if (label) _shape('![local]($reference)') else _text('![local]($reference)'),
+            MediaElementData(id: 'media', position: const ui.Offset(30, 360), width: 120, url: reference),
+          ],
+        );
+        final session = testSession(document);
+        void Function(Set<String>)? invalidate;
+        void registerInvalidator(void Function(Set<String>)? value) => invalidate = value;
+        Widget canvas(String directory) => provideEditor(
+          session: session,
+          attachmentStore: attachments,
+          child: MaterialApp(
+            theme: starlessLightThemeData,
+            home: Scaffold(
+              body: CanvasView(
+                key: const ValueKey('canvas-view'),
+                session: session,
+                canvasDirectory: directory,
+                onAttachmentInvalidatorChanged: registerInvalidator,
+                chrome: const SizedBox.shrink(),
+                onOpenLibrary: (_) async {},
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+
+        await tester.pumpWidget(canvas('Old/Folder'));
+        await tester.pumpAndSettle();
+        TextMarkdownField field() => label
+            ? tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources.field
+            : textBlock(tester).field;
+        final markdown = field();
+        final media = mediaBlock(tester);
+        markdown.images.resolve(Uri.parse(reference));
+        await tester.pumpAndSettle();
+        expect(invalidate, isNotNull);
+        expect(attachments.reads, contains(oldPath));
+
+        await tester.pumpWidget(canvas('New/Folder'));
+        await tester.pumpAndSettle();
+        expect(field(), same(markdown));
+        expect(mediaBlock(tester), same(media));
+        expect(markdown.images.canvasDirectory, 'New/Folder');
+        expect(media.canvasDirectory, 'New/Folder');
+        expect(attachments.reads, contains(newPath));
+        expect(media.hasImage, isTrue);
+        expect(media.imageFailed, isTrue);
+        expect(markdown.images.resolve(Uri.parse(reference)).failed, isTrue);
+
+        delayedOldRead.complete(onePixelPngBytes);
+        await tester.pumpAndSettle();
+        expect(media.imageFailed, isTrue, reason: 'the old-folder read must not replace the current source');
+        expect(media.image, isNull);
+        expect(markdown.images.resolve(Uri.parse(reference)).failed, isTrue);
+
+        attachments.files[newPath] = onePixelPngBytes;
+        invalidate!({newPath});
+        await tester.pumpAndSettle();
+        expect(media.hasImage, isTrue);
+        expect(media.imageFailed, isFalse);
+        expect(markdown.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
+        expect(attachments.reads.where((path) => path == newPath), hasLength(4));
+        expect(media.data.aspectRatio, 1);
+
+        final oldMediaProvider = media.image;
+        await _pan(tester, -20000);
+        expect(find.byType(TextMarkdownPreview), findsNothing);
+        expect(find.byType(MediaElementView), findsNothing);
+        invalidate!({newPath});
+        await tester.pumpAndSettle();
+        expect(media.image, isNot(same(oldMediaProvider)));
+        expect(attachments.reads.where((path) => path == newPath), hasLength(5));
+        await _pan(tester, 20000);
+        expect(markdown.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
+        expect(attachments.reads.where((path) => path == newPath), hasLength(6));
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+        expect(invalidate, isNull, reason: 'CanvasView unregisters when detached');
+        expect(tester.takeException(), isNull);
+      },
     );
-
-    await tester.pumpWidget(canvas('Old/Folder'));
-    await tester.pumpAndSettle();
-    final text = textBlock(tester);
-    final media = mediaBlock(tester);
-    text.images.resolve(Uri.parse(reference));
-    await tester.pumpAndSettle();
-    expect(invalidate, isNotNull);
-    expect(attachments.reads, contains(oldPath));
-
-    await tester.pumpWidget(canvas('New/Folder'));
-    await tester.pumpAndSettle();
-    expect(textBlock(tester), same(text));
-    expect(mediaBlock(tester), same(media));
-    expect(text.canvasDirectory, 'New/Folder');
-    expect(media.canvasDirectory, 'New/Folder');
-    expect(attachments.reads, contains(newPath));
-    expect(media.hasImage, isTrue);
-    expect(media.imageFailed, isTrue);
-    expect(text.images.resolve(Uri.parse(reference)).failed, isTrue);
-
-    delayedOldRead.complete(onePixelPngBytes);
-    await tester.pumpAndSettle();
-    expect(media.imageFailed, isTrue, reason: 'the old-folder read must not replace the current source');
-    expect(media.image, isNull);
-    expect(text.images.resolve(Uri.parse(reference)).failed, isTrue);
-
-    attachments.files[newPath] = onePixelPngBytes;
-    invalidate!({newPath});
-    await tester.pumpAndSettle();
-    expect(media.hasImage, isTrue);
-    expect(media.imageFailed, isFalse);
-    expect(text.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
-    expect(attachments.reads.where((path) => path == newPath), hasLength(4));
-    expect(media.data.aspectRatio, 1);
-
-    final oldMediaProvider = media.image;
-    await _pan(tester, -20000);
-    expect(find.byType(TextElementView), findsNothing);
-    expect(find.byType(MediaElementView), findsNothing);
-    invalidate!({newPath});
-    await tester.pumpAndSettle();
-    expect(media.image, isNot(same(oldMediaProvider)));
-    expect(attachments.reads.where((path) => path == newPath), hasLength(5));
-    await _pan(tester, 20000);
-    expect(text.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
-    expect(attachments.reads.where((path) => path == newPath), hasLength(6));
-
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-    expect(invalidate, isNull, reason: 'CanvasView unregisters when detached');
-    expect(tester.takeException(), isNull);
-  });
+  }
 
   testWidgets('CanvasView re-registers the invalidator across callback and session changes', (tester) async {
     final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: const []);
@@ -435,12 +436,12 @@ void main() {
     final (:session, :shape, :frame) = await _pumpFields(tester);
     session
       ..setSelection(['shape'])
-      ..editField((id: 'shape', field: EditorField.shapeText));
+      ..editField((id: 'shape', field: EditorField.markdown));
     await _pumpFrame(tester);
     frame.finishEditing();
     await _pumpFrame(tester);
-    expect(session.editing, (id: 'shape', field: EditorField.shapeText));
-    expect(shape.focusNode.hasFocus, isTrue);
+    expect(session.editing, (id: 'shape', field: EditorField.markdown));
+    expect(shape.field.focusNode.hasFocus, isTrue);
   });
 
   for (final change in ['the field closes', 'another field opens', 'the element is replaced', 'input is blocked']) {
@@ -448,7 +449,7 @@ void main() {
       final (:session, :shape, :frame) = await _pumpFields(tester);
       session
         ..setSelection(['shape'])
-        ..editField((id: 'shape', field: EditorField.shapeText));
+        ..editField((id: 'shape', field: EditorField.markdown));
       switch (change) {
         case 'the field closes':
           session.endTyping();
@@ -462,7 +463,7 @@ void main() {
           shape.canFocus = () => false;
       }
       await _pumpFrame(tester);
-      expect(shape.focusNode.hasFocus, isFalse);
+      expect(shape.field.focusNode.hasFocus, isFalse);
       expect(frame.focusNode.hasFocus, change == 'another field opens');
     });
   }
@@ -470,9 +471,9 @@ void main() {
   testWidgets('resources of a replaced element do not close its field', (tester) async {
     final (:session, :shape, frame: _) = await _pumpFields(tester);
     _replaceShape(session);
-    session.editField((id: 'shape', field: EditorField.shapeText));
+    session.editField((id: 'shape', field: EditorField.markdown));
     shape.finishEditing();
-    expect(session.editing, (id: 'shape', field: EditorField.shapeText));
+    expect(session.editing, (id: 'shape', field: EditorField.markdown));
   });
 }
 
@@ -502,14 +503,14 @@ Future<({EditorSession session, ShapeEditorResources shape, FrameEditorResources
   final session = testSession(
     CanvasDocument(background: CanvasBackgroundKind.plain, elements: [frameData, shapeData]),
   );
-  final shape = ShapeEditorResources(session, shapeData);
+  final shape = ShapeEditorResources(session, shapeData, TestAttachmentStore());
   final frame = FrameEditorResources(session, frameData);
   addTearDown(shape.dispose);
   addTearDown(frame.dispose);
   await tester.pumpWidget(
     Column(
       children: [
-        for (final focus in [shape.focusNode, frame.focusNode]) Focus(focusNode: focus, child: const SizedBox()),
+        for (final focus in [shape.field.focusNode, frame.focusNode]) Focus(focusNode: focus, child: const SizedBox()),
       ],
     ),
   );
@@ -529,6 +530,17 @@ void _replaceShape(EditorSession session) {
     ..remove({'shape'})
     ..insert([shape]);
 }
+
+ShapeElementData _shape(String text) => ShapeElementData(
+  id: 'shape',
+  position: const ui.Offset(30, 80),
+  size: const ui.Size(300, 200),
+  kind: ShapeKind.rectangle,
+  strokeColor: const ui.Color(0xff000000),
+  strokeWidth: 2,
+  fillColor: null,
+  text: text,
+);
 
 TextElementData _text(String markdown) => TextElementData(
   id: 'text',

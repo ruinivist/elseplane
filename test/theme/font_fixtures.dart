@@ -36,19 +36,14 @@ Future<void> pumpMarkdown(WidgetTester tester, String source, TextNodeStyle styl
       ),
     );
 
-Widget fontPreview(String source, TextNodeStyle style) {
-  final scroll = ScrollController();
-  addTearDown(scroll.dispose);
-  return TextMarkdownPreview(
-    source: source,
-    style: style,
-    scrollController: scroll,
-    onActivate: () {},
-    onEdit: () {},
-    onMove: (_) {},
-    images: testMarkdownImages(),
-  );
-}
+Widget fontPreview(String source, TextNodeStyle style) => TextMarkdownPreview(
+  source: source,
+  images: testMarkdownImages(),
+  fontFamily: style.fontFamily,
+  fontSize: style.fontSize ?? defaultTextFontSize,
+  color: style.color,
+  onActivate: () {},
+);
 
 Future<void> pumpFontSettings(
   WidgetTester tester,

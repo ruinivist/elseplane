@@ -49,7 +49,7 @@ void main() {
     final model = fontModel()..setStyle(style);
     await pumpFontSettings(tester, model, loadTextFont);
     expect(find.text(family), findsOneWidget);
-    expect(model.style.fontFamily, family);
+    expect(model.data.style.fontFamily, family);
   });
 
   testWidgets('catalog is searchable and builds only visible options without fetching', (tester) async {
@@ -60,7 +60,7 @@ void main() {
     });
     final picker = tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>));
     expect(picker.options.length, GoogleFontsLite.fontsMap.length);
-    expect(picker.preferredValues.first, model.style.fontFamily);
+    expect(picker.preferredValues.first, model.data.style.fontFamily);
     await tester.tap(find.byKey(const ValueKey('searchable-select-trigger')));
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton).evaluate().length, lessThan(40));
@@ -81,22 +81,22 @@ void main() {
     await tester.pump();
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNull);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(model.style.fontFamily, defaultFontFamily);
-    model.controller.text = 'changed while loading';
-    model.setStyle(model.style.copyWith(color: const Color(0xffABCDEF), background: BlockBackgroundKind.glass));
+    expect(model.data.style.fontFamily, defaultFontFamily);
+    model.field.controller.text = 'changed while loading';
+    model.setStyle(model.data.style.copyWith(color: const Color(0xffABCDEF), background: BlockBackgroundKind.glass));
     load.complete();
     await tester.pumpAndSettle();
     expect(model.editing, isTrue);
-    expect(model.style.fontFamily, 'ABeeZee');
-    expect(model.style.color, const Color(0xffABCDEF));
-    expect(model.style.background, BlockBackgroundKind.glass);
-    expect(model.controller.text, 'changed while loading');
+    expect(model.data.style.fontFamily, 'ABeeZee');
+    expect(model.data.style.color, const Color(0xffABCDEF));
+    expect(model.data.style.background, BlockBackgroundKind.glass);
+    expect(model.field.controller.text, 'changed while loading');
     // The font is its own step beneath the typing.
     model.session.undo();
-    expect(model.controller.text, 'original');
-    expect(model.style.fontFamily, 'ABeeZee');
+    expect(model.field.controller.text, 'original');
+    expect(model.data.style.fontFamily, 'ABeeZee');
     model.session.undo();
-    expect(model.style.fontFamily, defaultFontFamily);
+    expect(model.data.style.fontFamily, defaultFontFamily);
   });
 
   testWidgets('failed load retains the choice and shows an error', (tester) async {
@@ -104,7 +104,7 @@ void main() {
     await pumpFontSettings(tester, model, (_) async => throw StateError('offline'));
     chooseFont(tester, 'ABeeZee');
     await tester.pumpAndSettle();
-    expect(model.style.fontFamily, defaultFontFamily);
+    expect(model.data.style.fontFamily, defaultFontFamily);
     expect(find.text('Could not load font'), findsOneWidget);
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNotNull);
   });
@@ -126,13 +126,13 @@ void main() {
     await tester.pump();
     oldLoad.complete();
     await tester.pump();
-    expect(model.style.fontFamily, defaultFontFamily);
+    expect(model.data.style.fontFamily, defaultFontFamily);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     newLoad.complete();
     await tester.pumpAndSettle();
-    expect(model.style.fontFamily, 'Abel');
+    expect(model.data.style.fontFamily, 'Abel');
     model.session.undo();
-    expect(model.style.fontFamily, defaultFontFamily);
+    expect(model.data.style.fontFamily, defaultFontFamily);
   });
 
   for (final stale in ['deleted', 'replaced', 'changed choice', 'inactive']) {
@@ -150,11 +150,11 @@ void main() {
       } else if (stale == 'inactive') {
         model.setSelected(value: false);
       } else {
-        model.setStyle(model.style.copyWith(fontFamily: 'Inter'));
+        model.setStyle(model.data.style.copyWith(fontFamily: 'Inter'));
       }
       load.complete();
       await tester.pumpAndSettle();
-      expect(model.style.fontFamily, stale == 'changed choice' ? 'Inter' : defaultFontFamily);
+      expect(model.data.style.fontFamily, stale == 'changed choice' ? 'Inter' : defaultFontFamily);
       expect(tester.takeException(), isNull);
     });
   }

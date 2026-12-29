@@ -333,7 +333,7 @@ void main() {
 
   testWidgets('moves a subtree by dragging and jumps without ending canvas editing or changing zoom', (tester) async {
     setViewSize(tester, const Size(1000, 540));
-    final session = _session()..editField((id: 'editor', field: EditorField.shapeText));
+    final session = _session()..editField((id: 'editor', field: EditorField.markdown));
     await _show(tester, session);
     final grid = canvasController(tester)..updateScalebyDelta(-0.25);
     await tester.pumpAndSettle();
@@ -363,7 +363,7 @@ void main() {
     final center = target.gsPosition + target.childSize!.center(Offset.zero);
     expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - center).distance, lessThan(0.01));
     expect(grid.scale, zoom);
-    expect(session.editing, (id: 'editor', field: EditorField.shapeText));
+    expect(session.editing, (id: 'editor', field: EditorField.markdown));
     expect(session.document.viewport, (offset: grid.offset, scale: zoom));
     expect(session.document.copyWith(viewport: document.viewport), document);
   });
@@ -371,9 +371,9 @@ void main() {
   testWidgets('a pointer jump keeps the focused shape editor usable', (tester) async {
     setViewSize(tester, const Size(1000, 540));
     final session = _session(secondPosition: const Offset(300, 140))
-      ..editField((id: 'editor', field: EditorField.shapeText));
+      ..editField((id: 'editor', field: EditorField.markdown));
     await _show(tester, session);
-    final editor = find.byKey(const ValueKey('shape-text-editor'));
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
     final focus = tester.widget<TextField>(editor).focusNode!..requestFocus();
     await tester.pump();
     expect(focus.hasFocus, isTrue);

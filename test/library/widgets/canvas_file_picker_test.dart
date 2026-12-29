@@ -54,8 +54,8 @@ void main() {
       final text = tester.widget<TextElementView>(find.byType(TextElementView));
       text.onEdit();
       await tester.pumpAndSettle();
-      expect(text.resources.focusNode.hasFocus, isTrue);
-      text.resources.insertPastedText(' edited');
+      expect(text.resources.field.focusNode.hasFocus, isTrue);
+      text.resources.field.insertPastedText(' edited');
       await pressCommand(tester, LogicalKeyboardKey.keyP, platform: platform, repeat: true);
       await tester.pumpAndSettle();
       expect(find.byType(CanvasFilePicker), findsOneWidget);
@@ -121,12 +121,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.tapAt(const Offset(100, 180), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText('Unsaved');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText('Unsaved');
     store.failSaves = true;
     await _open(tester);
     expect(find.byType(CanvasFilePicker), findsNothing);
     expect(find.text('Could not open canvas. Your current canvas is still open.'), findsOneWidget);
-    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.node.markdown, 'Unsaved');
+    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.data.markdown, 'Unsaved');
     store.failSaves = false;
     await _open(tester);
     expect(find.byType(CanvasFilePicker), findsOneWidget);
@@ -180,7 +180,7 @@ void main() {
     final store = TestLibraryStore(_textDocument('Original contents'));
     await pumpCanvas(tester, store);
     final originalId = store.library.currentId;
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' edited');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' edited');
     await _open(tester);
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, contains('edited'));
 
@@ -213,7 +213,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.library.file(canvasId).name, 'Ideas');
     expect(store.library.currentId, originalId);
-    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.node.markdown, contains('edited'));
+    expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.data.markdown, contains('edited'));
     expect(tester.takeException(), isNull);
   });
 

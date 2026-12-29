@@ -50,7 +50,7 @@ void main() {
       await clickAt(tester, _autoHitPoint(tester, kind));
       final text = kind == 'text' ? textBlock(tester) : null;
       final code = kind == 'text' ? null : codeBlock(tester);
-      final focus = text?.focusNode ?? code!.focusNode;
+      final focus = text?.field.focusNode ?? code!.focusNode;
       await _promoteOther(tester);
       var focusLosses = 0;
       void trackFocus() {
@@ -63,7 +63,7 @@ void main() {
       focus.removeListener(trackFocus);
       expect(canvasController(tester).childOrder, ['other', 'editor']);
       expect(text?.showControls ?? code!.showControls, isTrue);
-      expect(text?.controller.text ?? code!.controller.text, 'contents');
+      expect(text?.field.controller.text ?? code!.controller.text, 'contents');
       if (kind != 'title') {
         expect(focus.hasFocus, isTrue);
         expect(focusLosses, 0);
@@ -90,13 +90,13 @@ void main() {
       final code = kind == 'text' ? null : codeBlock(tester);
       await _promoteOther(tester);
       if (text != null) {
-        text.controller.selection = const TextSelection.collapsed(offset: 0);
+        text.field.controller.selection = const TextSelection.collapsed(offset: 0);
       } else {
         code!.controller.cancelSelection();
       }
       expect(canvasController(tester).childOrder, ['editor', 'other']);
       if (text != null) {
-        text.insertPastedText('pasted ');
+        text.field.insertPastedText('pasted ');
       } else if (kind == 'title') {
         code!.titleController.text = 'Edited title';
       } else {
@@ -108,12 +108,12 @@ void main() {
       await tester.pumpAndSettle();
       await pressCommand(tester, LogicalKeyboardKey.keyZ);
       expect(canvasController(tester).childOrder, ['editor', 'other']);
-      expect(text?.controller.text ?? code!.controller.text, 'contents');
+      expect(text?.field.controller.text ?? code!.controller.text, 'contents');
       if (kind == 'title') expect(code!.titleController.text, 'Title');
       await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
       expect(canvasController(tester).childOrder, ['other', 'editor']);
       expect(
-        kind == 'title' ? code!.titleController.text : text?.controller.text ?? code!.controller.text,
+        kind == 'title' ? code!.titleController.text : text?.field.controller.text ?? code!.controller.text,
         switch (kind) {
           'text' => 'pasted contents',
           'title' => 'Edited title',
@@ -483,7 +483,7 @@ void main() {
       if (editor == 'text') {
         final model = textBlock(tester);
         expect(model.editing, isFalse);
-        expect(model.controller.text, 'contents');
+        expect(model.field.controller.text, 'contents');
       } else if (editor == 'code' || editor == 'title') {
         final model = codeBlock(tester);
         expect(model.controller.text, 'contents');
@@ -1001,8 +1001,8 @@ void main() {
         if (kind == 'text') {
           final text = textBlock(tester);
           expect(text.editing, isTrue);
-          expect(text.focusNode.hasFocus, isTrue);
-          expect(text.controller.text, 'contents');
+          expect(text.field.focusNode.hasFocus, isTrue);
+          expect(text.field.controller.text, 'contents');
         } else {
           final code = codeBlock(tester);
           expect(code.focusNode.hasFocus, kind == 'code');
@@ -1361,7 +1361,7 @@ void main() {
       expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
       expect(canvasSession(tester).selectedIds, {'editor'});
       if (editor == 'text') {
-        expect(textBlock(tester).controller.text, 'contents');
+        expect(textBlock(tester).field.controller.text, 'contents');
       } else if (editor == 'code' || editor == 'title') {
         final model = codeBlock(tester);
         expect(model.controller.text, 'contents');
@@ -1647,7 +1647,7 @@ Finder _editorPreview(String editor) => find.byKey(
 );
 
 FocusNode _editorFocus(WidgetTester tester, String editor) => switch (editor) {
-  'text' => textBlock(tester).focusNode,
+  'text' => textBlock(tester).field.focusNode,
   'code' => codeBlock(tester).focusNode,
   'title' => codeBlock(tester).titleFocusNode,
   _ => mediaBlock(tester).focusNode,

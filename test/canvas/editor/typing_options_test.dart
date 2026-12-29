@@ -70,7 +70,7 @@ void main() {
   }
 
   testWidgets('a slider drag while typing is one undo step, and Escape takes it back', (tester) async {
-    final field = _fields.singleWhere((field) => field.field == EditorField.shapeText);
+    final field = _fields.singleWhere((field) => field.name == 'a shape label');
     final session = await _open(tester, field);
     final focus = FocusManager.instance.primaryFocus;
     final selection = _selectSome(focus!);
@@ -243,7 +243,7 @@ final List<_Field> _fields = [
       labelFontFamily: 'Saved font',
       fillColor: null,
     ),
-    field: EditorField.shapeText,
+    field: EditorField.markdown,
     open: (tester) => doubleClickAt(tester, _center),
     options: {
       'kind': _press('shape-option-ellipse'),

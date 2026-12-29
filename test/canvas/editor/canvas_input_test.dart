@@ -531,7 +531,7 @@ void main() {
 
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 300);
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 400);
-    expect(session.editing, (id: 'a', field: EditorField.shapeText));
+    expect(session.editing, (id: 'a', field: EditorField.markdown));
   });
 
   test('shape double-click is canceled by controls, modifiers, drags, and lifetimes', () {
@@ -728,7 +728,7 @@ void main() {
         final view = tester
             .widgetList<TextElementView>(find.byType(TextElementView))
             .firstWhere((view) => view.data.id == value.id);
-        expect(view.resources.focusNode.hasFocus, isTrue);
+        expect(view.resources.field.focusNode.hasFocus, isTrue);
         await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'Quick text');
         editor
           ..endTyping()
@@ -755,9 +755,9 @@ void main() {
           expect((editor.element('existing')! as TextElementData).markdown, 'Existing text');
         }
         if (surface == 'shape') {
-          expect(editor.editing, (id: 'a', field: EditorField.shapeText));
+          expect(editor.editing, (id: 'a', field: EditorField.markdown));
           final shape = tester.widget<ShapeElementView>(find.byType(ShapeElementView));
-          expect(shape.resources.focusNode.hasFocus, isTrue);
+          expect(shape.resources.field.focusNode.hasFocus, isTrue);
         }
         if (surface == 'code') {
           expect((editor.element('existing')! as CodeElementData).source, 'final value = 1;');
@@ -825,8 +825,8 @@ void main() {
     await _doubleClick(tester, tester.getTopLeft(field) + const Offset(45, 36), PointerDeviceKind.mouse, start: 1000);
     expect(editor.document.elements, hasLength(1));
     final view = tester.widget<TextElementView>(find.byType(TextElementView));
-    expect(view.resources.focusNode.hasFocus, isTrue);
-    expect(view.resources.controller.selection.isCollapsed, isFalse);
+    expect(view.resources.field.focusNode.hasFocus, isTrue);
+    expect(view.resources.field.controller.selection.isCollapsed, isFalse);
   });
 
   for (final field in ['code', 'title', 'media']) {
@@ -1032,7 +1032,7 @@ void main() {
     session.setSelection(['a', 'b']);
     click('a');
     expect(opened, 1);
-    session.editField((id: 'a', field: EditorField.shapeText));
+    session.editField((id: 'a', field: EditorField.markdown));
     click('a');
     expect(opened, 1);
 
@@ -1100,7 +1100,7 @@ void main() {
   });
 
   group('a press', () {
-    const field = (id: 'a', field: EditorField.shapeText);
+    const field = (id: 'a', field: EditorField.markdown);
     final typing = Typing(field);
     late TestPointer pointer;
     setUp(() => pointer = TestPointer(1, PointerDeviceKind.mouse));
@@ -1189,7 +1189,7 @@ void main() {
       session.editField(field);
       final down = pointer.down(Offset.zero);
       final target = input.target('a')
-        ..pointerDown(down, field: EditorField.shapeText)
+        ..pointerDown(down, field: EditorField.markdown)
         // The element around the field sees the same press.
         ..pointerDown(down);
       expect(target.bindPress(1), isNull);
@@ -1241,7 +1241,7 @@ void main() {
   });
 
   group('a Ctrl-click', () {
-    const field = (id: 'a', field: EditorField.shapeText);
+    const field = (id: 'a', field: EditorField.markdown);
     late TestPointer pointer;
     setUp(() {
       pointer = TestPointer(1, PointerDeviceKind.mouse);
@@ -1515,11 +1515,11 @@ void main() {
     ('Escape', (_) => input.cancelGesture()),
   ]) {
     testWidgets('$name during a pan keeps the open field and its typing in one undo step', (tester) async {
-      const field = (id: 'a', field: EditorField.shapeText);
+      const field = (id: 'a', field: EditorField.markdown);
       String text() => (session.element('a')! as ShapeElementData).text;
       session
         ..editField(field)
-        ..setShapeText('a', 'one');
+        ..setMarkdown('a', 'one');
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
       input
         ..pointerDown(pointer.down(const Offset(500, 300), buttons: kSecondaryButton))
@@ -1530,7 +1530,7 @@ void main() {
       expect(session.editing, field);
       expect(text(), 'one');
       session
-        ..setShapeText('a', 'one two')
+        ..setMarkdown('a', 'one two')
         ..undo();
       expect(text(), isEmpty);
     });
@@ -1538,7 +1538,7 @@ void main() {
 
   test('canceling a drag keeps an edit that landed before its press', () {
     // A slow link paste ends no operation, because a drag may be running when it lands.
-    session.setShapeText('a', 'late');
+    session.setMarkdown('a', 'late');
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     input
       ..pointerDown(pointer.down(const Offset(500, 300)))
@@ -1548,7 +1548,7 @@ void main() {
   });
 
   group('a press on the options panel', () {
-    const field = (id: 'a', field: EditorField.shapeText);
+    const field = (id: 'a', field: EditorField.markdown);
     late TestPointer pointer;
     late double width;
     ShapeElementData shape() => session.element('a')! as ShapeElementData;
@@ -1569,7 +1569,7 @@ void main() {
       test('is one step that $name finishes, apart from the typing before and after it', () {
         session
           ..editField(field)
-          ..setShapeText('a', 'one');
+          ..setMarkdown('a', 'one');
         press();
         expect(input.pressing, isTrue);
         setWidth(4);
@@ -1578,7 +1578,7 @@ void main() {
         expect(input.gesture, isNull);
         expect(session.editing, field);
         session
-          ..setShapeText('a', 'one two')
+          ..setMarkdown('a', 'one two')
           ..undo();
         expect((shape().text, shape().strokeWidth), ('one', 6));
         session.undo();
@@ -1605,13 +1605,13 @@ void main() {
         session
           ..undo()
           ..editField(field)
-          ..setShapeText('a', 'one');
+          ..setMarkdown('a', 'one');
         press();
         setWidth(width);
         end();
         expect((session.editing, shape().text), (field, 'one'));
         session
-          ..setShapeText('a', 'one two')
+          ..setMarkdown('a', 'one two')
           ..undo();
         expect(shape().text, '');
       }
@@ -1620,7 +1620,7 @@ void main() {
     test('returns to its start with Escape, keeps typing and ignores what it reports until the release', () {
       session
         ..editField(field)
-        ..setShapeText('a', 'one');
+        ..setMarkdown('a', 'one');
       final start = session.document;
       final defaults = session.defaults;
       void expectStart() => expect((session.document, session.defaults, session.editing), (start, defaults, field));
@@ -1732,7 +1732,7 @@ void main() {
 void _rawTargetClick(CanvasInput input, TestPointer pointer, String id, Offset position, int time) {
   final target = input.target(id);
   final down = pointer.down(position, timeStamp: Duration(milliseconds: time));
-  target.pointerDown(down, onDoubleClick: () => target.activate(edit: EditorField.shapeText));
+  target.pointerDown(down, onDoubleClick: () => target.activate(edit: EditorField.markdown));
   final press = target.bindPress(pointer.pointer);
   input
     ..pointerDown(down)

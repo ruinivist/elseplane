@@ -5,7 +5,9 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
+import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,11 +17,13 @@ import 'package:material_ui/material_ui.dart';
 const textNodeDefaultWidth = 420.0;
 const textNodeDefaultHeight = 220.0;
 
+const _padding = EdgeInsets.all(24);
+
 // ---------- Text tool ----------
 
 /// Switches a text element between Markdown editing and preview surfaces.
 /// Used by the canvas element stack with resize and selection chrome.
-class TextElementView extends StatelessWidget {
+class TextElementView extends StatefulWidget {
   const TextElementView({
     required this.resources,
     required this.data,
@@ -44,8 +48,17 @@ class TextElementView extends StatelessWidget {
   final VoidCallback? onChangeEnd;
 
   @override
+  State<TextElementView> createState() => _TextElementViewState();
+}
+
+class _TextElementViewState extends State<TextElementView> {
+  Offset? _dragPosition;
+
+  @override
   Widget build(BuildContext context) {
-    final model = resources;
+    final model = widget.resources;
+    final data = widget.data;
+    final selected = widget.selected;
     final theme = BTheme.of(context);
     final colors = theme.colors;
     return Material(
@@ -55,20 +68,53 @@ class TextElementView extends StatelessWidget {
         builder: (context, _) {
           final transparent = data.style.background == BlockBackgroundKind.transparent;
           final glass = data.style.background == BlockBackgroundKind.glass;
+          final fontSize = data.style.fontSize ?? defaultTextFontSize;
           final body = model.editing
               ? TextMarkdownEditor(
-                  model: resources,
-                  onInteract: onInteract,
+                  field: model.field,
+                  fontSize: fontSize,
+                  padding: _padding,
+                  hintText: 'Type something...',
+                  onInteract: widget.onInteract,
                 )
-              : TextMarkdownPreview(
-                  source: data.markdown,
-                  style: data.style,
-                  scrollController: model.scrollController,
-                  onEdit: onEdit,
-                  onActivate: onActivate,
-                  onMove: onMove,
-                  onChangeEnd: onChangeEnd,
-                  images: model.images,
+              : CanvasBodyGesture(
+                  key: const ValueKey('text-markdown-preview-surface'),
+                  onTap: widget.onEdit,
+                  onPanStart: (details) => _dragPosition = details.globalPosition,
+                  onPanUpdate: (details) {
+                    final position = details.globalPosition;
+                    widget.onMove(position - _dragPosition!);
+                    _dragPosition = position;
+                  },
+                  onPanEnd: (_) {
+                    _dragPosition = null;
+                    widget.onChangeEnd?.call();
+                  },
+                  onPanCancel: () => _dragPosition = null,
+                  child: SingleChildScrollView(
+                    controller: model.field.scrollController,
+                    padding: _padding,
+                    child: data.markdown.isEmpty
+                        ? Align(
+                            key: const ValueKey('text-markdown-preview'),
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Click to edit',
+                              style: textFontStyle(
+                                data.style.fontFamily,
+                                TextStyle(fontSize: fontSize, color: colors.textMuted),
+                              ),
+                            ),
+                          )
+                        : TextMarkdownPreview(
+                            source: data.markdown,
+                            images: model.field.images,
+                            fontFamily: data.style.fontFamily,
+                            fontSize: fontSize,
+                            color: data.style.color,
+                            onActivate: widget.onActivate,
+                          ),
+                  ),
                 );
           final configuredBody = ScrollConfiguration(
             behavior: const _TextBlockScrollBehavior(),
@@ -77,7 +123,7 @@ class TextElementView extends StatelessWidget {
           final surfaceBody = SizedBox.fromSize(
             size: data.size,
             child: Scrollbar(
-              controller: model.scrollController,
+              controller: model.field.scrollController,
               thumbVisibility: true,
               child: configuredBody,
             ),
@@ -102,7 +148,7 @@ class TextElementView extends StatelessWidget {
               child: glass
                   ? GlassSurface(
                       key: const ValueKey('text-block-surface'),
-                      blurEnabled: blurEnabled,
+                      blurEnabled: widget.blurEnabled,
                       child: surfaceBody,
                     )
                   : surface,

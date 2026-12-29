@@ -8,7 +8,6 @@ import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,7 +88,7 @@ void main() {
                   )
                 : null;
             final reader = Completer<ClipboardReader>();
-            final pending = media ? image!.paste(reader.future) : text!.paste(reader.future, canvasDirectory: '');
+            final pending = media ? image!.paste(reader.future) : text!.field.paste(reader.future);
             if (dispose) {
               (text ?? image!).dispose();
             } else if (media) {
@@ -118,7 +117,7 @@ void main() {
           ? testMediaModel(MediaElementData(id: 'media', position: Offset.zero, width: 200, url: 'original'), store)
           : null;
       final reader = Completer<ClipboardReader>();
-      final pending = media ? image!.paste(reader.future) : text!.paste(reader.future, canvasDirectory: '');
+      final pending = media ? image!.paste(reader.future) : text!.field.paste(reader.future);
       final check = expectLater(pending, throwsStateError);
       reader.completeError(StateError('clipboard failed'));
       await check;
@@ -131,19 +130,19 @@ void main() {
     () async {
       final store = TestAttachmentStore();
       final model = _model('before after', store)
-        ..controller.selection = const TextSelection(
+        ..field.controller.selection = const TextSelection(
           baseOffset: 7,
           extentOffset: 12,
         );
       final bytes = onePixelPngBytes;
 
-      await model.insertPastedImage(bytes, 'png', canvasDirectory: '');
+      await model.field.insertPastedImage(bytes, 'png', canvasDirectory: '');
 
       final path = store.files.keys.single;
       expect(attachmentPathPattern.hasMatch(path), isTrue);
       expect(store.files[path], bytes);
-      expect(model.node.markdown, 'before ![pasted image]($path)');
-      expect(model.node.markdown, isNot(contains('base64')));
+      expect(model.data.markdown, 'before ![pasted image]($path)');
+      expect(model.data.markdown, isNot(contains('base64')));
     },
   );
 
@@ -155,31 +154,31 @@ void main() {
     test('$name pasted image leaves no file and keeps the text and selection', () async {
       final store = TestAttachmentStore()..failWrite = (_) => failWrites;
       final model = _model('before after', store)
-        ..controller.selection = const TextSelection(baseOffset: 7, extentOffset: 12);
+        ..field.controller.selection = const TextSelection(baseOffset: 7, extentOffset: 12);
       addTearDown(model.dispose);
-      final value = model.controller.value;
+      final value = model.field.controller.value;
       final document = model.session.document;
 
-      await expectLater(model.insertPastedImage(bytes, 'png', canvasDirectory: ''), throwsA(error));
+      await expectLater(model.field.insertPastedImage(bytes, 'png', canvasDirectory: ''), throwsA(error));
 
       expect(store.writes, hasLength(failWrites ? 1 : 0));
       expect(store.files, isEmpty);
-      expect(model.controller.value, value);
+      expect(model.field.controller.value, value);
       expect(model.session.document, same(document));
     });
   }
 
   test('plain text paste replaces the current selection', () {
     final model = _model('before after')
-      ..controller.selection = const TextSelection(
+      ..field.controller.selection = const TextSelection(
         baseOffset: 7,
         extentOffset: 12,
       )
-      ..insertPastedText('text');
+      ..field.insertPastedText('text');
 
-    expect(model.node.markdown, 'before text');
+    expect(model.data.markdown, 'before text');
     expect(
-      model.controller.selection,
+      model.field.controller.selection,
       const TextSelection.collapsed(offset: 11),
     );
   });

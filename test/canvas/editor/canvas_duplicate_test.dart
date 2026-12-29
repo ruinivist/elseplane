@@ -208,7 +208,7 @@ void main() {
 
   testWidgets('Duplicate leaves focused fields and the object menu in control', (tester) async {
     final session = await _mount(tester, [_shape]);
-    session.editField((id: 'shape', field: EditorField.shapeText));
+    session.editField((id: 'shape', field: EditorField.markdown));
     await tester.pumpAndSettle();
     for (final menu in [false, true]) {
       if (menu) {

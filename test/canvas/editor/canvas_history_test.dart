@@ -15,7 +15,6 @@ import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -110,10 +109,10 @@ void main() {
                     (bytes: onePixelPngBytes, extension: 'png', name: null),
                     canvasDirectory: image.canvasDirectory,
                   )
-                : text!.insertPastedImage(
+                : text!.field.insertPastedImage(
                     onePixelPngBytes,
                     'png',
-                    canvasDirectory: text.canvasDirectory,
+                    canvasDirectory: text.field.images.canvasDirectory,
                   );
             await attachments.started.future;
           });
@@ -137,10 +136,10 @@ void main() {
       final text = textBlock(tester);
       late Future<void> pending;
       await tester.runAsync(() async {
-        pending = text.insertPastedImage(
+        pending = text.field.insertPastedImage(
           onePixelPngBytes,
           'png',
-          canvasDirectory: text.canvasDirectory,
+          canvasDirectory: text.field.images.canvasDirectory,
         );
         await attachments.started.future;
       });
@@ -227,9 +226,9 @@ void main() {
     final vertical = code.scrollController.verticalScroller.offset;
     final horizontal = code.scrollController.horizontalScroller;
     expect(vertical, greaterThan(0));
-    text.controller.text = 'changed';
+    text.field.controller.text = 'changed';
     await _shortcut(tester);
-    expect(text.controller.text, 'original');
+    expect(text.field.controller.text, 'original');
     for (final redo in [true, false, true]) {
       await _shortcut(tester, redo: redo);
       expect(textBlock(tester), same(text));
@@ -301,11 +300,11 @@ void main() {
     );
     final other = shape.copyWith(id: 'other');
     final session = testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [shape, other]));
-    const editing = (id: 'shape', field: EditorField.shapeText);
+    const editing = (id: 'shape', field: EditorField.markdown);
     session
       ..setSelection([shape.id])
       ..editField(editing)
-      ..setShapeText(shape.id, 'typed')
+      ..setMarkdown(shape.id, 'typed')
       ..finishOperation();
 
     ShapeElementData current() => session.element(shape.id)! as ShapeElementData;
@@ -362,20 +361,20 @@ void main() {
     await pumpCanvas(tester, store);
     final view = tester.widget<ShapeElementView>(find.byType(ShapeElementView));
     final resources = view.resources;
-    final session = resources.session..editField((id: 'shape', field: EditorField.shapeText));
+    final session = resources.session..editField((id: 'shape', field: EditorField.markdown));
     resources.finishEditing();
     session.undo();
     expect((session.element('shape')! as ShapeElementData).text, 'original');
 
-    session.editField((id: 'shape', field: EditorField.shapeText));
+    session.editField((id: 'shape', field: EditorField.markdown));
     await tester.pumpAndSettle();
-    resources.controller.text = 'first';
-    resources.focusNode.unfocus();
-    resources.controller.text = 'final';
+    resources.field.controller.text = 'first';
+    resources.field.focusNode.unfocus();
+    resources.field.controller.text = 'final';
     resources.finishEditing();
     session.undo();
     expect((session.element('shape')! as ShapeElementData).text, 'original');
-    expect(resources.controller.text, 'original');
+    expect(resources.field.controller.text, 'original');
     expect(session.editing, isNull);
     session.redo();
     expect((session.element('shape')! as ShapeElementData).text, 'final');
@@ -446,7 +445,7 @@ void main() {
     model.session.setAutoArrange([original.id], value: original.autoArrange);
     expect(edits, 0);
     model.moveBy(const Offset(20, 10));
-    model.controller.text = 'changed';
+    model.field.controller.text = 'changed';
     model.session.setAutoArrange([original.id], value: !original.autoArrange);
     expect(edits, 3);
     expect(document.elements.single, same(original));
@@ -456,7 +455,7 @@ void main() {
     model.session.finishOperation();
     model.session.undo();
     expect(model.data, same(original));
-    expect(model.controller.text, original.markdown);
+    expect(model.field.controller.text, original.markdown);
     expect(edits, 4);
     model.dispose();
   });
@@ -768,7 +767,7 @@ void main() {
     final store = TestLibraryStore(_textDocument());
     await pumpCanvas(tester, store);
     TextEditorResources model() => textBlock(tester);
-    final savedFamily = model().style.fontFamily;
+    final savedFamily = model().data.style.fontFamily;
     await tester.tap(find.byKey(const ValueKey('text-markdown-preview')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('searchable-select-trigger')));
@@ -776,18 +775,18 @@ void main() {
     await tester.tap(find.widgetWithText(MenuItemButton, defaultFontFamily));
     await tester.pumpAndSettle();
     await pumpPastSave(tester);
-    expect(model().style.fontFamily, defaultFontFamily);
+    expect(model().data.style.fontFamily, defaultFontFamily);
     expect((store.persisted!.elements.single as TextElementData).style.fontFamily, defaultFontFamily);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _shortcut(tester);
     await pumpPastSave(tester);
-    expect(model().style.fontFamily, savedFamily);
+    expect(model().data.style.fontFamily, savedFamily);
     expect((store.persisted!.elements.single as TextElementData).style.fontFamily, savedFamily);
     final original = model();
     await _shortcut(tester);
     expect(model(), same(original));
     await _shortcut(tester, redo: true);
-    expect(model().style.fontFamily, defaultFontFamily);
+    expect(model().data.style.fontFamily, defaultFontFamily);
   });
 
   testWidgets('text background choices persist as individual undo steps', (tester) async {
@@ -797,7 +796,7 @@ void main() {
     Future<void> choose(String label) => _chooseBackground(tester, 'text-background-select', label);
 
     Future<void> expectPersisted(BlockBackgroundKind background) async {
-      expect(model().style.background, background);
+      expect(model().data.style.background, background);
       await pumpPastSave(tester);
       expect((store.persisted!.elements.single as TextElementData).style.background, background);
     }

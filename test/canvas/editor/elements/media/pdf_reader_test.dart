@@ -132,10 +132,10 @@ void main() {
       await pumpCanvas(tester, TestLibraryStore(mediaDocument(empty).copyWith(elements: [empty, shape])));
       final model = mediaBlock(tester);
       await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-device-picker'))));
-      const field = (id: 'shape', field: EditorField.shapeText);
+      const field = (id: 'shape', field: EditorField.markdown);
       final session = canvasSession(tester)
         ..editField(field)
-        ..setShapeText('shape', 'one');
+        ..setMarkdown('shape', 'one');
       if (moves) model.setCanvasDirectory('Elsewhere');
       picker.complete([path]);
       await pumpUntil(
@@ -144,7 +144,7 @@ void main() {
       );
       expect(session.editing, field);
       session
-        ..setShapeText('shape', 'one two')
+        ..setMarkdown('shape', 'one two')
         ..undo();
       expect((session.element('shape')! as ShapeElementData).text, '');
       expect(model.data.url, isNotEmpty);

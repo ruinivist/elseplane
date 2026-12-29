@@ -71,7 +71,7 @@ void main() {
     final store = TestLibraryStore.withLibrary(library);
     final files = _FakeProjectFiles();
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: TestAttachmentStore(), projectFiles: files);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' changed');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' changed');
     await tester.pump();
     await pumpPastSave(tester);
     await _openCanvasSettings(tester);
@@ -253,7 +253,7 @@ void main() {
       );
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
     final session = canvasSession(tester);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' changed');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' changed');
     await tester.pump();
     await _importAndOverwrite(tester);
 
@@ -392,7 +392,7 @@ void main() {
     final attachments = TestAttachmentStore();
     final files = _FakeProjectFiles()..opened = _transferZip({'New.canvas.json': _document('New')});
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.insertPastedText(' dirty');
+    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' dirty');
     await tester.pump();
     store
       ..failSaves = true
@@ -407,9 +407,9 @@ void main() {
     expect(find.text('Could not prepare transfer'), findsOneWidget);
     await _closeReport(tester);
     final text = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    expect(text.node.markdown, 'Original dirty');
+    expect(text.data.markdown, 'Original dirty');
     store.failSaves = false;
-    text.insertPastedText(' retry');
+    text.field.insertPastedText(' retry');
     await pumpPastSave(tester);
     expect(store.persisted!.elements.whereType<TextElementData>().single.markdown, 'Original dirty retry');
   });
