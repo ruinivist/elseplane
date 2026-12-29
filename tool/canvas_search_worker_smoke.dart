@@ -13,13 +13,13 @@ Future<void> main() async {
         .update(
           removed: [],
           markdown: {'note': 'Ship **today**'},
-          codeTitles: {'code': 'Ship today'},
+          titles: {'code': 'Ship today'},
           codeSources: {'code': 'ship today();'},
           shapeLabels: {},
         )
         .timeout(const Duration(seconds: 10));
     final hits = decodeCanvasSearchHits(await worker.search(' SHIP TODAY ').timeout(const Duration(seconds: 10)));
-    result = hits.length == 1 && hits['code']?.first == 'codeTitle' ? 'FIND_WORKER_OK' : 'FIND_WORKER_BAD_RESULT';
+    result = hits.length == 1 && hits['code']?.first == 'title' ? 'FIND_WORKER_OK' : 'FIND_WORKER_BAD_RESULT';
   } on Object catch (error) {
     result = '${started ? 'FIND_WORKER_QUERY_FAILED' : 'FIND_WORKER_UNAVAILABLE'}: $error';
   } finally {

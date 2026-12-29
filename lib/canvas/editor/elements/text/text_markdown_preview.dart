@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/code_fence.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
@@ -151,8 +152,8 @@ class _MarkdownCodeHighlighter extends SyntaxHighlighter {
 
   @override
   TextSpan format(String source, {String? language}) {
-    final name = language?.trim().toLowerCase();
-    final mode = name == null ? null : _highlight.getLanguage(name);
+    final name = codeLanguageOf(language ?? '').name;
+    final mode = _highlight.getLanguage(name);
     final plain = TextSpan(text: source, style: style);
     if (mode == null) return plain;
 
@@ -163,7 +164,7 @@ class _MarkdownCodeHighlighter extends SyntaxHighlighter {
     }
 
     final renderer = _MarkdownCodeRenderer(theme);
-    _highlight.highlight(code: source, language: name!).render(renderer);
+    _highlight.highlight(code: source, language: name).render(renderer);
     return TextSpan(style: style, children: renderer.spans);
   }
 }

@@ -333,18 +333,21 @@ void main() {
     expect(text.canvasDirectory, 'New/Folder');
     expect(media.canvasDirectory, 'New/Folder');
     expect(attachments.reads, contains(newPath));
-    expect(media.hasImage, isFalse);
+    expect(media.hasImage, isTrue);
+    expect(media.imageFailed, isTrue);
     expect(text.images.resolve(Uri.parse(reference)).failed, isTrue);
 
     delayedOldRead.complete(onePixelPngBytes);
     await tester.pumpAndSettle();
-    expect(media.hasImage, isFalse, reason: 'the old-folder read must not replace the current source');
+    expect(media.imageFailed, isTrue, reason: 'the old-folder read must not replace the current source');
+    expect(media.image, isNull);
     expect(text.images.resolve(Uri.parse(reference)).failed, isTrue);
 
     attachments.files[newPath] = onePixelPngBytes;
     invalidate!({newPath});
     await tester.pumpAndSettle();
     expect(media.hasImage, isTrue);
+    expect(media.imageFailed, isFalse);
     expect(text.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
     expect(attachments.reads.where((path) => path == newPath), hasLength(4));
     expect(media.data.aspectRatio, 1);

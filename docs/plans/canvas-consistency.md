@@ -20,7 +20,7 @@ Update this table in the commit that finishes a step.
 | 2. Undo | Medium | Done |
 | 3. Clipboard and frames | Small | Done |
 | 4. Keys and buttons | Small ↓ | Done |
-| 5. Code and media | Small | To do |
+| 5. Code and media | Small | Done |
 | 6a. Fixed Text height | Small ↓ | To do |
 | 6b. One rotating type | Small | To do |
 | 6c. Width and pen strokes | Medium | To do |

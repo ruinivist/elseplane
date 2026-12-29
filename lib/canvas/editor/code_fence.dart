@@ -20,30 +20,33 @@ final _backticks = RegExp('`+');
     if (text.substring(closing.end).trim().isNotEmpty) return null;
     final body = text.substring(opening.end, closing.start);
     final source = body.replaceFirst(RegExp(r'(?:\r\n|\r|\n)$'), '');
-    return (source: source, language: _language(info.trim().split(RegExp(r'\s+')).first.toLowerCase()));
+    return (source: source, language: codeLanguageOf(info));
   }
   return null;
 }
 
-CodeLanguage _language(String name) => switch (name) {
-  'py' => CodeLanguage.python,
-  'ts' => CodeLanguage.typescript,
-  'js' || 'mjs' || 'cjs' => CodeLanguage.javascript,
-  'cs' || 'c#' => CodeLanguage.csharp,
-  'c++' || 'cc' || 'cxx' => CodeLanguage.cpp,
-  'sh' || 'shell' || 'zsh' => CodeLanguage.bash,
-  'kt' || 'kts' => CodeLanguage.kotlin,
-  'rb' => CodeLanguage.ruby,
-  'rs' => CodeLanguage.rust,
-  'yml' => CodeLanguage.yaml,
-  'md' => CodeLanguage.markdown,
-  'htm' => CodeLanguage.html,
-  'text' || 'txt' || 'plaintext' => CodeLanguage.plainText,
-  _ => CodeLanguage.values.firstWhere(
-    (value) => value.name.toLowerCase() == name,
-    orElse: () => CodeLanguage.plainText,
-  ),
-};
+CodeLanguage codeLanguageOf(String info) {
+  final name = info.trim().split(RegExp(r'\s+')).first.toLowerCase();
+  return switch (name) {
+    'py' => CodeLanguage.python,
+    'ts' => CodeLanguage.typescript,
+    'js' || 'mjs' || 'cjs' => CodeLanguage.javascript,
+    'cs' || 'c#' => CodeLanguage.csharp,
+    'c++' || 'cc' || 'cxx' => CodeLanguage.cpp,
+    'sh' || 'shell' || 'zsh' => CodeLanguage.bash,
+    'kt' || 'kts' => CodeLanguage.kotlin,
+    'rb' => CodeLanguage.ruby,
+    'rs' => CodeLanguage.rust,
+    'yml' => CodeLanguage.yaml,
+    'md' => CodeLanguage.markdown,
+    'htm' => CodeLanguage.html,
+    'text' || 'txt' || 'plaintext' => CodeLanguage.plainText,
+    _ => CodeLanguage.values.firstWhere(
+      (value) => value.name.toLowerCase() == name,
+      orElse: () => CodeLanguage.plainText,
+    ),
+  };
+}
 
 String formatCodeBlockAsMarkdown(CodeElementData code) {
   if (code.language == CodeLanguage.plainText) return code.source;

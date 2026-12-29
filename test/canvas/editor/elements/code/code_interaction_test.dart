@@ -28,6 +28,7 @@ void main() {
     await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
     await tester.pump();
     final code = codeBlock(tester);
+    expect(code.language, CodeLanguage.plainText);
     expect(tester.getTopLeft(find.byKey(const ValueKey('code-block-surface'))), const Offset(120, 200));
     expect(code.showControls, isTrue);
     expect(code.focusNode.hasFocus, isTrue);

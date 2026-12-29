@@ -124,13 +124,14 @@ void main() {
     }
   });
 
-  testWidgets('evicted image that cannot reload falls back to the URL panel', (tester) async {
+  testWidgets('evicted image that cannot reload keeps its box and shows broken-image icon', (tester) async {
     const url = 'https://example.com/evicted.png';
     await _cacheImage(url);
     final model = testMediaModel(_media(url), TestAttachmentStore());
     addTearDown(model.dispose);
     await tester.pumpWidget(_mediaView(model));
     await tester.pumpAndSettle();
+    final size = model.canvasSize;
     expect(find.byKey(const ValueKey('media-image')), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -139,20 +140,50 @@ void main() {
       ..clearLiveImages();
     await tester.pumpWidget(_mediaView(model));
     await tester.pumpAndSettle();
-    expect(model.hasImage, isFalse);
-    expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
+    expect(model.hasImage, isTrue);
+    expect(model.imageFailed, isTrue);
+    expect(model.canvasSize, size);
+    expect(model.canRotate, isTrue);
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(find.bySemanticsLabel('Image could not load'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('missing image attachment falls back to the URL panel', (tester) async {
+  testWidgets('missing image keeps its box, controls, and icon, and a new URL loads again', (tester) async {
     const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
-    final model = testMediaModel(_media(path).copyWith(aspectRatio: 1), TestAttachmentStore());
-    addTearDown(model.dispose);
-    await tester.pumpWidget(_mediaView(model));
+    const nextUrl = 'https://example.com/recovered.png';
+    await _cacheImage(nextUrl);
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(mediaDocument(_media(path).copyWith(aspectRatio: 1))),
+    );
+    final model = mediaBlock(tester);
     await tester.pumpAndSettle();
-    expect(model.hasImage, isFalse);
-    expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
+    expect(model.hasImage, isTrue);
+    expect(model.imageFailed, isTrue);
+    expect(model.canvasSize, const Size(400, 400));
+    expect(model.canRotate, isTrue);
     expect(model.data.aspectRatio, 1);
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(find.bySemanticsLabel('Image could not load'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('media-image-placeholder')), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('media-block-rotate-control')), findsOneWidget);
+    expect(find.byKey(const ValueKey('media-resize-handle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
+
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
+    await tester.enterText(find.byKey(const ValueKey('media-url-field')), nextUrl);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(model.imageFailed, isFalse);
+    expect(find.byKey(const ValueKey('media-image')), findsOneWidget);
+    expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+    model.session.undo();
+    await tester.pumpAndSettle();
+    expect(model.data.url, path);
+    expect(model.imageFailed, isTrue);
   });
 
   testWidgets('unsupported stored media source stays unresolved and inert', (tester) async {
@@ -593,7 +624,7 @@ void main() {
     expect(model.data.url, rawSource);
   });
 
-  for (final source in ['', unusableMediaSource, 'attachments/11111111-1111-4111-8111-111111111111.png']) {
+  for (final source in ['', unusableMediaSource]) {
     testWidgets('URL-only media with "$source" drags without editing, and a click edits', (tester) async {
       const position = Offset(120, 150);
       await pumpCanvas(

@@ -168,7 +168,7 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
         : widget.search.unavailable
         ? 'Search unavailable'
         : _effectiveQuery.isEmpty
-        ? 'Search text, code, and shape labels'
+        ? 'Search text, code, shape labels, frames, and PDFs'
         : !widget.search.ready
         ? 'Preparing search…'
         : hits != null && _rows.isEmpty
@@ -230,7 +230,8 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    Text(row.excerpt, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    if (row.excerpt.isNotEmpty)
+                                      Text(row.excerpt, maxLines: 1, overflow: TextOverflow.ellipsis),
                                   ],
                                 ),
                               ),

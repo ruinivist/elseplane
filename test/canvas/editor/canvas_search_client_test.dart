@@ -252,6 +252,73 @@ void main() {
     expect(worker.updates, isEmpty);
   });
 
+  test('indexes frame names and PDF titles, updating and removing them as they change', () async {
+    final image = MediaElementData(
+      id: 'media',
+      position: Offset.zero,
+      width: 400,
+      url: 'https://example.com/photo.png',
+    );
+    final pdf = image.copyWith(
+      url: 'attachments/11111111-1111-4111-8111-111111111111.pdf',
+      pdf: newPdfView('Report.pdf'),
+    );
+    const frame = FrameElementData(
+      id: 'frame',
+      position: Offset.zero,
+      size: Size(400, 300),
+      color: Color(0xff000000),
+      name: 'Alpha',
+    );
+    final session = _session('label')..insert([image, frame]);
+    final worker = _Worker()..startup.complete(_Channel());
+    final client = CanvasSearchClient(session, worker: worker)..start();
+    addTearDown(client.dispose);
+    await _flush();
+    expect(worker.titles.last, {'frame': 'Alpha'});
+    worker.updated.last.complete();
+    await _flush();
+
+    session.setFrameName('frame', 'Beta');
+    await _flush();
+    expect(worker.titles.last, {'frame': 'Beta'});
+    worker.updated.last.complete();
+    await _flush();
+
+    session.applyLoaded<MediaElementData>(
+      'media',
+      (media) => media.copyWith(url: pdf.url, pdf: pdf.pdf),
+    );
+    await _flush();
+    expect(worker.titles.last, {'media': 'Report'});
+    expect(worker.removals.last, isEmpty);
+    worker.updated.last.complete();
+    await _flush();
+
+    session.setPdfTitle('media', 'Summary');
+    await _flush();
+    expect(worker.titles.last, {'media': 'Summary'});
+    worker.updated.last.complete();
+    await _flush();
+
+    expect(sameCanvasSearchText(pdf, pdf.copyWith(pdf: newPdfView('Summary'))), isFalse);
+    expect(sameCanvasSearchText(pdf, image), isFalse);
+    expect(sameCanvasSearchText(frame, frame.copyWith(name: 'Beta')), isFalse);
+
+    session.setMediaUrl('media', image.url);
+    await _flush();
+    expect(worker.removals.last, ['media']);
+    worker.updated.last.complete();
+    await _flush();
+
+    session.remove(['frame']);
+    await _flush();
+    expect(worker.removals.last, ['frame']);
+    worker.updated.last.complete();
+    await _flush();
+    expect(client.ready, isTrue);
+  });
+
   test('reports a worker error without publishing empty results', () async {
     final session = _session('label');
     final worker = _Worker()..startup.complete(_Channel());
@@ -300,6 +367,7 @@ class _Channel extends Fake implements Channel;
 final class _Worker extends CanvasSearchServiceWorker {
   final startup = Completer<Channel>();
   final fields = <({Map<String, String> markdown, Map<String, String> code})>[];
+  final titles = <Map<String, String>>[];
   final updates = <Map<String, String>>[];
   final removals = <List<String>>[];
   final updated = <Completer<void>>[];
@@ -314,11 +382,12 @@ final class _Worker extends CanvasSearchServiceWorker {
   Future<void> update({
     required List<String> removed,
     required Map<String, String> markdown,
-    required Map<String, String> codeTitles,
+    required Map<String, String> titles,
     required Map<String, String> codeSources,
     required Map<String, String> shapeLabels,
   }) {
     fields.add((markdown: markdown, code: codeSources));
+    this.titles.add(titles);
     updates.add(shapeLabels);
     removals.add(removed);
     final completion = Completer<void>();

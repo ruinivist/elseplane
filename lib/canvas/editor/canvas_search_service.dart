@@ -6,7 +6,7 @@ import 'package:squadron/squadron.dart';
 
 part 'canvas_search_service.worker.g.dart';
 
-enum CanvasSearchField { markdown, codeTitle, codeSource, shapeLabel }
+enum CanvasSearchField { markdown, title, codeSource, shapeLabel }
 
 @SquadronService(baseUrl: '/workers', pool: false)
 base class CanvasSearchService {
@@ -16,13 +16,13 @@ base class CanvasSearchService {
   FutureOr<void> update({
     required List<String> removed,
     required Map<String, String> markdown,
-    required Map<String, String> codeTitles,
+    required Map<String, String> titles,
     required Map<String, String> codeSources,
     required Map<String, String> shapeLabels,
   }) {
     removed.forEach(_blocks.remove);
     _updateField(CanvasSearchField.markdown, markdown);
-    _updateField(CanvasSearchField.codeTitle, codeTitles);
+    _updateField(CanvasSearchField.title, titles);
     _updateField(CanvasSearchField.codeSource, codeSources);
     _updateField(CanvasSearchField.shapeLabel, shapeLabels);
   }
@@ -62,8 +62,8 @@ base class CanvasSearchService {
         hits
           ..add(id)
           ..add(field.name)
-          ..add(_clip(fields[CanvasSearchField.codeTitle]?.source ?? '', 0))
-          ..add(text.excerpt(offset));
+          ..add(_clip(fields[CanvasSearchField.title]?.source ?? '', 0))
+          ..add(field == CanvasSearchField.title ? '' : text.excerpt(offset));
         break;
       }
     }

@@ -233,6 +233,8 @@ class _MediaElementViewState extends State<MediaElementView> {
           selected: widget.selected,
           label: model.isLink
               ? 'Link card'
+              : model.imageFailed
+              ? 'Image could not load'
               : model.hasImage
               ? 'Image media'
               : model.data.pdf != null
@@ -376,7 +378,11 @@ class _MediaBodyState extends State<_MediaBody> {
     final colors = theme.colors;
     final model = widget.resources;
     final pdf = model.data.pdf;
-    final placeholder = ColoredBox(key: const ValueKey('media-image-placeholder'), color: colors.surface);
+    final placeholder = ColoredBox(
+      key: const ValueKey('media-image-placeholder'),
+      color: colors.surface,
+      child: model.imageFailed ? Center(child: Icon(Icons.broken_image_outlined, color: colors.textMuted)) : null,
+    );
     final content = pdf != null
         ? ClipRRect(
             borderRadius: theme.geo.radiusMedium,

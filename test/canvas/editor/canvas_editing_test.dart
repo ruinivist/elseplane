@@ -308,7 +308,6 @@ void main() {
       'https://example.com/other',
       ['media-block-handle', 'media-resize-handle', 'media-block-rotate-control'],
     ),
-    // This view has no resize handle, so the pressed one disappears.
     ('an image that is not loaded', 'https://example.com/other.png', ['media-resize-handle']),
   ]) {
     for (final handle in handles) {

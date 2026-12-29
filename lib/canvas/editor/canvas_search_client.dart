@@ -131,13 +131,13 @@ class CanvasSearchClient extends ChangeNotifier {
   Future<void> _reconcile(List<CanvasElementData> elements) async {
     final next = <String, CanvasElementData>{};
     final markdown = <String, String>{};
-    final codeTitles = <String, String>{};
+    final titles = <String, String>{};
     final codeSources = <String, String>{};
     final shapeLabels = <String, String>{};
     final removed = <String>[];
 
     for (final element in elements) {
-      if (element is! TextElementData && element is! CodeElementData && element is! ShapeElementData) continue;
+      if (_searchableFields(element) == null) continue;
       final id = element.id;
       next[id] = element;
       final previous = _indexedElements[id];
@@ -147,10 +147,14 @@ class CanvasSearchClient extends ChangeNotifier {
         case TextElementData(markdown: final text):
           if (text != (previous is TextElementData ? previous.markdown : '')) markdown[id] = text;
         case CodeElementData(:final title, :final source):
-          if (title != (previous is CodeElementData ? previous.title : '')) codeTitles[id] = title;
+          if (title != (previous is CodeElementData ? previous.title : '')) titles[id] = title;
           if (source != (previous is CodeElementData ? previous.source : '')) codeSources[id] = source;
         case ShapeElementData(:final text):
           if (text != (previous is ShapeElementData ? previous.text : '')) shapeLabels[id] = text;
+        case FrameElementData(:final name):
+          if (name != (previous is FrameElementData ? previous.name : '')) titles[id] = name;
+        case MediaElementData(pdf: final pdf?):
+          if (pdf.title != (previous is MediaElementData ? previous.pdf?.title ?? '' : '')) titles[id] = pdf.title;
         default:
           break;
       }
@@ -160,7 +164,7 @@ class CanvasSearchClient extends ChangeNotifier {
     }
     if (removed.isNotEmpty ||
         markdown.isNotEmpty ||
-        codeTitles.isNotEmpty ||
+        titles.isNotEmpty ||
         codeSources.isNotEmpty ||
         shapeLabels.isNotEmpty) {
       _hits = null;
@@ -168,7 +172,7 @@ class CanvasSearchClient extends ChangeNotifier {
         () => _worker.update(
           removed: removed,
           markdown: markdown,
-          codeTitles: codeTitles,
+          titles: titles,
           codeSources: codeSources,
           shapeLabels: shapeLabels,
         ),
@@ -216,6 +220,8 @@ class CanvasSearchClient extends ChangeNotifier {
   TextElementData(:final markdown) => (markdown, ''),
   CodeElementData(:final title, :final source) => (title, source),
   ShapeElementData(:final text) => (text, ''),
+  FrameElementData(:final name) => (name, ''),
+  MediaElementData(pdf: final pdf?) => (pdf.title, ''),
   _ => null,
 };
 

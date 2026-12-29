@@ -77,8 +77,10 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   ImageProvider<Object>? get image => _image;
 
-  /// Whether the block occupies an image box, including while its bytes load.
-  bool get hasImage => isImageMediaSource(data.url) && !_imageFailed;
+  bool get imageFailed => _imageFailed;
+
+  /// Whether the block occupies an image box, including while loading or after failure.
+  bool get hasImage => isImageMediaSource(data.url);
 
   bool get isLink => isLinkMediaSource(data.url);
 
@@ -112,7 +114,7 @@ class MediaResources extends ElementResources<MediaElementData> {
   Offset get canvasPosition => data.position;
 
   @override
-  Size get canvasSize => _imageFailed ? _urlPanelSize : mediaBlockSize(data);
+  Size get canvasSize => mediaBlockSize(data);
 
   double? get aspectRatio => data.pdf != null || isLink || hasImage ? canvasSize.width / canvasSize.height : null;
 
@@ -288,7 +290,7 @@ class MediaResources extends ElementResources<MediaElementData> {
     notifyListeners();
   }
 
-  /// Falls back to the URL panel, including when an evicted image cannot reload.
+  /// Marks the image as failed, including when an evicted image cannot reload.
   void failImage(ImageProvider<Object> image) {
     if (!identical(_image, image) || !attached) return;
     _stopMeasuring();

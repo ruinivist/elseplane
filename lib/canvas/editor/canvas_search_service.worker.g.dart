@@ -37,7 +37,7 @@ extension on CanvasSearchService {
       return update(
         removed: $dsr.$1($req.args[0]),
         markdown: $dsr.$2($req.args[1]),
-        codeTitles: $dsr.$2($req.args[2]),
+        titles: $dsr.$2($req.args[2]),
         codeSources: $dsr.$2($req.args[3]),
         shapeLabels: $dsr.$2($req.args[4]),
       );
@@ -71,12 +71,12 @@ base mixin _$CanvasSearchService$Invoker on Invoker
   Future<void> update({
     required List<String> removed,
     required Map<String, String> markdown,
-    required Map<String, String> codeTitles,
+    required Map<String, String> titles,
     required Map<String, String> codeSources,
     required Map<String, String> shapeLabels,
   }) => send(
     _$updateId,
-    args: [removed, markdown, codeTitles, codeSources, shapeLabels],
+    args: [removed, markdown, titles, codeSources, shapeLabels],
   );
 }
 

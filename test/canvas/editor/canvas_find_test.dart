@@ -238,6 +238,40 @@ void main() {
     expect(find.text('Canvas changed. Reopen Find to search the current canvas.'), findsOneWidget);
   });
 
+  testWidgets('Find omits excerpts for title matches and lists frames and PDFs in the empty prompt', (tester) async {
+    final session = _session([_shape('shape', Offset.zero)]);
+    final worker = _Worker();
+    final search = CanvasSearchClient(session, worker: worker)..start();
+    addTearDown(search.dispose);
+    final rows = [
+      (element: _shape('frame', Offset.zero), lifetime: Object(), type: 'Frame', title: 'Needle', excerpt: ''),
+      (element: _shape('pdf', Offset.zero), lifetime: Object(), type: 'PDF', title: 'Needle', excerpt: ''),
+      (element: _shape('code', Offset.zero), lifetime: Object(), type: 'Code', title: 'Needle', excerpt: ''),
+      (element: _shape('shape', Offset.zero), lifetime: Object(), type: 'Shape', title: '', excerpt: 'Needle'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: starlessLightThemeData,
+        home: Scaffold(
+          body: CanvasFindDialog(search: search, rank: (_) => rows),
+        ),
+      ),
+    );
+    expect(find.text('Search text, code, shape labels, frames, and PDFs'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Needle');
+    await tester.pump();
+    worker.pending.complete({});
+    await tester.pumpAndSettle();
+
+    final list = find.byType(ListView);
+    expect(find.descendant(of: list, matching: find.text('Frame · Needle')), findsOneWidget);
+    expect(find.descendant(of: list, matching: find.text('PDF · Needle')), findsOneWidget);
+    expect(find.descendant(of: list, matching: find.text('Code · Needle')), findsOneWidget);
+    expect(find.descendant(of: list, matching: find.text('Needle')), findsOneWidget);
+    final heights = [for (final row in rows) tester.getSize(find.byKey(ObjectKey(row.lifetime))).height];
+    expect(heights.toSet(), hasLength(1));
+  });
+
   testWidgets('Control+F ranks offscreen hits and centers a rotated block without changing zoom or selection', (
     tester,
   ) async {
@@ -251,9 +285,25 @@ void main() {
       language: CodeLanguage.plainText,
       showLineNumbers: false,
     );
-    final session = _session([code, _shape('near', const Offset(40, 40))])..setSelection(['near']);
+    const frame = FrameElementData(
+      id: 'frame',
+      position: Offset(600, 400),
+      size: Size(500, 300),
+      color: Colors.black,
+      name: 'Needle',
+    );
+    final pdf = MediaElementData(
+      id: 'pdf',
+      position: const Offset(2000, 1500),
+      width: 480,
+      url: 'attachments/11111111-1111-4111-8111-111111111111.pdf',
+      pdf: newPdfView('Needle.pdf'),
+    );
+    final session = _session([code, frame, pdf, _shape('near', const Offset(40, 40))])..setSelection(['near']);
     final document = session.document;
     List<String>? ids;
+    List<String>? types;
+    var pickId = 'far';
     final grid = await _pumpCanvas(
       tester,
       session,
@@ -261,12 +311,15 @@ void main() {
         final rows = rank((
           document: document,
           hits: {
-            'far': ['codeTitle', 'Needle', 'Needle'],
+            'far': ['title', 'Needle', ''],
+            'frame': ['title', 'Needle', ''],
+            'pdf': ['title', 'Needle', ''],
             'near': ['shapeLabel', '', 'Needle'],
           },
         ));
         ids = rows.map((row) => row.element.id).toList();
-        return (row: rows.last, query: 'Needle');
+        types = rows.map((row) => row.type).toList();
+        return (row: rows.firstWhere((row) => row.element.id == pickId), query: 'Needle');
       },
     );
     grid.updateScalebyDelta(-0.9);
@@ -274,14 +327,23 @@ void main() {
     final zoom = grid.scale;
     await pressCommand(tester, LogicalKeyboardKey.keyF);
     await tester.pumpAndSettle();
-    expect(ids, ['near', 'far']);
+    expect(ids, ['near', 'frame', 'pdf', 'far']);
+    expect(types, ['Shape', 'Frame', 'PDF', 'Code']);
     final layout = grid.getInfo('far');
-    final center = layout.gsPosition + layout.childSize!.center(Offset.zero);
-    expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - center).distance, lessThan(0.01));
+    final codeCenter = layout.gsPosition + layout.childSize!.center(Offset.zero);
+    expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - codeCenter).distance, lessThan(0.01));
     expect(grid.scale, zoom);
     expect(session.selectedIds, {'near'});
     expect(session.document.viewport, (offset: grid.offset, scale: zoom));
     expect(session.document.copyWith(viewport: document.viewport), document);
+
+    pickId = 'frame';
+    await pressCommand(tester, LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    final frameCenter = (frame.position & frame.size).center;
+    expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - frameCenter).distance, lessThan(0.01));
+    expect(grid.scale, zoom);
+    expect(session.selectedIds, {'near'});
   });
 
   for (final reuseId in [false, true]) {
@@ -398,7 +460,7 @@ final class _Worker extends CanvasSearchServiceWorker {
   Future<void> update({
     required List<String> removed,
     required Map<String, String> markdown,
-    required Map<String, String> codeTitles,
+    required Map<String, String> titles,
     required Map<String, String> codeSources,
     required Map<String, String> shapeLabels,
   }) async {}

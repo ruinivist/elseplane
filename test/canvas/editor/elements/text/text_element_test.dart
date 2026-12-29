@@ -703,6 +703,8 @@ x+y
     const highlighted = {
       'python': 'class Greeter:\n    def greet(self):\n        return "hello"',
       'py': 'return "alias"',
+      'c#': 'public class Greeter {}',
+      'zsh': 'if true; then echo ok; fi',
       'js': 'class Person {}\nconst value = `size \${7}`;',
       'ts': 'const value: number = 42;',
       'PYTHON': 'return "uppercase"',
@@ -749,6 +751,7 @@ x+y
       expect(span.text, oversized);
     }
     expect(highlighter.format('', language: 'python').toPlainText(), isEmpty);
+    expect(tokens(highlighter.format('return 1', language: 'PY extra'), 'keyword'), contains('return'));
   });
 
   testWidgets('task checkboxes align with the first line of wrapped tasks', (tester) async {

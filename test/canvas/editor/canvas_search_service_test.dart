@@ -15,13 +15,15 @@ void main() {
     await service.update(
       removed: [],
       markdown: {'note': 'ship **today**', 'multiline': 'Earlier paragraph.\n\nNeedle here'},
-      codeTitles: {'code': 'Ship Today'},
+      titles: {'code': 'Ship Today', 'frame': 'Ship Today Frame', 'pdf': 'Ship Today PDF'},
       codeSources: {'code': 'ship today();', 'other': 'a();'},
       shapeLabels: {'shape': 'ship today'},
     );
 
     expect(decodeCanvasSearchHits(await service.search('  SHIP TODAY ')), {
-      'code': ['codeTitle', 'Ship Today', 'Ship Today'],
+      'code': ['title', 'Ship Today', ''],
+      'frame': ['title', 'Ship Today Frame', ''],
+      'pdf': ['title', 'Ship Today PDF', ''],
       'shape': ['shapeLabel', '', 'ship today'],
     });
     expect(decodeCanvasSearchHits(await service.search('ship  today')), isEmpty);
@@ -30,9 +32,9 @@ void main() {
     expect(decodeCanvasSearchHits(await service.search('Needle'))['multiline']?.last, 'Earlier paragraph. Needle here');
 
     await service.update(
-      removed: ['shape'],
+      removed: ['shape', 'frame'],
       markdown: {},
-      codeTitles: {'code': ''},
+      titles: {'code': '', 'pdf': ''},
       codeSources: {},
       shapeLabels: {},
     );
@@ -47,7 +49,7 @@ void main() {
     await service.update(
       removed: [],
       markdown: {'note': '${'😀' * 100}Apollo${'😀' * 100}'},
-      codeTitles: {},
+      titles: {},
       codeSources: {},
       shapeLabels: {},
     );
@@ -63,7 +65,7 @@ void main() {
     await service.update(
       removed: [],
       markdown: {'prefix': 'ΟΣΑ', 'suffix': 'ΟΣ'},
-      codeTitles: {},
+      titles: {},
       codeSources: {},
       shapeLabels: {},
     );

@@ -1537,7 +1537,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (!_documentLoaded) return;
     final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
     _insertOpen(
-      _newCodeBlock(position, _newBlockBackground, size, '', CodeLanguage.dart),
+      _newCodeBlock(position, _newBlockBackground, size, '', CodeLanguage.plainText),
       position,
       EditorField.source,
     );
@@ -1944,6 +1944,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           type: switch (element) {
             TextElementData() => 'Markdown',
             CodeElementData() => 'Code',
+            FrameElementData() => 'Frame',
+            MediaElementData() => 'PDF',
             _ => 'Shape',
           },
           title: hit[1],
