@@ -5,7 +5,7 @@ import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
-import 'package:elseplane/canvas/editor/tools/arrow_tool.dart';
+import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -375,14 +375,10 @@ Path _dashedPath(
   return result;
 }
 
-// Describes and paints an arrow while it is being drawn.
-// Used by the arrow tool and the canvas preview overlay.
-
-/// Describes an in-progress arrow before it becomes persisted.
 // ---------- Painters ----------
 
 /// Paints an in-progress arrow in screen coordinates.
-/// Used by the canvas overlay while [ArrowTool] owns a pointer.
+/// Used by the canvas overlay while an [ArrowGesture] is active.
 class ArrowPreviewPainter extends CustomPainter {
   const ArrowPreviewPainter({
     required this.preview,

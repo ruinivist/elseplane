@@ -18,6 +18,7 @@ import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
+import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
@@ -361,10 +362,11 @@ Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) asy
   );
 }
 
-EditorSession Function() testSessionProvider() {
-  final session = testSession(CanvasLibrary.emptyDocument);
-  return () => session;
-}
+/// The drawing options of a new session.
+DrawingDefaults testDrawingDefaults() => testSession(CanvasLibrary.emptyDocument).defaults;
+
+/// A raw event for driving a gesture directly, on a canvas that is neither panned nor zoomed unless [canvas] differs.
+PointerSample testSample(PointerEvent event, [Offset? canvas]) => PointerSample(event, canvas ?? event.localPosition);
 
 // ---------- Value-only element fixtures ----------
 

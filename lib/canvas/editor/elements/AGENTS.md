@@ -4,6 +4,8 @@
   [UI ownership](../../../../docs/arch/ui.md), the
   [interaction model](../../../../docs/specs/interaction-model.md), and the
   [documentation map](../../../../docs/README.md).
+- Before adding a click, drag, handle or key to an element, check
+  [what to use](../gestures/AGENTS.md#what-to-use) in the gesture guide.
 - Views receive immutable element values and session-derived interaction flags.
   Request saved changes through `EditorSession` operations.
 - `CanvasView` retains resources by ID and type outside lazily culled widgets.

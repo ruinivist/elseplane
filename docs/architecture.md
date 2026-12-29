@@ -130,7 +130,7 @@ flowchart TB
     session["<b>EditorSession</b><br/>document, selection, tool"]:::logic
     history["EditorHistory<br/>50 undo steps"]:::logic
     input["CanvasInput<br/>pointer gestures"]:::logic
-    tools["Pen, Arrow, Shape, Frame tools"]:::logic
+    gesture["Active gesture<br/>one per press"]:::logic
     keys["CanvasShortcuts"]:::logic
     clip["CanvasClipboard"]:::logic
     search["CanvasSearchClient<br/>background worker"]:::logic
@@ -154,7 +154,7 @@ flowchart TB
   view --> clip
   view --> search
   view --> res
-  input --> tools
+  input --> gesture
   session --> history
 
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
@@ -253,14 +253,14 @@ classDiagram
 Solid arrows are imports. Dashed red arrows are callbacks that `CanvasView`
 passes down, so the logic can ask the view to do things. To keep the lines
 readable, arrows that skip a layer are left out: `canvas_view.dart` also imports
-the input, session, tools, search, geometry and document files directly.
+the input, session, search, geometry and document files directly.
 
 ```mermaid
 flowchart TB
   subgraph SHELL["View shell"]
     page["canvas_page.dart<br/>chrome and dialogs"]:::view
     parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
-    view["<b>canvas_view.dart</b><br/>2,600 lines, 46 project imports"]:::view
+    view["<b>canvas_view.dart</b><br/>2,600 lines, 47 project imports"]:::view
   end
 
   subgraph PARTS["Element UI"]
@@ -271,7 +271,7 @@ flowchart TB
   subgraph LOGIC["Editor logic"]
     keys["canvas_shortcuts.dart<br/>keyboard"]:::logic
     input["canvas_input.dart<br/>pointers and gestures"]:::logic
-    tools["<b>tools/</b><br/>drag to create"]:::logic
+    gestures["<b>gestures/</b><br/>draw, select, erase, pan"]:::logic
     clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
     search["canvas_search_client.dart"]:::logic
     resbase["element_resources.dart<br/>base class"]:::logic
@@ -299,9 +299,9 @@ flowchart TB
   widgets --> input
   widgets --> search
   keys --> input
-  input --> tools
+  input --> gestures
   input --> session
-  tools --> session
+  gestures --> session
   clip --> session
   search --> session
   resbase --> session
@@ -349,8 +349,8 @@ Every change ends in `EditorSession`, but there are six routes to it.
 ```mermaid
 flowchart LR
   pointer(["Pointer"]) --> input["CanvasInput"]:::logic
-  input --> tools["Creation tools"]:::logic
-  tools -->|"new shape, arrow, stroke or frame"| view["CanvasView"]:::view
+  input --> gestures["Drawing gestures"]:::logic
+  gestures -->|"new shape, arrow, stroke or frame"| view["CanvasView"]:::view
   input -->|"move, select, erase, duplicate, undo"| session
 
   keyboard(["Keyboard"]) --> keys["CanvasShortcuts"]:::logic
@@ -558,7 +558,7 @@ flowchart LR
   shape --> doc["canvas_document.dart<br/>can arrows attach?"]:::data
 
   shape --> geo["element_geometry.dart<br/>move, resize, bounds"]:::logic
-  shape --> tool["shape_tool.dart<br/>drag to create"]:::logic
+  shape --> gesture["shape_gesture.dart<br/>drag to create"]:::logic
   shape --> session["editor_session.dart<br/>setShapeText, setShapeOptions, resizeShape"]:::logic
   shape --> input["canvas_input.dart<br/>label editing rules"]:::logic
   shape --> search["canvas_search_client.dart<br/>label text"]:::logic

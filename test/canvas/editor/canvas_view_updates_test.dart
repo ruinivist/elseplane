@@ -110,6 +110,33 @@ void main() {
     });
   });
 
+  testWidgets('a pen stroke repaints its layer without rebuilding any widget', (tester) async {
+    final session = await _pump(tester);
+    session.chooseTool(CanvasTool.pen);
+    await tester.pumpAndSettle();
+    final layer = find.byKey(const ValueKey('pen-preview'));
+    final ink = paints..path(color: session.defaults.color);
+    expect(layer, isNot(ink));
+
+    final drag = await _press(tester, const Offset(600, 500));
+    await tester.pump();
+    expect(layer, ink);
+    final rebuilt = <Type>[];
+    final object = tester.renderObject(layer);
+    await observeRebuilds(tester, () async {
+      await drag.moveBy(const Offset(40, 30));
+      expect(object.debugNeedsPaint, isTrue);
+    }, (element) => rebuilt.add(element.widget.runtimeType));
+    expect(rebuilt, isEmpty);
+    expect(layer, paints..path(color: session.defaults.color, includes: const [Offset(620, 515)]));
+
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(layer, isNot(ink));
+    expect(session.document.elements.whereType<PenElementData>(), hasLength(1));
+    await pumpPastSave(tester);
+  });
+
   testWidgets('the drag selection follows the pointer on its own', (tester) async {
     final session = await _pump(tester);
     const start = Offset(200, 160);
@@ -155,8 +182,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(eraser, findsNothing);
     expect(await _broadRebuilds(tester, () => mouse.moveTo(const Offset(650, 540))), isEmpty);
-    final pen = tester.widget<CustomPaint>(find.byKey(const ValueKey('pen-preview'))).painter! as PenPreviewPainter;
-    expect(pen.tool.pointerPosition, const Offset(650, 540));
+    PenPreviewPainter pen() =>
+        tester.widget<CustomPaint>(find.byKey(const ValueKey('pen-preview'))).painter! as PenPreviewPainter;
+    expect(pen().pointer!.value, const Offset(650, 540));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(pen().pointer, isNull);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(pen().pointer!.value, const Offset(650, 540));
     session.chooseTool(CanvasTool.select);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('pen-preview')), findsNothing);

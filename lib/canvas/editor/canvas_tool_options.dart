@@ -169,6 +169,9 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
 
   // ---------- Edits ----------
 
+  void _setDefaults(DrawingDefaults Function(DrawingDefaults defaults) change) =>
+      _session.setDrawingDefaults(change(_session.defaults));
+
   // An outgoing panel animates away after its element is deactivated, deleted or replaced.
   bool _isCurrent(_Target target) =>
       _session.isLive &&
@@ -295,10 +298,10 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       width: options.width,
       streamline: options.streamline,
       colorPickerExpanded: _penColorPickerExpanded,
-      onColorChanged: (color) => _input.pen.setColor(color),
+      onColorChanged: (color) => _setDefaults((defaults) => defaults.copyWith(color: color)),
       onColorPickerExpandedChanged: (expanded) => setState(() => _penColorPickerExpanded = expanded),
-      onWidthChanged: (width) => _input.pen.setStrokeWidth(width),
-      onStreamlineChanged: (streamline) => _input.pen.setStreamline(streamline),
+      onWidthChanged: (width) => _setDefaults((defaults) => defaults.copyWith(width: width)),
+      onStreamlineChanged: (streamline) => _setDefaults((defaults) => defaults.copyWith(streamline: streamline)),
     ),
     null => null,
   };
@@ -351,19 +354,19 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
         _ => null,
       },
       onKindChanged: (kind) => target == null
-          ? _input.shape.setKind(kind)
+          ? _setDefaults((defaults) => defaults.copyWith(shapeKind: kind))
           : _edit(target, (session) => session.setShapeOptions(target.id, kind: kind)),
       onStrokeColorChanged: (color) => target == null
-          ? _input.shape.setStrokeColor(color)
+          ? _setDefaults((defaults) => defaults.copyWith(shapeColor: color))
           : _edit(target, (session) => session.setShapeOptions(target.id, strokeColor: color)),
       onFillColorChanged: (color) => target == null
-          ? _input.shape.setFillColor(color)
+          ? _setDefaults((defaults) => defaults.copyWith(shapeFill: color, clearShapeFill: color == null))
           : _edit(
               target,
               (session) => session.setShapeOptions(target.id, fillColor: color, clearFillColor: color == null),
             ),
       onStrokeWidthChanged: (width) => target == null
-          ? _input.shape.setStrokeWidth(width)
+          ? _setDefaults((defaults) => defaults.copyWith(shapeWidth: width))
           : _edit(target, (session) => session.setShapeOptions(target.id, strokeWidth: width)),
       onOutlineColorPickerExpandedChanged: (expanded) => setState(() => _shapeOutlineColorPickerExpanded = expanded),
       onFillColorPickerExpandedChanged: (expanded) => setState(() => _shapeFillColorPickerExpanded = expanded),
@@ -379,13 +382,13 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     strokeWidth: options.strokeWidth,
     colorPickerExpanded: _arrowColorPickerExpanded,
     onColorChanged: (color) => target == null
-        ? _input.arrow.setColor(color)
+        ? _setDefaults((defaults) => defaults.copyWith(arrowColor: color))
         : _edit(target, (session) => session.setArrowOptions(target.id, color: color)),
     onStrokeStyleChanged: (style) => target == null
-        ? _input.arrow.setStrokeStyle(style)
+        ? _setDefaults((defaults) => defaults.copyWith(arrowStyle: style))
         : _edit(target, (session) => session.setArrowOptions(target.id, strokeStyle: style)),
     onStrokeWidthChanged: (width) => target == null
-        ? _input.arrow.setStrokeWidth(width)
+        ? _setDefaults((defaults) => defaults.copyWith(arrowWidth: width))
         : _edit(target, (session) => session.setArrowOptions(target.id, strokeWidth: width)),
     onColorPickerExpandedChanged: (expanded) => setState(() => _arrowColorPickerExpanded = expanded),
   );

@@ -127,7 +127,7 @@ view dispatch in stage 2 before running the widget suites.
   default canvas color. Keep touch navigation with the grid.
 - [x] Add these files under `editor/elements/frame/` following the local
   [element](../../lib/canvas/editor/elements/AGENTS.md) and
-  [tool](../../lib/canvas/editor/tools/AGENTS.md) rules.
+  [tool](../../lib/canvas/editor/gestures/AGENTS.md) rules.
 
   | File | Responsibility |
   | --- | --- |

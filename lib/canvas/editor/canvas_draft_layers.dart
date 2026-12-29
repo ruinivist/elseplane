@@ -1,5 +1,5 @@
 // Shows unfinished drawings, the drag selection and tool cursors above the canvas content.
-// Used by CanvasView; each layer follows only the input state it draws.
+// Used by CanvasView. Each layer waits for its own gesture, then listens to that gesture for samples.
 
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
@@ -7,9 +7,12 @@ import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_preview.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_preview.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_preview.dart';
-import 'package:elseplane/canvas/editor/tools/arrow_tool.dart';
-import 'package:elseplane/canvas/editor/tools/pen_tool.dart';
-import 'package:elseplane/canvas/editor/tools/shape_tool.dart';
+import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/frame_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/marquee_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/pen_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/shape_gesture.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
@@ -37,6 +40,14 @@ class CanvasDraftLayers extends StatelessWidget {
   );
 }
 
+/// The active gesture if it is a [T]. Rebuilds [context] only when one starts or ends.
+T? _selectGesture<T extends CanvasGesture>(BuildContext context) => context.select<CanvasInput, T?>(
+  (input) => switch (input.gesture) {
+    final T gesture => gesture,
+    _ => null,
+  },
+);
+
 // ---------- Drawings ----------
 
 class _ArrowDraft extends StatelessWidget {
@@ -44,26 +55,23 @@ class _ArrowDraft extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tool = context.select<CanvasInput, ArrowTool?>((input) => input.arrow.isDrawing ? input.arrow : null);
-    if (tool == null) return const SizedBox.shrink();
+    final gesture = _selectGesture<ArrowGesture>(context);
+    if (gesture == null) return const SizedBox.shrink();
     final controller = context.read<LazyCanvasController>();
     final guideColor = BTheme.of(context).colors.accent;
     return Positioned.fill(
       // The preview's snap point also moves with its target, which updates the controller.
       child: ListenableBuilder(
-        listenable: Listenable.merge([tool, controller]),
-        builder: (context, _) => switch (tool.preview) {
-          final preview? => CustomPaint(
-            key: const ValueKey('arrow-preview'),
-            painter: ArrowPreviewPainter(
-              preview: preview,
-              guideColor: guideColor,
-              canvasOffset: controller.offset,
-              canvasScale: controller.scale,
-            ),
+        listenable: Listenable.merge([gesture, controller]),
+        builder: (context, _) => CustomPaint(
+          key: const ValueKey('arrow-preview'),
+          painter: ArrowPreviewPainter(
+            preview: gesture.preview,
+            guideColor: guideColor,
+            canvasOffset: controller.offset,
+            canvasScale: controller.scale,
           ),
-          null => const SizedBox.shrink(),
-        },
+        ),
       ),
     );
   }
@@ -74,12 +82,15 @@ class _FrameDraft extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = context.select<CanvasInput, Rect?>((input) => input.frame.preview);
-    if (body == null) return const SizedBox.shrink();
+    final gesture = _selectGesture<FrameGesture>(context);
+    if (gesture == null) return const SizedBox.shrink();
     final controller = context.read<LazyCanvasController>();
     return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => FramePreview(body, (offset: controller.offset, scale: controller.scale)),
+      listenable: Listenable.merge([gesture, controller]),
+      builder: (context, _) => switch (gesture.preview) {
+        final body? => FramePreview(body, (offset: controller.offset, scale: controller.scale)),
+        null => const SizedBox.shrink(),
+      },
     );
   }
 }
@@ -89,16 +100,16 @@ class _ShapeDraft extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preview = context.select<CanvasInput, ShapePreview?>((input) => input.shape.preview);
-    if (preview == null) return const SizedBox.shrink();
+    final gesture = _selectGesture<ShapeGesture>(context);
+    if (gesture == null) return const SizedBox.shrink();
     final controller = context.read<LazyCanvasController>();
     return Positioned.fill(
       child: ListenableBuilder(
-        listenable: controller,
+        listenable: Listenable.merge([gesture, controller]),
         builder: (context, _) => CustomPaint(
           key: const ValueKey('shape-preview'),
           painter: ShapePreviewPainter(
-            preview: preview,
+            preview: gesture.preview,
             canvasOffset: controller.offset,
             canvasScale: controller.scale,
           ),
@@ -108,19 +119,27 @@ class _ShapeDraft extends StatelessWidget {
   }
 }
 
-/// Repaints from the tool itself, so samples and hovering rebuild nothing.
+/// Repaints from the gesture and pointer themselves, so samples and hovering rebuild nothing.
 class _PenLayer extends StatelessWidget {
   const _PenLayer();
 
   @override
   Widget build(BuildContext context) {
-    final tool = context.select<CanvasInput, PenTool>((input) => input.pen);
-    final enabled = context.select<EditorSession, bool>((session) => session.tool == CanvasTool.pen);
-    if (!enabled) return const SizedBox.shrink();
+    final width = context.select<EditorSession, double?>(
+      (session) => session.tool == CanvasTool.pen ? session.defaults.width : null,
+    );
+    final gesture = _selectGesture<PenGesture>(context);
+    final pointer = _selectToolPointer(context);
+    if (width == null) return const SizedBox.shrink();
     return Positioned.fill(
       child: CustomPaint(
         key: const ValueKey('pen-preview'),
-        painter: PenPreviewPainter(tool: tool, color: BTheme.of(context).colors.accent),
+        painter: PenPreviewPainter(
+          gesture: gesture,
+          pointer: pointer,
+          pointerWidth: width,
+          pointerColor: BTheme.of(context).colors.accent,
+        ),
       ),
     );
   }
@@ -128,15 +147,19 @@ class _PenLayer extends StatelessWidget {
 
 // ---------- Cursor and drag selection ----------
 
+/// The pointer position for a tool that draws its own cursor, or null while Space pans instead.
+ValueListenable<Offset?>? _selectToolPointer(BuildContext context) =>
+    context.select<CanvasInput, ValueListenable<Offset?>?>(
+      (input) => input.spaceHeld ? null : input.pointerPosition,
+    );
+
 class _EraserCursor extends StatelessWidget {
   const _EraserCursor();
 
   @override
   Widget build(BuildContext context) {
     final erasing = context.select<EditorSession, bool>((session) => session.tool == CanvasTool.eraser);
-    final position = context.select<CanvasInput, ValueListenable<Offset?>?>(
-      (input) => input.spaceHeld ? null : input.pointerPosition,
-    );
+    final position = _selectToolPointer(context);
     if (!erasing || position == null) return const SizedBox.shrink();
     return ValueListenableBuilder(
       valueListenable: position,
@@ -158,12 +181,19 @@ class _Marquee extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rect = context.select<CanvasInput, Rect?>((input) => input.marquee);
-    if (rect == null) return const SizedBox.shrink();
+    final gesture = _selectGesture<MarqueeGesture>(context);
+    if (gesture == null) return const SizedBox.shrink();
     final colors = BTheme.of(context).colors;
-    return Positioned.fromRect(
-      key: const ValueKey('drag-selection-marquee'),
-      rect: rect,
+    return ListenableBuilder(
+      listenable: gesture,
+      builder: (context, child) => switch (gesture.rect) {
+        final rect? => Positioned.fromRect(
+          key: const ValueKey('drag-selection-marquee'),
+          rect: rect,
+          child: child!,
+        ),
+        null => const SizedBox.shrink(),
+      },
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.accentSubtle.withValues(alpha: 0.45),

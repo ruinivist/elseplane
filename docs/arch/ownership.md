@@ -20,7 +20,8 @@ lib/
     editor/
       editor_session.dart            # Document writes and interaction state
       editor_history.dart            # Typed snapshots and operation grouping
-      canvas_input.dart              # Pointer ownership and gesture transitions
+      canvas_input.dart              # Choose, start, end and cancel gestures
+      canvas_input_viewport.dart     # What input may ask of the measured view
       canvas_shortcuts.dart          # Focus-aware keyboard actions
       canvas_clipboard.dart          # Clipboard interpretation and edit workflow
       media_source.dart              # Runtime media URI resolution and classification
@@ -30,7 +31,7 @@ lib/
       canvas_tool_options.dart       # Choose the option panel and guard its edits
       canvas_draft_layers.dart       # Unfinished drawings, marquee and tool cursors
       element_resources.dart         # Resources retained by element identity
-      tools/                         # Creation gestures and placement
+      gestures/                      # One class per canvas drag, one object per press
       elements/                      # text/, code/, media/, shape/, pen/, arrow/, frame/
       widgets/                       # Shared canvas chrome and controls
       previews/                      # Canvas component previews
@@ -161,7 +162,7 @@ Sync content without importing the GitHub feature.
   that two values have the same meaning.
 - Use descriptive `snake_case` Dart filenames and one element vocabulary:
   `TextElement` is saved data, `TextElementView` renders it,
-  `TextEditorResources` retains Flutter resources, `PenTool` creates strokes,
+  `TextEditorResources` retains Flutter resources, `PenGesture` draws one stroke,
   `EditorSession` owns an editing lifetime, `LibraryStore` persists, and
   `DocumentCodec` converts representations. Avoid vague `manager`, `helpers`,
   and `utils` buckets.

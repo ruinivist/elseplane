@@ -11,6 +11,7 @@ import 'package:elseplane/canvas/editor/canvas_background.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_draft_layers.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
+import 'package:elseplane/canvas/editor/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/canvas/editor/canvas_shortcuts.dart';
 import 'package:elseplane/canvas/editor/code_fence.dart';

@@ -136,10 +136,7 @@ void main() {
           expect(session.tool, tool);
           expect(session.document.elements, elements);
           final input = tester.element(find.byType(LazyCanvas)).read<CanvasInput>();
-          expect(input.pen.points, isEmpty);
-          expect(input.shape.preview, isNull);
-          expect(input.frame.preview, isNull);
-          expect(input.arrow.preview, isNull);
+          expect(input.gesture, isNull);
         }
 
         for (final (place, start) in [

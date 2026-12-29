@@ -3,12 +3,19 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
+import 'package:elseplane/canvas/editor/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/marquee_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/pen_gesture.dart';
+import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +31,13 @@ void main() {
   late List<Offset> quickText;
   late List<Offset> snapSamples;
   late List<List<String>> removalBatches;
+  late List<RawPenStroke> strokes;
+  late List<ArrowElementData> arrows;
+  late List<ShapeElementData> shapes;
+  late List<Rect> frames;
+  late List<Offset> menus;
+  late List<Offset> placed;
+  late ArrowSnap? Function(Offset) snapArrow;
   var focusedEditor = false;
   var enabled = true;
   var inputDisposed = false;
@@ -60,6 +74,13 @@ void main() {
     quickText = [];
     snapSamples = [];
     removalBatches = [];
+    strokes = [];
+    arrows = [];
+    shapes = [];
+    frames = [];
+    menus = [];
+    placed = [];
+    snapArrow = (_) => null;
     focusedEditor = false;
     enabled = true;
     inputDisposed = false;
@@ -69,23 +90,24 @@ void main() {
       enabled: () => enabled && session.isLive,
       panSlop: (_) => 10,
       onCloseMenu: () {},
-      onOpenMenu: (_, _) {},
+      onOpenMenu: (_, position) => menus.add(position),
       onEndEditing: ({commitMediaDraft = true, keepActive = false}) {},
       onEndShapeEditing: () {},
       onFocusElement: (id, {edit = false}) {
         if (edit) session.editField((id: id, field: EditorField.shapeText));
       },
-      onPlace: (_) {},
+      onPlace: placed.add,
       onQuickText: quickText.add,
       onDrop: drops.add,
       isFocusedEditorAt: (_) => focusedEditor,
-      onStroke: (_) {},
-      onArrow: (_) {},
+      onStroke: strokes.add,
+      onArrow: arrows.add,
       resolveArrow: (arrow) => arrow.geometry,
-      onShape: (_) {},
+      onShape: shapes.add,
+      onFrame: frames.add,
       snapArrow: (position) {
         snapSamples.add(position);
-        return null;
+        return snapArrow(position);
       },
       removeElements: (ids) {
         final batch = ids.toList();
@@ -108,9 +130,367 @@ void main() {
       ..pointerUp(pointer.up())
       ..pointerDown(pointer.down(const Offset(50, 60), buttons: kPrimaryButton))
       ..pointerMove(pointer.move(const Offset(100, 80)));
-    expect(input.arrow.preview!.geometry.end, const Offset(50, 40));
+    expect((input.gesture! as ArrowGesture).preview.geometry.end, const Offset(50, 40));
     input.pointerUp(pointer.up());
     expect(snapSamples, const [Offset(25, 30), Offset(50, 40), Offset(50, 40)]);
+  });
+
+  group('drawing gestures', () {
+    const start = Offset(500, 300);
+    const middle = Offset(600, 400);
+    const last = Offset(700, 480);
+    int results() => strokes.length + arrows.length + shapes.length + frames.length;
+    void expectDrawnTo(CanvasTool tool, Offset end) {
+      expect(results(), 1);
+      switch (tool) {
+        case CanvasTool.pen:
+          expect(strokes.single.points.last.position, end);
+        case CanvasTool.arrow:
+          expect(arrows.single.end, end);
+        case CanvasTool.shape:
+          expect(shapes.single.position & shapes.single.size, Rect.fromPoints(start, end));
+        case _:
+          expect(frames.single, Rect.fromPoints(start, end));
+      }
+    }
+
+    void clearResults() {
+      strokes.clear();
+      arrows.clear();
+      shapes.clear();
+      frames.clear();
+    }
+
+    for (final tool in [CanvasTool.pen, CanvasTool.arrow, CanvasTool.shape, CanvasTool.frame]) {
+      for (final (name, cancel) in <(String, void Function(TestPointer))>[
+        ('a lost pointer', (pointer) => input.pointerCancel(pointer.cancel())),
+        ('a tool change', (_) => input.chooseTool(CanvasTool.select)),
+        ('undo', (_) => input.undo()),
+        ('an interruption', (_) => input.interrupt()),
+        ('the end of the session', (_) => session.endLifetime()),
+      ]) {
+        test('${tool.name} commits nothing after $name', () {
+          input.chooseTool(tool);
+          final pointer = TestPointer(1, PointerDeviceKind.mouse);
+          input
+            ..pointerDown(pointer.down(start))
+            ..pointerMove(pointer.move(middle));
+          expect(input.gesture, isNotNull);
+          cancel(pointer);
+          if (pointer.isDown) {
+            input
+              ..pointerMove(pointer.move(last))
+              ..pointerUp(pointer.up());
+          }
+          expect(results(), 0);
+
+          if (!session.isLive) return;
+          expect(input.gesture, isNull);
+          input
+            ..chooseTool(tool)
+            ..pointerDown(pointer.down(start))
+            ..pointerMove(pointer.move(last))
+            ..pointerUp(pointer.up());
+          expectDrawnTo(tool, last);
+        });
+      }
+
+      test('${tool.name} commits once when the primary button is released before another one', () {
+        input.chooseTool(tool);
+        final pointer = TestPointer(1, PointerDeviceKind.mouse);
+        input
+          ..pointerDown(pointer.down(start))
+          ..pointerMove(pointer.move(middle))
+          ..pointerMove(pointer.move(middle, buttons: kPrimaryButton | kSecondaryButton));
+        expect(results(), 0);
+        input.pointerMove(pointer.move(last, buttons: kSecondaryButton));
+        expect(input.gesture, isNull);
+        expectDrawnTo(tool, last);
+        input
+          ..pointerMove(pointer.move(const Offset(900, 600), buttons: kSecondaryButton))
+          ..pointerUp(pointer.up());
+        expectDrawnTo(tool, last);
+
+        clearResults();
+        input
+          ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
+          ..pointerMove(pointer.move(last))
+          ..pointerUp(pointer.up());
+        expectDrawnTo(tool, last);
+      });
+
+      test('${tool.name} ignores other pointers and secondary mouse presses', () {
+        input.chooseTool(tool);
+        final pointer = TestPointer(1, PointerDeviceKind.mouse);
+        input
+          ..pointerDown(pointer.down(start, buttons: kSecondaryButton))
+          ..pointerMove(pointer.move(last))
+          ..pointerUp(pointer.up());
+        expect(input.gesture, isNull);
+        expect(results(), 0);
+
+        final other = TestPointer(2, PointerDeviceKind.stylus);
+        input
+          ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
+          ..pointerDown(other.down(middle))
+          ..pointerMove(other.move(const Offset(900, 600)))
+          ..pointerUp(other.up());
+        expect(results(), 0);
+        input
+          ..pointerMove(pointer.move(last))
+          ..pointerUp(pointer.up());
+        expectDrawnTo(tool, last);
+      });
+
+      test('${tool.name} has let go of its gesture when it commits', () {
+        input.chooseTool(tool);
+        final pointer = TestPointer(1, PointerDeviceKind.mouse);
+        final seen = <ActiveGesture?>[];
+        input.addListener(() => seen.add(input.gesture));
+        input.pointerDown(pointer.down(start));
+        final gesture = input.gesture;
+        input
+          ..pointerMove(pointer.move(middle))
+          ..pointerMove(pointer.move(last))
+          ..pointerUp(pointer.up());
+        expect(gesture, isNotNull);
+        expect(seen, [gesture, null], reason: 'samples notify the gesture, not the whole canvas');
+      });
+    }
+
+    test('placing happens on the press and starts no gesture', () {
+      viewport.zoom = 2;
+      for (final tool in [CanvasTool.text, CanvasTool.code, CanvasTool.media]) {
+        input.chooseTool(tool);
+        final pointer = TestPointer(1, PointerDeviceKind.mouse);
+        input
+          ..pointerDown(pointer.down(start, buttons: kSecondaryButton))
+          ..pointerUp(pointer.up());
+        expect(placed, isEmpty);
+        input.pointerDown(pointer.down(start, buttons: kPrimaryButton));
+        expect(placed, [start / 2]);
+        expect(input.gesture, isNull);
+        input.pointerUp(pointer.up());
+        expect(placed, hasLength(1));
+        placed.clear();
+      }
+    });
+
+    test('a stylus draws with its side button held', () {
+      input.chooseTool(CanvasTool.pen);
+      final stylus = TestPointer(1, PointerDeviceKind.stylus);
+      input
+        ..pointerDown(stylus.down(start, buttons: kSecondaryStylusButton))
+        ..pointerMove(stylus.move(last))
+        ..pointerUp(stylus.up());
+      expectDrawnTo(CanvasTool.pen, last);
+    });
+
+    test('leaving the canvas ends a stroke once, but no other drawing', () {
+      for (final tool in [CanvasTool.pen, CanvasTool.shape]) {
+        input.chooseTool(tool);
+        final pointer = TestPointer(1, PointerDeviceKind.mouse);
+        input
+          ..pointerDown(pointer.down(start))
+          ..pointerMove(pointer.move(middle))
+          ..exit(const PointerExitEvent(pointer: 9, kind: PointerDeviceKind.mouse, position: last))
+          ..exit(const PointerExitEvent(pointer: 1, kind: PointerDeviceKind.mouse, position: last));
+        if (tool == CanvasTool.pen) {
+          expect(input.gesture, isNull);
+          expect(input.hasPointer(1), isTrue);
+          expectDrawnTo(tool, last);
+          input
+            ..pointerMove(pointer.move(const Offset(900, 600)))
+            ..exit(const PointerExitEvent(pointer: 1, kind: PointerDeviceKind.mouse, position: start))
+            ..pointerUp(pointer.up());
+          expectDrawnTo(tool, last);
+          clearResults();
+          input
+            ..pointerDown(pointer.down(start))
+            ..pointerUp(pointer.up());
+          expectDrawnTo(tool, start);
+          clearResults();
+        } else {
+          expect(results(), 0);
+          input
+            ..pointerMove(pointer.move(last))
+            ..pointerUp(pointer.up());
+          expectDrawnTo(tool, last);
+        }
+      }
+    });
+
+    for (final canceled in [false, true]) {
+      test('new pen options wait for the stroke after a ${canceled ? 'canceled' : 'finished'} one', () {
+        input.chooseTool(CanvasTool.pen);
+        final initial = session.defaults;
+        final pointer = TestPointer(1, PointerDeviceKind.stylus);
+        input.pointerDown(pointer.down(start));
+        session.setDrawingDefaults(initial.copyWith(color: const Color(0xfff44336), width: 8, streamline: 1));
+        input
+          ..pointerMove(pointer.move(last))
+          ..pointerMove(pointer.move(middle));
+        if (canceled) {
+          input.pointerCancel(pointer.cancel());
+          expect(strokes, isEmpty);
+        } else {
+          input.pointerUp(pointer.up());
+          expect(strokes.single.color, initial.color);
+          expect(strokes.single.width, initial.width);
+          expect(strokes.single.streamline, initial.streamline);
+        }
+        input
+          ..pointerDown(pointer.down(start))
+          ..pointerUp(pointer.up());
+        expect(strokes, hasLength(canceled ? 1 : 2));
+        expect(strokes.last.color, const Color(0xfff44336));
+        expect(strokes.last.width, 8);
+        expect(strokes.last.streamline, 1);
+      });
+    }
+
+    test('RMB presses pin controls and LMB release commits while RMB remains held', () {
+      const snap = (attachment: ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.left), position: Offset(30, 0));
+      const releaseSnap = (
+        attachment: ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left),
+        position: Offset(90, 0),
+      );
+      snapArrow = (position) => switch (position.dx) {
+        0 => null,
+        > 100 => releaseSnap,
+        _ => snap,
+      };
+      input.chooseTool(CanvasTool.arrow);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      input.pointerDown(pointer.down(Offset.zero));
+      ArrowPreview preview() => (input.gesture! as ArrowGesture).preview;
+      void move(Offset position, int buttons) => input.pointerMove(pointer.move(position, buttons: buttons));
+
+      move(const Offset(40, 60), kPrimaryButton);
+      move(const Offset(40, 60), kPrimaryButton | kSecondaryButton);
+      final snapshot = preview().geometry;
+      expect(snapshot.end, snap.position);
+      expect(snapshot.controls, const [Offset(40, 60)]);
+      expect(preview().showControls, isTrue);
+      move(const Offset(70, 80), kPrimaryButton | kSecondaryButton);
+      expect(preview().geometry.controls, snapshot.controls);
+      move(const Offset(70, 80), kPrimaryButton);
+      expect(arrows, isEmpty);
+      move(const Offset(70, 80), kPrimaryButton | kSecondaryButton);
+      expect(preview().geometry.controls, const [Offset(40, 60), Offset(70, 80)]);
+      expect(snapshot.controls, const [Offset(40, 60)]);
+      move(const Offset(120, 20), kSecondaryButton);
+      expect(input.gesture, isNull);
+      expect(arrows, hasLength(1));
+      expect(arrows.single.end, releaseSnap.position);
+      expect(arrows.single.endAttachment, releaseSnap.attachment);
+      expect(arrows.single.controls, const [Offset(40, 60), Offset(70, 80)]);
+      move(const Offset(150, 20), kSecondaryButton);
+      input.pointerUp(pointer.up());
+      expect(arrows, hasLength(1));
+      expect(arrows.single.end, releaseSnap.position);
+
+      // The next arrow starts without the bends of the last one.
+      input
+        ..pointerDown(pointer.down(Offset.zero, buttons: kPrimaryButton))
+        ..pointerMove(pointer.move(const Offset(0, 100)));
+      expect(preview().showControls, isFalse);
+      input.pointerUp(pointer.up());
+      expect(arrows.last.controls, [arrowControlPoint(start: Offset.zero, end: const Offset(0, 100))]);
+    });
+  });
+
+  group('a gesture left behind', () {
+    test('by a widget that never reports its end gives way to the next press', () {
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      for (final (tool, type) in [
+        (CanvasTool.select, isA<MarqueeGesture>()),
+        (CanvasTool.pen, isA<PenGesture>()),
+      ]) {
+        input
+          ..chooseTool(CanvasTool.select)
+          ..modifierPressed.value = true
+          ..target('a').pointerDown(pointer.down(const Offset(30, 30)))
+          ..pointerUp(pointer.up())
+          ..modifierPressed.value = false;
+        expect(input.gesture, isA<WidgetGesture>(), reason: 'its recognizer may still report');
+        session.chooseTool(tool);
+        final next = TestPointer(2, PointerDeviceKind.mouse);
+        input.pointerDown(next.down(const Offset(500, 300)));
+        expect(input.gesture, type);
+        input.pointerUp(next.up());
+        expect(input.gesture, isNull);
+      }
+      expect(strokes, hasLength(1));
+    });
+
+    test('by a release while the canvas was blocked commits nothing and gives way', () {
+      input.chooseTool(CanvasTool.shape);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      input
+        ..pointerDown(pointer.down(const Offset(500, 300)))
+        ..pointerMove(pointer.move(const Offset(600, 400)));
+      enabled = false;
+      input.pointerUp(pointer.up());
+      enabled = true;
+      expect(shapes, isEmpty);
+      input
+        ..pointerDown(pointer.down(const Offset(700, 300)))
+        ..pointerMove(pointer.move(const Offset(800, 400)))
+        ..pointerUp(pointer.up());
+      expect(shapes.single.position, const Offset(700, 300));
+    });
+  });
+
+  test('a selection or erasing drag ends with its button even while another stays held', () {
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    input
+      ..pointerDown(pointer.down(const Offset(500, 300)))
+      ..pointerMove(pointer.move(const Offset(600, 400), buttons: kPrimaryButton | kSecondaryButton))
+      ..pointerMove(pointer.move(const Offset(620, 400), buttons: kSecondaryButton));
+    expect(input.gesture, isNull);
+    expect(session.selectedIds, {'b'});
+    session.setSelection(const []);
+    input
+      ..pointerMove(pointer.move(const Offset(700, 400), buttons: kSecondaryButton))
+      ..pointerUp(pointer.up());
+    expect(session.selectedIds, isEmpty);
+
+    viewport.hits = (position) => [if (position.dx < 100) 'a' else 'b'];
+    input
+      ..chooseTool(CanvasTool.eraser)
+      ..pointerDown(pointer.down(const Offset(50, 50), buttons: kPrimaryButton))
+      ..pointerMove(pointer.move(const Offset(50, 50), buttons: kPrimaryButton | kSecondaryButton))
+      ..pointerMove(pointer.move(const Offset(250, 50), buttons: kSecondaryButton));
+    expect(input.gesture, isNull);
+    expect(session.document.elements, isEmpty);
+    input
+      ..pointerUp(pointer.up())
+      ..undo();
+    expect(session.document.elements, hasLength(2));
+  });
+
+  testWidgets('a secondary press in Select pans or opens the menu once, ending with that button', (tester) async {
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    input
+      ..pointerDown(pointer.down(const Offset(10, 10), buttons: kSecondaryButton))
+      ..pointerMove(pointer.move(const Offset(12, 10)))
+      ..pointerUp(pointer.up());
+    expect(menus, [const Offset(12, 10)]);
+    expect(viewport.deltas, isEmpty);
+
+    input
+      ..pointerDown(pointer.down(const Offset(10, 10), buttons: kSecondaryButton))
+      ..pointerMove(pointer.move(const Offset(40, 10), buttons: kPrimaryButton | kSecondaryButton))
+      ..pointerMove(pointer.move(const Offset(60, 10), buttons: kPrimaryButton));
+    expect(viewport.ends, 1);
+    final deltas = [...viewport.deltas];
+    input
+      ..pointerMove(pointer.move(const Offset(90, 10), buttons: kPrimaryButton))
+      ..pointerUp(pointer.up());
+    expect(viewport.deltas, deltas);
+    expect(viewport.ends, 1);
+    expect(menus, hasLength(1));
   });
 
   test('eraser delegates hits and groups its sweep into one undo operation', () {
@@ -755,12 +1135,12 @@ void main() {
       ..pointerDown(stylus.down(const Offset(10, 10)))
       ..pointerDown(touch.down(const Offset(200, 200)))
       ..pointerMove(stylus.move(const Offset(40, 30)));
-    expect(input.pen.active, isTrue);
-    expect(input.pen.points.last.position, const Offset(40, 30));
+    expect((input.gesture! as PenGesture).stroke.points.last.position, const Offset(40, 30));
     input
       ..pointerUp(touch.up())
       ..pointerUp(stylus.up());
-    expect(input.pen.active, isFalse);
+    expect(input.gesture, isNull);
+    expect(strokes, hasLength(1));
   });
 
   testWidgets('finger gestures leave canvas edits to Grid navigation', (tester) async {
@@ -870,7 +1250,7 @@ void main() {
     expect(session.selectedIds, {'b'});
     input.pointerCancel(pointer.cancel());
     expect(session.selectedIds, {'a'});
-    expect(input.marquee, isNull);
+    expect(input.gesture, isNull);
   });
 
   test('a removed and reinserted ID does not revive its old input binding', () {

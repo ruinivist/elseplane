@@ -1,0 +1,39 @@
+# Canvas gestures
+
+`CanvasInput` holds at most one gesture object per press and drops it when the
+press ends. State for a drag lives in that object, never in something that
+outlives it. [ADR 0016](../../../../docs/adr/0016-one-gesture-per-press.md)
+explains why. Read the
+[interaction model](../../../../docs/specs/interaction-model.md) before changing
+behavior.
+
+## What to use
+
+| You're adding | Use |
+| --- | --- |
+| A drag with no widget under it | A new `CanvasGesture` in this folder |
+| A click or drag on an element | `CanvasBodyGesture` in `../widgets/canvas_press.dart` |
+| A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)` |
+| A tool that acts on one click | A function in the tool switch, like `_place` |
+| A double-click | Being designed. Ask before adding one |
+| A key that changes a drag, like Shift to lock an axis | The shared move code in `CanvasInput._move` |
+
+## Rules
+
+- `CanvasInput._startTool` is the only place that maps a tool to a gesture.
+  After the press, call the active gesture without asking which tool is chosen.
+- `CanvasInput` decides when a gesture starts, ends or is canceled. Add no
+  timers, click detection or pointer tracking elsewhere on the canvas. Code's
+  inactive preview is the one exception, to protect native text selection.
+- `end` commits at most once. `cancel` never commits a new result.
+- Read drawing options once, on press, from `session.defaults`.
+- A gesture with a preview is a `ChangeNotifier`, and only its preview listens
+  to it. `CanvasInput` notifies when a gesture starts or ends, not on samples.
+- Gestures report results through callbacks. Add no widgets, theme lookup,
+  storage or browser APIs here. Previews belong in `../elements/`, shared
+  calculations in `../../geometry/`.
+- Moving, duplicating and dropping existing elements, and their undo steps,
+  stay in `CanvasInput`.
+
+Test sampling and results under `test/canvas/editor/gestures/`. Test which press
+starts, ends or cancels a gesture in `test/canvas/editor/canvas_input_test.dart`.

@@ -1,19 +1,15 @@
-// Describes and paints a shape while it is being drawn.
-// Used by the shape tool and the canvas preview overlay.
+// Paints a shape while it is being drawn.
+// Used by the canvas preview overlay.
 
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
-import 'package:elseplane/canvas/editor/tools/shape_tool.dart';
+import 'package:elseplane/canvas/editor/gestures/shape_gesture.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:flutter/widgets.dart';
 
-// ---------- Preview model ----------
-
-/// Describes an in-progress shape before it becomes a persisted model.
-/// Produced by [ShapeTool] and consumed by the canvas preview painter.
 // ---------- Painters ----------
 
 /// Paints an in-progress shape in screen coordinates.
-/// Used by the canvas overlay while [ShapeTool] owns a pointer.
+/// Used by the canvas overlay while a [ShapeGesture] is active.
 class ShapePreviewPainter extends CustomPainter {
   const ShapePreviewPainter({
     required this.preview,

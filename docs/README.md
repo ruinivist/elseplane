@@ -18,6 +18,9 @@ then read the authority relevant to the work. Do not create a separate
   lists where boundaries blur. It describes the code and is not a contract.
 - [ADR 0015](adr/0015-provider-for-shared-widget-state.md) sets how widgets find
   shared objects with Provider and how to keep rebuilds precise.
+- [ADR 0016](adr/0016-one-gesture-per-press.md) sets how the canvas follows a
+  press. The [gesture guide](../lib/canvas/editor/gestures/AGENTS.md) says what to
+  use for a new drag, click, handle or tool.
 - [Interaction model](specs/interaction-model.md) is the accepted product
   behavior contract. The accepted [asynchronous edit decision](adr/0001-cancel-unfinished-pastes.md),
   [canvas document and media decision](adr/0002-separate-documents-and-media.md),

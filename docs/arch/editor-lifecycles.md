@@ -18,8 +18,10 @@ classDiagram
     CanvasView *-- ElementResources
     CanvasView *-- LazyCanvasController
     CanvasInput --> EditorSession : edit operations
-    CanvasInput --> CreationTool : gesture samples
-    CreationTool --> CanvasElement : produces draft values
+    CanvasInput *-- ActiveGesture : at most one per press
+    ActiveGesture <|-- CanvasGesture
+    ActiveGesture <|-- WidgetGesture
+    CanvasGesture --> CanvasElement : draws new values
 ```
 
 Composition means lifetime ownership. Snapshot associations share immutable
@@ -71,8 +73,11 @@ values and grant no mutation rights.
   to local media, Markdown, clipboard, and upload operations. After a durable
   move, update that context in place; do not replace an otherwise unchanged
   editor or clear its history.
-- **Creation tools:** produce element values or raw pen samples; they do not
-  mount widgets or save documents. EditorSession commits document changes.
+- **Gestures:** CanvasInput creates one object per press and drops it when the
+  press ends or is canceled, so no drag state outlives its drag. Drawing gestures
+  produce element values, frame bounds or raw pen samples. They do not mount
+  widgets or save documents. CanvasView measures and places the results, and
+  EditorSession commits them. See [ADR 0016](../adr/0016-one-gesture-per-press.md).
 
 ## Restoration and history
 
@@ -107,7 +112,9 @@ values and grant no mutation rights.
 - Element widgets recognize the tap and drag that start on them and hit test
   their own shape. CanvasInput carries out what reaches beyond the widget:
   activation, group movement, duplication, frame drops and undo grouping.
-- CanvasInput owns pointer arbitration and explicit gesture transitions;
+- CanvasInput owns pointer arbitration and explicit gesture transitions. It ends
+  a canvas gesture on release, but keeps a widget's press until the widget's
+  recognizer finishes it or the next press replaces it.
   CanvasShortcuts gives menus and focused editors priority; CanvasClipboard
   owns canvas clipboard interpretation and edit workflows. Input supplies
   lifetime-bound element and control callbacks. Canceled or interrupted pointer
