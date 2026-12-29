@@ -37,6 +37,7 @@ import 'package:elseplane/canvas/editor/widgets/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/resize_handle.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_popup.dart';
 import 'package:elseplane/canvas/editor/widgets/zoom_control.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
@@ -572,15 +573,18 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Object context menu and ordering ----------
 
-  void _openArrangeMenu(CanvasElementData value, Rect buttonBounds) {
-    if (_canvasInputBlocked || _session.element(value.id) == null || _session.tool != CanvasTool.select) return;
+  Offset _arrangeMenuPosition(Rect buttonBounds) {
     final left = buttonBounds.left - ContextMenu.width - 4;
-    final position = Offset(
+    return Offset(
       left >= MediaQuery.paddingOf(context).left ? left : buttonBounds.right + 4,
       buttonBounds.top,
     );
+  }
+
+  void _openArrangeMenu(CanvasElementData value, Rect buttonBounds) {
+    if (_canvasInputBlocked || _session.element(value.id) == null || _session.tool != CanvasTool.select) return;
     _session.endTyping();
-    _showMenu(position, arrangeOnly: true);
+    _showMenu(_arrangeMenuPosition(buttonBounds), arrangeOnly: true);
   }
 
   void _openCanvasContextMenu(CanvasElementData? model, Offset position) {
@@ -2159,6 +2163,48 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     );
   }
 
+  Widget _buildSelectionPopup(BuildContext context) {
+    final ids = context
+        .select<EditorSession, ({Set<String> ids, List<CanvasElementData>? elements})>(
+          (session) => (
+            ids: session.selectedIds,
+            elements: session.selectedIds.length < 2 ? null : session.document.elements,
+          ),
+        )
+        .ids;
+    if (ids.length < 2) return const SizedBox.shrink();
+    final lock = _session.lockChange(ids);
+    final popup = SelectionPopup(
+      count: ids.length,
+      lock: lock.lock,
+      onArrange: (bounds) => _showMenu(_arrangeMenuPosition(bounds), arrangeOnly: true),
+      onLock: lock.ids.isEmpty ? null : () => _session.toggleLock(ids),
+      onFrame: _session.canTransfer(ids) ? () => _wrap(ids) : null,
+      onDuplicate: _input.duplicate,
+      onDelete: () => _removeElements(_selectedInStackingOrder),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([_canvasController, _arrowLayout]),
+      builder: (context, child) {
+        final bounds = [for (final id in ids) _fitBounds(_session.element(id)!)].reduce((a, b) => a.expandToInclude(b));
+        final group = Rect.fromPoints(
+          (bounds.topLeft - _canvasController.offset) * scale,
+          (bounds.bottomRight - _canvasController.offset) * scale,
+        );
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (!group.overlaps(Offset.zero & constraints.biggest)) return const SizedBox.shrink();
+            return CustomSingleChildLayout(
+              delegate: SelectionPopupLayout(group: group, safeArea: MediaQuery.paddingOf(context)),
+              child: child,
+            );
+          },
+        );
+      },
+      child: popup,
+    );
+  }
+
   Widget _buildContextMenu(BuildContext context, _ObjectMenu? menu, Widget? child) {
     // Edits can change the targets, their order or the frames they can move to while the menu is open.
     context.select<EditorSession, List<CanvasElementData>?>(
@@ -2207,22 +2253,29 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             focusNode: _canvasFocus,
             child: IgnorePointer(
               ignoring: !_documentLoaded || _filePickerOpen,
-              child: _CanvasPointerRegion(
-                onExit: _handleCanvasPointerExit,
-                child: Listener(
-                  behavior: HitTestBehavior.opaque,
-                  onPointerDown: (_) => _interruptJump(),
-                  onPointerPanZoomStart: (_) => _interruptJump(),
-                  onPointerSignal: (_) => _interruptJump(),
-                  onPointerHover: _handleCanvasPointerHover,
-                  child: _CanvasGrid(
-                    controller: _canvasController,
-                    overlays: [
-                      const Positioned.fill(child: CanvasDraftLayers()),
-                      Positioned.fill(child: Builder(builder: _buildArrowEditor)),
-                    ],
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _CanvasPointerRegion(
+                    onExit: _handleCanvasPointerExit,
+                    child: Listener(
+                      behavior: HitTestBehavior.opaque,
+                      onPointerDown: (_) => _interruptJump(),
+                      onPointerPanZoomStart: (_) => _interruptJump(),
+                      onPointerSignal: (_) => _interruptJump(),
+                      onPointerHover: _handleCanvasPointerHover,
+                      child: _CanvasGrid(
+                        controller: _canvasController,
+                        overlays: [
+                          const Positioned.fill(child: CanvasDraftLayers()),
+                          Positioned.fill(child: Builder(builder: _buildArrowEditor)),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  // Outside the pointer region, so the canvas never sees a press on it.
+                  Builder(builder: _buildSelectionPopup),
+                ],
               ),
             ),
           ),

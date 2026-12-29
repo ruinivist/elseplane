@@ -3,6 +3,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
+import 'package:elseplane/canvas/editor/widgets/selection_popup.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 import 'package:elseplane/theme/preset_colors.dart';
@@ -585,13 +586,21 @@ void main() {
     expect(session.element('f')!.autoArrange, isFalse);
   });
 
-  testWidgets('locked frame member gates Lock and Frame selection in button, menu and keyboard', (tester) async {
+  testWidgets('locked frame member gates Lock and Frame selection in button, popup, menu and keyboard', (
+    tester,
+  ) async {
     final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
-    final session = await mount(tester, [frame.copyWith(locked: true), member])
+    final member2 = shape.copyWith(id: 's2', frameId: 'f', position: const Offset(410, 260));
+    final session = await mount(tester, [frame.copyWith(locked: true), member, member2])
       ..setSelection(['s']);
     await tester.pumpAndSettle();
     IconButton lockButton() => tester.widget(find.byKey(const ValueKey('shape-block-lock-control')));
     MenuItemButton item(String label) => tester.widget(find.widgetWithText(MenuItemButton, label));
+    Finder popupButton(String tooltip) => find.descendant(
+      of: find.byType(SelectionPopup),
+      matching: find.byWidgetPredicate((w) => w is IconButton && w.tooltip == tooltip),
+    );
+    IconButton popupIconButton(String tooltip) => tester.widget(popupButton(tooltip));
 
     expect(lockButton().onPressed, isNull);
     expect(lockButton().tooltip, 'Locked by frame');
@@ -606,10 +615,17 @@ void main() {
     expect(session.element('s')!.locked, isFalse);
     expect(session.document.elements.whereType<FrameElementData>(), hasLength(1));
 
+    // S27 through the popup: neither member has its own lock.
+    session.setSelection(['s', 's2']);
+    await tester.pumpAndSettle();
+    expect(popupIconButton('Locked by frame').onPressed, isNull);
+    expect(popupIconButton('Frame selection').onPressed, isNull);
+
     session
       ..toggleLock({'f'})
       ..toggleLock({'s'})
-      ..toggleLock({'f'});
+      ..toggleLock({'f'})
+      ..setSelection(['s']);
     await tester.pumpAndSettle();
     expect(lockButton().onPressed, isNotNull);
     expect(lockButton().tooltip, 'Unlock');
@@ -623,6 +639,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.element('s')!.locked, isFalse);
     expect(lockButton().onPressed, isNull);
+
+    // S27 through the popup: one member has its own lock.
+    session
+      ..toggleLock({'f'})
+      ..toggleLock({'s'})
+      ..toggleLock({'f'})
+      ..setSelection(['s', 's2']);
+    await tester.pumpAndSettle();
+    expect(popupIconButton('Unlock').onPressed, isNotNull);
+    expect(popupIconButton('Frame selection').onPressed, isNull);
+    await tester.tap(popupButton('Unlock'));
+    await tester.pumpAndSettle();
+    expect(session.element('s')!.locked, isFalse);
+    expect(session.element('s2')!.locked, isFalse);
+    expect(popupIconButton('Locked by frame').onPressed, isNull);
+
+    // S39 through the popup: mixed locked and unlocked objects lock all, then unlock all.
+    session
+      ..toggleLock({'f'})
+      ..toggleLock({'s'});
+    await tester.pumpAndSettle();
+    await tester.tap(popupButton('Lock'));
+    await tester.pumpAndSettle();
+    expect(session.element('s')!.locked, isTrue);
+    expect(session.element('s2')!.locked, isTrue);
+    await tester.tap(popupButton('Unlock'));
+    await tester.pumpAndSettle();
+    expect(session.element('s')!.locked, isFalse);
+    expect(session.element('s2')!.locked, isFalse);
   });
 
   testWidgets('frame resize handle receives presses when a member covers its corner', (tester) async {

@@ -177,7 +177,7 @@ at the first step where they can pass completely.
   right-click rules. Covers S25, S38.
 - [x] **7. Pastes, drops and links.** (Medium) Choosing Select first, the landing
   check, frame copies and link opening. Covers S14, S17 to S19, S26, S32 to S35.
-- [ ] **8. Group popup.** (Medium) Covers S27, S28, S39.
+- [x] **8. Group popup.** (Medium) Covers S27, S28, S39.
 - [ ] **9. Check and close.** Go through every check in the running app, then:
   - Search `lib/` for `active`, `activate` and `keepActive`, and remove leftovers
     of the old state.
