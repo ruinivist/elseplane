@@ -26,7 +26,7 @@ CanvasElementData moveElement(CanvasElementData value, Offset delta, {bool keepA
 
 Rect elementBounds(CanvasElementData value, {required double codeTitleHeight, required Size mediaSize}) =>
     switch (value) {
-      final TextElementData a => a.position & Size(a.width, a.height ?? textNodeMinimumHeight),
+      final TextElementData a => a.position & a.size,
       CodeElementData(:final position, :final rotation, :final size) => _titledBounds(
         position,
         rotation,
@@ -58,13 +58,17 @@ Rect _titledBounds(Offset position, double rotation, Size size, double codeTitle
 
 const _mediaResizeMinimumWidth = 200.0;
 
-TextElementData resizeTextElement(TextElementData value, Size renderedSize, Offset delta) => value.copyWith(
-  width: math.max(textNodeMinimumWidth, value.width + delta.dx),
-  height: math.max(textNodeMinimumHeight, (value.height ?? renderedSize.height) + delta.dy),
+Size _clampedSize(Size current, Offset delta, Size minimum) => Size(
+  math.max(minimum.width, current.width + delta.dx),
+  math.max(minimum.height, current.height + delta.dy),
 );
 
-CodeElementData resizeCodeElement(CodeElementData value, Size size) => value.copyWith(
-  size: Size(math.max(codeBlockMinimumSize.width, size.width), math.max(codeBlockMinimumSize.height, size.height)),
+TextElementData resizeTextElement(TextElementData value, Offset delta) => value.copyWith(
+  size: _clampedSize(value.size, delta, const Size(textNodeMinimumWidth, textNodeMinimumHeight)),
+);
+
+CodeElementData resizeCodeElement(CodeElementData value, Offset delta) => value.copyWith(
+  size: _clampedSize(value.size, delta, codeBlockMinimumSize),
 );
 
 MediaElementData resizeMediaElement(MediaElementData value, Offset delta, double aspectRatio) {
@@ -80,10 +84,7 @@ MediaElementData resizeMediaElement(MediaElementData value, Offset delta, double
 }
 
 ShapeElementData resizeShapeElement(ShapeElementData value, Offset delta) => value.copyWith(
-  size: Size(
-    math.max(shapeMinimumSize.width, value.size.width + delta.dx),
-    math.max(shapeMinimumSize.height, value.size.height + delta.dy),
-  ),
+  size: _clampedSize(value.size, delta, shapeMinimumSize),
 );
 
 ArrowElementData moveArrowPoint(ArrowElementData value, int index, Offset position) {

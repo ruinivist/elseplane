@@ -21,7 +21,7 @@ Update this table in the commit that finishes a step.
 | 3. Clipboard and frames | Small | Done |
 | 4. Keys and buttons | Small ↓ | Done |
 | 5. Code and media | Small | Done |
-| 6a. Fixed Text height | Small ↓ | To do |
+| 6a. Fixed Text height | Small ↓ | Done |
 | 6b. One rotating type | Small | To do |
 | 6c. Width and pen strokes | Medium | To do |
 | 6d. One click margin | Medium | To do |
@@ -55,19 +55,9 @@ One lead designs, delegates, reviews and commits. Implementers write the code.
 7. Commits the step on this branch, with the progress table. Never pushes or merges
    without being asked.
 
-**Who does what.** Mix the models. Helium and Sonnet do most of the work, to save
-limits, and Opus takes the harder steps. This is the owner's guideline: the lead may
-change the model or its reasoning level when a step needs it. A second model checks
-steps 2, 6d and 7 for unneeded complexity.
-
-| Work | Model |
-| --- | --- |
-| Steps 1, 3, 5, 6a, 6b, 6e | Gemini Helium, high |
-| Steps 4, 6c, complexity checks, test cleanup | Claude Sonnet 5.6, high |
-| Steps 2, 6d, 7 | Claude Opus 5.6, medium |
-
-If a Helium or Sonnet step comes back wrong twice, give it to Opus instead of sending
-it back again.
+**Who does what.** Claude Opus 5.6 with medium reasoning implements every step from 6b
+on, one implementer at a time. Another Opus checks steps 6d and 7 for unneeded
+complexity. Steps 1 to 6a were split between Gemini Helium, Claude Sonnet and Opus.
 
 **Every brief contains:**
 

@@ -25,8 +25,7 @@ ShapeElementData _shape(String id, {bool auto = false}) => ShapeElementData(
 TextElementData _text(String id) => TextElementData(
   id: id,
   position: Offset.zero,
-  width: 200,
-  height: null,
+  size: const Size(200, 120),
   markdown: 'Body',
   style: const TextNodeStyle(fontFamily: 'Inter'),
 );
@@ -631,8 +630,7 @@ void main() {
       TextElementData(
         id: 'text',
         position: Offset.zero,
-        width: 200,
-        height: null,
+        size: const Size(200, 120),
         markdown: 'text',
         style: const TextNodeStyle(fontFamily: 'unavailable font'),
       ),

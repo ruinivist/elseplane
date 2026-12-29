@@ -38,7 +38,7 @@ class TextMarkdownPreview extends StatefulWidget {
 
   final String source;
   final TextNodeStyle style;
-  final ScrollController? scrollController;
+  final ScrollController scrollController;
   final VoidCallback onActivate;
   final VoidCallback onEdit;
   final ValueChanged<Offset> onMove;
@@ -126,13 +126,11 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
         widget.onChangeEnd?.call();
       },
       onPanCancel: () => _dragPosition = null,
-      child: widget.scrollController == null
-          ? Padding(padding: const EdgeInsets.all(24), child: content)
-          : SingleChildScrollView(
-              controller: widget.scrollController,
-              padding: const EdgeInsets.all(24),
-              child: content,
-            ),
+      child: SingleChildScrollView(
+        controller: widget.scrollController,
+        padding: const EdgeInsets.all(24),
+        child: content,
+      ),
     );
   }
 }

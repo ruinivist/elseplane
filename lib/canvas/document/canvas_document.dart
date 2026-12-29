@@ -94,12 +94,10 @@ final class CanvasDocument {
 
   // ---------- Constants ----------
 
-  static const version = 13;
-
-  static bool supportsVersion(int value) => value >= 10 && value <= version;
+  static const version = 14;
 
   static int _readVersion(Object? value) {
-    if (!supportsVersion(_jsonInt(value))) {
+    if (_jsonInt(value) != version) {
       throw const FormatException('Unsupported document version');
     }
     return version;

@@ -63,7 +63,7 @@ class TextElementView extends StatelessWidget {
               : TextMarkdownPreview(
                   source: data.markdown,
                   style: data.style,
-                  scrollController: data.height == null ? null : model.scrollController,
+                  scrollController: model.scrollController,
                   onEdit: onEdit,
                   onActivate: onActivate,
                   onMove: onMove,
@@ -74,19 +74,12 @@ class TextElementView extends StatelessWidget {
             behavior: const _TextBlockScrollBehavior(),
             child: body,
           );
-          final visibleBody = data.height == null
-              ? configuredBody
-              : Scrollbar(
-                  controller: model.scrollController,
-                  thumbVisibility: true,
-                  child: configuredBody,
-                );
-          final surfaceBody = SizedBox(
-            width: data.width,
-            height: data.height,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: textNodeMinimumHeight),
-              child: visibleBody,
+          final surfaceBody = SizedBox.fromSize(
+            size: data.size,
+            child: Scrollbar(
+              controller: model.scrollController,
+              thumbVisibility: true,
+              child: configuredBody,
             ),
           );
           final surface = Material(

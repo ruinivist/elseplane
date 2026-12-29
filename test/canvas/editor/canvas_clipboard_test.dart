@@ -305,8 +305,7 @@ void main() {
             TextElementData(
               id: id,
               position: Offset.zero,
-              width: 200,
-              height: 100,
+              size: const Size(200, 100),
               markdown: markdown,
               style: const TextNodeStyle(fontFamily: 'Inter'),
             ),
@@ -323,7 +322,7 @@ void main() {
       String? payload;
       final clipboard = _clipboard(
         session,
-        boundsOf: (value) => (value as TextElementData).position & Size(value.width, value.height!),
+        boundsOf: (value) => (value as TextElementData).position & value.size,
         writeClipboardText: (text) async => payload = text,
         readClipboard: () async => (text: payload, file: null),
       );
@@ -551,8 +550,7 @@ void main() {
       TextElementData(
         id: 'text',
         position: Offset.zero,
-        width: 280,
-        height: null,
+        size: const Size(280, 120),
         markdown: '![one]($first)\n![two]($second)',
         style: const TextNodeStyle(fontFamily: 'Inter'),
       ),
@@ -1180,8 +1178,7 @@ void main() {
       final text = TextElementData(
         id: 't',
         position: Offset.zero,
-        width: 200,
-        height: 100,
+        size: const Size(200, 100),
         markdown: 'Text',
         style: const TextNodeStyle(fontFamily: 'Inter'),
       );
@@ -1328,14 +1325,18 @@ void main() {
       final a = TextElementData(
         id: 'a',
         position: const Offset(150, 150),
-        width: 180,
-        height: 100,
+        size: const Size(180, 100),
         autoArrange: false,
         rotation: 0.1,
         style: const TextNodeStyle(fontFamily: defaultFontFamily, background: BlockBackgroundKind.glass),
         markdown: '~~~~py\nx\n```\n\n~~~~',
       );
-      final b = a.copyWith(id: 'b', position: const Offset(470, 150), markdown: ' **literal** ');
+      final b = a.copyWith(
+        id: 'b',
+        position: const Offset(470, 150),
+        size: const Size(340, 280),
+        markdown: ' **literal** ',
+      );
       final child = CanvasOutlineNode(elementId: 'child');
       final original = CanvasDocument(
         background: CanvasBackgroundKind.plain,
@@ -1386,6 +1387,7 @@ void main() {
         final raw = session.element('b')! as CodeElementData;
         expect(raw.source, b.markdown);
         expect(raw.language, CodeLanguage.plainText);
+        expect(raw.size, b.size);
       } else {
         expect(session.element('b'), b);
         session.setSelection(['a', 'b']);
@@ -1413,7 +1415,7 @@ void main() {
       expect(text.position, a.position);
       expect(text.rotation, a.rotation);
       expect(text.autoArrange, isFalse);
-      expect(Size(text.width, text.height!), code.size);
+      expect(text.size, code.size);
       expect((session.element('b')! as TextElementData).markdown, b.markdown);
       await convert('code', 'text');
       expect(session.document.elements, converted.elements);
@@ -1495,8 +1497,7 @@ void main() {
       (data) {
         final block = data as TextElementData;
         expect(block.markdown, '  # Heading\n\n**body**  \n');
-        expect(block.width, textNodeDefaultWidth);
-        expect(block.height, textNodeDefaultHeight);
+        expect(block.size, const Size(textNodeDefaultWidth, textNodeDefaultHeight));
         expect(block.style.fontFamily, defaultFontFamily);
         expect(block.style.color, defaultCanvasColor);
         expect(block.style.background, BlockBackgroundKind.glass);
@@ -1858,8 +1859,7 @@ final _document = CanvasDocument(
     TextElementData(
       id: 'text',
       position: const Offset(10, 20),
-      width: 280,
-      height: null,
+      size: const Size(280, 120),
       markdown: 'hello',
       style: const TextNodeStyle(
         fontFamily: 'ABeeZee',

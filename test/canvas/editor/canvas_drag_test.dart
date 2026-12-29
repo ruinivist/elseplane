@@ -226,8 +226,7 @@ Future<EditorSession> _pump(WidgetTester tester, {VoidCallback? onClipboard}) as
           TextElementData(
             id: 'text',
             position: const Offset(300, 450),
-            width: 200,
-            height: 100,
+            size: const Size(200, 100),
             markdown: 'text',
             style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff000000)),
           ),

@@ -74,8 +74,7 @@ void main() {
           TextElementData(
             id: 'text',
             position: Offset.zero,
-            width: 280,
-            height: 100,
+            size: const Size(280, 100),
             markdown: 'saved',
             style: const TextNodeStyle(fontFamily: defaultFontFamily),
           ),
@@ -118,8 +117,7 @@ CanvasDocument _everyElementType() => CanvasDocument(
     TextElementData(
       id: 'text',
       position: const Offset(80, 180),
-      width: 280,
-      height: null,
+      size: const Size(280, 120),
       markdown: '# Saved heading',
       style: const TextNodeStyle(fontFamily: defaultFontFamily),
       frameId: 'frame',

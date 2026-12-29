@@ -18,7 +18,7 @@ void main() {
     expect(member.toJson().keys, isNot(contains('autoFrame')));
     expect(f.toJson().keys, isNot(contains('locked')));
     expect(FrameElementData.fromJson(f.toJson()..remove('autoArrange')).autoArrange, isFalse);
-    expect(CanvasDocument.version, 13);
+    expect(CanvasDocument.version, 14);
     final owned = member.copyWith(frameId: 'f', autoFrame: false, locked: true);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
@@ -255,8 +255,7 @@ void main() {
         TextElementData(
           id: 'text-1',
           position: const Offset(-120, 200),
-          width: 320,
-          height: 180,
+          size: const Size(320, 180),
           markdown: source,
           rotation: math.pi * 3,
           style: const TextNodeStyle(
@@ -322,8 +321,7 @@ void main() {
     ]);
     final node = elements[1] as TextElementData;
     expect(node.position, const Offset(-120, 200));
-    expect(node.width, 320);
-    expect(node.height, 180);
+    expect(node.size, const Size(320, 180));
     expect(node.rotation, math.pi * 3);
     expect(node.markdown, source);
     expect(node.style.fontFamily, 'Inter');
@@ -416,9 +414,8 @@ void main() {
     expect(document.elements, [arrow, pen]);
   });
 
-  test('nullable replacements can clear text color, height, and shape fill', () {
+  test('nullable replacements can clear text color and shape fill', () {
     const style = TextNodeStyle(fontFamily: 'Inter', color: Color(0xff123456));
-    final text = TextElementData.fromJson(_encodedText());
     final shape = ShapeElementData(
       id: 'shape',
       kind: ShapeKind.rectangle,
@@ -430,8 +427,6 @@ void main() {
     );
     expect(style.copyWith(clearColor: true).color, isNull);
     expect(style.copyWith().color, style.color);
-    expect(text.copyWith(clearHeight: true).height, isNull);
-    expect(text.copyWith().height, text.height);
     expect(shape.copyWith(clearFillColor: true).fillColor, isNull);
     expect(shape.copyWith().fillColor, shape.fillColor);
   });
@@ -441,16 +436,6 @@ void main() {
     expect(TextNodeStyle.fromJson(style.toJson()).fontFamily, style.fontFamily);
     for (final family in ['', '   ']) {
       expect(() => TextNodeStyle.fromJson({'fontFamily': family, 'background': 'card'}), throwsFormatException);
-    }
-  });
-
-  test('supported documents load and serialize at the current version', () {
-    for (var version = 10; version <= CanvasDocument.version; version++) {
-      final input = _document(version: version);
-      final document = CanvasDocument.fromJson(input);
-      expect(document.schemaVersion, CanvasDocument.version);
-      expect(document.toJson(), CanvasDocument.fromJson(_document()).toJson());
-      expect(input['version'], version);
     }
   });
 
@@ -475,7 +460,7 @@ void main() {
 
   test('unknown document versions are rejected', () {
     for (final (version, message) in [
-      (9, 'Unsupported document version'),
+      (CanvasDocument.version - 1, 'Unsupported document version'),
       (CanvasDocument.version + 1, 'Unsupported document version'),
       (2.5, 'value must be an integer'),
     ]) {
@@ -675,9 +660,11 @@ void main() {
     const invalidArrow = 'Invalid arrow geometry';
     for (final (element, key, value, message) in [
       (_encodedText(), 'position', {'x': double.infinity, 'y': 0}, 'offset.x must be finite'),
-      (_encodedText(), 'size', {'width': double.nan}, 'element.size.width must be finite'),
-      (_encodedText(), 'size', {'width': 420.0, 'height': double.nan}, 'element.size.height must be finite'),
-      (_encodedText(), 'size', {'width': textNodeMinimumWidth - 1}, belowMinimum),
+      (_encodedText(), 'size', {'width': 420.0}, 'Required keys are missing: height'),
+      (_encodedText(), 'size', {'height': 220.0}, 'Required keys are missing: width'),
+      (_encodedText(), 'size', {'width': double.nan, 'height': 220.0}, 'size.width must be finite'),
+      (_encodedText(), 'size', {'width': 420.0, 'height': double.nan}, 'size.height must be finite'),
+      (_encodedText(), 'size', {'width': textNodeMinimumWidth - 1, 'height': 220.0}, belowMinimum),
       (_encodedText(), 'size', {'width': 420.0, 'height': textNodeMinimumHeight - 1}, belowMinimum),
       (_encodedText(), 'rotation', double.infinity, 'rotation must be finite'),
       (_encodedCode(), 'rotation', double.infinity, 'rotation must be finite'),
@@ -752,13 +739,6 @@ void main() {
         reason: '${element['type']} $key: $value',
       );
     }
-  });
-
-  test('missing text height keeps automatic sizing', () {
-    final node = CanvasDocument.fromJson(_document()).elements.single as TextElementData;
-
-    expect(node.height, isNull);
-    expect(node.toJson()['size'], isNot(contains('height')));
   });
 
   test('arrow width boundaries round trip', () {
@@ -885,7 +865,7 @@ Map<String, Object?> _encodedText({String id = 'text-1'}) => {
   'id': id,
   'type': 'text',
   'position': {'x': 0.0, 'y': 0.0},
-  'size': <String, Object?>{'width': 420.0},
+  'size': <String, Object?>{'width': 420.0, 'height': 220.0},
   'rotation': 0.0,
   'markdown': '',
   'style': <String, Object?>{'fontFamily': 'Source Serif 4', 'color': '#201C1A', 'background': 'card'},

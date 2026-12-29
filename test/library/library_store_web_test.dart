@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
@@ -120,8 +121,7 @@ void main() {
           TextElementData(
             id: id,
             position: Offset.zero,
-            width: 200,
-            height: null,
+            size: const Size(200, 120),
             markdown: id,
             style: const TextNodeStyle(fontFamily: 'Inter'),
           ),

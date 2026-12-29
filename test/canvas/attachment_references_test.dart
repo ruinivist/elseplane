@@ -14,8 +14,7 @@ void main() {
       TextElementData(
         id: 'text',
         position: Offset.zero,
-        width: 420,
-        height: null,
+        size: const Size(420, 120),
         markdown:
             '''
 ![inline]($_path0)

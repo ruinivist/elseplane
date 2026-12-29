@@ -533,8 +533,7 @@ void _replaceShape(EditorSession session) {
 TextElementData _text(String markdown) => TextElementData(
   id: 'text',
   position: const ui.Offset(30, 80),
-  width: 300,
-  height: 200,
+  size: const Size(300, 200),
   markdown: markdown,
   style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
 );

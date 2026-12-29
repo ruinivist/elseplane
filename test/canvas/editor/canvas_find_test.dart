@@ -352,8 +352,7 @@ void main() {
       final note = TextElementData(
         id: id,
         position: const Offset(14000, 15000),
-        width: 220,
-        height: null,
+        size: const Size(220, 120),
         markdown: 'Needle\n\n${'One paragraph.\n\n' * 5}',
         style: const TextNodeStyle(fontFamily: 'JetBrains Mono', background: BlockBackgroundKind.transparent),
       );
@@ -378,15 +377,12 @@ void main() {
         },
       );
       final before = grid.offset;
-      final declared = grid.getInfo(id).childSize!.height;
       await pressCommand(tester, LogicalKeyboardKey.keyF);
       await tester.pumpAndSettle();
       if (reuseId) {
         expect(grid.offset, before);
       } else {
-        final layout = grid.getInfo(id);
-        expect(layout.childSize!.height, greaterThan(declared));
-        final center = layout.gsPosition + layout.childSize!.center(Offset.zero);
+        final center = note.size.center(note.position);
         expect((grid.offset + grid.canvasSize.center(Offset.zero) / grid.scale - center).distance, lessThan(0.01));
       }
       expect(grid.scale, 1);

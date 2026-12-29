@@ -15,8 +15,7 @@ TextEditorResources fontModel() {
     TextElementData(
       id: 'text',
       position: Offset.zero,
-      width: 420,
-      height: 108,
+      size: const Size(420, 108),
       markdown: 'original',
       style: const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
     ),
@@ -37,15 +36,19 @@ Future<void> pumpMarkdown(WidgetTester tester, String source, TextNodeStyle styl
       ),
     );
 
-Widget fontPreview(String source, TextNodeStyle style) => TextMarkdownPreview(
-  source: source,
-  style: style,
-  scrollController: null,
-  onActivate: () {},
-  onEdit: () {},
-  onMove: (_) {},
-  images: testMarkdownImages(),
-);
+Widget fontPreview(String source, TextNodeStyle style) {
+  final scroll = ScrollController();
+  addTearDown(scroll.dispose);
+  return TextMarkdownPreview(
+    source: source,
+    style: style,
+    scrollController: scroll,
+    onActivate: () {},
+    onEdit: () {},
+    onMove: (_) {},
+    images: testMarkdownImages(),
+  );
+}
 
 Future<void> pumpFontSettings(
   WidgetTester tester,

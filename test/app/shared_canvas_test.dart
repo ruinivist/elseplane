@@ -185,8 +185,7 @@ http.Response _documentResponse() => http.Response(
         TextElementData(
           id: 'text',
           position: const Offset(10, 20),
-          width: 280,
-          height: null,
+          size: const Size(280, 120),
           markdown: '![image]($_image)',
           style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201c1a)),
         ),

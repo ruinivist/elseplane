@@ -712,8 +712,7 @@ Future<EditorSession> _pump(WidgetTester tester) async {
           TextElementData(
             id: 'text',
             position: const Offset(100, 100),
-            width: 240,
-            height: null,
+            size: const Size(240, 120),
             markdown: 'text',
             style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
             autoArrange: false,

@@ -490,8 +490,7 @@ CanvasDocument _document(String markdown) => CanvasDocument(
     TextElementData(
       id: 'text',
       position: const Offset(10, 20),
-      width: 280,
-      height: null,
+      size: const Size(280, 120),
       markdown: markdown,
       style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201C1A)),
     ),

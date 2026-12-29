@@ -7,7 +7,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -181,7 +180,7 @@ void main() {
     expect(model.end, cursor + scroll);
   });
 
-  testWidgets('natural-height text and a rotated code body provide live measured anchors', (tester) async {
+  testWidgets('fixed-height text and a rotated code body provide live anchors', (tester) async {
     final arrow = (_arrowDocument().elements.single as ArrowElementData).copyWith(
       startAttachment: const ArrowAttachment(targetId: 'text', side: ArrowAnchorSide.bottom),
       endAttachment: const ArrowAttachment(targetId: 'code', side: ArrowAnchorSide.top),
@@ -189,8 +188,7 @@ void main() {
     final text = TextElementData(
       id: 'text',
       position: const Offset(100, 230),
-      width: 180,
-      height: null,
+      size: const Size(180, 120),
       markdown: 'One line',
       style: const TextNodeStyle(fontFamily: defaultFontFamily),
     );
@@ -208,16 +206,13 @@ void main() {
     await tester.pumpAndSettle();
     ArrowElementView view() => tester.widget(find.byType(ArrowElementView));
     final session = canvasElement(tester, arrow).session;
-    final start = view().geometry.start;
+    expect(view().geometry.start, const Offset(190, 350));
     expect(view().geometry.end.dx, closeTo(660, 1e-6));
     expect(view().geometry.end.dy, closeTo(340, 1e-6));
 
-    session.setMarkdown(text.id, List.filled(6, 'Another paragraph').join('\n\n'));
+    session.resizeText(text.id, const Offset(0, 80));
     await tester.pumpAndSettle();
-    final textView = find.byType(TextElementView);
-    expect(view().geometry.start.dy, greaterThan(start.dy));
-    expect(view().geometry.start.dy, closeTo(tester.getBottomLeft(textView).dy, 1e-6));
-    expect(view().geometry.start.dx, 190);
+    expect(view().geometry.start, const Offset(190, 430));
     expect(view().geometry.controls, arrow.controls);
   });
 

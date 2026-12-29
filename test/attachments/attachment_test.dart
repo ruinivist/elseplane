@@ -192,8 +192,7 @@ TextEditorResources _model(String markdown, [AttachmentStore? store]) => testTex
   TextElementData(
     id: 'text',
     position: Offset.zero,
-    width: 420,
-    height: null,
+    size: const Size(420, 120),
     markdown: markdown,
     style: const TextNodeStyle(
       fontFamily: 'Inter',

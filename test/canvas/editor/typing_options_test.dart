@@ -195,8 +195,7 @@ final List<_Field> _fields = [
     element: TextElementData(
       id: 'element',
       position: const Offset(500, 270),
-      width: 200,
-      height: 60,
+      size: const Size(200, 60),
       markdown: 'words',
       style: const TextNodeStyle(fontFamily: 'Saved font'),
     ),

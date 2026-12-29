@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -29,8 +30,7 @@ void main() {
           TextElementData(
             id: id,
             position: Offset.zero,
-            width: 200,
-            height: null,
+            size: const Size(200, 120),
             markdown: id,
             style: const TextNodeStyle(fontFamily: 'Inter'),
           ),
@@ -121,7 +121,7 @@ void main() {
     final skipped = _document('attachments/123e4567-e89b-42d3-a456-426614174001.png', 'skipped');
     final source = _MemorySource(
       files: {
-        'Projects/Map.canvas.json': _json(valid.toJson()..['version'] = 10),
+        'Projects/Map.canvas.json': _json(valid.toJson()),
         'Projects/Broken.canvas.json': Uint8List.fromList([0xff]),
         'Projects/Unsupported.canvas.json': _json({
           ..._document('attachments/123e4567-e89b-42d3-a456-426614174001.png', 'unsupported').toJson(),

@@ -55,25 +55,6 @@ Map<String, double> _viewportToJson(CanvasViewport viewport) => {
   'scale': viewport.scale,
 };
 
-({double width, double? height}) _textSizeFromJson(
-  Map<String, dynamic> json,
-) {
-  $checkKeys(
-    json,
-    allowedKeys: const ['width', 'height'],
-    requiredKeys: const ['width'],
-  );
-  final width = (json['width'] as num).toDouble();
-  final height = (json['height'] as num?)?.toDouble();
-  _validateFinite(width, 'element.size.width');
-  if (height != null) _validateFinite(height, 'element.size.height');
-  return (width: width, height: height);
-}
-
-Map<String, Object?> _textSizeToJson(
-  ({double width, double? height}) size,
-) => <String, Object?>{'width': size.width, 'height': ?size.height};
-
 final class _OffsetConverter extends JsonConverter<Offset, Map<String, dynamic>> {
   const _OffsetConverter();
 

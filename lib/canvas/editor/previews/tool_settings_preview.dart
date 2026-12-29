@@ -90,8 +90,7 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         TextElementData(
           id: 'text',
           position: Offset.zero,
-          width: 300,
-          height: null,
+          size: const Size(300, 120),
           markdown: 'Preview',
           style: const TextNodeStyle(fontFamily: defaultFontFamily),
         ),

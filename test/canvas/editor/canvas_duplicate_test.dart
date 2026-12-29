@@ -144,8 +144,7 @@ void main() {
     final text = TextElementData(
       id: 'text',
       position: const Offset(400, 200),
-      width: 200,
-      height: 100,
+      size: const Size(200, 100),
       markdown: 'Text',
       style: const TextNodeStyle(fontFamily: 'Inter'),
     );
@@ -231,8 +230,7 @@ void main() {
     TextElementData(
       id: 'text',
       position: _origin,
-      width: 250,
-      height: 100,
+      size: const Size(250, 100),
       markdown: 'Text',
       style: const TextNodeStyle(fontFamily: 'Inter'),
     ),

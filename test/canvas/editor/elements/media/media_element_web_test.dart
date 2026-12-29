@@ -36,8 +36,7 @@ void main() {
               TextElementData(
                 id: 'text',
                 position: const Offset(120, 150),
-                width: 280,
-                height: null,
+                size: const Size(280, 120),
                 markdown: 'original',
                 style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201C1A)),
               ),

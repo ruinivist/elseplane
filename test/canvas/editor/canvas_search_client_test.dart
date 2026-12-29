@@ -15,8 +15,7 @@ void main() {
     final text = TextElementData(
       id: 'a',
       position: Offset.zero,
-      width: 300,
-      height: null,
+      size: const Size(300, 120),
       markdown: 'body',
       style: const TextNodeStyle(fontFamily: 'Inter'),
     );

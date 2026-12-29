@@ -639,11 +639,11 @@ class EditorSession extends ChangeNotifier {
     );
   }
 
-  void resizeText(String id, Size renderedSize, Offset delta) =>
-      _transform([id], (value) => resizeTextElement(value as TextElementData, renderedSize, delta), promote: true);
+  void resizeText(String id, Offset delta) =>
+      _transform([id], (value) => resizeTextElement(value as TextElementData, delta), promote: true);
 
-  void resizeCode(String id, Size size) =>
-      _transform([id], (value) => resizeCodeElement(value as CodeElementData, size), promote: true);
+  void resizeCode(String id, Offset delta) =>
+      _transform([id], (value) => resizeCodeElement(value as CodeElementData, delta), promote: true);
 
   void resizeMedia(String id, Offset delta, double aspectRatio) =>
       _transform([id], (value) => resizeMediaElement(value as MediaElementData, delta, aspectRatio), promote: true);

@@ -301,8 +301,7 @@ void main() {
                   : TextElementData(
                       id: id,
                       position: position,
-                      width: 180,
-                      height: 100,
+                      size: const Size(180, 100),
                       markdown: 'Editing',
                       style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
                     ),
@@ -387,36 +386,6 @@ void main() {
     expect((session.element('editor')! as ShapeElementData).text, 'Kept editing');
   });
 
-  testWidgets('does not recenter a Markdown target measured before the jump', (tester) async {
-    setViewSize(tester, const Size(1000, 540));
-    final session = testSession(
-      CanvasDocument(
-        background: CanvasBackgroundKind.plain,
-        elements: [
-          TextElementData(
-            id: 'note',
-            position: const Offset(40, 40),
-            width: 220,
-            height: null,
-            markdown: 'Short note',
-            style: const TextNodeStyle(fontFamily: 'JetBrains Mono', background: BlockBackgroundKind.transparent),
-          ),
-        ],
-        outline: [CanvasOutlineNode(elementId: 'note')],
-      ),
-    );
-    await _show(tester, session);
-    final grid = canvasController(tester);
-    final initial = grid.getInfo('note');
-    final center = initial.gsPosition + initial.childSize!.center(Offset.zero);
-    await tester.tap(_row('Short note'));
-    await tester.pump();
-    session.setMarkdown('note', 'Short note\n\n${'One paragraph.\n\n' * 6}');
-    await tester.pumpAndSettle();
-    expect(grid.getInfo('note').childSize!.height, greaterThan(initial.childSize!.height));
-    expect((grid.offset + grid.canvasSize.center(Offset.zero) / grid.scale - center).distance, lessThan(0.01));
-  });
-
   for (final replace in [false, true]) {
     testWidgets('stops an in-flight jump when ${replace ? 'the canvas switches' : 'the target is deleted'}', (
       tester,
@@ -466,8 +435,7 @@ EditorSession _session({
         TextElementData(
           id: id,
           position: position,
-          width: textNodeMinimumWidth,
-          height: 100,
+          size: const Size(textNodeMinimumWidth, 100),
           markdown: '# $label',
           style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
         ),

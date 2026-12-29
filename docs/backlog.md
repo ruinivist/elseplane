@@ -29,9 +29,6 @@ confirmed behavior.
   interrupted, or if the element was removed and restored in between. Their
   callbacks in `_buildControlsPortal` in `lib/canvas/editor/canvas_view.dart`
   don't check the press they belong to. Seen in a widget test.
-- **Reproduced — rotated text shifts when typing ends:** When the Markdown editor
-  gives way to a preview of another height, rotated text with automatic height moves, because the box rotates around its center. At 0.65
-  radians, going from 168 px to 130 px moved it 11.5 px. Unrotated text is fine.
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.

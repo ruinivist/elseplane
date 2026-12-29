@@ -129,7 +129,7 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
           controller: widget.model.controller,
           focusNode: widget.model.focusNode,
           scrollController: widget.model.scrollController,
-          expands: widget.model.node.height != null,
+          expands: true,
           maxLines: null,
           cursorColor: colors.accent,
           decoration: InputDecoration(

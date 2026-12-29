@@ -187,8 +187,7 @@ void main() {
       TextElementData(
         id: 'text',
         position: const Offset(60, 340),
-        width: 180,
-        height: null,
+        size: const Size(180, 120),
         markdown: 'Hello',
         style: const TextNodeStyle(fontFamily: defaultFontFamily),
       ),

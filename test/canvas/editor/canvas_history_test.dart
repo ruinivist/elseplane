@@ -937,8 +937,7 @@ CanvasDocument _textDocument() => CanvasDocument(
     TextElementData(
       id: 'text',
       position: const Offset(200, 240),
-      width: 280,
-      height: null,
+      size: const Size(280, 120),
       markdown: 'original',
       style: const TextNodeStyle(
         fontFamily: 'Inter',

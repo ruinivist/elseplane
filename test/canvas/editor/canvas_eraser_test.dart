@@ -45,8 +45,7 @@ void main() {
         TextElementData(
           id: 'text-overlap',
           position: const Offset(100, 250),
-          width: 280,
-          height: 100,
+          size: const Size(280, 100),
           markdown: 'overlap',
           style: const TextNodeStyle(
             fontFamily: 'Source Serif 4',
@@ -75,8 +74,7 @@ void main() {
         TextElementData(
           id: 'text-drag',
           position: const Offset(500, 250),
-          width: 160,
-          height: 100,
+          size: const Size(160, 100),
           markdown: 'drag',
           style: const TextNodeStyle(
             fontFamily: 'Source Serif 4',
@@ -86,8 +84,7 @@ void main() {
         TextElementData(
           id: 'text-safe',
           position: const Offset(500, 450),
-          width: 160,
-          height: 100,
+          size: const Size(160, 100),
           markdown: 'surviving child',
           style: const TextNodeStyle(fontFamily: 'Source Serif 4'),
         ),

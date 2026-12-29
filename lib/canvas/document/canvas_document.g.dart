@@ -336,9 +336,9 @@ TextElementData _$TextElementDataFromJson(Map<String, dynamic> json) =>
           'position',
           (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
         ),
-        textSize: $checkedConvert(
+        size: $checkedConvert(
           'size',
-          (v) => _textSizeFromJson(v as Map<String, dynamic>),
+          (v) => const _SizeConverter().fromJson(v as Map<String, dynamic>),
         ),
         markdown: $checkedConvert('markdown', (v) => v as String),
         style: $checkedConvert('style', (v) => TextNodeStyle.fromJson(v)),
@@ -349,7 +349,7 @@ TextElementData _$TextElementDataFromJson(Map<String, dynamic> json) =>
         autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
       );
       return val;
-    }, fieldKeyMap: const {'textSize': 'size'});
+    });
 
 Map<String, dynamic> _$TextElementDataToJson(TextElementData instance) =>
     <String, dynamic>{
@@ -360,7 +360,7 @@ Map<String, dynamic> _$TextElementDataToJson(TextElementData instance) =>
       'frameId': ?instance.frameId,
       'autoFrame': ?_writeFalse(instance.autoFrame),
       'position': const _OffsetConverter().toJson(instance.position),
-      'size': _textSizeToJson(instance.textSize),
+      'size': const _SizeConverter().toJson(instance.size),
       'markdown': instance.markdown,
       'style': instance.style.toJson(),
       'rotation': instance.rotation,

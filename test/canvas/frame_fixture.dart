@@ -17,8 +17,7 @@ final framedDocument = CanvasDocument(
     TextElementData(
       id: 'title',
       position: const Offset(30, 50),
-      width: 200,
-      height: null,
+      size: const Size(200, 120),
       markdown: '# Title',
       style: const TextNodeStyle(fontFamily: 'Inter'),
       frameId: 'frame',

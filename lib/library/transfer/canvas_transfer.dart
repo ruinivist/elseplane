@@ -375,7 +375,7 @@ final class _TransferDecodeCancelled implements Exception {
   } on FormatException {
     return (document: null, issue: TransferIssue(path: path, reason: 'Invalid JSON'));
   }
-  if (json case {'version': final int version} when !CanvasDocument.supportsVersion(version)) {
+  if (json case {'version': final int version} when version != CanvasDocument.version) {
     return (document: null, issue: TransferIssue(path: path, reason: 'Unsupported canvas schema'));
   }
   try {

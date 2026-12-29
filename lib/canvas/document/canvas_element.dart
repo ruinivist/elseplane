@@ -510,8 +510,7 @@ final class TextElementData extends FrameMemberData {
   TextElementData({
     required String id,
     required this.position,
-    required double width,
-    required double? height,
+    required this.size,
     required this.markdown,
     required this.style,
     super.autoArrange,
@@ -519,14 +518,13 @@ final class TextElementData extends FrameMemberData {
     super.frameId,
     super.autoFrame,
     this.rotation = 0,
-  }) : textSize = (width: width, height: height),
-       super(id, 'text');
+  }) : super(id, 'text');
 
   TextElementData._json({
     required String id,
     required String type,
     required this.position,
-    required this.textSize,
+    required this.size,
     required this.markdown,
     required this.style,
     required this.rotation,
@@ -544,17 +542,11 @@ final class TextElementData extends FrameMemberData {
 
   @_OffsetConverter()
   final Offset position;
-  @JsonKey(name: 'size', fromJson: _textSizeFromJson, toJson: _textSizeToJson)
-  final ({double width, double? height}) textSize;
+  @_SizeConverter()
+  final Size size;
   final String markdown;
   final TextNodeStyle style;
   final double rotation;
-
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  double get width => textSize.width;
-
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  double? get height => textSize.height;
 
   // ---------- Serialization ----------
 
@@ -572,9 +564,7 @@ final class TextElementData extends FrameMemberData {
     bool clearFrameId = false,
     bool? autoFrame,
     Offset? position,
-    double? width,
-    double? height,
-    bool clearHeight = false,
+    Size? size,
     String? markdown,
     TextNodeStyle? style,
     double? rotation,
@@ -585,8 +575,7 @@ final class TextElementData extends FrameMemberData {
     autoFrame: autoFrame ?? this.autoFrame,
     id: id ?? this.id,
     position: position ?? this.position,
-    width: width ?? this.width,
-    height: clearHeight ? null : height ?? this.height,
+    size: size ?? this.size,
     markdown: markdown ?? this.markdown,
     style: style ?? this.style,
     rotation: rotation ?? this.rotation,
@@ -1076,8 +1065,7 @@ bool _sameElement(CanvasElementData first, CanvasElementData second) => switch (
     (a.position, a.width, a.url, a.rotation, a.pdf, a.aspectRatio) ==
         (b.position, b.width, b.url, b.rotation, b.pdf, b.aspectRatio),
   (final TextElementData a, final TextElementData b) =>
-    (a.position, a.textSize, a.markdown, a.style, a.rotation) ==
-        (b.position, b.textSize, b.markdown, b.style, b.rotation),
+    (a.position, a.size, a.markdown, a.style, a.rotation) == (b.position, b.size, b.markdown, b.style, b.rotation),
   (final CodeElementData a, final CodeElementData b) =>
     (a.position, a.size, a.language, a.source, a.title, a.showLineNumbers, a.background, a.rotation) ==
         (b.position, b.size, b.language, b.source, b.title, b.showLineNumbers, b.background, b.rotation),
@@ -1107,7 +1095,7 @@ int _elementHash(CanvasElementData value) => switch (value) {
     a.labelColor,
   ),
   final MediaElementData a => Object.hash(a.position, a.width, a.url, a.rotation, a.pdf, a.aspectRatio),
-  final TextElementData a => Object.hash(a.position, a.textSize, a.markdown, a.style, a.rotation),
+  final TextElementData a => Object.hash(a.position, a.size, a.markdown, a.style, a.rotation),
   final CodeElementData a => Object.hash(
     a.position,
     a.size,
@@ -1183,7 +1171,7 @@ void _validateElement(CanvasElementData value) {
       _validateFinite(a.rotation, 'rotation');
     case final TextElementData a:
       position(a.position);
-      size(Size(a.width, a.height ?? textNodeMinimumHeight), const Size(textNodeMinimumWidth, textNodeMinimumHeight));
+      size(a.size, const Size(textNodeMinimumWidth, textNodeMinimumHeight));
       _validateFinite(a.rotation, 'rotation');
       a.style._validate();
     case final CodeElementData a:

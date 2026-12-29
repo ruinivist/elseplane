@@ -244,18 +244,6 @@ void main() {
     expect(_filters(tester, text), [false]);
   });
 
-  testWidgets('an auto-height note keeps blur on itself and every later backdrop', (tester) async {
-    final session = _session([
-      _text('earlier', const Offset(40, 90)),
-      _text('auto', const Offset(375, 90), height: null),
-      _text('later', const Offset(375, 310)),
-    ]);
-    await _pumpCanvas(tester, session);
-    expect(_filters(tester, _note('earlier')), [false]);
-    expect(_filters(tester, _note('auto')), [true]);
-    expect(_filters(tester, _note('later')), [true]);
-  });
-
   testWidgets('changing the theme shadow updates which cards can skip blur', (tester) async {
     final session = _session([
       _text('lower', const Offset(40, 90)),
@@ -286,11 +274,10 @@ void main() {
 EditorSession _session(List<CanvasElementData> elements) =>
     testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements));
 
-TextElementData _text(String id, Offset position, {double? height = 135}) => TextElementData(
+TextElementData _text(String id, Offset position, {double height = 135}) => TextElementData(
   id: id,
   position: position,
-  width: 220,
-  height: height,
+  size: Size(220, height),
   markdown: 'A note',
   style: const TextNodeStyle(fontFamily: 'JetBrains Mono', background: BlockBackgroundKind.glass),
   autoArrange: false,

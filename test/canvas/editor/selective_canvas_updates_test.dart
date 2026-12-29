@@ -207,8 +207,7 @@ void main() {
     final note = TextElementData(
       id: 'note',
       position: const Offset(360, 450),
-      width: 220,
-      height: 90,
+      size: const Size(220, 90),
       markdown: 'Glass note',
       style: const TextNodeStyle(fontFamily: defaultFontFamily, background: BlockBackgroundKind.glass),
     );

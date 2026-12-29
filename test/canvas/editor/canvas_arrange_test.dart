@@ -1770,8 +1770,7 @@ TextElementData _text(String id, Offset position) => TextElementData(
   autoArrange: false,
   id: id,
   position: position,
-  width: 280,
-  height: null,
+  size: const Size(280, 220),
   markdown: 'contents',
   style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201C1A)),
 );

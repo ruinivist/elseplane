@@ -104,9 +104,9 @@ void main() {
     for (final (id, change) in <(String, VoidCallback)>[
       ('shape', () => session.setShapeText('shape', 'Longer label')),
       ('text', () => session.setMarkdown('text', '# Changed')),
-      ('text', () => session.resizeText('text', const Size(260, 110), const Offset(20, 20))),
+      ('text', () => session.resizeText('text', const Offset(20, 20))),
       ('code', () => session.setCodeSource('code', 'changed')),
-      ('code', () => session.resizeCode('code', const Size(400, 300))),
+      ('code', () => session.resizeCode('code', const Offset(120, 60))),
     ]) {
       session.setSelection([id]);
       await tester.pumpAndSettle();
@@ -368,8 +368,7 @@ CanvasDocument _document() => CanvasDocument(
       TextElementData(
         id: id,
         position: Offset(300, y),
-        width: 260,
-        height: 110,
+        size: const Size(260, 110),
         markdown: '# $label',
         style: const TextNodeStyle(fontFamily: defaultFontFamily),
       ),

@@ -46,7 +46,7 @@ class TextEditorResources extends ElementResources<TextElementData> {
   Offset get canvasPosition => data.position;
 
   @override
-  Size get canvasSize => Size(data.width, data.height ?? textNodeMinimumHeight);
+  Size get canvasSize => data.size;
 
   TextNodeStyle get style => node.style;
 

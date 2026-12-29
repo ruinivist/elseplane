@@ -177,7 +177,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   late final void Function(Set<String>) _attachmentInvalidator = _invalidateAttachments;
   void Function(void Function(Set<String>)?)? _registeredInvalidatorCallback;
   final _declaredSizes = <String, Size>{};
-  final _laidOutTextIds = <String>{};
   final _arrowGeometries = <String, ArrowGeometry>{};
   final ValueNotifier<int> _arrowLayout = ValueNotifier(0);
   bool _arrowLayoutSyncPending = false;
@@ -902,25 +901,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _moveSelectedChildren(CanvasElementData model, Offset delta) => _target(model).move(delta);
 
-  void _resizeTextBlock(TextElementData model, Size renderedSize, Offset screenDelta) {
+  void _resizeTextBlock(TextElementData model, Offset screenDelta) {
     if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
-    _target(
-      model,
-    ).transform(() => _session.resizeText(model.id, renderedSize, _localTransformDelta(_rotation(model), screenDelta)));
+    _target(model).transform(() => _session.resizeText(model.id, _localTransformDelta(_rotation(model), screenDelta)));
   }
 
   void _resizeCodeBlock(CodeElementData model, Offset screenDelta) {
     if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
-    final localDelta = _localTransformDelta(_rotation(model), screenDelta);
-    _target(model).transform(
-      () => _session.resizeCode(
-        model.id,
-        Size(
-          (_session.element(model.id)! as CodeElementData).size.width + localDelta.dx,
-          (_session.element(model.id)! as CodeElementData).size.height + localDelta.dy,
-        ),
-      ),
-    );
+    _target(model).transform(() => _session.resizeCode(model.id, _localTransformDelta(_rotation(model), screenDelta)));
   }
 
   void _resizeMedia(MediaElementData model, Offset screenDelta) {
@@ -973,8 +961,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   TextElementData _newTextBlock(Offset position, BlockBackgroundKind background, String markdown) => TextElementData(
     id: const Uuid().v4(),
     position: position,
-    width: textNodeDefaultWidth,
-    height: textNodeDefaultHeight,
+    size: const Size(textNodeDefaultWidth, textNodeDefaultHeight),
     markdown: markdown,
     style: TextNodeStyle(
       fontFamily: defaultFontFamily,
@@ -1035,17 +1022,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         children: [
           ValueListenableBuilder(
             valueListenable: renderState,
-            builder: (context, state, _) {
-              if (state == null) return const SizedBox.shrink();
-              final content = _buildElement(state);
-              if (state.data is! TextElementData) return content;
-              return LayoutBuilder(
-                builder: (context, _) {
-                  if (identical(_session.elementLifetime(value.id), lifetime)) _laidOutTextIds.add(value.id);
-                  return content;
-                },
-              );
-            },
+            builder: (context, state, _) => state == null ? const SizedBox.shrink() : _buildElement(state),
           ),
           Positioned.fill(
             child: ValueListenableBuilder(
@@ -1255,10 +1232,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         body: position & size,
         rotation: rotation,
       ),
-      TextElementData(height: null, :final rotation) => ArrowAnchorFrame(
-        body: bounds.topLeft & measuredSize(),
-        rotation: rotation,
-      ),
       MediaElementData() when (_resources[value.id] as MediaResources?)?.canRotate == false => ArrowAnchorFrame(
         body: bounds.topLeft & measuredSize(),
         rotation: value.rotation,
@@ -1413,7 +1386,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final mediaHasSurface = media != null && !media.hasImage;
     final glass = background == BlockBackgroundKind.glass || mediaHasSurface && _mediaUsesGlass;
     final bounds = switch (value) {
-      TextElementData(height: null) => null,
       MediaElementData(pdf: != null) => _bounds(value),
       MediaElementData(:final position) =>
         media == null
@@ -1481,7 +1453,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   CodeElementData _toCode(TextElementData text) {
     final code = parseSingleFencedCodeBlock(text.markdown);
-    final height = text.height ?? _canvasController.getInfo(text.id).childSize?.height ?? 0;
     return CodeElementData(
       id: text.id,
       position: text.position,
@@ -1492,8 +1463,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       locked: text.locked,
       background: text.style.background,
       size: Size(
-        math.max(codeBlockMinimumSize.width, text.width),
-        math.max(codeBlockMinimumSize.height, height),
+        math.max(codeBlockMinimumSize.width, text.size.width),
+        math.max(codeBlockMinimumSize.height, text.size.height),
       ),
       language: code?.language ?? CodeLanguage.plainText,
       source: code?.source ?? text.markdown,
@@ -1510,8 +1481,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     frameId: code.frameId,
     autoFrame: code.autoFrame,
     locked: code.locked,
-    width: code.size.width,
-    height: code.size.height,
+    size: code.size,
     markdown: formatCodeBlockAsMarkdown(code),
     style: TextNodeStyle(fontFamily: defaultFontFamily, color: defaultCanvasColor, background: code.background),
   );
@@ -1787,7 +1757,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       _targets.remove(id);
       _selectionKeys.remove(id);
       _declaredSizes.remove(id);
-      _laidOutTextIds.remove(id);
       _arrowGeometries.remove(id);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1887,35 +1856,16 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (!_canJump(session, id, lifetime, jump)) return;
     final activeJump = _activeJump = (id: id, generation: jump);
     final target = session.element(id)!;
-    final needsLayout = target is TextElementData && target.height == null && !_laidOutTextIds.contains(id);
     final zoom = scale;
-    final viewport = _canvasController.canvasSize;
-    final middle = viewport.center(Offset.zero) / zoom;
-    final offset = _elementCanvasCenter(target) - middle;
+    final middle = _canvasController.canvasSize.center(Offset.zero) / zoom;
+    final destination = _elementCanvasCenter(target) - middle;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    Future<void> centerAt(Offset destination) async {
+    try {
       if (reducedMotion) {
         _canvasController.scrollBy((destination - _canvasController.offset) * zoom);
       } else {
         await _canvasController.animateToOffsetAndScale(offset: destination, scale: zoom);
       }
-    }
-
-    try {
-      await centerAt(offset);
-      if (!needsLayout || !_canJump(session, id, lifetime, jump)) return;
-      await WidgetsBinding.instance.endOfFrame;
-      if (!_canJump(session, id, lifetime, jump) ||
-          !_laidOutTextIds.contains(id) ||
-          viewport != _canvasController.canvasSize ||
-          scale != zoom ||
-          (_canvasController.offset - offset).distanceSquared > 0.000001) {
-        return;
-      }
-      final landed = session.element(id);
-      if (landed is! TextElementData || landed.height != null) return;
-      final destination = _elementCanvasCenter(landed) - middle;
-      if ((destination - offset).distanceSquared > 0.000001) await centerAt(destination);
     } finally {
       if (_activeJump == activeJump) _activeJump = null;
     }
@@ -1968,17 +1918,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Rendering ----------
 
-  _ResizeHandleSpec? _resizeHandleSpec(CanvasElementData anchor, Size childSize, Offset bodyOffset) => switch (anchor) {
+  _ResizeHandleSpec? _resizeHandleSpec(CanvasElementData anchor, Offset bodyOffset) => switch (anchor) {
     final TextElementData text => (
-      corner: childSize.bottomRight(const Offset(-2, -2)),
+      corner: text.size.bottomRight(const Offset(-2, -2)),
       key: 'text-block-resize-handle',
       semanticLabel: 'Resize text block',
       showCornerSurface: false,
-      startDrag: (target) {
-        // The pressed size, because the preview that replaces an open editor can have another height.
-        final size = _canvasController.getInfo(text.id).childSize ?? childSize;
-        return CallbackDrag((delta) => _resizeTextBlock(text, size, delta), onEnd: target.finish);
-      },
+      startDrag: (target) => CallbackDrag((delta) => _resizeTextBlock(text, delta), onEnd: target.finish),
     ),
     final CodeElementData code => (
       corner: bodyOffset + Offset(code.size.width, code.size.height),
@@ -2025,7 +1971,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         CodeElementData() => Offset(0, layout.childSize.height - anchor.size.height),
         _ => Offset.zero,
       };
-      final handleSpec = _resizeHandleSpec(anchor, layout.childSize, bodyOffset);
+      final handleSpec = _resizeHandleSpec(anchor, bodyOffset);
       final target = _target(anchor);
       return Positioned.fill(
         child: Stack(

@@ -194,8 +194,7 @@ void main() {
           TextElementData(
             id: 'text',
             position: textPosition,
-            width: 280,
-            height: null,
+            size: const Size(280, 120),
             markdown: 'Group member',
             style: const TextNodeStyle(fontFamily: 'Inter'),
           ),

@@ -645,8 +645,7 @@ void main() {
           TextElementData(
             id: 'existing',
             position: Offset.zero,
-            width: 300,
-            height: 240,
+            size: const Size(300, 240),
             markdown: 'Existing text',
             style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
           ),
@@ -862,8 +861,7 @@ void main() {
         'text' => TextElementData(
           id: 'existing',
           position: position,
-          width: 240,
-          height: 220,
+          size: const Size(240, 220),
           markdown: 'Existing',
           style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
         ),
@@ -919,14 +917,13 @@ void main() {
     });
   }
 
-  testWidgets('clicking the resize handle keeps an automatic text height, dragging sets it in one step', (
+  testWidgets('clicking the resize handle keeps a text block size, dragging sets it in one step', (
     tester,
   ) async {
     final element = TextElementData(
       id: 'text',
       position: const Offset(120, 200),
-      width: 240,
-      height: null,
+      size: const Size(240, 120),
       markdown: 'Existing',
       style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
     );
@@ -949,11 +946,10 @@ void main() {
       ..setSelection(['text']);
     await tester.pumpAndSettle();
 
-    final height = tester.getSize(find.byType(TextElementView)).height;
     await tester.drag(handle, const Offset(80, 60), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     final resized = editor.element('text')! as TextElementData;
-    expect((resized.width, resized.height), (320, height + 60));
+    expect(resized.size, const Size(320, 180));
     editor.undo();
     expect(editor.document.elements, [element]);
     expect(editor.document.background, CanvasBackgroundKind.dotGrid);
@@ -1701,8 +1697,7 @@ void main() {
             TextElementData(
               id: 'drawing-surface',
               position: const Offset(100, 160),
-              width: 240,
-              height: 300,
+              size: const Size(240, 300),
               markdown: 'Drawing surface',
               style: style,
             ),

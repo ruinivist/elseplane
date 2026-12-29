@@ -337,8 +337,7 @@ Future<({EditorSession session, LazyCanvasController controller})> _pumpNavigati
       TextElementData(
         id: 'text',
         position: const Offset(140, 180),
-        width: 200,
-        height: 100,
+        size: const Size(200, 100),
         markdown: 'nearby',
         style: const TextNodeStyle(fontFamily: 'Source Serif 4'),
       ),

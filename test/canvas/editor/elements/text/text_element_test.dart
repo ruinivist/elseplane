@@ -43,7 +43,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.showControls, isTrue);
     expect(model.editing, isTrue);
+    expect(model.canvasSize, const Size(240, 80));
     expect(find.byKey(const ValueKey('text-block-handle')).hitTestable(), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(model.editing, isFalse);
+    expect(model.canvasSize, const Size(240, 80));
 
     model.rotate(math.pi);
     expect(controller.getInfo(model.data.id).rotation, math.pi);
@@ -61,42 +67,6 @@ void main() {
     expect(controller.getInfo(model.data.id).gsPosition, model.canvasPosition);
     expect(controller.childOrder, ['renderer-text']);
     await tester.pumpAndSettle();
-  });
-
-  testWidgets('auto-height measurements survive transient changes, rotation, and culling', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_rendererDocument(autoHeight: true)));
-    final model = textBlock(tester);
-    final controller = canvasController(tester);
-    final measured = tester.getSize(find.byType(TextElementView));
-    expect(measured.height, greaterThan(model.canvasSize.height));
-    expect(controller.getInfo(model.data.id).childSize, measured);
-
-    model.setSelected(value: true);
-    expect(controller.getInfo(model.data.id).childSize, measured);
-    model
-      ..setSelected(value: false)
-      ..rotate(math.pi / 4);
-    expect(controller.getInfo(model.data.id).childSize, measured);
-    await tester.pump();
-    controller.scrollBy(const Offset(10000, 10000));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextElementView), findsNothing);
-    model
-      ..setSelected(value: false)
-      ..rotate(math.pi / 2)
-      ..moveBy(const Offset(20, 10));
-    expect(controller.getInfo(model.data.id).childSize, measured);
-    expect(controller.getInfo(model.data.id).gsPosition, model.canvasPosition);
-    expect(controller.getInfo(model.data.id).rotation, math.pi / 2);
-    controller.scrollBy(const Offset(-10000, -10000));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextElementView), findsOneWidget);
-    expect(controller.getInfo(model.data.id).childSize, measured);
-
-    model.session.resizeText(model.data.id, measured, const Offset(20, 30));
-    expect(controller.getInfo(model.data.id).childSize, model.canvasSize);
-    await tester.pump();
-    expect(tester.getSize(find.byType(TextElementView)), model.canvasSize);
   });
 
   testWidgets('text places one focused source editor', (tester) async {
@@ -323,7 +293,7 @@ void main() {
     final handle = find.byKey(const ValueKey('text-block-handle'));
     final model = textBlock(tester);
     final originalTopLeft = tester.getTopLeft(block);
-    final originalWidth = model.node.width;
+    final originalWidth = model.node.size.width;
     const delta = Offset(80, 60);
 
     await tester.drag(handle, delta, kind: PointerDeviceKind.mouse);
@@ -331,7 +301,7 @@ void main() {
 
     expect(tester.getTopLeft(block), originalTopLeft + delta);
     expect(model.node.position, const Offset(200, 260));
-    expect(model.node.width, originalWidth);
+    expect(model.node.size.width, originalWidth);
     expect(model.editing, isFalse);
 
     expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
@@ -479,8 +449,8 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
 
-      final originalWidth = model.node.width;
-      expect(model.node.height, textNodeDefaultHeight);
+      final originalWidth = model.node.size.width;
+      expect(model.node.size.height, textNodeDefaultHeight);
       expect(scrollbars, findsOneWidget);
       final resizeHandle = find.byKey(
         const ValueKey('text-block-resize-handle'),
@@ -489,8 +459,7 @@ void main() {
       await tester.drag(resizeHandle, const Offset(80, 40), kind: PointerDeviceKind.mouse);
       await tester.pump();
 
-      expect(model.node.width, originalWidth + 80);
-      expect(model.node.height, originalHeight + 40);
+      expect(model.node.size, Size(originalWidth + 80, originalHeight + 40));
       expect(tester.getSize(block).width, originalWidth + 80);
       expect(tester.getSize(block).height, originalHeight + 40);
       expect(model.node.position, position);
@@ -500,8 +469,7 @@ void main() {
       await tester.drag(resizeHandle, const Offset(-1000, -1000), kind: PointerDeviceKind.mouse);
       await tester.pump();
 
-      expect(model.node.width, textNodeMinimumWidth);
-      expect(model.node.height, textNodeMinimumHeight);
+      expect(model.node.size, const Size(textNodeMinimumWidth, textNodeMinimumHeight));
       expect(tester.getSize(block).height, textNodeMinimumHeight);
       expect(model.scrollController.position.maxScrollExtent, greaterThan(0));
       expect(model.editing, isFalse);
@@ -546,6 +514,12 @@ void main() {
       await wheel(20);
       expect(scroll.offset, scroll.position.maxScrollExtent);
       expect(canvas.offset, canvasOffset + const Offset(0, 20));
+
+      await tester.tap(preview, kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(model.editing, isTrue);
+      expect(tester.getSize(block), const Size(textNodeMinimumWidth, textNodeMinimumHeight));
+      expect(model.scrollController.position.maxScrollExtent, greaterThan(0));
     },
   );
 
@@ -568,15 +542,14 @@ void main() {
     final handlePosition =
         child.ssPosition +
         Offset(
-          (model.node.width - handleSize.width / 2) * canvas.scale,
+          (model.node.size.width - handleSize.width / 2) * canvas.scale,
           (blockSize.height - handleSize.height / 2) * canvas.scale,
         );
     await tester.dragFrom(handlePosition, const Offset(80, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
 
     expect(canvas.scale, 2);
-    expect(model.node.width, originalSize.width + 40);
-    expect(model.node.height, originalSize.height + 20);
+    expect(model.node.size, Size(originalSize.width + 40, originalSize.height + 20));
   });
 
   testWidgets('text source survives preview edit cycles', (tester) async {
@@ -1243,29 +1216,33 @@ Future<void> _pumpPreview(
   TextNodeStyle style = const TextNodeStyle(fontFamily: defaultFontFamily),
   ThemeData? theme,
   double? width,
-}) => tester.pumpWidget(
-  provideEditor(
-    child: MaterialApp(
-      theme: theme ?? starlessLightThemeData,
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: SizedBox(
-            width: width,
-            child: TextMarkdownPreview(
-              source: source,
-              style: style,
-              scrollController: null,
-              onActivate: () {},
-              onEdit: () {},
-              onMove: (_) {},
-              images: testMarkdownImages(source),
+}) {
+  final scroll = ScrollController();
+  addTearDown(scroll.dispose);
+  return tester.pumpWidget(
+    provideEditor(
+      child: MaterialApp(
+        theme: theme ?? starlessLightThemeData,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SizedBox(
+              width: width,
+              child: TextMarkdownPreview(
+                source: source,
+                style: style,
+                scrollController: scroll,
+                onActivate: () {},
+                onEdit: () {},
+                onMove: (_) {},
+                images: testMarkdownImages(source),
+              ),
             ),
           ),
         ),
       ),
     ),
-  ),
-);
+  );
+}
 
 Finder _selectTrigger(String key) => find.descendant(
   of: find.byKey(ValueKey(key)),
@@ -1314,16 +1291,15 @@ Future<TextEditorResources> _placeTextBlock(
 
 // ---------- Test doubles ----------
 
-CanvasDocument _rendererDocument({double rotation = 0, bool autoHeight = false}) => CanvasDocument(
+CanvasDocument _rendererDocument({double rotation = 0}) => CanvasDocument(
   background: CanvasBackgroundKind.plain,
   elements: [
     TextElementData(
       id: 'renderer-text',
       position: const Offset(200, 250),
-      width: 240,
-      height: autoHeight ? null : 80,
+      size: const Size(240, 80),
       rotation: rotation,
-      markdown: autoHeight ? List.filled(8, 'Measured paragraph.').join('\n\n') : 'rotated text',
+      markdown: 'rotated text',
       style: const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
     ),
   ],

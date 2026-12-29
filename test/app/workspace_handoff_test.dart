@@ -302,8 +302,7 @@ CanvasDocument _document({bool media = false}) => CanvasDocument(
       TextElementData(
         id: 'text',
         position: const Offset(150, 200),
-        width: 280,
-        height: null,
+        size: const Size(280, 120),
         markdown: 'Original',
         style: const TextNodeStyle(fontFamily: defaultFontFamily),
       ),
