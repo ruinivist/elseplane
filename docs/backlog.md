@@ -24,12 +24,6 @@ confirmed behavior.
   [notification rules](specs/notifications.md). When fixed, drop the reused error
   in `test/app/workspace_loading_test.dart`, "workspace save failures appear as
   notification cards".
-- **Needs a browser check — panning while typing drops the cursor on web:** In a
-  release web build in Chrome, pressing the right button on empty canvas while
-  typing in a code block lost further typing. Fields no longer drop their own
-  focus on [presses that leave them open](specs/interaction-model.md#leaving-a-text-field).
-  Confirm in Chrome that the browser keeps its text input focused too, for every
-  field type and with middle-drag, then remove this entry.
 - **Reproduced — controls act after an interrupted press:** The Delete, Lock and
   Arrange buttons beside an active element act on release even if their press was
   interrupted, or if the element was removed and restored in between. Their
@@ -39,6 +33,11 @@ confirmed behavior.
   replaces the Markdown editor with a preview of another height, rotated text with
   automatic height moves, because the box rotates around its center. At 0.65
   radians, going from 168 px to 130 px moved it 11.5 px. Unrotated text is fine.
+- **Seen in code — off-screen link draft can be lost:** A changed media link is
+  applied when its field loses focus or the canvas closes it. If its block was
+  scrolled out of view, opening another element by keyboard or screen reader may
+  do neither, because `EditorSession.setActive` only clears the open field.
+  Reproduce it in a widget test first.
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.
