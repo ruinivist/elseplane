@@ -258,7 +258,7 @@ frames remaining unaffected by the frame.
 4. **Release.** Recheck live IDs, locks and final geometry. For object drags
    finish at the bound recognizer's successful end after its last delta.
    Raw `pointerUp` can precede that callback. Handle the Code preview's own
-   up path, Move strip and raw `_ArrowDragGesture` release too. For an endpoint
+   up path and Move strip release too. For an endpoint
    draft, commit its final snap first. Apply changed owners in one session
    batch **before** `finishOperation`, with no intermediate history boundary.
    Movement, promotion and drop undo together. Clear all highlights.

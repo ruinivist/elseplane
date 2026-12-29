@@ -55,9 +55,9 @@ still scan the board; this plan does not promise a particular speedup.
   only one press in a widget recognizer for an object edit. Leave Grid
   viewport recognizers alone. Drag movement still starts at recognition.
   Updates, activation on release, cancel, and finish check the captured
-  binding. Raw whole-arrow drags still finish in `CanvasInput.pointerUp`;
-  widget recognizers retain their binding through release. An arrow endpoint
-  preview belongs to its initiating sequence, not just the arrow ID. Discrete keyboard or
+  binding. Widget recognizers, including the arrow body's, retain their
+  binding through release. An arrow endpoint preview belongs to its
+  initiating sequence, not just the arrow ID. Discrete keyboard or
   accessibility actions validate the live target at dispatch without
   borrowing a pointer sequence.
   Cancellation, restoration, tool changes, and lifetime end still retire
@@ -83,7 +83,7 @@ still scan the board; this plan does not promise a particular speedup.
 2. Pin down gesture renewal independently of rendering. Cancel and restart a
    real drag on the same mounted object without rebuilding its content
    between gestures, and exercise a late callback while a newer binding is
-   live. Exercise body release (including media link activation), raw
+   live. Exercise body release (including media link activation),
    whole-arrow dragging, transform completion and stale endpoint cancellation
    separately. Check that a second pointer neither moves the object nor ends
    the first pointer's edit. Verify movement, preview, stale callback

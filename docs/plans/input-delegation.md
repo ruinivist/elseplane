@@ -890,6 +890,9 @@ failure feedback.
 
 ### T3. Move arrow body tap and pan into the arrow view
 
+Done separately from this deferred plan, using the shared `CanvasBodyGesture`
+and existing target methods. The steps below are the original proposal.
+
 **Prerequisites:** T1 body-tap admission is stable; T0 measured the native event
 route. T2 may be complete or feature-local files must be disjoint; serialize all
 changes to `CanvasInput` and `CanvasView`.

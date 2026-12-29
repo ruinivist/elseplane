@@ -326,7 +326,7 @@ void main() {
 
       final paint = tester
           .widget<CustomPaint>(find.descendant(of: find.byType(ArrowElementView), matching: find.byType(CustomPaint)))
-          .foregroundPainter!;
+          .painter!;
       final metric = model.localGeometry.shaftPath.computeMetrics().single;
       for (final fraction in [0.25, 0.5, 0.75]) {
         expect(paint.hitTest(metric.getTangentForOffset(metric.length * fraction)!.position), isTrue);
@@ -417,6 +417,193 @@ void main() {
     expect(model.active, isTrue);
     expect(model.selected, isFalse);
     expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, model.data.id);
+  });
+
+  testWidgets('empty space in an arrow box belongs to whatever is below, with or without Ctrl', (tester) async {
+    final arrow = _arrowDocument().elements.single as ArrowElementData;
+    final below = _box('below', const Offset(230, 150));
+    await pumpCanvas(tester, TestLibraryStore(_arrowDocument().withElements((elements) => elements.insert(0, below))));
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
+    const onlyArrowBox = Offset(130, 235);
+    const overShape = Offset(292, 175);
+    expect(tester.getRect(find.byType(ArrowElementView)).contains(onlyArrowBox), isTrue);
+    expect(tester.getRect(find.byType(ArrowElementView)).contains(overShape), isTrue);
+
+    await controlClickAt(tester, onlyArrowBox);
+    expect(session.selectedIds, isEmpty);
+    await controlClickAt(tester, overShape);
+    expect(session.selectedIds, {'below'});
+    await controlClickAt(tester, arrow.start);
+    expect(session.selectedIds, {'below', 'arrow'});
+    await controlClickAt(tester, arrow.start);
+    expect(session.selectedIds, {'below'});
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    await tester.dragFrom(arrow.start, const Offset(40, 30), kind: PointerDeviceKind.mouse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(session.selectedIds, {'below', 'arrow'});
+    expect((session.element('arrow')! as ArrowElementData).start, arrow.start);
+    expect(session.activeId, isNull);
+
+    await clickAt(tester, overShape);
+    expect(session.activeId, 'below');
+  });
+
+  testWidgets('an arrow drag at zoom promotes, moves and joins a frame in one undo step', (tester) async {
+    const frame = FrameElementData(
+      id: 'frame',
+      position: Offset(150, 100),
+      size: Size(200, 200),
+      color: defaultCanvasColor,
+    );
+    final arrow = ArrowElementData(
+      id: 'arrow',
+      start: const Offset(60, 140),
+      controls: const [Offset(80, 140)],
+      end: const Offset(100, 140),
+      color: Colors.black,
+      strokeStyle: ArrowStrokeStyle.solid,
+      strokeWidth: 2,
+    );
+    final front = _box('front', const Offset(240, 220));
+    final original = [frame, arrow, front];
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(
+        CanvasDocument(
+          background: CanvasBackgroundKind.plain,
+          viewport: (offset: Offset.zero, scale: 2),
+          elements: original,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
+    final view = find.byType(ArrowElementView);
+    final origin = tester.getTopLeft(view);
+
+    final drag = await tester.startGesture(tester.getCenter(view), kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(1, 0));
+    await tester.pump();
+    expect(tester.getTopLeft(view), origin);
+    await drag.moveBy(const Offset(99, 20));
+    await tester.pump();
+    expect(tester.getTopLeft(view), origin + const Offset(100, 20));
+    await drag.moveBy(const Offset(100, 20));
+    await tester.pump();
+    expect(tester.getTopLeft(view), origin + const Offset(200, 40));
+    await drag.up();
+    await tester.pumpAndSettle();
+    const delta = Offset(100, 20);
+    expect(session.document.elements, [
+      frame,
+      front,
+      arrow.copyWith(
+        start: arrow.start + delta,
+        controls: [arrow.controls.single + delta],
+        end: arrow.end + delta,
+        frameId: 'frame',
+      ),
+    ]);
+    session.undo();
+    expect(session.document.elements, original);
+    await pumpPastSave(tester);
+  });
+
+  for (final cancel in [false, true]) {
+    testWidgets(
+      '${cancel ? 'canceling' : 'a session edit during'} an arrow drag keeps its movement but drops nothing',
+      (
+        tester,
+      ) async {
+        const frame = FrameElementData(
+          id: 'frame',
+          position: Offset(100, 300),
+          size: Size(400, 250),
+          color: defaultCanvasColor,
+        );
+        await pumpCanvas(
+          tester,
+          TestLibraryStore(_arrowDocument().withElements((elements) => elements.insert(0, frame))),
+        );
+        await tester.pumpAndSettle();
+        final session = canvasSession(tester);
+        final before = session.document.elements;
+        final start = (before.last as ArrowElementData).start;
+        ArrowElementData arrow() => session.element('arrow')! as ArrowElementData;
+
+        const delta = Offset(40, 180);
+        final drag = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+        await drag.moveBy(delta);
+        await tester.pump();
+        if (cancel) {
+          await drag.cancel();
+        } else {
+          session.finishOperation();
+          await drag.moveBy(const Offset(50, 0));
+          await drag.up();
+        }
+        await tester.pumpAndSettle();
+        expect(arrow().start, start + delta);
+        expect(arrow().frameId, isNull);
+        expect(session.activeId, isNull);
+
+        final next = await tester.startGesture(start + delta, kind: PointerDeviceKind.mouse);
+        await next.moveBy(const Offset(20, 0));
+        await next.up();
+        await tester.pumpAndSettle();
+        expect(arrow().start, start + delta + const Offset(20, 0));
+        expect(arrow().frameId, 'frame');
+        session.undo();
+        expect(arrow().start, start + delta);
+        expect(arrow().frameId, isNull);
+        session.undo();
+        expect(session.document.elements, before);
+        await pumpPastSave(tester);
+      },
+    );
+  }
+
+  testWidgets('a dashed gap accepts a double-click without adding text, and secondary drags pan', (tester) async {
+    final arrow = ArrowElementData(
+      id: 'arrow',
+      start: const Offset(120, 200),
+      controls: const [Offset(210, 200)],
+      end: const Offset(300, 200),
+      color: Colors.black,
+      strokeStyle: ArrowStrokeStyle.dashed,
+      strokeWidth: 1,
+    );
+    final front = _box('front', const Offset(400, 400));
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [arrow, front])),
+    );
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
+    // Dashes are 8 long with gaps of 6, so the fourth gap is centered 53 along the shaft.
+    final gap = arrow.start + const Offset(53, 0);
+
+    final pan = await tester.startGesture(gap, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await pan.moveBy(const Offset(40, 20));
+    await pan.up();
+    await tester.pumpAndSettle();
+    expect(canvasController(tester).offset, const Offset(-40, -20));
+    expect(session.document.elements, [arrow, front]);
+    expect(session.activeId, isNull);
+
+    for (var click = 0; click < 2; click++) {
+      await tester.tapAt(gap + const Offset(40, 20), kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+    await tester.pumpAndSettle();
+    expect(session.activeId, 'arrow');
+    expect(session.editing, isNull);
+    expect(session.document.elements, [front, arrow]);
+    await pumpPastSave(tester);
   });
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {

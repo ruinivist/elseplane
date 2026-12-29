@@ -728,32 +728,6 @@ void main() {
     expect((session.element('a')! as ShapeElementData).position, const Offset(20, 0));
   });
 
-  test('session operation boundaries discard pending arrow drops', () {
-    final arrow = ArrowElementData(
-      id: 'arrow',
-      start: const Offset(100, 50),
-      end: const Offset(200, 50),
-      controls: const [Offset(150, 40)],
-      color: const Color(0xff000000),
-      strokeStyle: ArrowStrokeStyle.solid,
-      strokeWidth: 2,
-    );
-    session.insert([arrow]);
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    input.target('arrow').pointerDown(pointer.down(arrow.start));
-    input.pointerMove(pointer.move(const Offset(120, 50)));
-    expect(input.moving, {'arrow'});
-    session.finishOperation();
-    expect(input.moving, isEmpty);
-    input
-      ..pointerMove(pointer.move(const Offset(160, 50)))
-      ..pointerUp(pointer.up());
-    expect(drops, isEmpty);
-    expect((session.element('arrow')! as ArrowElementData).start, const Offset(120, 50));
-    session.undo();
-    expect(session.element('arrow'), arrow);
-  });
-
   test('an old completion cannot split a newer target transform', () {
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     final old = input.target('a')

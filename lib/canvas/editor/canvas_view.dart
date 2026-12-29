@@ -1393,6 +1393,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         geometry: state.arrowGeometry!,
         selected: selected,
         active: active,
+        onActivate: target.activate,
+        onMove: target.move,
+        onChangeEnd: target.finish,
       ),
     };
     return _CanvasElementHost(
@@ -2572,9 +2575,12 @@ class _CanvasElementHost extends StatelessWidget {
       child: ListenableBuilder(
         listenable: Listenable.merge([session.toolListenable, modifierPressed]),
         builder: (context, child) => AbsorbPointer(
-          absorbing:
-              model is! FrameElementData &&
-              (session.tool != CanvasTool.select || modifierPressed.value && model is! PenElementData),
+          absorbing: switch (model) {
+            FrameElementData() => false,
+            // Absorbing hits the whole box, but modifier clicks may only select these on their path.
+            PenElementData() || ArrowElementData() => session.tool != CanvasTool.select,
+            _ => session.tool != CanvasTool.select || modifierPressed.value,
+          },
           child: child,
         ),
         child: child,

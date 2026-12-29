@@ -104,6 +104,9 @@ values and grant no mutation rights.
 
 ## Input, coordinates, and asynchronous edits
 
+- Element widgets recognize the tap and drag that start on them and hit test
+  their own shape. CanvasInput carries out what reaches beyond the widget:
+  activation, group movement, duplication, frame drops and undo grouping.
 - CanvasInput owns pointer arbitration and explicit gesture transitions;
   CanvasShortcuts gives menus and focused editors priority; CanvasClipboard
   owns canvas clipboard interpretation and edit workflows. Input supplies

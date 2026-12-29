@@ -14,14 +14,17 @@ import 'package:flutter/widgets.dart';
 
 // ---------- Rendering ----------
 
-/// Renders and exposes semantics for a persisted arrow data.
+/// Renders a persisted arrow and handles its activation and movement.
 /// Used by the canvas element stack.
-class ArrowElementView extends StatelessWidget {
+class ArrowElementView extends StatefulWidget {
   const ArrowElementView({
     required this.data,
     required this.geometry,
     required this.selected,
     required this.active,
+    required this.onActivate,
+    required this.onMove,
+    required this.onChangeEnd,
     super.key,
   });
 
@@ -29,25 +32,49 @@ class ArrowElementView extends StatelessWidget {
   final ArrowGeometry geometry;
   final bool selected;
   final bool active;
+  final VoidCallback onActivate;
+  final ValueChanged<Offset> onMove;
+  final VoidCallback onChangeEnd;
+
+  @override
+  State<ArrowElementView> createState() => _ArrowElementViewState();
+}
+
+class _ArrowElementViewState extends State<ArrowElementView> {
+  Offset? _dragPosition;
 
   @override
   Widget build(BuildContext context) {
     final colors = BTheme.of(context).colors;
-    final bounds = geometry.bounds;
+    final bounds = widget.geometry.bounds;
     return SizedBox.fromSize(
       size: bounds.size,
       child: Semantics(
         container: true,
         label: 'Arrow',
-        selected: selected,
-        child: CustomPaint(
-          foregroundPainter: _ArrowPainter(
-            geometry: geometry.shift(-bounds.topLeft),
-            color: selected && !active ? colors.accent : data.color,
-            strokeStyle: data.strokeStyle,
-            strokeWidth: data.strokeWidth,
+        selected: widget.selected,
+        child: CanvasBodyGesture(
+          behavior: HitTestBehavior.deferToChild,
+          onTap: widget.onActivate,
+          onPanStart: (details) => _dragPosition = details.globalPosition,
+          onPanUpdate: (details) {
+            final previous = _dragPosition!;
+            _dragPosition = details.globalPosition;
+            widget.onMove(details.globalPosition - previous);
+          },
+          onPanEnd: (_) {
+            _dragPosition = null;
+            widget.onChangeEnd();
+          },
+          onPanCancel: () => _dragPosition = null,
+          child: CustomPaint(
+            painter: _ArrowPainter(
+              geometry: widget.geometry.shift(-bounds.topLeft),
+              color: widget.selected && !widget.active ? colors.accent : widget.data.color,
+              strokeStyle: widget.data.strokeStyle,
+              strokeWidth: widget.data.strokeWidth,
+            ),
           ),
-          child: const IgnorePointer(child: SizedBox.expand()),
         ),
       ),
     );
