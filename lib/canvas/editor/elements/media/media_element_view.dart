@@ -568,9 +568,10 @@ class _MediaBodyState extends State<_MediaBody> {
                       title,
                       onTap: () {
                         widget.onActivate();
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted && model.active && !model.locked) model.titleFocusNode.requestFocus();
-                        });
+                        if (!model.active || model.locked) return;
+                        model
+                          ..session.editField((id: model.data.id, field: EditorField.title))
+                          ..focusOpenField();
                       },
                     ),
             ),
@@ -628,10 +629,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
 
   void _edit() {
     widget.onActivate();
-    // The inactive field must rebuild before it can accept focus.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.resources.active) widget.resources.focusNode.requestFocus();
-    });
+    if (widget.resources.active) widget.resources.enterEditing();
   }
 
   void _finishDrag() {

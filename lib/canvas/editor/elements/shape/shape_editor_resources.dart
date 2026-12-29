@@ -18,7 +18,8 @@ class ShapeEditorResources extends ElementResources<ShapeElementData> {
   final FocusNode focusNode = FocusNode();
   final RetainedScrollController scrollController = RetainedScrollController();
 
-  bool get editing => attached && session.editing == (id: data.id, field: EditorField.shapeText);
+  @override
+  late final fields = {EditorField.shapeText: focusNode};
 
   @override
   Offset get canvasPosition => data.position;
@@ -26,16 +27,15 @@ class ShapeEditorResources extends ElementResources<ShapeElementData> {
   @override
   Size get canvasSize => data.size;
 
+  @override
   void enterEditing() {
-    if (!attached) return;
-    controller.selection = TextSelection.collapsed(offset: controller.text.length);
-    session.editField((id: data.id, field: EditorField.shapeText));
+    if (attached) controller.selection = TextSelection.collapsed(offset: controller.text.length);
+    super.enterEditing();
   }
 
-  void finishEditing() {
-    if (!attached) return;
-    if (session.editing == (id: data.id, field: EditorField.shapeText)) session.editField(null);
-    focusNode.unfocus();
+  @override
+  void activated() {
+    if (editing) focusNode.requestFocus();
   }
 
   @override

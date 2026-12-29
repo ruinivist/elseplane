@@ -260,7 +260,7 @@ flowchart TB
   subgraph SHELL["View shell"]
     page["canvas_page.dart<br/>chrome and dialogs"]:::view
     parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
-    view["<b>canvas_view.dart</b><br/>2,600 lines, 47 project imports"]:::view
+    view["<b>canvas_view.dart</b><br/>2,500 lines, 47 project imports"]:::view
   end
 
   subgraph PARTS["Element UI"]
@@ -274,7 +274,7 @@ flowchart TB
     gestures["<b>gestures/</b><br/>draw, select, erase, pan"]:::logic
     clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
     search["canvas_search_client.dart"]:::logic
-    resbase["element_resources.dart<br/>base class"]:::logic
+    resbase["element_resources.dart<br/>base class, opens and closes fields"]:::logic
     session["<b>editor_session.dart</b><br/>only writer of the document"]:::logic
     history["editor_history.dart"]:::logic
   end
@@ -334,9 +334,9 @@ logic. The callbacks are what tie the layers back together.
 | Create and connect input, clipboard, shortcuts and search | 210 |
 | Work out arrow attachment, snapping and endpoint edits | 200 |
 | Rank find results and jump to elements | 155 |
-| Move keyboard focus and end editing | 140 |
 | Create blocks and convert between text and code | 95 |
 | Decide which glass cards can skip blur | 80 |
+| Move keyboard focus and end editing | 50 |
 
 The rest is transforms, frame commands, drops, lifecycle and small adapters.
 
@@ -563,7 +563,7 @@ flowchart LR
   shape --> input["canvas_input.dart<br/>passes new shapes on"]:::logic
   shape --> search["canvas_search_client.dart<br/>label text"]:::logic
 
-  shape --> view["canvas_view.dart<br/>resources, widget, focus, bounds, glass"]:::view
+  shape --> view["canvas_view.dart<br/>resources, widget, bounds, glass"]:::view
   shape --> page["canvas_tool_options.dart<br/>options for new and selected shapes"]:::view
 
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
@@ -575,7 +575,7 @@ flowchart LR
 
 Arrow touches 11 files outside its folder, Text 10, Code 9, Media 9, Frame 8 and
 Pen 6. Some spread is healthy, because saved data and widgets should be
-separate. `canvas_view.dart` stands out: 112 of its lines name a specific type.
+separate. `canvas_view.dart` stands out: 102 of its lines name a specific type.
 
 ## 9. Where the boundaries blur
 

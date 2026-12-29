@@ -514,29 +514,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _projectedDocument = null;
   }
 
-  FocusNode? _editorFocusNode(CanvasElementData value) => switch (_resources[value.id]) {
-    final TextEditorResources resource => resource.focusNode,
-    final CodeEditorResources resource => resource.focusNode,
-    final MediaResources resource => resource.focusNode,
-    final FrameEditorResources resource => resource.focusNode,
-    final ShapeEditorResources resource => resource.focusNode,
-    _ => null,
-  };
-
   EditorContext? _fieldForFocus(FocusNode node) {
-    for (final value in _elements) {
-      final resource = _resources[value.id];
-      final field = switch (resource) {
-        final TextEditorResources text when identical(node, text.focusNode) => EditorField.markdown,
-        final CodeEditorResources code when identical(node, code.focusNode) => EditorField.source,
-        final CodeEditorResources code when identical(node, code.titleFocusNode) => EditorField.title,
-        final MediaResources media when identical(node, media.focusNode) => EditorField.mediaUrl,
-        final MediaResources media when identical(node, media.titleFocusNode) => EditorField.title,
-        final FrameEditorResources frame when identical(node, frame.focusNode) => EditorField.frameName,
-        final ShapeEditorResources shape when identical(node, shape.focusNode) => EditorField.shapeText,
-        _ => null,
-      };
-      if (field != null) return (id: value.id, field: field);
+    for (final MapEntry(key: id, value: resource) in _resources.entries) {
+      for (final MapEntry(key: field, value: focus) in resource.fields.entries) {
+        if (identical(node, focus)) return (id: id, field: field);
+      }
     }
     return null;
   }
@@ -624,68 +606,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   void _focusElement(String id, {bool edit = false}) {
-    final value = _element(id);
-    if (value == null) return;
-    if (value is FrameElementData && edit) {
-      (_resources[id]! as FrameEditorResources).enterEditing();
-      resumeEditorFocus((id: id, field: EditorField.frameName));
-    }
-    if (value is TextElementData && edit) {
-      _session.editField((id: id, field: EditorField.markdown));
-      _editorFocusNode(value)?.requestFocus();
-    }
-    if (value is ShapeElementData) {
-      final resource = _resources[id] as ShapeEditorResources?;
-      if (resource == null) return;
-      if (edit) {
-        resource.enterEditing();
-        final lifetime = _session.elementLifetime(id);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted &&
-              _session.activeId == id &&
-              _session.editing == (id: id, field: EditorField.shapeText) &&
-              identical(_session.elementLifetime(id), lifetime) &&
-              identical(_resources[id], resource) &&
-              resource.attached) {
-            resource.focusNode.requestFocus();
-          }
-        });
-      } else if (_session.editing == (id: id, field: EditorField.shapeText)) {
-        resource.focusNode.requestFocus();
-      }
-    }
-    if (value is CodeElementData) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _session.activeId == id && _session.element(id) is CodeElementData) {
-          final focus = _editorFocusNode(value)!..unfocus();
-          FocusManager.instance.applyFocusChangesIfNeeded();
-          focus.requestFocus();
-        }
-      });
-    }
-  }
-
-  void _startTextEditing(TextElementData model) {
-    _setActiveElement(model);
-    _focusElement(model.id, edit: true);
+    final resource = _resources[id];
+    edit ? resource?.enterEditing() : resource?.activated();
   }
 
   @override
   void resumeEditorFocus(EditorContext editing) {
-    if (_session.editing != editing) return;
-    final session = _session;
-    final lifetime = session.elementLifetime(editing.id);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted ||
-          _canvasInputBlocked ||
-          !identical(session, _session) ||
-          session.editing != editing ||
-          !identical(session.elementLifetime(editing.id), lifetime)) {
-        return;
-      }
-      final value = session.element(editing.id);
-      if (value != null) _editorFocusNode(value)?.requestFocus();
-    });
+    if (_session.editing == editing) _resources[editing.id]?.focusOpenField();
   }
 
   void _clearElementEditing({bool commitMediaDraft = true, bool keepActive = false}) {
@@ -1141,8 +1068,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       node.copyWith(frameId: _session.frameAt(position)),
     ], returnToSelect: _session.tool != CanvasTool.select);
     final model = _elements.whereType<TextElementData>().firstWhere((model) => model.id == node.id);
-    _editorFocusNode(model)?.requestFocus();
-    _startTextEditing(model);
+    _setActiveElement(model);
+    _focusElement(model.id, edit: true);
+  }
+
+  /// Focuses a new block that is editable while active. Its field takes the focus as soon as it is built.
+  void _activateNewBlock(CanvasElementData model) {
+    _setActiveElement(model);
+    _resources[model.id]!.fields.values.first.requestFocus();
   }
 
   void _addMedia(Offset position) {
@@ -1150,8 +1083,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final value = _newMediaData('').copyWith(position: position);
     _session.insert([value.copyWith(frameId: _session.frameAt(position))], returnToSelect: true);
     final model = _elements.firstWhere((model) => model.id == value.id);
-    _setActiveElement(model);
-    _editorFocusNode(model)?.requestFocus();
+    _activateNewBlock(model);
   }
 
   ElementResources? _createResources(CanvasElementData value) => switch (value) {
@@ -1176,7 +1108,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _mountElement(CanvasElementData value) {
     final resource = _createResources(value);
-    if (resource != null) _resources[value.id] = resource;
+    if (resource != null) _resources[value.id] = resource..canFocus = () => !_canvasInputBlocked;
     final renderState = _renderStates[value.id] = ValueNotifier(null);
     final bounds = _bounds(value);
     final lifetime = _session.elementLifetime(value.id);
@@ -1295,7 +1227,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           highlight: selected || state.candidate,
           finishEditing: () {
             if (!target.attached) return;
-            (_resources[a.id]! as FrameEditorResources).finishEditing();
+            _resources[a.id]!.finishEditing();
             _canvasFocus.requestFocus();
           },
         ),
@@ -1712,8 +1644,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final value = _newCodeBlock(position, _newBlockBackground, size, '', CodeLanguage.dart);
     _session.insert([value.copyWith(frameId: _session.frameAt(position))], returnToSelect: true);
     final model = _elements.firstWhere((model) => model.id == value.id);
-    _setActiveElement(model);
-    _editorFocusNode(model)?.requestFocus();
+    _activateNewBlock(model);
   }
 
   Size _fittedBlockSize(Size preferred, Size minimum) {
@@ -1898,18 +1829,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final focusContext = FocusManager.instance.primaryFocus?.context;
     return focusContext?.widget is EditableText ||
         focusContext?.findAncestorWidgetOfExactType<EditableText>() != null ||
-        _elements.whereType<TextElementData>().any(
-          (model) => _editorFocusNode(model)?.hasFocus ?? false,
-        ) ||
-        _elements.whereType<CodeElementData>().any(
-          (model) => _editorFocusNode(model)?.hasFocus ?? false,
-        ) ||
-        _elements.whereType<MediaElementData>().any(
-          (model) => _editorFocusNode(model)?.hasFocus ?? false,
-        ) ||
-        _elements.whereType<ShapeElementData>().any(
-          (model) => _editorFocusNode(model)?.hasFocus ?? false,
-        ) ||
+        _resources.values.any((resource) => resource.fields.values.any((focus) => focus.hasFocus)) ||
         _session.editing?.field == EditorField.frameName ||
         _session.editing?.field == EditorField.shapeText;
   }

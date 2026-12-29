@@ -18,7 +18,8 @@ class FrameEditorResources extends ElementResources<FrameElementData> {
   late final TextEditingController controller;
   final FocusNode focusNode = FocusNode();
 
-  bool get editing => attached && session.editing == (id: data.id, field: EditorField.frameName);
+  @override
+  late final fields = {EditorField.frameName: focusNode};
 
   @override
   Offset get canvasPosition => data.position;
@@ -64,16 +65,10 @@ class FrameEditorResources extends ElementResources<FrameElementData> {
     return _tabWidth;
   }
 
+  @override
   void enterEditing() {
-    if (!attached) return;
-    controller.selection = TextSelection.collapsed(offset: controller.text.length);
-    session.editField((id: data.id, field: EditorField.frameName));
-  }
-
-  void finishEditing() {
-    if (!attached) return;
-    if (session.editing == (id: data.id, field: EditorField.frameName)) session.editField(null);
-    focusNode.unfocus();
+    if (attached) controller.selection = TextSelection.collapsed(offset: controller.text.length);
+    super.enterEditing();
   }
 
   @override

@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show FocusNode, WidgetsBinding;
 
 // ---------- Presentation adapter ----------
 
@@ -66,6 +67,53 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
 
   Offset get canvasPosition;
   Size get canvasSize;
+
+  // ---------- Text fields ----------
+
+  /// The element's text fields, with the one that opens by default first.
+  Map<EditorField, FocusNode> get fields => const {};
+
+  bool get editing => attached && session.editing?.id == data.id;
+
+  /// Whether the canvas accepts input. CanvasView sets this, because a blocked page must not regain focus.
+  bool Function() canFocus = () => true;
+
+  /// Opens the default field.
+  void enterEditing() {
+    if (!attached || fields.isEmpty) return;
+    session.editField((id: data.id, field: fields.keys.first));
+    focusOpenField();
+  }
+
+  /// Closes the open field if it belongs to this element.
+  void finishEditing() {
+    if (!attached) return;
+    if (editing) session.editField(null);
+    for (final focus in fields.values) {
+      focus.unfocus();
+    }
+  }
+
+  /// Runs when the element is activated without asking for its editor.
+  void activated() {}
+
+  /// Focuses the open field after this frame has built it.
+  void focusOpenField() {
+    if (session.editing case final open? when editing) {
+      focusAfterFrame(() {
+        if (session.editing == open) fields[open.field]!.requestFocus();
+      });
+    }
+  }
+
+  @protected
+  void focusAfterFrame(VoidCallback focus) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached && canFocus()) focus();
+    });
+  }
+
+  // ---------- Lifecycle ----------
 
   void detach() {
     _detached = true;

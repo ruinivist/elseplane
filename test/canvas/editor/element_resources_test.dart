@@ -7,9 +7,12 @@ import 'dart:ui' as ui;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
+import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
+import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/theme/starless.dart';
@@ -424,6 +427,129 @@ void main() {
     expect(old.hasImage, isFalse);
     expect(current.hasImage, isTrue);
   });
+
+  // ---------- Text fields ----------
+
+  for (final id in ['shape', 'frame']) {
+    testWidgets('opening a $id focuses its field with the caret at the end', (tester) async {
+      final (:session, :shape, :frame) = await _pumpFields(tester);
+      final resource = (id == 'shape' ? shape : frame) as ElementResources;
+      final controller = id == 'shape' ? shape.controller : frame.controller;
+      session.setActive(id);
+      controller.selection = const TextSelection.collapsed(offset: 0);
+      resource.enterEditing();
+      expect(session.editing, (id: id, field: resource.fields.keys.first));
+      expect(controller.selection, const TextSelection.collapsed(offset: 4));
+      await _pumpFrame(tester);
+      expect(resource.fields.values.first.hasFocus, isTrue);
+
+      resource.finishEditing();
+      await _pumpFrame(tester);
+      expect(session.editing, isNull);
+      expect(resource.fields.values.first.hasFocus, isFalse);
+    });
+  }
+
+  testWidgets('closing an element leaves the open field of another alone', (tester) async {
+    final (:session, :shape, :frame) = await _pumpFields(tester);
+    session.setActive('shape');
+    shape.enterEditing();
+    await _pumpFrame(tester);
+    frame.finishEditing();
+    await _pumpFrame(tester);
+    expect(session.editing, (id: 'shape', field: EditorField.shapeText));
+    expect(shape.focusNode.hasFocus, isTrue);
+  });
+
+  for (final change in ['the field closes', 'another field opens', 'the element is replaced', 'input is blocked']) {
+    testWidgets('a pending focus is dropped when $change', (tester) async {
+      final (:session, :shape, :frame) = await _pumpFields(tester);
+      session.setActive('shape');
+      shape.enterEditing();
+      switch (change) {
+        case 'the field closes':
+          session.editField(null);
+        case 'another field opens':
+          session.setActive('frame');
+          frame.enterEditing();
+        case 'the element is replaced':
+          _replaceShape(session);
+        default:
+          shape.canFocus = () => false;
+      }
+      await _pumpFrame(tester);
+      expect(shape.focusNode.hasFocus, isFalse);
+      expect(frame.focusNode.hasFocus, change == 'another field opens');
+    });
+  }
+
+  testWidgets('resources of a replaced element neither open nor close its field', (tester) async {
+    final (:session, :shape, frame: _) = await _pumpFields(tester);
+    _replaceShape(session);
+    session.setActive('shape');
+    shape.enterEditing();
+    await _pumpFrame(tester);
+    expect(session.editing, isNull);
+    expect(shape.focusNode.hasFocus, isFalse);
+
+    session.editField((id: 'shape', field: EditorField.shapeText));
+    shape.finishEditing();
+    expect(session.editing, (id: 'shape', field: EditorField.shapeText));
+  });
+}
+
+// ---------- Helpers ----------
+
+/// Mounts only the focus nodes, so the resources are tested without the canvas.
+Future<({EditorSession session, ShapeEditorResources shape, FrameEditorResources frame})> _pumpFields(
+  WidgetTester tester,
+) async {
+  final shapeData = ShapeElementData(
+    id: 'shape',
+    position: ui.Offset.zero,
+    size: const ui.Size(200, 100),
+    kind: ShapeKind.rectangle,
+    strokeColor: const ui.Color(0xff000000),
+    strokeWidth: 2,
+    fillColor: null,
+    text: 'text',
+  );
+  const frameData = FrameElementData(
+    id: 'frame',
+    position: ui.Offset(300, 0),
+    size: ui.Size(200, 150),
+    name: 'name',
+    color: ui.Color(0xff000000),
+  );
+  final session = testSession(
+    CanvasDocument(background: CanvasBackgroundKind.plain, elements: [frameData, shapeData]),
+  );
+  final shape = ShapeEditorResources(session, shapeData);
+  final frame = FrameEditorResources(session, frameData);
+  addTearDown(shape.dispose);
+  addTearDown(frame.dispose);
+  await tester.pumpWidget(
+    Column(
+      children: [
+        for (final focus in [shape.focusNode, frame.focusNode]) Focus(focusNode: focus, child: const SizedBox()),
+      ],
+    ),
+  );
+  return (session: session, shape: shape, frame: frame);
+}
+
+/// Runs a frame even if no widget needs one, as focus waits for the end of it.
+Future<void> _pumpFrame(WidgetTester tester) {
+  tester.binding.scheduleFrame();
+  return tester.pump();
+}
+
+/// Deletes the shape and adds an equal one with the same ID.
+void _replaceShape(EditorSession session) {
+  final shape = session.element('shape')!;
+  session
+    ..remove({'shape'})
+    ..insert([shape]);
 }
 
 TextElementData _text(String markdown) => TextElementData(

@@ -33,6 +33,24 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
     horizontalScroller: RetainedScrollController(),
   );
 
+  // ---------- Editing ----------
+
+  @override
+  late final fields = {EditorField.source: focusNode, EditorField.title: titleFocusNode};
+
+  // Both fields are editable while the block is active, so focusing one is what opens it.
+  @override
+  void enterEditing() => activated();
+
+  @override
+  void activated() => focusAfterFrame(() {
+    if (!active) return;
+    // re_editor restarts its caret and input connection only when focus changes after readOnly does.
+    focusNode.unfocus();
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    focusNode.requestFocus();
+  });
+
   // ---------- Geometry and language ----------
 
   @override

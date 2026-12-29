@@ -76,6 +76,9 @@ class MediaResources extends ElementResources<MediaElementData> {
   final titleController = TextEditingController();
   final titleFocusNode = FocusNode();
 
+  @override
+  late final fields = {EditorField.mediaUrl: focusNode, EditorField.title: titleFocusNode};
+
   MediaLinkTarget? get linkTarget => isLink ? recognizeMediaLink(data.url) : null;
 
   MediaLinkMetadata? get linkMetadata => _linkMetadata;

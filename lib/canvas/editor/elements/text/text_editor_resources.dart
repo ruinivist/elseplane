@@ -38,6 +38,9 @@ class TextEditorResources extends ElementResources<TextElementData> {
   final FocusNode focusNode = FocusNode();
   final scrollController = RetainedScrollController();
 
+  @override
+  late final fields = {EditorField.markdown: focusNode};
+
   double get rotation => node.rotation;
 
   @override
@@ -46,8 +49,16 @@ class TextEditorResources extends ElementResources<TextElementData> {
   @override
   Size get canvasSize => Size(data.width, data.height ?? textNodeMinimumHeight);
 
-  bool get editing => attached && session.editing == (id: data.id, field: EditorField.markdown);
   TextNodeStyle get style => node.style;
+
+  // ---------- Editing ----------
+
+  @override
+  void enterEditing() {
+    super.enterEditing();
+    // Asking now gives the editor its caret in the frame that builds it.
+    if (attached) focusNode.requestFocus();
+  }
 
   // ---------- Content insertion ----------
 

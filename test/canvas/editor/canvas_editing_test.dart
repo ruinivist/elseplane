@@ -1,9 +1,11 @@
-// Verifies what closes an open text field and how its typing is grouped for undo.
+// Verifies what opens and closes a text field and how its typing is grouped for undo.
 // Exercises real fields on a mounted canvas.
 
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_input.dart';
+import 'package:elseplane/canvas/editor/canvas_tool_options.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
@@ -11,6 +13,7 @@ import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:re_editor/re_editor.dart';
 
 import '../test_helpers.dart';
@@ -112,6 +115,50 @@ void main() {
     await clickAt(tester, _empty);
     expect(editor.document, document);
     expect(_undoAll(editor), 0);
+  });
+
+  // ---------- Opening a field ----------
+
+  for (final (id, field) in [
+    ('text', EditorField.markdown),
+    ('shape', EditorField.shapeText),
+    ('frame', EditorField.frameName),
+    ('code', EditorField.source),
+    ('link', EditorField.mediaUrl),
+  ]) {
+    testWidgets('asking the canvas to edit $id opens its ${field.name} field', (tester) async {
+      final editor = await _pump(tester);
+      _input(tester).target(id).activateWithoutPress(edit: true);
+      await tester.pumpAndSettle();
+      expect(editor.activeId, id);
+      expect(editor.editing, (id: id, field: field));
+      final key = _fields.firstWhere((entry) => entry.field == field).key;
+      final focus = FocusManager.instance.primaryFocus!.context!;
+      expect(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byWidget(focus.widget)), findsOneWidget);
+    });
+  }
+
+  testWidgets('activating an element focuses only the code source or a label already being edited', (tester) async {
+    final editor = await _pump(tester);
+    void activate(String id) => _input(tester).target(id).activateWithoutPress();
+    for (final id in ['text', 'shape', 'frame', 'link']) {
+      activate(id);
+      await tester.pumpAndSettle();
+      expect(editor.activeId, id);
+      expect(editor.editing, isNull);
+    }
+    activate('code');
+    await tester.pumpAndSettle();
+    expect(editor.editing, (id: 'code', field: EditorField.source));
+
+    await _openShapeLabel(tester);
+    final label = FocusManager.instance.primaryFocus!..unfocus();
+    await tester.pump();
+    expect(label.hasFocus, isFalse);
+    activate('shape');
+    await tester.pumpAndSettle();
+    expect(label.hasFocus, isTrue);
+    expect(editor.editing, (id: 'shape', field: EditorField.shapeText));
   });
 
   // ---------- Presses inside a field ----------
@@ -595,6 +642,8 @@ Future<TestGesture> _drag(WidgetTester tester, String handle) async {
   await drag.moveBy(const Offset(30, 20));
   return drag;
 }
+
+CanvasInput _input(WidgetTester tester) => tester.element(find.byType(CanvasToolOptions)).read<CanvasInput>();
 
 /// Undoes everything and returns how many steps that took.
 int _undoAll(EditorSession session) {

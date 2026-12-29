@@ -82,20 +82,6 @@ confirmed behavior.
 
 ## Improvements
 
-- **Let widgets open their own editors:** A widget should recognize the gestures
-  that start on it, and the canvas should carry out only what reaches beyond
-  that widget. Drags, double-clicks and closing a field already
-  [work this way](../lib/canvas/editor/gestures/AGENTS.md). Still misplaced:
-  `_focusElement` in `lib/canvas/editor/canvas_view.dart` opens each element's
-  editor with one branch per type.
-
-  The risk is callback order. Most element taps finish after the canvas sees
-  the release, but the inactive Code preview acts before it. Ending an action
-  twice can split an undo step or repeat a tap; missing the end can merge undo
-  steps. `test/canvas/editor/canvas_editing_test.dart` covers both orders when a
-  field closes. Settle the completion rule in
-  [ADR 0004](adr/0004-delegate-canvas-input-behavior.md#alternative-to-explore)
-  before resuming its deferred [plan](plans/input-delegation.md).
 - **Markdown in shape labels:** Render shape labels as Markdown, like text
   blocks. They are plain text today, and the label field already shows its
   real font, size and color while typing, so those options leave it open. Before

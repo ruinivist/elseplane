@@ -15,7 +15,7 @@ behavior.
 | A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../widgets/canvas_press.dart` |
 | A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)` |
 | A tool that acts on one click | A function in the tool switch, like `_place` |
-| A text field inside an element | `CanvasFieldRegion` in the same file, around the whole area that counts as the field |
+| A text field inside an element | Add it to `fields` in the element's resources, then put `CanvasFieldRegion` from the same file around the whole area that counts as the field |
 | A double-click | An action passed with the press: `CanvasInputTarget.pointerDown(event, onDoubleClick: ...)`. `DoubleClick` recognizes it |
 | A key that changes a drag, like Shift to lock an axis | The shared move code in `CanvasInput._move` |
 
@@ -34,6 +34,9 @@ behavior.
   `CanvasInputTarget.pointerDown` covers every element. Don't close fields from a
   handle or by element type. A press is inside only if `CanvasFieldRegion`
   reports it first.
+- `ElementResources` opens, focuses and closes every element's fields. Override
+  `enterEditing` or `activated` only for what is different about one element, and
+  add no branch per type to the canvas.
 - `CanvasInput` decides what pans. The grid only handles middle-drag, touch and
   scrolling. Don't pass it buttons that depend on the tool or on a held key.
 - `end` commits at most once. `cancel` never commits a new result.

@@ -65,6 +65,12 @@ values and grant no mutation rights.
   source-keyed runtime results across culling. Source changes, removal, and
   document replacement invalidate them; stale completions are ignored. Menus,
   hover, and picker expansion stay local to presentation.
+- **ElementResources:** each element lists its text fields, default first, and
+  the shared base opens, focuses and closes them. Subclasses override only what
+  differs. The canvas asks an element to activate or to open its editor without
+  knowing its type. Activating is not editing, but activating code focuses its
+  source, which opens it. Focus that waits for a frame is dropped if the field
+  closed, the element was replaced or input is blocked by then.
 - **CanvasPage:** composes page chrome and dialogs. CanvasView retains the grid
   and element resources, and provides its input and `CanvasActions` to the
   chrome it mounts. `CanvasToolOptions` picks the option panel and guards its
