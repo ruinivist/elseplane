@@ -8,21 +8,21 @@ This applies to canvas text and code blocks with their background set to Glass,
 including the code body and any visible code title. In app-wide Glass mode,
 it also applies to generic and rich link cards and the Image tool's inline URL
 card shown when the block does not display an image or link card. The rule
-applies while the block is inactive, active, selected, or being edited.
+applies while the block is unselected, selected, or being edited.
 
 ## Behavior
 
 Exclude frames entirely from backdrop detection, including their tabs and borders.
 
 - Both rendering paths retain the rounded clip, border, exterior halo, and
-  selection outline. The current Glass tint, including its selected variant,
-  is the source color for both paths.
+  selection outline. The current Glass tint is the source color for both
+  paths. Selecting does not change it.
 - Keep the existing full-strength blur if earlier-painted content could
   contribute to the backdrop, even when the objects do not visibly touch.
   Earlier content can include images, media cards, text, code, shapes,
   strokes, and paint outside their layout bounds, including the current
   theme's glass halo. Content painted above the block does not contribute.
-  Account for the active block's temporary lift.
+  Account for the temporary lift while typing.
   With full blur, keep the translucent fill.
 - When only the plain background or dot grid can contribute, the block may
   omit blur. When it does, blend the current Glass tint over the theme's plain

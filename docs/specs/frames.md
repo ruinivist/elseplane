@@ -1,6 +1,8 @@
 # Frames
 
-Status: accepted.
+Status: accepted. Selection wording here follows
+[Selecting and typing](interaction-model.md#selecting-and-typing), which the
+[one selection plan](../plans/one-selection.md) has yet to implement.
 
 ## Scope
 
@@ -23,17 +25,16 @@ the single grouping concept in v1.
   [block title tab](../../lib/canvas/editor/widgets/block_title_tab.dart)
   (`34px` tall, `minWidth: 76`, `maxWidth: frame.width`, `Untitled` placeholder
   when blank) with code blocks for sizing, typography, and editing. Its
-  seamless border matches the frame's border (frame color, accent when active or
-  drop-highlighted, `2px` when highlighted, no tab-bottom seam), and its tab
+  seamless border matches the frame's border (frame color, accent and `2px` when
+  drop-highlighted, no tab-bottom seam), and its tab
   fill uses the fixed opaque `simulatedGlass` color in Glass mode (`surface` in
   Solid mode) with no live blur or backdrop detection.
-- Single-clicking the header or border activates the frame without starting
+- Single-clicking the header or border selects the frame without starting
   name editing. Double-clicking the header (or choosing **Rename**) edits the
   name inline (`EditorField.frameName`). Enter commits unless IME composition is
-  active; Escape finishes editing. Blank names stay valid and display as
-  `Untitled frame` in Outline.
-- Dragging an inactive, unselected frame header or border moves the frame and
-  its members without activating it.
+  active; Escape finishes editing. Both leave the frame selected. Blank names
+  stay valid and display as `Untitled frame` in Outline.
+- Dragging a frame header or border moves the frame and its members.
 
 ### Hit testing, marquee selection, and resizing
 
@@ -61,7 +62,8 @@ the single grouping concept in v1.
 - **Context menu:**
   - Loose selection: **Frame selection** (`Ctrl/Cmd+G`), **Frame** submenu
     (`Auto` toggle + `Move to` / `Remove from frame`), **Lock**
-    (`Ctrl/Cmd+Shift+L`), **Arrange**, **Delete**.
+    (`Ctrl/Cmd+Shift+L`), **Arrange**, **Delete**. The
+    [group popup](interaction-model.md#commands) offers the shared commands too.
   - Frame: **Rename**, **Copy**, **Paste**, **Fit to contents**, **Lock**
     (`Ctrl/Cmd+Shift+L`), **Arrange**, **Ungroup** (`Ctrl/Cmd+Shift+G`),
     **Delete**.
@@ -129,7 +131,7 @@ Additional membership rules:
   prevents accidental spatial changes:
   - Blocks dragging/moving, resizing, rotating, arrow endpoint/control drag,
     and Eraser removal.
-  - Text, code, and shape content stays selectable and editable; **Copy**,
+  - Text, code, shape labels, titles and names stay editable; **Copy**,
     **Delete**, **Cut**, and **Unlock** remain available.
   - Locking a frame pins both the frame and its members: neither the frame nor
     its members can be moved, resized, rotated, arrow-point-dragged, or erased
@@ -141,8 +143,11 @@ Additional membership rules:
     attached endpoint still follows the block geometry per
     [arrow attachments](arrow-attachments.md); lock the target block to keep
     the endpoint fixed.
-- Locked frames show a subtle lock indicator on the header tab. Active locked
-  elements replace Move, Rotate, and Resize handles with Lock/Unlock.
+- Locked frames show a subtle lock indicator on the header tab. The buttons of a
+  locked element replace Move, Rotate, and Resize handles with Lock/Unlock.
+- Members of a locked frame cannot be locked on their own, but a lock they
+  already have can be removed. The [command rules](interaction-model.md#commands)
+  apply wherever Lock is offered.
 
 ### Stacking order and selective glass
 
@@ -151,9 +156,8 @@ Additional membership rules:
   to `infinite_lazy_grid`'s `arrangedOrder`).
 - **Back default, no promotion, no foreground lift:** new frames insert at the
   back (index `0`) with `autoArrange = false` fixed (never promoted on click or
-  drag), and `CanvasView` passes
-  `foregroundChildId: _activeElement is FrameElementData ? null : _activeElement?.id`
-  so activating a frame never paints it above its members. Because frames have
+  drag). The temporary lift while typing skips frames, so renaming a frame never
+  paints it above its members. Because frames have
   no fill, manually bringing a frame forward only crosses its thin border and
   header tab over a block edge.
 - **Selective canvas glass:** frames do **not** participate in clear-backdrop
@@ -177,7 +181,7 @@ alongside `TextElementData` IDs:
   [canvas outline](canvas-outline.md#jump-to-a-block): it keeps the panel open
   and centers the frame at the current zoom (reusing `_jumpToElement`,
   including reduced motion, interruption by pan or zoom, and stale-target
-  checks). It does not activate, select, edit, or promote the frame, create an
+  checks). It does not select, edit, or promote the frame, create an
   undo step, or change zoom.
 
 ### Deletion, clipboard, and undo/redo
@@ -199,7 +203,8 @@ alongside `TextElementData` IDs:
     frame, and remap internal `ArrowAttachment` targets (matching clipboard v4).
   - Copying a single member without its frame clears `frameId` on paste so it
     never attaches to the original frame.
-  - Pasted copies come in unlocked (`locked: false`).
+  - Pasted copies come in unlocked (`locked: false`). Only the new frame is
+    selected, not its copied members.
   - Pasting a copied frame does not add it to Outline automatically (matching
     [canvas outline](canvas-outline.md)).
 - **Duplicate** (Ctrl/Cmd+D or Alt/Option-drag) follows the same rules as
@@ -231,7 +236,7 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 - `F` — Frame tool (drag to draw an empty frame).
 - `Ctrl/Cmd+G` — Frame selection.
 - `Ctrl/Cmd+Shift+G` — Ungroup frame or remove selected members from frame.
-- `Ctrl/Cmd+Shift+L` — Toggle Lock on active element or selection.
+- `Ctrl/Cmd+Shift+L` — Toggle Lock on the selection.
 
 ## Data model and persistence
 
@@ -284,7 +289,7 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 - Marquee-select and double-click quick text inside a frame's empty interior
   without grabbing or erasing the frame; Glass cards inside an unfilled frame
   keep opaque-fill glass when otherwise clear.
-- Activating or dragging a frame never paints it above its members.
+- Selecting, renaming or dragging a frame never paints it above its members.
 - Click the frame's Delete button: only the frame is removed and members stay
   in place with `frameId` cleared. Marquee-select frame + members and press
   Delete: all selected items are removed together.
@@ -295,7 +300,7 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 - Lock a single member inside an unlocked frame and drag the frame header: the
   frame and unlocked members move while the locked member stays pinned.
 - Click a frame row in Outline: Outline stays open and centers the frame at
-  the current zoom without activating, selecting, editing, or promoting it.
+  the current zoom without selecting, editing, or promoting it.
 - Copy and paste a frame with members and internal arrows: fresh IDs, remapped
   `frameId` and arrow bindings, unlocked on paste, no links to originals.
 - Open v10 documents and transfer them via ZIP and GitHub. Verify that saved

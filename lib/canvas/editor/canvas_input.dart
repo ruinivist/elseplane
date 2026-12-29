@@ -190,6 +190,8 @@ class CanvasInput extends ChangeNotifier {
   void finishOperation() => session.finishOperation();
 
   // A session edit (including a delayed paste) can close a drag before release.
+  // Known and accepted: a slow paste landing mid-drag ends the drag. It is rare, so don't
+  // add waiting or cancellation for it. See "slow paste ends a drag" in docs/backlog.md.
   void _operationFinished() {
     if (_gesture case final WidgetGesture gesture when gesture.transforming) {
       _gesture = null;

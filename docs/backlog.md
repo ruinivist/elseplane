@@ -38,6 +38,14 @@ confirmed behavior.
   scrolled out of view, opening another element by keyboard or screen reader may
   do neither, because `EditorSession.setActive` only clears the open field.
   Reproduce it in a widget test first.
+- **Seen in code — empty shape corners select and erase:** A plain click on the
+  empty corner of an ellipse, diamond, triangle or hexagon misses the shape, but
+  Ctrl-click selects it and the Eraser removes it, even when another object is
+  visible there. Clicks test the drawn path, while the `AbsorbPointer` around
+  each element in `lib/canvas/editor/canvas_view.dart` takes the whole box for
+  modifier clicks and other tools. All three should miss the empty corner. Use
+  one shared hit test for them.
+  [Audit details](research/canvas-tool-interactions.md).
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.
@@ -77,6 +85,13 @@ confirmed behavior.
   browser.
   [Audit details](research/ui-consistency-audit.md#6-canvas-title-and-settings-navigation-recreate-partial-button-states).
 
+- **Accepted, not planned — slow paste ends a drag:** If a paste is still loading
+  when a drag starts and lands before release, `_operationFinished` in
+  `lib/canvas/editor/canvas_input.dart` ends the drag early. The object stays
+  where it was at that moment, and the rest of that press is ignored. Seen in
+  code, not reproduced. It is rare, so don't add waiting or cancellation for it
+  unless people run into it.
+
 - **Deferred — Unicode case folding in Find:** Searching for `SHIP` misses
   `ſhip` (with a long s). Find uses lowercasing, not full Unicode case folding.
   No fix planned for the current release.
@@ -97,11 +112,9 @@ confirmed behavior.
 ## Improvements
 
 - **Markdown in shape labels:** Render shape labels as Markdown, like text
-  blocks. They are plain text today, and the label field already shows its
-  real font, size and color while typing, so those options leave it open. Before
-  building this, decide whether they should still do so once the field shows
-  raw Markdown. Text blocks close their editor on any option instead. Update
-  the plain-text rule in the
+  blocks. They are plain text today. Options keep the field open, as the
+  [typing rules](specs/interaction-model.md#typing) require for every object.
+  Update the plain-text rule in the
   [interaction model](specs/interaction-model.md) with the change.
 - **App-wide button styling:** Define shared primary and secondary button
   styles so paired actions align and have consistent height, padding, and

@@ -12,8 +12,8 @@ Drawn and wrapped frames append a root row by default. **Outline item** toggles 
 
 ### Include and label a Text block
 
-- Active Text blocks have an **Outline item** switch in their tool options. Turning it on appends the block to the root list. Turning it off removes its entry and promotes surviving descendants in place.
-- Changing the switch closes Markdown editing without deactivating the block, like the other Text options. Finish the typing undo group first so one Undo reverses the switch without undoing the text. Membership does not change the block’s content, styling, geometry, or stacking order.
+- Text blocks have an **Outline item** switch in their tool options. Turning it on appends the block to the root list. Turning it off removes its entry and promotes surviving descendants in place.
+- Changing the switch keeps typing open, like [every formatting option](interaction-model.md#typing). Finish the typing undo group first so one Undo reverses the switch without undoing the text. Membership does not change the block’s content, styling, geometry, or stacking order.
 - Derive the label from the first nonblank Markdown line (LF, CRLF, or CR). Parse that line on its own. If Markdown recognizes it as an ATX heading, use the heading text. Otherwise, use the line as inline Markdown. Use the trimmed plain text, including image alt text. If the result is empty, or there is no nonblank line, use `Untitled`.
 - For example, `# _Features?_` becomes `Features?`, `# C#` becomes `C#`, `# Issue #42` becomes `Issue #42`, `# ###` becomes `Untitled`, and plain `Topic ###` stays `Topic ###`.
 - Editing a block updates its label live without moving its row. Long labels use one line with a trailing ellipsis in the panel and drag preview.
@@ -22,10 +22,10 @@ Drawn and wrapped frames append a root row by default. **Outline item** toggles 
 
 - Drag a row with the primary mouse button. Drop before or after another row, or drop in its center to append as its last child. Moving a row moves its subtree.
 - Allow at most three levels: root, child, and grandchild. Reject self-drops, drops into a descendant, drops that would put any node below level three, and drops that leave the tree unchanged. An accepted drop inside a collapsed parent expands it; rejected drops leave collapse state and redo history intact.
-- An accepted move is one undo step and changes only the outline. It does not move or reorder blocks on the canvas, change activation or selection, or end an active editor. Changes to canvas stacking order do not reorder the outline.
+- An accepted move is one undo step and changes only the outline. It does not move or reorder blocks on the canvas, change the selection, or end typing. Changes to canvas stacking order do not reorder the outline.
 - Removing membership or deleting an outlined block, including with the Eraser or Cut, promotes surviving descendants in place to the nearest surviving ancestor or to the root. Relative order is preserved even when one action removes several related blocks. In `A → B → C`, erasing only `A` promotes `B → C`; deleting both `A` and `B` promotes `C`. Undo restores the original subtree and any deleted blocks.
 - **Convert to code** removes each converted Text block from the outline and promotes surviving descendants in place. One Undo restores both the Text blocks and the original hierarchy. Converting Code to Text does not add an outline entry.
-- Undo and Redo follow the usual [document restoration rules](interaction-model.md#undo-and-redo), including clearing activation, selection, and editing. Pasting a copy or cut block does not add it to the outline.
+- Undo and Redo follow the usual [document restoration rules](interaction-model.md#undo-and-redo), including clearing the selection and ending typing. Pasting a copy or cut block does not add it to the outline.
 
 ### Open and use the panel
 
@@ -40,7 +40,7 @@ Drawn and wrapped frames append a root row by default. **Outline item** toggles 
 ### Jump to a block
 
 - Activating a row keeps the panel open and centers the block at the current zoom. Reuse the camera behavior from [Find in canvas](find-in-canvas.md#choose-and-jump), including reduced motion, interruption by pan or zoom, and stale-target checks. Allow one post-layout recenter for a previously unmeasured auto-height Markdown block.
-- Jumping does not activate, select, edit, or promote the destination, create an undo step, or explicitly end the active editor. Normal viewport culling still applies when a jump takes an editor offscreen.
+- Jumping does not select, edit, or promote the destination, create an undo step, or explicitly end typing. Normal viewport culling still applies when a jump takes an editor offscreen.
 
 ### Save and reopen
 

@@ -1,5 +1,8 @@
 # Editor lifecycles
 
+The single interaction state below is accepted but not implemented yet. The
+[one selection plan](../plans/one-selection.md) tracks the change.
+
 ## Ownership and lifetime
 
 ```mermaid
@@ -30,14 +33,23 @@ values and grant no mutation rights.
 
 ## Editor and view owners
 
-- **EditorSession:** sole writer of the open document. Own selected IDs, active
-  ID, editing state, tool choice, drawing defaults, and history. Expose named
+- **EditorSession:** sole writer of the open document. Own the interaction
+  state, tool choice, drawing defaults, and history. Expose named
   operations such as move, resize, arrange, update content, change outline
   membership or hierarchy, draw and fit frames, resolve drops, lock and remove.
   CanvasView supplies measurements and retains frame name controllers and focus.
   Commit movement and drop together only on release. Cancellation discards drop feedback.
-  Selection and activation are stored once. Geometry algorithms, gesture
-  mechanics, rendering, and durability remain with their owners.
+  Geometry algorithms, gesture mechanics, rendering, and durability remain with
+  their owners.
+- **Interaction state:** one sealed value in EditorSession, either the selected
+  IDs or the open text field. An empty selection means neither. The session
+  enforces that a nonempty selection only exists in Select. Which object shows
+  controls, which one is lifted, and what a command targets are derived from
+  this value and never stored. Views receive whether their object is selected,
+  shows controls, and which field is open.
+- **Commands:** the session decides which selected objects a command applies to.
+  Buttons, the group popup, menus and shortcuts call the same commands and add no
+  eligibility rules of their own.
 - **Document:** immutable elements and collections, stable IDs, saved
   background, back-to-front order, and the outline tree. Outline nodes refer
   to Text and Frame elements by ID and store no labels. Persisted changes go through
@@ -71,10 +83,11 @@ values and grant no mutation rights.
   hover, and picker expansion stay local to presentation.
 - **ElementResources:** each element lists its text fields, default first, and
   the shared base opens, focuses and closes them. Subclasses override only what
-  differs. The canvas asks an element to activate or to open its editor without
-  knowing its type. Activating is not editing, but activating code focuses its
-  source, which opens it. Focus that waits for a frame is dropped if the field
-  closed, the element was replaced or input is blocked by then.
+  differs. The canvas asks an element which field a click opens, if any, without
+  knowing its type. The session's open field alone decides whether a field is
+  editable. Focus follows it and never opens a field. Focus that waits for a
+  frame is dropped if the field closed, the element was replaced or input is
+  blocked by then.
 - **CanvasPage:** composes page chrome and dialogs. CanvasView retains the grid
   and element resources, and provides its input and `CanvasActions` to the
   chrome it mounts. `CanvasToolOptions` picks the option panel and guards its
@@ -111,10 +124,11 @@ values and grant no mutation rights.
   belongs to the interaction that caused it; manual arrangement changes order
   and Auto settings together. No-ops preserve redo; new edits and explicit tool
   choices clear it. Focused editors retain local text undo.
-- Active owns controls, selected owns group operations, and editing owns
-  content input. Document restoration clears these states; pending edits to
-  surviving targets may still complete. Tool-only restoration follows the
-  [interaction model](../specs/interaction-model.md).
+- Every undo and redo clears the interaction state; pending edits to surviving
+  targets may still complete. Canceling a drag with Escape drops the unfinished
+  operation: it restores the last completed document, keeps the viewport and live
+  media state, returns the previous selection and leaves history unchanged. Other
+  interruptions finish the operation with the result so far.
   Rendering lift is temporary; saved order changes only through editor
   operations.
 
@@ -122,13 +136,15 @@ values and grant no mutation rights.
 
 - Element widgets recognize the tap and drag that start on them and hit test
   their own shape. CanvasInput carries out what reaches beyond the widget:
-  activation, group movement, duplication, frame drops and undo grouping.
+  selection, group movement, duplication, frame drops and undo grouping.
 - CanvasInput owns pointer arbitration and explicit gesture transitions. It ends
   a canvas gesture on release, but keeps a widget's press until the widget's
   recognizer finishes it or the next press replaces it.
 - A widget that contains a text field reports presses inside it. CanvasInput
-  closes the open field on any other accepted editing press, before the press
-  can start a transform.
+  ends typing when any other accepted press becomes a click or drag, before that
+  drag can start a transform. A press alone changes no interaction state.
+- CanvasInput follows Ctrl and Cmd presses itself, from press to release, because
+  elements ignore pointer input while the modifier is held.
 - DoubleClick recognizes two clicks on the same target without delaying the
   first. The pressed widget passes the action with its press, CanvasInput passes
   "add text" for empty canvas, and CanvasInput decides when a double-click may
@@ -137,9 +153,10 @@ values and grant no mutation rights.
   owns canvas clipboard interpretation and edit workflows. Input supplies
   lifetime-bound element and control callbacks. Canceled or interrupted pointer
   gestures cannot restart while their original pointers remain held.
-- Direct Arrange captures the pre-pointer selection when the active object
-  belongs to it. CanvasView owns the menu and grid queries; EditorSession
-  commits group order and Auto changes together.
+- Marquee and Alt-drag keep their pending result in the gesture and set the
+  selection once, on release. CanvasView owns the menu and grid queries;
+  EditorSession commits group order and Auto changes together. Menus read the
+  live selection and close when it changes.
 - The grid owns ordinary touch navigation through Flutter's gesture
   recognizer. It has no takeover or touch-ownership callback contract. Finger
   input must not independently start Plane's custom canvas edits while the

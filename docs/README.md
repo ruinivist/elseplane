@@ -29,6 +29,11 @@ then read the authority relevant to the work. Do not create a separate
   record their rationale and consequences. ADR 0002 remains accepted for
   document/media separation; its transfer and replacement-import portions are
   superseded by ADR 0005.
+- **Accepted, not implemented:** one selection state for the canvas. The
+  [selecting and typing rules](specs/interaction-model.md#selecting-and-typing)
+  replace the separate active and selected states. The
+  [plan](plans/one-selection.md) covers the code change and is checked against
+  the spec's [acceptance list](specs/interaction-model.md#selection-acceptance-checks).
 - [GitHub sync UX](specs/github-sync-ux.md) covers Sync settings and
   the canvas title's uncommitted-changes marker and commit action.
 - **Linux Milestone 1 verified:** [Desktop support](specs/desktop-support.md)
@@ -139,6 +144,8 @@ then read the authority relevant to the work. Do not create a separate
   [Editor input and command modularity](research/editor-input-and-command-modularity.md)
   records why object duplication spanned 15 files and the recommended
   incremental refactors while keeping ADR 0004 deferred.
+  [Canvas tool interaction audit](research/canvas-tool-interactions.md)
+  compares what the same gesture, command, or style control does across tools.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
 - [Archive](archive/) preserves superseded notes and completed work for history.
 

@@ -22,13 +22,13 @@ behavior](selective-canvas-glass.md) unchanged.
   not change the backdrop of objects below it.
 - Changing tools or modifiers can update pointer handling independently of
   content. Outgoing controls may finish animating but must not accept new
-  presses when their object is no longer active.
+  presses when their object no longer shows controls.
 - A new accepted gesture works after cancellation or interruption even if the
   object has not rebuilt. Ending a gesture does not refresh other objects'
   input bindings. Late callbacks from a retired gesture cannot edit the
   canvas or finish a newer gesture.
-- Selection and modifier clicks retain their pointer-down timing. Drag
-  movement still waits for drag recognition. A late arrow endpoint callback
+- Clicks, including modifier clicks, take effect on release, and drags once
+  recognized, as the [interaction model](interaction-model.md#clicks) requires. A late arrow endpoint callback
   cannot change or clear another gesture's preview.
 - Only the accepted press updates or finishes an object drag or resize.
   A second pointer does not join or take over that edit. Viewport navigation
@@ -37,7 +37,7 @@ behavior](selective-canvas-glass.md) unchanged.
   document edit. A late image measurement, for example, can update the image,
   its attached arrows, and glass cards that sample its paint. Culling still
   preserves retained resources, and a remounted view shows the current state.
-- Deactivation still clears code-editor selection. Restoration still resets
+- Ending typing still clears code-editor selection. Restoration still resets
   unsaved media URL drafts when required, even if the saved URL is unchanged.
   Removed or replaced objects cannot receive updates from a retired lifetime.
 - Drag publication, stacking, hit testing, undo grouping, and autosave
@@ -53,8 +53,7 @@ behavior](selective-canvas-glass.md) unchanged.
 - Move a target with an attached arrow and move a blocker behind glass.
   The arrow endpoint and glass treatment update before release, while
   unaffected neighbors do not rebuild.
-- Change selection, activation, and the editing field without changing saved
-  data. Only the affected objects update their content. Tool and modifier
+- Change the selection and the editing field without changing saved data. Only the affected objects update their content. Tool and modifier
   changes still affect hit testing, and outgoing controls reject new presses.
 - Cancel a drag and start another on the same mounted object without
   rebuilding its content in between. The second drag works and keeps its own
