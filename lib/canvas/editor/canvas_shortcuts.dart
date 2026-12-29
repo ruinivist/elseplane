@@ -77,7 +77,8 @@ class CanvasShortcuts {
     if (node == null) return;
     final field = fieldForFocus(node);
     if (field != null) {
-      input.session.editField(field);
+      // A field stays mounted until the next frame after its element was left, and must not reopen by then.
+      if (field.id == input.session.activeId) input.session.editField(field);
       return;
     }
     final context = node.context;

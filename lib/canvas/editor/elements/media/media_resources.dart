@@ -112,10 +112,12 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   // ---------- Image updates ----------
 
+  /// Applies the typed link as its own undo step.
   void commitUrl() {
-    if (!attached) return;
-    final url = controller.text;
-    if (data.url != url) session.setMediaUrl(data.id, url);
+    if (!attached || data.url == controller.text) return;
+    session.setMediaUrl(data.id, controller.text);
+    // Without an open field this is a late paste, which must not end a drag that started meanwhile.
+    if (editing) session.finishOperation();
   }
 
   /// Starts one metadata request for a mounted card and retains its result across culling.

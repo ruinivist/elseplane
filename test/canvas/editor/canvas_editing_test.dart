@@ -7,6 +7,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_tool_options.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
@@ -381,6 +382,19 @@ void main() {
     expect(launcher.launched, ['https://example.com/other']);
   });
 
+  testWidgets('clicking a left field before it disappears does not reopen it', (tester) async {
+    final editor = await _pump(tester);
+    await clickAt(tester, _text);
+    // Neither click runs a frame, so the second one still reaches the editor.
+    await tester.tapAt(_empty, kind: PointerDeviceKind.mouse);
+    await tester.tapAt(_text, kind: PointerDeviceKind.mouse);
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    expect(editor.activeId, isNull);
+    expect(editor.editing, isNull);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
+  });
+
   // ---------- Presses that are not edits ----------
 
   for (final field in _fields) {
@@ -452,6 +466,44 @@ void main() {
   });
 
   // ---------- Leaving a typed link ----------
+
+  testWidgets('each link submitted with Enter is its own undo step', (tester) async {
+    final editor = await _pump(tester);
+    String url() => _content(editor.element('link')!, EditorField.mediaUrl);
+    for (final link in ['https://example.com/a', 'https://example.com/b']) {
+      await _openField(tester, 'link');
+      tester.testTextInput.enterText(link);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(url(), link);
+    }
+    editor.undo();
+    expect(url(), 'https://example.com/a');
+    editor.undo();
+    expect(url(), _link);
+    expect(_undoAll(editor), 0);
+  });
+
+  testWidgets('a link that arrives late does not end a drag', (tester) async {
+    final editor = await _pump(tester);
+    await _openField(tester, 'link');
+    final media = tester
+        .widgetList<MediaElementView>(find.byType(MediaElementView))
+        .firstWhere((view) => view.data.id == 'link')
+        .resources;
+    final before = (editor.element('shape')! as ShapeElementData).position;
+    final drag = await tester.startGesture(_shape, kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(30, 20));
+    // What a slow paste does once the clipboard answers.
+    media
+      ..insertPastedText('late')
+      ..commitUrl();
+    await drag.moveBy(const Offset(30, 20));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(media.data.url, contains('late'));
+    expect((editor.element('shape')! as ShapeElementData).position, before + const Offset(60, 40));
+  });
 
   for (final MapEntry(key: exit, value: leave) in <String, Future<void> Function(WidgetTester)>{
     'Escape': (tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape),
