@@ -407,9 +407,9 @@ class EditorSession extends ChangeNotifier {
       elements.add(value);
     }
     _interaction = switch (_interaction) {
-      Selection(:final ids) => Selection(ids.difference(removed)),
+      Selection(:final ids) when ids.any(removed.contains) => Selection(ids.difference(removed)),
       Typing(:final field) when removed.contains(field.id) => Selection(),
-      final typing => typing,
+      final unaffected => unaffected,
     };
     _publish(document.copyWith(elements: elements, outline: _pruneOutline(document.outline, removed)));
   }
@@ -447,11 +447,10 @@ class EditorSession extends ChangeNotifier {
 
   /// What the Lock command would do to [ids]. It does nothing if the returned ids are empty.
   ({bool lock, Set<String> ids}) lockChange(Set<String> ids) {
-    if (ids.any((id) => element(id) == null)) return (lock: true, ids: const {});
-    final lockable = ids.where((id) => !isLocked(id)).toSet();
+    final lockable = ids.where((id) => element(id) != null && !isLocked(id)).toSet();
     if (lockable.isNotEmpty) return (lock: true, ids: lockable);
-    final unlockable = ids.where((id) => element(id)!.locked).toSet();
-    return unlockable.isEmpty ? (lock: true, ids: const {}) : (lock: false, ids: unlockable);
+    final unlockable = ids.where((id) => element(id)?.locked == true).toSet();
+    return (lock: unlockable.isEmpty, ids: unlockable);
   }
 
   void toggleLock(Set<String> ids) {

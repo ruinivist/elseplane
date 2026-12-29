@@ -286,7 +286,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       session: _session,
       attachments: _attachmentStore,
       enabled: () => mounted && _documentLoaded && ModalRoute.of(context)?.isCurrent != false,
-      menuOpen: () => _objectMenu.value != null,
       editing: () => _editingElement,
       pressing: () => _input.pressing,
       pointerPosition: () => _canvasPointerPosition.value,
@@ -329,7 +328,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       },
       copy: ({required cut}) {
         _closeContextMenu();
-        if (_canCopyDirectly) unawaited(_copySelection(null, cut: cut));
+        if (_canCopyDirectly) unawaited(_clipboard.copy(null, cut: cut));
       },
       paste: () {
         final position = _objectMenu.value?.position;
@@ -774,7 +773,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               shortcut: shortcut(LogicalKeyboardKey.keyX),
               focusNode: _canCopyDirectly ? _contextMenuFocusNode : null,
               onPressed: _canCopyDirectly
-                  ? () => _dispatchContextMenuAction(() => unawaited(_copySelection(null, cut: true)))
+                  ? () => _dispatchContextMenuAction(() => unawaited(_clipboard.copy(null, cut: true)))
                   : null,
             ),
           ContextMenuAction(
@@ -782,7 +781,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             icon: LucideIcons.copy,
             shortcut: shortcut(LogicalKeyboardKey.keyC),
             onPressed: _canCopyDirectly
-                ? () => _dispatchContextMenuAction(() => unawaited(_copySelection(null)))
+                ? () => _dispatchContextMenuAction(() => unawaited(_clipboard.copy(null)))
                 : null,
           ),
         ],
@@ -1677,7 +1676,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Media drops ----------
 
-  bool get _dropBlocked => outlineBlocked || _contextMenuController.isOpen;
+  bool get _dropBlocked => outlineBlocked || _objectMenu.value != null;
 
   void _setDropHover(bool hovering) {
     if (mounted) _dropHovering.value = hovering;
@@ -1720,7 +1719,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _handleWebWrite(ClipboardWriteEvent event, {required bool cut}) {
     if (_input.pressing) return;
     _closeContextMenu();
-    unawaited(_copySelection(event, cut: cut));
+    unawaited(_clipboard.copy(event, cut: cut));
   }
 
   void _handleWebPaste(ClipboardReadEvent event) {
@@ -1731,7 +1730,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     unawaited(_pasteSelection(event.getClipboardReader(), position: position));
   }
 
-  Future<void> _copySelection(ClipboardWriter? writer, {bool cut = false}) => _clipboard.copy(writer, cut: cut);
   Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) {
     final background = _newBlockBackground;
     final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);

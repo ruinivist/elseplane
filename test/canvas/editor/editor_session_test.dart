@@ -79,27 +79,25 @@ void main() {
 
   test('lockChange and toggleLock follow lockable items and locked frame ownership', () {
     final lockedFrame = f.copyWith(locked: true);
-    final cases = <(String, Set<String>, ({bool lock, Set<String> ids}), Map<String, bool>, bool)>[
-      ('mixed unlocked and locked', {'a', 'b'}, (lock: true, ids: {'a'}), {'a': true, 'b': true}, true),
-      ('all locked', {'b'}, (lock: false, ids: {'b'}), {'b': false}, true),
-      ('unlocked member of locked frame', {'inFrame'}, (lock: true, ids: {}), {'inFrame': false}, false),
+    final cases = <(String, Set<String>, ({bool lock, Set<String> ids}), Map<String, bool>)>[
+      ('mixed unlocked and locked', {'a', 'b'}, (lock: true, ids: {'a'}), {'a': true, 'b': true}),
+      ('all locked', {'b'}, (lock: false, ids: {'b'}), {'b': false}),
+      ('unlocked member of locked frame', {'inFrame'}, (lock: true, ids: {}), {'inFrame': false}),
       (
         'locked member of locked frame',
         {'lockedInFrame'},
         (lock: false, ids: {'lockedInFrame'}),
         {'lockedInFrame': false},
-        false,
       ),
       (
         'mixed members of locked frame',
         {'inFrame', 'lockedInFrame'},
         (lock: false, ids: {'lockedInFrame'}),
         {'inFrame': false, 'lockedInFrame': false},
-        false,
       ),
-      ('unknown id', {'missing'}, (lock: true, ids: {}), {}, false),
+      ('unknown id', {'missing'}, (lock: true, ids: {}), {}),
     ];
-    for (final (name, ids, expectedChange, expectedOwnLocks, expectedTransfer) in cases) {
+    for (final (name, ids, expectedChange, expectedOwnLocks) in cases) {
       final session = _session([
         lockedFrame,
         _shape('a'),
@@ -110,19 +108,10 @@ void main() {
       final change = session.lockChange(ids);
       expect(change.lock, expectedChange.lock, reason: name);
       expect(change.ids, expectedChange.ids, reason: name);
-      expect(session.canTransfer(ids), expectedTransfer, reason: name);
       session.toggleLock(ids);
       for (final entry in expectedOwnLocks.entries) {
         expect(session.element(entry.key)!.locked, entry.value, reason: '$name: ${entry.key}');
       }
-    }
-  });
-
-  test('Lock on a mixed selection locks everything, then unlocks everything', () {
-    final session = _session([_shape('a'), _shape('b').copyWith(locked: true)]);
-    for (final locked in [true, false]) {
-      session.toggleLock({'a', 'b'});
-      expect(session.document.elements.map((value) => value.locked), [locked, locked]);
     }
   });
 

@@ -1204,6 +1204,25 @@ void main() {
     expect(session.document.elements, hasLength(2));
   });
 
+  testWidgets('a paste landing during an Alt-drag is not selected', (tester) async {
+    final read = Completer<CanvasClipboardSnapshot>();
+    await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
+    final session = canvasSession(tester);
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    final drag = await tester.startGesture(const Offset(310, 310), kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(40, 30));
+    await tester.pump();
+    expect(session.document.elements, hasLength(3), reason: 'the drag made a copy');
+    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), image: null));
+    await tester.pumpAndSettle();
+    expect(session.document.elements, hasLength(4));
+    expect(session.selectedIds, isEmpty);
+    await drag.up();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await pumpPastSave(tester);
+  });
+
   testWidgets('a pasted link card opens on its first click', (tester) async {
     const url = 'https://example.com';
     final launcher = installUrlLauncher();
@@ -1615,7 +1634,6 @@ CanvasClipboard _clipboard(
   attachments: attachments ?? TestAttachmentStore(),
   canvasDirectory: canvasDirectory,
   enabled: enabled ?? () => true,
-  menuOpen: () => false,
   editing: editing ?? () => false,
   pressing: pressing ?? () => false,
   pointerPosition: () => null,

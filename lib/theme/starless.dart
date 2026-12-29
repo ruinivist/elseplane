@@ -253,7 +253,9 @@ ThemeData _starlessThemeData(BColors colors, Brightness brightness, Map<String, 
     iconButtonTheme: IconButtonThemeData(
       style: actionStyle.copyWith(
         foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled) ? colors.textMuted : colors.textSecondary,
+          (states) => states.contains(WidgetState.disabled)
+              ? colors.textSecondary.withValues(alpha: 0.38)
+              : colors.textSecondary,
         ),
         iconSize: const WidgetStatePropertyAll(BSizes.defaultIconSize),
         minimumSize: const WidgetStatePropertyAll(BSizes.defaultIconButtonSize),

@@ -136,7 +136,6 @@ class CanvasClipboard {
     required this.session,
     required this.attachments,
     required this.enabled,
-    required this.menuOpen,
     required this.editing,
     required this.pressing,
     required this.pointerPosition,
@@ -160,7 +159,6 @@ class CanvasClipboard {
   final EditorSession session;
   final AttachmentStore attachments;
   final bool Function() enabled;
-  final bool Function() menuOpen;
   final bool Function() editing;
   final bool Function() pressing;
   final Offset? Function() pointerPosition;
@@ -189,7 +187,7 @@ class CanvasClipboard {
 
   MediaElementData newMedia(String url) => _newMediaData(url);
   Future<void> copy(ClipboardWriter? writer, {bool cut = false}) async {
-    if (!enabled() || menuOpen() || editing()) return;
+    if (!enabled() || editing()) return;
     final ids = session.selectedIds;
     if (ids.isEmpty) return;
     final sourceDirectory = canvasDirectory;
@@ -272,7 +270,6 @@ class CanvasClipboard {
 
       final placeAtPointer = position != null || (pointer != null && (payload, pointer) != _pointerReference);
       final pasted = cloneElements(elements).elements;
-      session.finishOperation();
       if (placeAtPointer) {
         final bounds = pasted.map(boundsOf).reduce((bounds, next) => bounds.expandToInclude(next));
         _pasteOffset = (position ?? pointerPosition!) - bounds.center;
@@ -334,7 +331,7 @@ class CanvasClipboard {
     Offset position, {
     required bool Function() attached,
   }) async {
-    if (!enabled() || menuOpen()) return;
+    if (!enabled()) return;
     session.chooseTool(CanvasTool.select);
     final directory = canvasDirectory;
     final step = const Offset(24, 24) / scale();
@@ -403,7 +400,6 @@ class CanvasClipboard {
   );
 
   void _placePastedBlock(FrameMemberData value, Offset position) {
-    session.finishOperation();
     final delta = position - boundsOf(value).center;
     final center = value is CodeElementData ? value.size.center(value.position + delta) : position;
     final placed = moveElement(value.copyWith(frameId: session.frameAt(center)), delta);
