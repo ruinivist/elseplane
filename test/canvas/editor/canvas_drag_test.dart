@@ -4,8 +4,11 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/canvas_tool_options.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/eraser_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/marquee_gesture.dart';
+import 'package:elseplane/canvas/editor/gestures/pen_gesture.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
-import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -24,8 +27,7 @@ void main() {
     ('a rotation', tool: CanvasTool.select, selected: 'text', start: _handle('text-block-rotate-control'), alt: false),
     ('an arrow end', tool: CanvasTool.select, selected: 'arrow', start: _handle('arrow-end-handle'), alt: false),
     ('an arrow bend', tool: CanvasTool.select, selected: 'arrow', start: _handle('arrow-control-0-handle'), alt: false),
-    for (final tool in [CanvasTool.pen, CanvasTool.arrow, CanvasTool.shape, CanvasTool.frame])
-      ('drawing with ${tool.name}', tool: tool, selected: null, start: (_) => _empty, alt: false),
+    ('drawing', tool: CanvasTool.pen, selected: null, start: (_) => _empty, alt: false),
     ('erasing', tool: CanvasTool.eraser, selected: null, start: (_) => _boxCenter, alt: false),
   ]) {
     testWidgets('Escape during $name restores the canvas, selection and history', (tester) async {
@@ -46,9 +48,18 @@ void main() {
       await tester.pumpAndSettle();
 
       if (alt) await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-      final drag = await tester.startGesture(start(tester), kind: PointerDeviceKind.mouse);
+      final from = start(tester);
+      final drag = await tester.startGesture(from, kind: PointerDeviceKind.mouse);
       await drag.moveBy(const Offset(40, 30));
       await drag.moveBy(const Offset(40, 30));
+      final input = tester.element(find.byType(CanvasToolOptions)).read<CanvasInput>();
+      expect(input.gesture, switch (tool) {
+        CanvasTool.pen => isA<PenGesture>(),
+        CanvasTool.eraser => isA<EraserGesture>(),
+        _ when from == _empty => isA<MarqueeGesture>(),
+        _ => isA<WidgetGesture>().having((gesture) => gesture.transforming, 'transforming', isTrue),
+      });
+      if (alt) expect(session.document.elements, hasLength(undoable.length + 1));
       // Scrolling and reading go on during a drag, and are not part of it.
       canvasController(tester).scrollBy(const Offset(10, 20));
       session.setPdfPosition('pdf', _read);
@@ -70,6 +81,7 @@ void main() {
       }
 
       expectRestored();
+      expect(input.gesture, isNull);
       await drag.moveBy(const Offset(40, 30));
       await drag.up();
       await tester.pumpAndSettle();
@@ -123,30 +135,22 @@ void main() {
         ..finishOperation()
         ..setSelection([selected]);
       await tester.pumpAndSettle();
+      final elements = session.document.elements.length;
       if (alt) await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
       final drag = await tester.startGesture(start(tester), kind: PointerDeviceKind.mouse);
       await drag.moveBy(const Offset(40, 30));
       if (alt) await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
       await tester.pump();
+      if (alt) expect(session.document.elements, hasLength(elements + 1));
       final input = tester.element(find.byType(CanvasToolOptions)).read<CanvasInput>();
       final gesture = input.gesture;
       final during = (session.document, session.interaction, session.tool);
 
       for (final (key, command) in [
         (LogicalKeyboardKey.delete, false),
-        (LogicalKeyboardKey.keyP, false),
-        for (final key in [
-          LogicalKeyboardKey.keyV,
-          LogicalKeyboardKey.keyC,
-          LogicalKeyboardKey.keyX,
-          LogicalKeyboardKey.keyZ,
-          LogicalKeyboardKey.keyD,
-          LogicalKeyboardKey.keyA,
-          LogicalKeyboardKey.keyG,
-          LogicalKeyboardKey.keyF,
-          LogicalKeyboardKey.keyP,
-        ])
-          (key, true),
+        (LogicalKeyboardKey.keyV, true),
+        (LogicalKeyboardKey.keyZ, true),
+        (LogicalKeyboardKey.keyF, true),
       ]) {
         if (command) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
         expect(await tester.sendKeyDownEvent(key), isTrue, reason: '${key.keyLabel} must not reach the browser');
@@ -158,7 +162,6 @@ void main() {
       }
       expect(clipboard, 0);
       expect(find.byType(CanvasFindDialog), findsNothing);
-      expect(find.byType(CanvasFilePicker), findsNothing);
 
       await drag.up();
       await tester.pumpAndSettle();

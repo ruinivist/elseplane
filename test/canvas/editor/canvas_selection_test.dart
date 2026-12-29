@@ -395,30 +395,26 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('Delete while typing leaves selected objects alone, even after the field loses focus', (
+  testWidgets('canvas shortcuts do nothing while an open field has lost keyboard focus', (
     tester,
   ) async {
     await pumpElseplaneApp(tester);
-    await placeCodeBlock(tester, const Offset(300, 200));
-    codeBlock(tester).setSelected(value: true);
-
     await placeTextBlock(tester, const Offset(120, 200));
-    final text = textBlock(tester);
-    expect(text.editing, isTrue);
-    expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
+    final session = canvasSession(tester);
+    final field = session.editing;
+    expect(field, isNotNull);
 
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-    await tester.pump();
+    final elements = session.document.elements;
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
     await tester.pump();
 
-    expect(find.byType(CodeElementView), findsOneWidget);
-    expect(find.byType(TextElementView), findsOneWidget);
-    expect(text.editing, isTrue);
-    expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump(const Duration(milliseconds: 100));
+    expect(session.editing, field);
+    expect(session.tool, CanvasTool.select);
+    expect(session.document.elements, elements);
+    await pumpPastSave(tester);
   });
 }
 

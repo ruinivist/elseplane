@@ -90,9 +90,7 @@ void main() {
     model.addListener(() => rebuilds++);
     model.session.documentChanges.addListener(() => documentChanges++);
 
-    model
-      ..setSelected(value: true)
-      ..setSelected(value: true);
+    model.setSelected(value: true);
     expect((rebuilds, documentChanges), (1, 0));
 
     rebuilds = 0;

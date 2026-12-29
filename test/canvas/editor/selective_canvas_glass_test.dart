@@ -112,7 +112,6 @@ void main() {
 
       session
         ..setMediaUrl('link', 'https://youtu.be/M7lc1UVf-VE')
-        ..setSelection(['link'])
         ..setSelection(['link']);
       await tester.pumpAndSettle();
       expect(tester.widget<MediaLinkCard>(link).target, isNotNull);

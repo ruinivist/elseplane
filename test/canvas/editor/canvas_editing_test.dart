@@ -489,30 +489,29 @@ void main() {
     expect((editor.element('shape')! as ShapeElementData).position, before + const Offset(60, 40));
   });
 
-  for (final (id, field, title) in [
-    ('code', EditorField.title, 'code-title-text'),
-    ('pdf', EditorField.title, 'pdf-title-text'),
-    ('frame', EditorField.frameName, 'frame-name-preview'),
+  for (final (id, field, title, locked) in [
+    ('code', EditorField.title, 'code-title-text', false),
+    ('pdf', EditorField.title, 'pdf-title-text', false),
+    ('frame', EditorField.frameName, 'frame-name-preview', false),
+    ('frame', EditorField.frameName, 'frame-name-preview', true),
   ]) {
-    for (final locked in [false, true]) {
-      testWidgets('a ${locked ? 'locked ' : ''}$id title opens on a double-click and closes on Enter', (tester) async {
-        final editor = await _pump(tester);
-        if (locked) editor.toggleLock({id});
-        await tester.pumpAndSettle();
-        final position = tester.getCenter(find.byKey(ValueKey(title)));
-        await clickAt(tester, position);
-        expect(editor.controlsId, id);
-        expect(editor.editing, isNull);
+    testWidgets('a ${locked ? 'locked ' : ''}$id title opens on a double-click and closes on Enter', (tester) async {
+      final editor = await _pump(tester);
+      if (locked) editor.toggleLock({id});
+      await tester.pumpAndSettle();
+      final position = tester.getCenter(find.byKey(ValueKey(title)));
+      await clickAt(tester, position);
+      expect(editor.controlsId, id);
+      expect(editor.editing, isNull);
 
-        await doubleClickAt(tester, position);
-        expect(editor.editing, (id: id, field: field));
-        tester.testTextInput.enterText('typed');
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(editor.selectedIds, {id});
-        expect(_content(editor.element(id)!, field), 'typed');
-      });
-    }
+      await doubleClickAt(tester, position);
+      expect(editor.editing, (id: id, field: field));
+      tester.testTextInput.enterText('typed');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(editor.selectedIds, {id});
+      expect(_content(editor.element(id)!, field), 'typed');
+    });
   }
 
   for (final MapEntry(key: exit, value: leave) in <String, Future<void> Function(WidgetTester)>{

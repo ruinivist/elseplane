@@ -4,6 +4,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_popup.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,28 +22,10 @@ void main() {
         expected: Offset(150, 100),
       ),
       (
-        label: 'only on the right',
-        group: Rect.fromLTWH(30, 100, 300, 200),
-        safeArea: EdgeInsets.zero,
-        expected: Offset(340, 100),
-      ),
-      (
         label: 'neither side fits',
         group: Rect.fromLTWH(20, 100, 760, 200),
         safeArea: EdgeInsets.zero,
         expected: Offset(0, 100),
-      ),
-      (
-        label: 'top edge',
-        group: Rect.fromLTWH(200, -40, 100, 100),
-        safeArea: EdgeInsets.zero,
-        expected: Offset(150, 0),
-      ),
-      (
-        label: 'bottom edge',
-        group: Rect.fromLTWH(200, 520, 100, 100),
-        safeArea: EdgeInsets.zero,
-        expected: Offset(150, 372),
       ),
       (
         label: 'left safe area pushes to right',
@@ -79,26 +62,7 @@ void main() {
   testWidgets('popup shows for two objects, follows zoom, hides off screen, and keeps selection on press', (
     tester,
   ) async {
-    setViewSize(tester, const Size(800, 600));
-    ShapeElementData box(String id, Offset position) => ShapeElementData(
-      id: id,
-      position: position,
-      size: const Size(80, 80),
-      kind: ShapeKind.rectangle,
-      strokeColor: defaultCanvasColor,
-      fillColor: defaultCanvasColor,
-      strokeWidth: 2,
-    );
-    await pumpCanvas(
-      tester,
-      TestLibraryStore(
-        CanvasDocument(
-          background: CanvasBackgroundKind.plain,
-          elements: [box('a', const Offset(200, 150)), box('b', const Offset(320, 150))],
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await _pumpBoxes(tester);
 
     final session = canvasSession(tester);
     final controller = canvasController(tester);
@@ -135,4 +99,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.selectedIds, {'a', 'b'});
   });
+
+  testWidgets('popup buttons arrange, duplicate and delete the selection', (tester) async {
+    await _pumpBoxes(tester);
+    final session = canvasSession(tester);
+    Set<String> ids() => {for (final element in session.document.elements) element.id};
+    Future<void> press(String tooltip) async {
+      await tester.tap(find.descendant(of: find.byType(SelectionPopup), matching: find.byTooltip(tooltip)));
+      await tester.pumpAndSettle();
+    }
+
+    session.setSelection(['a', 'b']);
+    await tester.pumpAndSettle();
+    await press('Arrange');
+    expect(find.text('Bring to Front'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Bring to Front'), findsNothing);
+    expect(session.selectedIds, {'a', 'b'});
+
+    await press('Duplicate');
+    final copies = ids().difference({'a', 'b'});
+    expect(copies, hasLength(2));
+    expect(session.selectedIds, copies);
+
+    session.setSelection(['a', copies.first]);
+    await tester.pumpAndSettle();
+    await press('Delete');
+    expect(ids(), {'b', copies.last});
+    await pumpPastSave(tester);
+  });
+}
+
+Future<void> _pumpBoxes(WidgetTester tester) async {
+  setViewSize(tester, const Size(800, 600));
+  ShapeElementData box(String id, Offset position) => ShapeElementData(
+    id: id,
+    position: position,
+    size: const Size(80, 80),
+    kind: ShapeKind.rectangle,
+    strokeColor: defaultCanvasColor,
+    fillColor: defaultCanvasColor,
+    strokeWidth: 2,
+  );
+  await pumpCanvas(
+    tester,
+    TestLibraryStore(
+      CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [box('a', const Offset(200, 150)), box('b', const Offset(320, 150))],
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

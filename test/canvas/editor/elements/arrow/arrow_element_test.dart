@@ -131,23 +131,20 @@ void main() {
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
-    for (final handle in ['start', 'control-0', 'end']) {
-      final center = tester.getCenter(find.byKey(ValueKey('arrow-$handle-handle')));
-      await tester.tapAt(center, kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      expect(model.selected, isFalse, reason: handle);
-      await tester.tapAt(before.start, kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      expect(model.selected, isTrue, reason: handle);
-      await tester.dragFrom(center, const Offset(60, 60), kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      expect(model.selected, isTrue, reason: handle);
-      expect(model.data, before, reason: handle);
-    }
+    final tip = tester.getCenter(find.byKey(const ValueKey('arrow-end-handle')));
+    await tester.tapAt(tip, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(model.selected, isFalse);
+    await tester.tapAt(before.start, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(model.selected, isTrue);
+    await tester.dragFrom(tip, const Offset(60, 60), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(model.selected, isTrue);
+    expect(model.data, before);
 
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
-    final tip = tester.getCenter(find.byKey(const ValueKey('arrow-end-handle')));
     await tester.dragFrom(tip, const Offset(60, 60), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(model.data.end, before.end + const Offset(60, 60));

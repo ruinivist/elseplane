@@ -4,6 +4,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
+import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
@@ -82,8 +83,7 @@ void main() {
       );
       final before = session.element(id);
       final drag = await tester.startGesture(
-        // An active code block selects source instead, so it moves by its handle.
-        id == 'code' ? tester.getCenter(find.byKey(const ValueKey('code-block-handle'))) : _centerOf(before!),
+        id == 'code' ? tester.getCenter(find.byType(CodeElementView)) : _centerOf(before!),
         kind: PointerDeviceKind.mouse,
       );
       await drag.moveBy(const Offset(30, 0));

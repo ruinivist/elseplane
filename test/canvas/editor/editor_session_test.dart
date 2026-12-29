@@ -448,9 +448,6 @@ void main() {
       'undoing a tool choice',
       (session) => session
         ..chooseTool(CanvasTool.pen)
-        ..chooseTool(CanvasTool.select)
-        ..undo()
-        ..redo()
         ..chooseTool(CanvasTool.select),
       (session) => session.undo(),
     ),

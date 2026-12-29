@@ -604,9 +604,7 @@ void main() {
   testWidgets('transient model state does not persist', (tester) async {
     final store = TestLibraryStore(_document());
     await pumpCanvas(tester, store);
-    final model = _stroke(tester)
-      ..setSelected(value: true)
-      ..setSelected(value: true);
+    final model = _stroke(tester)..setSelected(value: true);
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
 

@@ -929,9 +929,7 @@ void main() {
         await _openMenu(tester, position);
         expect(first.selected, !emptyCanvas);
         if (emptyCanvas) {
-          expect(find.text('Arrange'), findsNothing);
-          expect(find.text('Copy'), findsNothing);
-          expect(find.text('Delete'), findsNothing);
+          expect(find.byType(MenuItemButton), findsOneWidget);
         }
         await tester.tap(find.text('Paste'));
         await tester.pump();

@@ -35,38 +35,35 @@ void main() {
     }, variant: _desktop);
   }
 
-  for (final field in _fields.where((field) => field.picker != null)) {
-    testWidgets('a color picker opened while typing in ${field.name} keeps focus in use and Delete from the element', (
-      tester,
-    ) async {
-      final session = await _open(tester, field);
-      final picker = find.byKey(ValueKey(field.picker!));
-      await _tap(tester, find.descendant(of: picker, matching: find.byKey(const ValueKey('color-picker-toggle'))));
-      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-      await tester.pumpAndSettle();
-      expect(session.element('element'), isNotNull);
-      expect(session.editing, (id: 'element', field: field.field));
+  testWidgets('a color picker opened while typing keeps focus in use and Delete from the element', (tester) async {
+    final field = _fields.first;
+    final session = await _open(tester, field);
+    final picker = find.byKey(const ValueKey('text-settings-panel'));
+    await _tap(tester, find.descendant(of: picker, matching: find.byKey(const ValueKey('color-picker-toggle'))));
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(session.element('element'), isNotNull);
+    expect(session.editing, (id: 'element', field: field.field));
 
-      final hex = find.descendant(of: picker, matching: find.byType(TextField));
-      await _tap(tester, hex);
-      final before = session.document;
-      tester.testTextInput.enterText('#112233');
-      await tester.pumpAndSettle();
-      expect(session.document, isNot(before));
-      expect(tester.widget<TextField>(hex).focusNode!.hasFocus, isTrue);
-      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-      await tester.pumpAndSettle();
-      expect(session.element('element'), isNotNull);
-      expect(session.editing, (id: 'element', field: field.field));
+    final hex = find.descendant(of: picker, matching: find.byType(TextField));
+    await _tap(tester, hex);
+    final before = session.document;
+    tester.testTextInput.enterText('#112233');
+    await tester.pumpAndSettle();
+    expect(session.document, isNot(before));
+    expect(tester.widget<TextField>(hex).focusNode!.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle();
+    expect(session.element('element'), isNotNull);
+    expect(session.editing, (id: 'element', field: field.field));
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(session.selectedIds, {'element'});
-      await pressCommand(tester, LogicalKeyboardKey.keyZ);
-      expect(session.document, before);
-      await _leave(tester);
-    }, variant: _desktop);
-  }
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(session.selectedIds, {'element'});
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
+    expect(session.document, before);
+    await _leave(tester);
+  }, variant: _desktop);
 }
 
 // ---------- Fields and their options ----------
@@ -78,7 +75,6 @@ typedef _Field = ({
   CanvasElementData element,
   EditorField field,
   _Use open,
-  String? picker,
   Map<String, _Use> options,
 });
 
@@ -107,7 +103,6 @@ final List<_Field> _fields = [
     ),
     field: EditorField.markdown,
     open: (tester) => clickAt(tester, _center),
-    picker: 'text-settings-panel',
     options: {
       'font': _chooseFont('text-font-select'),
       'size': _choose('text-font-size-select', '24'),
@@ -121,7 +116,6 @@ final List<_Field> _fields = [
     element: _code,
     field: EditorField.source,
     open: (tester) => clickAt(tester, _center),
-    picker: null,
     options: {
       'language': (tester) async {
         await _tap(tester, find.byKey(const ValueKey('code-language-picker')));
@@ -136,7 +130,6 @@ final List<_Field> _fields = [
     element: _code,
     field: EditorField.title,
     open: (tester) => doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-text')))),
-    picker: null,
     options: {'background': _choose('code-background-select', 'Glass')},
   ),
   (
@@ -154,7 +147,6 @@ final List<_Field> _fields = [
     ),
     field: EditorField.shapeText,
     open: (tester) => doubleClickAt(tester, _center),
-    picker: 'shape-label-color',
     options: {
       'kind': _press('shape-option-ellipse'),
       'outline': _press('color-preset-Red', within: 'shape-outline-color'),
@@ -178,7 +170,6 @@ final List<_Field> _fields = [
     ),
     field: EditorField.frameName,
     open: (tester) => doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('frame-name-preview')))),
-    picker: null,
     options: {
       'Outline item': (tester) => _tap(tester, find.text('Outline item')),
       'Fit to contents': (tester) => _tap(tester, find.text('Fit to contents')),

@@ -71,9 +71,7 @@ void main() {
     expect(measured.height, greaterThan(model.canvasSize.height));
     expect(controller.getInfo(model.data.id).childSize, measured);
 
-    model
-      ..setSelected(value: true)
-      ..setSelected(value: true);
+    model.setSelected(value: true);
     expect(controller.getInfo(model.data.id).childSize, measured);
     model
       ..setSelected(value: false)
@@ -140,7 +138,13 @@ void main() {
       findsOneWidget,
     );
 
-    model.setSelected(value: true);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+
+    expect(model.focusNode.hasFocus, isFalse);
+    expect(find.byType(TextField), findsNothing);
+    expect(model.selected, isTrue);
+
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
 

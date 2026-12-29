@@ -3,6 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
@@ -218,6 +219,19 @@ void main() {
     session.setSelection(const []);
     await tester.pump();
     expect(visibleRings, findsNothing);
+
+    for (final field in <EditorContext>[
+      (id: 'text', field: EditorField.markdown),
+      (id: 'code', field: EditorField.source),
+      (id: 'shape', field: EditorField.shapeText),
+      (id: 'frame', field: EditorField.frameName),
+      (id: 'media', field: EditorField.mediaUrl),
+    ]) {
+      session.editField(field);
+      await tester.pump();
+      expect(visibleRings, findsNothing, reason: field.id);
+    }
+    await pumpPastSave(tester);
   });
 
   testWidgets('measured title tab width matches laid-out Code and PDF tabs', (tester) async {
@@ -245,7 +259,7 @@ void main() {
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
 
-    for (final title in ['A', 'a' * 100]) {
+    for (final title in ['A', 'Meeting notes', 'a' * 100]) {
       session
         ..setCodeTitle('code', title)
         ..setPdfTitle('pdf', title);
