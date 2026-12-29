@@ -311,15 +311,15 @@ void main() {
       find.byKey(const ValueKey('drag-selection-marquee')),
       findsOneWidget,
     );
-    expect(insideText.selected, isTrue);
-    expect(code.selected, isTrue);
-    expect(stroke.selected, isTrue);
-    expect(outsideText.selected, isFalse);
     expect(insideText.editing, isFalse);
     expect(code.focusNode.hasFocus, isFalse);
 
     await marquee.up();
     await tester.pump();
+    expect(insideText.selected, isTrue);
+    expect(code.selected, isTrue);
+    expect(stroke.selected, isTrue);
+    expect(outsideText.selected, isFalse);
     expect(
       find.byKey(const ValueKey('drag-selection-marquee')),
       findsNothing,
@@ -375,18 +375,16 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await unrotatedCorner.moveTo(const Offset(590, 240));
-    await tester.pump();
-    expect(model.selected, isFalse);
     await unrotatedCorner.up();
+    expect(model.selected, isFalse);
 
     final rotatedCorner = await tester.startGesture(
       const Offset(350, 100),
       kind: PointerDeviceKind.mouse,
     );
     await rotatedCorner.moveTo(const Offset(390, 160));
-    await tester.pump();
-    expect(model.selected, isTrue);
     await rotatedCorner.up();
+    expect(model.selected, isTrue);
 
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));

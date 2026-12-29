@@ -95,7 +95,6 @@ class ArrowEditor extends StatelessWidget {
     required this.canvasScale,
     required this.onPointChanged,
     required this.onChangeEnd,
-    required this.onCancel,
     super.key,
   });
 
@@ -105,7 +104,6 @@ class ArrowEditor extends StatelessWidget {
   final double canvasScale;
   final void Function(CanvasInputTarget press, int point, Offset position, Offset globalPointer) onPointChanged;
   final ValueChanged<CanvasInputTarget> onChangeEnd;
-  final ValueChanged<CanvasInputTarget> onCancel;
 
   Offset _toScreen(Offset point) => (point - canvasOffset) * canvasScale;
 
@@ -151,7 +149,6 @@ class ArrowEditor extends StatelessWidget {
               canvasScale: canvasScale,
               onChanged: (press, position, pointer) => onPointChanged(press, point, position, pointer),
               onChangeEnd: onChangeEnd,
-              onCancel: onCancel,
             ),
           ),
       ],
@@ -167,7 +164,6 @@ class _ArrowPointHandle extends StatefulWidget {
     required this.canvasScale,
     required this.onChanged,
     required this.onChangeEnd,
-    required this.onCancel,
     super.key,
   });
 
@@ -180,7 +176,6 @@ class _ArrowPointHandle extends StatefulWidget {
   final double canvasScale;
   final void Function(CanvasInputTarget press, Offset position, Offset globalPointer) onChanged;
   final ValueChanged<CanvasInputTarget> onChangeEnd;
-  final ValueChanged<CanvasInputTarget> onCancel;
 
   @override
   State<_ArrowPointHandle> createState() => _ArrowPointHandleState();
@@ -211,12 +206,6 @@ class _ArrowPointHandleState extends State<_ArrowPointHandle> {
             final press = _press;
             _press = null;
             if (press != null) widget.onChangeEnd(press);
-          },
-          onPanCancel: () {
-            _requestedPosition = null;
-            final press = _press;
-            _press = null;
-            if (press != null) widget.onCancel(press);
           },
           child: SizedBox.square(
             dimension: _ArrowPointHandle.size,

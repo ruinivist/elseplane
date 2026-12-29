@@ -143,16 +143,28 @@ void main() {
     final drag = await _press(tester, start);
     await drag.moveBy(const Offset(20, 20));
     await tester.pumpAndSettle();
-    expect(session.selectedIds, isEmpty);
 
     const clear = Offset(230, 190);
     expect(await _broadRebuilds(tester, () => drag.moveTo(clear)), isEmpty);
     expect(tester.getRect(_marquee), Rect.fromPoints(start, clear));
-    await drag.moveTo(_boxCenter);
-    expect(session.selectedIds, {'box'});
+
+    // The highlight follows without selecting anything or showing controls.
+    for (final (end, highlighted) in [
+      (_boxCenter, {'box'}),
+      (const Offset(420, 340), {'box', 'other'}),
+      (_boxCenter, {'box'}),
+    ]) {
+      expect(await _broadRebuilds(tester, () => drag.moveTo(end)), isEmpty);
+      expect(_highlighted(tester), highlighted);
+      expect(session.selectedIds, isEmpty);
+      expect(find.byType(ElementTransformControls), findsNothing);
+    }
     await drag.up();
     await tester.pump();
     expect(_marquee, findsNothing);
+    expect(_highlighted(tester), {'box'});
+    expect(session.selectedIds, {'box'});
+    expect(find.byType(ElementTransformControls), findsOneWidget);
   });
 
   testWidgets('the eraser and pen cursors follow the pointer and yield to panning', (tester) async {
@@ -304,11 +316,12 @@ void main() {
       final drag = await _press(tester, const Offset(200, 160));
       await drag.moveTo(_boxCenter);
       await tester.pump();
-      expect(session.selectedIds, {'box'});
+      expect(_highlighted(tester), {'box'});
       expect(_marquee, findsOneWidget);
 
       await _setBlocked(tester, session, blocked: true);
       expect(session.selectedIds, isEmpty);
+      expect(_highlighted(tester), isEmpty);
       expect(_marquee, findsNothing);
       await _setBlocked(tester, session, blocked: false);
       await drag.moveBy(const Offset(20, 20));
@@ -320,8 +333,6 @@ void main() {
 
       final next = await _press(tester, const Offset(200, 160));
       await next.moveTo(_boxCenter);
-      await tester.pump();
-      expect(session.selectedIds, {'box'});
       await next.up();
       await tester.pump();
       expect(session.selectedIds, {'box'});
@@ -362,6 +373,10 @@ void main() {
 // ---------- Observation ----------
 
 final Finder _box = find.byWidgetPredicate((widget) => widget is ShapeElementView && widget.data.id == 'box');
+Set<String> _highlighted(WidgetTester tester) => {
+  for (final view in tester.widgetList<ShapeElementView>(find.byType(ShapeElementView)))
+    if (view.selected) view.data.id,
+};
 final Finder _marquee = find.byKey(const ValueKey('drag-selection-marquee'));
 final Finder _framePreviewBox = find.descendant(of: find.byType(FramePreview), matching: find.byType(DecoratedBox));
 

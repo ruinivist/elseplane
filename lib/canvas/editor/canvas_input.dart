@@ -50,6 +50,7 @@ class CanvasInput extends ChangeNotifier {
     required this.resolveArrow,
     required this.onShape,
     required this.onFrame,
+    required this.onMarquee,
     this.onDrop,
     this.snapArrow,
     this.resolveArrowAnchor,
@@ -77,6 +78,9 @@ class CanvasInput extends ChangeNotifier {
   final ArrowGeometry Function(ArrowElementData) resolveArrow;
   final ValueChanged<ShapeElementData> onShape;
   final ValueChanged<Rect> onFrame;
+
+  /// Runs when a marquee changes which elements it would select.
+  final VoidCallback onMarquee;
   final ArrowSnap? Function(Offset)? snapArrow;
   final Offset? Function(ArrowAttachment)? resolveArrowAnchor;
   final void Function(Iterable<String>) _removeElements;
@@ -94,7 +98,7 @@ class CanvasInput extends ChangeNotifier {
     _gesture = null;
     if (commit && ids.isNotEmpty) onDrop?.call(ids);
     if (commit && gesture.copies.isNotEmpty) session.setSelection(gesture.copies.values);
-    if (ids.isNotEmpty) notifyListeners();
+    notifyListeners();
   }
 
   final ValueNotifier<bool> modifierPressed = ValueNotifier(false);
@@ -102,6 +106,7 @@ class CanvasInput extends ChangeNotifier {
   final _pointers = <int, PointerDeviceKind>{};
   final _blockedPointers = <int>{};
   ActiveGesture? _gesture;
+  late CanvasInteraction _beforeGesture;
   final _doubleClick = DoubleClick();
   final _emptyCanvas = Object();
   bool _spaceHeld = false;
@@ -133,6 +138,12 @@ class CanvasInput extends ChangeNotifier {
   /// Whatever owns the pointer now. Listeners hear when it starts and ends.
   /// Follow the samples in between by listening to the gesture itself.
   ActiveGesture? get gesture => _gesture;
+
+  /// Whether a press that has a gesture is still held. Canvas commands wait until it ends.
+  bool get pressing => switch (_gesture) {
+    ActiveGesture(:final pointer) => hasPointer(pointer),
+    null => false,
+  };
   bool hasPointer(int pointer) => _pointers.containsKey(pointer);
 
   CanvasInputTarget target(String id) => CanvasInputTarget._(this, id);
@@ -198,7 +209,15 @@ class CanvasInput extends ChangeNotifier {
     _generation++;
     cancelDoubleClick();
     _blockedPointers.addAll(_pointers.keys);
-    _cancelGesture();
+    _dropGesture();
+  }
+
+  /// Drops the gesture with everything it changed, and ignores its pointer until the release.
+  void cancelGesture() {
+    // Without a gesture, interrupting leaves the operation open for the session to drop.
+    _gesture = null;
+    interrupt();
+    session.cancelOperation(_beforeGesture);
   }
 
   void endInteraction() {
@@ -210,6 +229,7 @@ class CanvasInput extends ChangeNotifier {
   }
 
   void _begin(ActiveGesture gesture) {
+    _beforeGesture = session.interaction;
     _gesture = gesture;
     notifyListeners();
   }
@@ -222,10 +242,12 @@ class CanvasInput extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _cancelGesture() {
-    final gesture = _gesture;
+  /// Drops the gesture and its preview. What it already changed stays and becomes one undo step.
+  void _dropGesture() {
+    final dropped = _gesture != null;
     _gesture = null;
-    gesture?.cancel();
+    // While a field is still open, the gesture changed nothing and the typing goes on.
+    if (dropped && session.editing == null) session.finishOperation();
     notifyListeners();
   }
 
@@ -252,7 +274,9 @@ class CanvasInput extends ChangeNotifier {
     if (_disposed || !_supportsCanvasEditing(event.kind)) return;
     if (_pointers.containsKey(event.pointer)) return;
     // A widget may never report the end of its press, and a release while the canvas is blocked ends nothing.
-    if (_gesture case final leftover? when !hasPointer(leftover.pointer)) _cancelGesture();
+    if (_gesture case final leftover? when !hasPointer(leftover.pointer)) _dropGesture();
+    // Canceling this press must not drop an edit that landed before it, such as a slow link paste.
+    if (_gesture == null && session.editing == null) session.finishOperation();
     _pointers[event.pointer] = event.kind;
     if (blocked) _blockedPointers.add(event.pointer);
   }
@@ -321,13 +345,13 @@ class CanvasInput extends ChangeNotifier {
     return switch (session.tool) {
       CanvasTool.select =>
         primary
-            ? MarqueeGesture(
+            ? (MarqueeGesture(
                 down,
                 session: session,
                 viewport: viewport,
                 slop: panSlop(event.kind),
                 toggle: modifierPressed.value,
-              )
+              )..addListener(onMarquee))
             : null,
       CanvasTool.text || CanvasTool.code || CanvasTool.media => primary ? _place(down) : null,
       CanvasTool.frame => primary ? FrameGesture(down, onFrame: onFrame) : null,
@@ -387,7 +411,7 @@ class CanvasInput extends ChangeNotifier {
     }
     if (_doubleClick.release(event)) {
       // The action took the press, so its widget must not also report a click.
-      _cancelGesture();
+      _dropGesture();
       return;
     }
     switch (_gesture) {
@@ -407,7 +431,7 @@ class CanvasInput extends ChangeNotifier {
     _releasePointer(event.pointer);
     if (_gesture?.pointer == event.pointer) {
       _generation++;
-      _cancelGesture();
+      _dropGesture();
     }
   }
 
@@ -547,7 +571,6 @@ class CanvasInputTarget {
   bool get current => attached && !input.blocked && _sequence != null && identical(_sequence, input._gesture);
 
   CanvasInputTarget? bindPress(int pointer) => attached ? input.bindObjectPress(id, pointer) : null;
-  Object? get pressIdentity => current ? _sequence : null;
 
   void activateWithoutPress({EditorField? edit, VoidCallback? onReselect}) {
     if (attached) input.target(id).activate(edit: edit, onReselect: onReselect);
@@ -588,7 +611,6 @@ class CanvasInputTarget {
       _sequence = WidgetGesture(
         event.pointer,
         id,
-        session: session,
         duplicate: input.altPressed,
         control: control,
         slop: slop,

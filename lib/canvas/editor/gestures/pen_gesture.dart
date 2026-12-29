@@ -36,9 +36,6 @@ class PenGesture extends CanvasGesture with ChangeNotifier {
     onStroke(stroke);
   }
 
-  @override
-  void cancel() {}
-
   void _add(PointerSample sample) {
     final distance = (sample.screen - stroke.points.last.position).distanceSquared;
     if (distance > _minimumPointDistanceSquared) stroke.points.add(_point(sample.event));

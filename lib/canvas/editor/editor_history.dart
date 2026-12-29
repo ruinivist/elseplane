@@ -57,6 +57,9 @@ class EditorHistory {
     current = next;
   }
 
+  /// Drops what followed the last completed operation, except for live media.
+  EditorSnapshot cancel(EditorSnapshot next) => current = _withLiveMedia(current, next);
+
   EditorSnapshot? undo(EditorSnapshot next) {
     finish(next);
     if (_undo.isEmpty) return null;

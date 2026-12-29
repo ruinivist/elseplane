@@ -28,8 +28,4 @@ class EraserGesture extends CanvasGesture {
     move(sample);
     session.finishOperation();
   }
-
-  /// Keeps what was already erased.
-  @override
-  void cancel() => session.finishOperation();
 }

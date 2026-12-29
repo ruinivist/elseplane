@@ -1,7 +1,6 @@
 // Defines what can own the pointer between a press and its end.
 // CanvasInput holds at most one gesture and drops it when it ends.
 
-import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:flutter/gestures.dart';
 
 /// One raw pointer event with its position on screen and on the canvas.
@@ -22,9 +21,6 @@ sealed class ActiveGesture {
   const ActiveGesture(this.pointer);
 
   final int pointer;
-
-  /// Undoes or closes what the gesture did so far, without committing a result.
-  void cancel();
 }
 
 /// A gesture the canvas follows itself, from raw events.
@@ -51,13 +47,11 @@ final class WidgetGesture extends ActiveGesture {
   WidgetGesture(
     super.pointer,
     this.pressedId, {
-    required this.session,
     required this.duplicate,
     required this.control,
     required this.slop,
   });
 
-  final EditorSession session;
   final String pressedId;
 
   /// The copies an Alt-drag moves, by the ID of their original.
@@ -69,9 +63,4 @@ final class WidgetGesture extends ActiveGesture {
   final pendingDrop = <String, Object?>{};
   Offset pendingMove = Offset.zero;
   bool transforming = false;
-
-  @override
-  void cancel() {
-    if (transforming) session.finishOperation();
-  }
 }

@@ -45,10 +45,18 @@ behavior.
   and add no branch per type to the canvas.
 - `CanvasInput` decides what pans. The grid only handles middle-drag, touch and
   scrolling. Don't pass it buttons that depend on the tool or on a held key.
-- `end` commits at most once. `cancel` never commits a new result.
+- `end` commits at most once. A gesture has no cancel: `CanvasInput` drops it, and
+  its preview goes with it. An interruption keeps what the drag already changed as
+  one undo step. Escape puts the document and selection back through
+  `EditorSession.cancelOperation`. Don't restore anything in a gesture.
+- Every edit a drag makes must follow `EditorSession.endTyping`. While a field is
+  open, dropping a gesture leaves its text alone.
+- `CanvasInput.pressing` says whether a press is in progress. Every way to run a
+  canvas command from the keyboard or browser checks it.
 - Read drawing options once, on press, from `session.defaults`.
 - A gesture with a preview is a `ChangeNotifier`, and only its preview listens
-  to it. `CanvasInput` notifies when a gesture starts or ends, not on samples.
+  to it. For a marquee that includes the rings of the elements it would select.
+  `CanvasInput` notifies when a gesture starts or ends, not on samples.
 - Gestures report results through callbacks. Add no widgets, theme lookup,
   storage or browser APIs here. Previews belong in `../elements/`, shared
   calculations in `../../geometry/`.

@@ -77,7 +77,7 @@ class CanvasShortcuts {
       return false;
     }
     if (blocked() || !enabled() || !currentRoute() || menuOpen() || foreignMenuOpen()) return false;
-    return event is! KeyDownEvent || openFind();
+    return input.pressing || event is! KeyDownEvent || openFind();
   }
 
   bool handle(KeyEvent event) {
@@ -97,6 +97,11 @@ class CanvasShortcuts {
         !keyboard.isAltPressed &&
         !keyboard.isShiftPressed;
     if (!menuOpen() && foreignMenuOpen()) return false;
+    if (input.pressing) {
+      // Alt or Ctrl may be held for the drag itself.
+      if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) input.cancelGesture();
+      return event is! KeyUpEvent;
+    }
     if (picker) {
       if (event is KeyDownEvent) unawaited(openLibrary());
       return true;

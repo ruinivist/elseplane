@@ -643,7 +643,8 @@ void main() {
       tester.getCenter(find.byType(ArrowElementView)),
       kind: PointerDeviceKind.mouse,
     );
-    await _shortcut(tester);
+    canvasSession(tester).undo();
+    await tester.pump();
     expect(_toolSelected(tester, 'draw'), isTrue);
     await gesture.moveBy(const Offset(60, 30));
     await gesture.up();

@@ -98,7 +98,6 @@ void main() {
     await canceled.moveTo(const Offset(546, 308));
     await tester.pump();
     final oldPress = CanvasPressScope.read(tester.element(tip))!.entry.bindPress(canceledPointer)!;
-    final oldCancel = tester.widget<ArrowEditor>(find.byType(ArrowEditor)).onCancel;
     expect(view().geometry.end, const Offset(540, 310));
     expect(tester.widget<ArrowEditor>(find.byType(ArrowEditor)).snapPoint, const Offset(540, 310));
     expect(model.session.document, same(before));
@@ -111,7 +110,7 @@ void main() {
     final released = await tester.startGesture(tester.getCenter(tip), kind: PointerDeviceKind.mouse);
     await released.moveTo(const Offset(546, 308));
     await tester.pump();
-    oldCancel(oldPress);
+    tester.widget<ArrowEditor>(find.byType(ArrowEditor)).onChangeEnd(oldPress);
     await tester.pump();
     expect(view().geometry.end, const Offset(540, 310));
     expect(tester.widget<ArrowEditor>(find.byType(ArrowEditor)).snapPoint, const Offset(540, 310));
@@ -788,9 +787,9 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await marquee.moveTo(const Offset(350, 330));
-    await tester.pump();
-    expect(first.selected, isTrue);
+    expect(first.selected, isFalse);
     await marquee.up();
+    expect(first.selected, isTrue);
   });
 }
 

@@ -29,6 +29,10 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
 
   /// The dragged rectangle on screen, or null while the press may still be a click.
   Rect? get rect => _rect;
+  Set<String>? _ids;
+
+  /// The elements a release here would select, or null while the press may still be a click.
+  Set<String>? get ids => _ids;
 
   @override
   void move(PointerSample sample) {
@@ -39,24 +43,18 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
     }
     final rect = _rect = Rect.fromPoints(_start, sample.screen);
     final inside = viewport.overlapping(rect).toSet();
-    final before = _remaining();
-    session.setSelection(
-      toggle ? {...before.difference(inside), ...inside.difference(before)} : inside,
-    );
+    // A delayed cut can still delete elements during the drag.
+    final before = {..._previous.where((id) => session.element(id) != null)};
+    _ids = toggle ? {...before.difference(inside), ...inside.difference(before)} : inside;
+    // Nothing is selected until the release, which also hides all controls.
+    session.setSelection(const []);
     notifyListeners();
   }
 
   @override
   void end(PointerSample sample) {
     move(sample);
-    if (_rect == null) toggle ? session.endTyping() : session.setSelection(const []);
+    if (_ids == null && toggle) return session.endTyping();
+    session.setSelection(_ids ?? const {});
   }
-
-  @override
-  void cancel() {
-    if (_rect != null) session.setSelection(_remaining());
-  }
-
-  /// Elements can be deleted from the keyboard during the drag.
-  Set<String> _remaining() => {..._previous.where((id) => session.element(id) != null)};
 }

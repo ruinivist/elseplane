@@ -27,7 +27,4 @@ class FrameGesture extends CanvasGesture with ChangeNotifier {
     final rect = Rect.fromPoints(_start, sample.canvas);
     if (rect.width >= frameMinimumSize.width && rect.height >= frameMinimumSize.height) onFrame(rect);
   }
-
-  @override
-  void cancel() {}
 }

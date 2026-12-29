@@ -50,9 +50,6 @@ class ShapeGesture extends CanvasGesture with ChangeNotifier {
       ),
     );
   }
-
-  @override
-  void cancel() {}
 }
 
 typedef ShapePreview = ({

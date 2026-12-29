@@ -44,7 +44,4 @@ class PanGesture extends CanvasGesture {
       onClick?.call(sample.event.position);
     }
   }
-
-  @override
-  void cancel() {}
 }

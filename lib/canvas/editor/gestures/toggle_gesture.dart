@@ -23,7 +23,4 @@ class ToggleGesture extends CanvasGesture {
     move(sample);
     if (_click) onToggle();
   }
-
-  @override
-  void cancel() {}
 }

@@ -30,6 +30,7 @@ import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.da
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/gestures/marquee_gesture.dart';
 import 'package:elseplane/canvas/editor/glass_backdrop_bounds.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_outline_panel.dart';
@@ -184,7 +185,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   final ValueNotifier<int> _arrowLayout = ValueNotifier(0);
   bool _arrowLayoutSyncPending = false;
   bool _backdropSyncPending = false;
-  ({String id, Object press, bool start, Offset screenPointer, Offset grabOffset})? _arrowEndpointDraft;
+  ({String id, bool start, Offset screenPointer, Offset grabOffset})? _arrowEndpointDraft;
   ArrowSnap? _arrowEndpointSnap;
   final _backdropFootprints = <String, GlassBackdropFootprint>{};
   Set<String> _clearGlassBackdrops = const {};
@@ -271,6 +272,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       onArrow: _addArrow,
       onShape: _addShape,
       onFrame: _createFrame,
+      onMarquee: _publishElementRenderStates,
       onDrop: (ids) => _session.applyDrop(_drops(ids)),
       snapArrow: _snapArrow,
       resolveArrowAnchor: _resolveArrowAnchor,
@@ -529,13 +531,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (previous?.background != document.background) {
       _canvasController.background = document.background.build(BTheme.of(context).colors);
     }
-    final discardDraft =
-        _arrowEndpointDraft != null &&
-        (_arrowEndpointDraft!.id != _session.controlsId || _session.isLocked(_arrowEndpointDraft!.id));
-    if (discardDraft) {
-      _arrowEndpointDraft = null;
-    }
-    final arrowsChanged = (elementsChanged || discardDraft) && _syncArrowGeometries();
+    final arrowsChanged = elementsChanged && _syncArrowGeometries();
     if (elementsChanged || arrowsChanged) {
       _updateBackdropFootprints();
     } else if (_backdropForegroundId != _foregroundIdOf(_session)) {
@@ -551,11 +547,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       _elements.whereType<FrameElementData>().any((f) => _renderStates[f.id]?.value?.candidate == true);
 
   void _inputChanged() {
-    if (_arrowEndpointDraft case final draft? when _targets[draft.id]?.pressIdentity != draft.press) {
+    if (_arrowEndpointDraft != null && _input.gesture == null) {
       _arrowEndpointDraft = null;
       _updateArrowPresentation();
     }
-    if (mounted && _hasCandidateFrames) _publishElementRenderStates();
+    if (mounted) _publishElementRenderStates();
   }
 
   bool _canHandleCanvasPointer(PointerEvent event) => _input.canHandle(event);
@@ -1112,11 +1108,15 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     }
     final editing = _session.editing;
     final controlsId = _session.controlsId;
+    final selected = switch (_input.gesture) {
+      MarqueeGesture(:final ids?) => ids,
+      _ => _session.selectedIds,
+    };
     for (final value in _elements) {
       final id = value.id;
       _renderStates[id]!.value = (
         data: value,
-        selected: _session.isSelected(id),
+        selected: selected.contains(id),
         locked: _session.isLocked(id),
         candidate: candidates.contains(id),
         showControls: controlsId == id,
@@ -1641,54 +1641,36 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     Offset position,
     Offset globalPointer,
   ) {
-    if (_canvasInputBlocked || _input.modifierPressed.value) return;
-    if (!_documentLoaded ||
-        _session.isLocked(model.id) ||
-        _session.controlsId != model.id ||
-        _session.element(model.id) == null) {
-      return;
-    }
-    if (point == 0 || point == model.pointCount - 1) {
-      final press = target.pressIdentity;
-      if (press == null) return;
+    target.transform(() {
+      if (point > 0 && point < model.pointCount - 1) return _session.setArrowPoint(model.id, point, position);
       final screenPointer = globalToScreen(globalPointer);
-      final draft = _arrowEndpointDraft;
       _arrowEndpointDraft = (
         id: model.id,
-        press: press,
         start: point == 0,
         screenPointer: screenPointer,
-        grabOffset: draft != null && draft.press == press ? draft.grabOffset : position - screenToCanvas(screenPointer),
+        grabOffset: _arrowEndpointDraft?.grabOffset ?? position - screenToCanvas(screenPointer),
       );
       _updateArrowPresentation();
-      return;
-    }
-    target.transform(() => _session.setArrowPoint(model.id, point, position));
+    });
   }
 
-  void _finishArrowPointEdit(CanvasInputTarget target, ArrowElementData model, {required bool canceled}) {
-    if (_arrowEndpointDraft case final draft? when draft.id == model.id && draft.press == target.pressIdentity) {
-      final live = _session.element(model.id);
-      final preview = !canceled && _session.controlsId == model.id && target.current && live is ArrowElementData
-          ? (_arrowGeometries[live.id]!, _arrowEndpointSnap)
-          : null;
-      _arrowEndpointDraft = null;
-      if (preview case (final geometry, final snap)) {
-        target.transform(() {
-          _session.setArrowEndpoint(
-            model.id,
-            start: draft.start,
-            position: draft.start ? geometry.start : geometry.end,
-            opposite: draft.start ? geometry.end : geometry.start,
-            attachment: snap?.attachment,
-          );
-          _session.applyDrop(_drops({model.id}));
-        });
-      }
-      // shortcut: cancel and no-op release need this refresh; skip it after publication if measured.
-      _updateArrowPresentation();
+  void _finishArrowPointEdit(CanvasInputTarget target, ArrowElementData model) {
+    if (_arrowEndpointDraft case final draft?) {
+      final geometry = _arrowGeometries[model.id]!;
+      final snap = _arrowEndpointSnap;
+      target.transform(() {
+        _session.setArrowEndpoint(
+          model.id,
+          start: draft.start,
+          position: draft.start ? geometry.start : geometry.end,
+          opposite: draft.start ? geometry.end : geometry.start,
+          attachment: snap?.attachment,
+        );
+        _session.applyDrop(_drops({model.id}));
+      });
     }
-    if (!canceled) target.finish();
+    // Ending the gesture discards the draft.
+    target.finish();
   }
 
   // ---------- Editing commands ----------
@@ -1742,13 +1724,15 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _handleWebCut(ClipboardWriteEvent event) => _handleWebWrite(event, cut: true);
 
   void _handleWebWrite(ClipboardWriteEvent event, {required bool cut}) {
+    if (_input.pressing) return;
     final targets = _contextMenuController.isOpen ? _contextMenuTargets : null;
     if (targets != null) _closeContextMenu();
     unawaited(_copySelection(event, cut: cut, targets: targets));
   }
 
   void _handleWebPaste(ClipboardReadEvent event) {
-    if (!_documentLoaded || _filePickerOpen || ModalRoute.of(context)?.isCurrent == false || _editingElement) return;
+    if (!_documentLoaded || _filePickerOpen || _input.pressing) return;
+    if (ModalRoute.of(context)?.isCurrent == false || _editingElement) return;
     final position = _objectMenu.value?.position;
     _closeContextMenu();
     unawaited(_pasteSelection(event.getClipboardReader(), position: position));
@@ -2191,8 +2175,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             canvasScale: _canvasController.scale,
             onPointChanged: (press, point, position, globalPointer) =>
                 _editArrowPoint(press, arrow, point, position, globalPointer),
-            onChangeEnd: (press) => _finishArrowPointEdit(press, arrow, canceled: false),
-            onCancel: (press) => _finishArrowPointEdit(press, arrow, canceled: true),
+            onChangeEnd: (press) => _finishArrowPointEdit(press, arrow),
           ),
         ),
       ),

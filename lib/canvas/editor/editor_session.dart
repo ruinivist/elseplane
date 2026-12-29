@@ -220,7 +220,20 @@ class EditorSession extends ChangeNotifier {
   void undo() => _restore(_history.undo(_snapshot));
   void redo() => _restore(_history.redo(_snapshot));
 
-  void _restore(EditorSnapshot? snapshot) {
+  /// Drops the unfinished edits of a drag and returns to the interaction state [before] it, with typing ended.
+  /// A drag ends typing before it edits, so while a field is open there is only text, which stays.
+  void cancelOperation(CanvasInteraction before) {
+    if (editing != null) return;
+    _restore(
+      _history.cancel(_snapshot),
+      select: switch (before) {
+        Selection(:final ids) => ids,
+        Typing(:final field) => [field.id],
+      },
+    );
+  }
+
+  void _restore(EditorSnapshot? snapshot, {Iterable<String> select = const []}) {
     if (!_live) return;
     if (snapshot == null) return setSelection(const []);
     final restored = snapshot.document.viewport == document.viewport
@@ -228,9 +241,9 @@ class EditorSession extends ChangeNotifier {
         : snapshot.document.copyWith(viewport: document.viewport);
     final changed = document != restored;
     _restorationGeneration++;
-    _interaction = Selection();
     _tool = snapshot.tool;
     if (changed) _setDocument(restored);
+    _interaction = Selection(select.where(_byId.containsKey));
     _notifyInteraction();
     if (changed) _documentChanges.notifyListeners();
   }

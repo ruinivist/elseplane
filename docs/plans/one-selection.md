@@ -171,7 +171,7 @@ at the first step where they can pass completely.
   `keepActive`, `selectionBeforePointer`, `WidgetGesture.release` and the restore
   step in `CanvasInput._move`. Covers S1 to S9, S13, S15, S16, S20, S21, S24, S29
   to S31, S36, S37.
-- [ ] **5. Drags.** (Large) Marquee preview, Alt-drag selection on release, Escape
+- [x] **5. Drags.** (Large) Marquee preview, Alt-drag selection on release, Escape
   and the drag guard. Covers S10 to S12.
 - [ ] **6. Commands and menus.** (Medium ↓) Shared eligibility, live menu targets,
   right-click rules. Covers S25, S38.

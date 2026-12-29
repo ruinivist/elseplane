@@ -94,9 +94,6 @@ class ArrowGesture extends CanvasGesture with ChangeNotifier {
     );
   }
 
-  @override
-  void cancel() {}
-
   List<Offset> _controls(Offset start, Offset end) =>
       _bends.isEmpty ? [arrowControlPoint(start: start, end: end)] : List.of(_bends);
 }

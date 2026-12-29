@@ -101,6 +101,7 @@ void main() {
       resolveArrow: (arrow) => arrow.geometry,
       onShape: shapes.add,
       onFrame: frames.add,
+      onMarquee: () {},
       snapArrow: (position) {
         snapSamples.add(position);
         return snapArrow(position);
@@ -1224,9 +1225,9 @@ void main() {
         ..pointerMove(pointer.move(const Offset(505, 300)));
       expect(session.editing, field);
       input.pointerMove(pointer.move(const Offset(600, 400)));
-      expect(session.selectedIds, {'b'});
-      input.pointerCancel(pointer.cancel());
-      expect(session.selectedIds, {'a'}, reason: 'canceling selects the object that was being typed in');
+      expect(session.editing, isNull);
+      expect(session.selectedIds, isEmpty);
+      expect((input.gesture! as MarqueeGesture).ids, {'b'});
     });
   });
 
@@ -1486,40 +1487,57 @@ void main() {
     expect(editor.document.elements.whereType<PenElementData>(), hasLength(2));
   });
 
-  for (final cancel in [false, true]) {
-    test('a toggling marquee ${cancel ? 'canceled' : 'finished'} after a deletion skips the deleted element', () {
-      session.setSelection(['a', 'b']);
-      input.modifierPressed.value = true;
+  test('a toggling marquee skips an element that is deleted meanwhile', () {
+    session.setSelection(['a', 'b']);
+    input.modifierPressed.value = true;
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    input
+      ..pointerDown(pointer.down(const Offset(400, 400)))
+      ..pointerMove(pointer.move(const Offset(450, 450)));
+    // The marquee covers only b.
+    expect((input.gesture! as MarqueeGesture).ids, {'a'});
+    session.remove(['a']);
+    input.pointerUp(pointer.up());
+    expect(session.selectedIds, isEmpty);
+    expect(input.gesture, isNull);
+  });
+
+  for (final (name, drop) in <(String, void Function(TestPointer))>[
+    ('a lost pointer', (pointer) => input.pointerCancel(pointer.cancel())),
+    ('an interruption', (_) => input.interrupt()),
+    ('Escape', (_) => input.cancelGesture()),
+  ]) {
+    testWidgets('$name during a pan keeps the open field and its typing in one undo step', (tester) async {
+      const field = (id: 'a', field: EditorField.shapeText);
+      String text() => (session.element('a')! as ShapeElementData).text;
+      session
+        ..editField(field)
+        ..setShapeText('a', 'one');
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
       input
-        ..pointerDown(pointer.down(const Offset(400, 400)))
-        ..pointerMove(pointer.move(const Offset(450, 450)));
-      // The marquee covers only b.
-      expect(session.selectedIds, {'a'});
-      session.remove(['a']);
-      if (cancel) {
-        input.pointerCancel(pointer.cancel());
-      } else {
-        input
-          ..pointerMove(pointer.move(const Offset(460, 460)))
-          ..pointerUp(pointer.up());
-      }
-      expect(session.selectedIds, cancel ? {'b'} : isEmpty);
+        ..pointerDown(pointer.down(const Offset(500, 300), buttons: kSecondaryButton))
+        ..pointerMove(pointer.move(const Offset(560, 300)));
+      expect(viewport.deltas, isNotEmpty);
+      drop(pointer);
       expect(input.gesture, isNull);
+      expect(session.editing, field);
+      expect(text(), 'one');
+      session
+        ..setShapeText('a', 'one two')
+        ..undo();
+      expect(text(), isEmpty);
     });
   }
 
-  test('canceling mouse marquee restores the previous selection', () {
-    input.chooseTool(CanvasTool.select);
-    session.setSelection(['a']);
+  test('canceling a drag keeps an edit that landed before its press', () {
+    // A slow link paste ends no operation, because a drag may be running when it lands.
+    session.setShapeText('a', 'late');
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     input
       ..pointerDown(pointer.down(const Offset(500, 300)))
-      ..pointerMove(pointer.move(const Offset(600, 400)));
-    expect(session.selectedIds, {'b'});
-    input.pointerCancel(pointer.cancel());
-    expect(session.selectedIds, {'a'});
-    expect(input.gesture, isNull);
+      ..pointerMove(pointer.move(const Offset(600, 400)))
+      ..cancelGesture();
+    expect((session.element('a')! as ShapeElementData).text, 'late');
   });
 
   test('a removed and reinserted ID does not revive its old input binding', () {

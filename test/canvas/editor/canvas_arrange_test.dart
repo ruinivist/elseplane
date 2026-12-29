@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
@@ -1209,8 +1210,9 @@ void main() {
       buttons: kSecondaryButton,
     );
     await drag.moveBy(const Offset(30, 0));
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyP);
+    canvasSession(tester)
+      ..chooseTool(CanvasTool.pen)
+      ..chooseTool(CanvasTool.select);
     final frozen = canvas.offset;
     await drag.moveBy(const Offset(30, 0));
     await drag.up();
