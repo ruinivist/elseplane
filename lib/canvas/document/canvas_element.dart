@@ -500,7 +500,7 @@ final class TextNodeStyle {
   final double? fontSize;
 
   /// Null uses the theme's heading and body colors.
-  @_TextColorConverter()
+  @JsonKey(fromJson: _nullableArgbFromJson, toJson: _nullableArgbToJson)
   final Color? color;
   final BlockBackgroundKind background;
 

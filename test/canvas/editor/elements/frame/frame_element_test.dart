@@ -38,7 +38,7 @@ Future<EditorSession> mount(WidgetTester tester, List<CanvasElementData> element
 bool highlighted(WidgetTester tester) => tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight;
 
 void main() {
-  testWidgets('frame settings only toggle Outline and gate Fit', (tester) async {
+  testWidgets('frame settings toggle Outline and gate Fit', (tester) async {
     final session = await mount(tester, [frame])
       ..setSelection(['f']);
     await tester.pumpAndSettle();
@@ -59,6 +59,41 @@ void main() {
     session.toggleLock({'f'});
     await tester.pumpAndSettle();
     expect(fit().onPressed, isNull);
+  });
+
+  testWidgets('picking a frame color previews on the border and is one undo step', (tester) async {
+    final session = await mount(tester, [frame])
+      ..setSelection(['f']);
+    await tester.pumpAndSettle();
+    Color saved() => (session.element('f')! as FrameElementData).color;
+    void expectBorder(Color color) => expect(
+      find.descendant(of: find.byType(FrameElementView), matching: find.byType(CustomPaint)).first,
+      paints
+        ..path(style: PaintingStyle.fill)
+        ..path(style: PaintingStyle.stroke, color: color),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('color-picker-toggle')));
+    await tester.pumpAndSettle();
+    final field = find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == 'Saturation and brightness',
+    );
+    final drag = await tester.startGesture(tester.getCenter(field), kind: PointerDeviceKind.mouse);
+    final seen = <Color>{frame.color};
+    for (var i = 0; i < 3; i++) {
+      await drag.moveBy(const Offset(20, 20));
+      await tester.pump();
+      expect(seen.add(saved()), isTrue);
+      expectBorder(saved());
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(saved(), seen.last);
+
+    session.undo();
+    await tester.pumpAndSettle();
+    expect(session.element('f'), frame);
+    expectBorder(frame.color);
   });
 
   testWidgets('frame title fits its full name until capped by the frame width', (tester) async {

@@ -6,7 +6,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/theme/preset_colors.dart';
-import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,7 +87,6 @@ void main() {
 
     await tester.dragFrom(const Offset(100, 300), const Offset(80, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(tester.widget<ColorControl>(find.byType(ColorControl)).enableAlpha, isTrue);
     await tester.tap(find.byKey(const ValueKey('color-preset-Red')));
     tester.widget<Slider>(widthSlider).onChanged!(3);
     tester.widget<Slider>(smoothingSlider).onChanged!(0.75);

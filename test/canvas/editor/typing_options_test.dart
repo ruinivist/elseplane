@@ -269,6 +269,7 @@ final List<_Field> _fields = [
     field: EditorField.frameName,
     open: (tester) => doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('frame-name-preview')))),
     options: {
+      'color': _press('color-preset-Red'),
       'Outline item': (tester) => _tap(tester, find.text('Outline item')),
       'Fit to contents': (tester) => _tap(tester, find.text('Fit to contents')),
     },

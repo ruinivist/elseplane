@@ -64,7 +64,6 @@ class TextToolSettings extends StatelessWidget {
         ColorControl(
           color: style.color ?? theme.colors.textPrimary,
           expanded: colorPickerExpanded,
-          enableAlpha: false,
           onExpandedChanged: onColorPickerExpandedChanged,
           onChanged: onColorChanged,
         ),

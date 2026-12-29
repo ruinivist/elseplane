@@ -25,7 +25,7 @@ Update this table in the commit that finishes a step.
 | 6b. One rotating type | Small | Done |
 | 6c. Width and pen strokes | Medium | Done |
 | 6d. One click margin | Medium | Done |
-| 6e. Colors | Small | To do |
+| 6e. Colors | Small | Done |
 | 7. Markdown shape labels | Medium | To do |
 | 8. Try it by hand and close | – | To do |
 

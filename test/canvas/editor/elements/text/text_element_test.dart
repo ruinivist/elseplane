@@ -654,7 +654,7 @@ x+y
   });
 
   testWidgets('Markdown follows the theme until a custom color overrides every role', (tester) async {
-    const custom = Color(0xffABCDEF);
+    const custom = Color(0x80ABCDEF);
     for (final theme in [starlessLightThemeData, starlessDarkThemeData]) {
       final colors = theme.extension<BTheme>()!.colors;
       for (final (color, heading, body) in [
@@ -993,11 +993,16 @@ x+y
     final controlFinder = find.byType(ColorControl);
     final pickerFinder = find.byKey(const ValueKey('color-picker-custom'));
     final control = tester.widget<ColorControl>(controlFinder);
-    expect(control.enableAlpha, isFalse);
-
     control.onChanged(const Color(0xff123456));
     await tester.pump();
     expect(first.style.color, const Color(0xff123456));
+
+    final opacity = find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Alpha');
+    await tester.ensureVisible(opacity);
+    await tester.pumpAndSettle();
+    await tester.tap(opacity);
+    await tester.pump();
+    expect(first.style.color, const Color(0x80123456));
 
     final second = await _placeTextBlock(tester, const Offset(480, 360));
     await tester.pumpAndSettle();

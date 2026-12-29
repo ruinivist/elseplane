@@ -109,8 +109,6 @@ final class _SizeConverter extends JsonConverter<Size, Map<String, dynamic>> {
 
 // ---------- Domain validation ----------
 
-final _canonicalColor = RegExp(r'^#[0-9A-F]{6}$');
-
 void _validateFontSize(double? value, String field) {
   if (value != null && !canvasFontSizes.contains(value)) {
     throw FormatException('$field must be a canvas font size preset');
@@ -157,25 +155,6 @@ final class _ArgbColorConverter extends JsonConverter<Color, Object?> {
 Color? _nullableArgbFromJson(Object? value) => value == null ? null : const _ArgbColorConverter().fromJson(value);
 
 int? _nullableArgbToJson(Color? value) => value?.toARGB32();
-
-final class _TextColorConverter extends JsonConverter<Color, String> {
-  const _TextColorConverter();
-
-  @override
-  Color fromJson(String value) {
-    if (!_canonicalColor.hasMatch(value)) {
-      throw const FormatException('style.color must be uppercase #RRGGBB');
-    }
-    return Color(0xff000000 | int.parse(value.substring(1), radix: 16));
-  }
-
-  @override
-  String toJson(Color value) {
-    if (value.a != 1) throw const FormatException('style.color must be opaque');
-    final rgb = value.toARGB32() & 0x00ffffff;
-    return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
-  }
-}
 
 bool? _writeTrue(bool value) => value ? true : null;
 bool? _writeFalse(bool value) => value ? null : false;

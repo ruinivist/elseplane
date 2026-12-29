@@ -263,13 +263,7 @@ TextNodeStyle _$TextNodeStyleFromJson(Map<String, dynamic> json) =>
       final val = TextNodeStyle._json(
         fontFamily: $checkedConvert('fontFamily', (v) => v as String),
         fontSize: $checkedConvert('fontSize', (v) => (v as num?)?.toDouble()),
-        color: $checkedConvert(
-          'color',
-          (v) => _$JsonConverterFromJson<String, Color>(
-            v,
-            const _TextColorConverter().fromJson,
-          ),
-        ),
+        color: $checkedConvert('color', (v) => _nullableArgbFromJson(v)),
         background: $checkedConvert(
           'background',
           (v) => $enumDecode(_$BlockBackgroundKindEnumMap, v),
@@ -282,28 +276,15 @@ Map<String, dynamic> _$TextNodeStyleToJson(TextNodeStyle instance) =>
     <String, dynamic>{
       'fontFamily': instance.fontFamily,
       'fontSize': ?instance.fontSize,
-      'color': ?_$JsonConverterToJson<String, Color>(
-        instance.color,
-        const _TextColorConverter().toJson,
-      ),
+      'color': ?_nullableArgbToJson(instance.color),
       'background': _$BlockBackgroundKindEnumMap[instance.background]!,
     };
-
-Value? _$JsonConverterFromJson<Json, Value>(
-  Object? json,
-  Value? Function(Json json) fromJson,
-) => json == null ? null : fromJson(json as Json);
 
 const _$BlockBackgroundKindEnumMap = {
   BlockBackgroundKind.transparent: 'transparent',
   BlockBackgroundKind.card: 'card',
   BlockBackgroundKind.glass: 'glass',
 };
-
-Json? _$JsonConverterToJson<Json, Value>(
-  Value? value,
-  Json? Function(Value value) toJson,
-) => value == null ? null : toJson(value);
 
 TextElementData _$TextElementDataFromJson(
   Map<String, dynamic> json,

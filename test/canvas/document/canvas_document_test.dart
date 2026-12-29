@@ -478,10 +478,9 @@ void main() {
       expect(restored.copyWith().toJson(), style.toJson());
       expect(restored.copyWith(background: BlockBackgroundKind.transparent).color, isNull);
     }
-    final custom = style.copyWith(color: const Color(0xffABCDEF));
+    final custom = style.copyWith(color: const Color(0x80ABCDEF));
     expect(TextNodeStyle.fromJson(custom.toJson()).color, custom.color);
     expect(custom.copyWith(background: BlockBackgroundKind.card).color, custom.color);
-    expect(() => TextNodeStyle.fromJson(style.toJson()..['color'] = 123), throwsFormatException);
   });
 
   test('text backgrounds round-trip and reject invalid or legacy styles', () {
@@ -734,8 +733,7 @@ void main() {
       (_encodedArrow(), 'color', -1, 'color must be an ARGB integer'),
       (_encodedArrow(), 'strokeStyle', 'dotted', '`dotted` is not one of the supported values'),
       (_encodedText(), 'style', textStyle('fontFamily', '   '), 'style.fontFamily must not be blank'),
-      for (final color in ['#201c1a', '#21A', '#80201C1A', '201C1A'])
-        (_encodedText(), 'style', textStyle('color', color), 'style.color must be uppercase #RRGGBB'),
+      (_encodedText(), 'style', textStyle('color', '#201C1A'), 'value must be an integer'),
     ]) {
       expect(
         () => CanvasDocument.fromJson(
@@ -878,7 +876,7 @@ Map<String, Object?> _encodedText({String id = 'text-1'}) => {
   'size': <String, Object?>{'width': 420.0, 'height': 220.0},
   'rotation': 0.0,
   'markdown': '',
-  'style': <String, Object?>{'fontFamily': 'Source Serif 4', 'color': '#201C1A', 'background': 'card'},
+  'style': <String, Object?>{'fontFamily': 'Source Serif 4', 'color': 0xff201C1A, 'background': 'card'},
 };
 
 Map<String, Object?> _encodedCode({String id = 'code-1'}) => {

@@ -25,7 +25,6 @@ class ColorControl extends StatelessWidget {
     required this.onChanged,
     required this.expanded,
     required this.onExpandedChanged,
-    this.enableAlpha = true,
     super.key,
   });
 
@@ -33,7 +32,6 @@ class ColorControl extends StatelessWidget {
   final ValueChanged<Color> onChanged;
   final bool expanded;
   final ValueChanged<bool> onExpandedChanged;
-  final bool enableAlpha;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +126,6 @@ class ColorControl extends StatelessWidget {
               ? _ArbitraryColorPicker(
                   key: const ValueKey('color-picker-custom'),
                   color: color ?? presetColors.first.color,
-                  enableAlpha: enableAlpha,
                   onChanged: onChanged,
                 )
               : const SizedBox(
@@ -148,13 +145,11 @@ class _ArbitraryColorPicker extends StatefulWidget {
   const _ArbitraryColorPicker({
     required this.color,
     required this.onChanged,
-    this.enableAlpha = true,
     super.key,
   });
 
   final Color color;
   final ValueChanged<Color> onChanged;
-  final bool enableAlpha;
 
   @override
   State<_ArbitraryColorPicker> createState() => _ArbitraryColorPickerState();
@@ -181,9 +176,7 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
   @override
   void didUpdateWidget(covariant _ArbitraryColorPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.color.toARGB32() == widget.color.toARGB32() && oldWidget.enableAlpha == widget.enableAlpha) {
-      return;
-    }
+    if (oldWidget.color.toARGB32() == widget.color.toARGB32()) return;
     _syncFrom(widget.color);
     if (!_hexFocusNode.hasFocus) _setHexText(_hex(widget.color));
   }
@@ -228,18 +221,16 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
               onChanged: _setHue,
             ),
           ),
-          if (widget.enableAlpha) ...[
-            const SizedBox(height: 6),
-            SizedBox(
-              height: 16,
-              child: _AlphaPicker(
-                alpha: _alpha,
-                color: _hsv.withAlpha(1).toColor(),
-                colors: colors,
-                onChanged: _setAlpha,
-              ),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 16,
+            child: _AlphaPicker(
+              alpha: _alpha,
+              color: _hsv.withAlpha(1).toColor(),
+              colors: colors,
+              onChanged: _setAlpha,
             ),
-          ],
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -258,7 +249,7 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
                 child: TextField(
                   controller: _hexController,
                   focusNode: _hexFocusNode,
-                  maxLength: widget.enableAlpha ? 9 : 7,
+                  maxLength: 9,
                   autocorrect: false,
                   enableSuggestions: false,
                   textAlign: TextAlign.center,
@@ -314,10 +305,9 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
 
   void _setHex(String value) {
     final digits = value.startsWith('#') ? value.substring(1) : value;
-    final valid = widget.enableAlpha ? RegExp(r'^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$') : RegExp(r'^[0-9a-fA-F]{6}$');
-    if (!valid.hasMatch(digits)) return;
+    if (!RegExp(r'^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$').hasMatch(digits)) return;
     final color = Color(int.parse('ff${digits.substring(0, 6)}', radix: 16));
-    final alpha = widget.enableAlpha && digits.length == 8 ? int.parse(digits.substring(6), radix: 16) / 255 : 1.0;
+    final alpha = digits.length == 8 ? int.parse(digits.substring(6), radix: 16) / 255 : 1.0;
     setState(() {
       _alpha = alpha;
       _hsv = HSVColor.fromColor(color).withAlpha(alpha);
@@ -334,7 +324,7 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
   // ---------- Helpers ----------
 
   void _syncFrom(Color color) {
-    _alpha = widget.enableAlpha ? color.a : 1;
+    _alpha = color.a;
     _hsv = HSVColor.fromColor(color);
   }
 
@@ -355,7 +345,7 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
     final argb = color.toARGB32();
     final rgb = (argb & 0x00ffffff).toRadixString(16).padLeft(6, '0');
     final alpha = argb >>> 24;
-    final alphaSuffix = widget.enableAlpha && alpha != 255 ? alpha.toRadixString(16).padLeft(2, '0') : '';
+    final alphaSuffix = alpha != 255 ? alpha.toRadixString(16).padLeft(2, '0') : '';
     return '#${(rgb + alphaSuffix).toUpperCase()}';
   }
 }

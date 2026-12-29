@@ -36,6 +36,9 @@ Widget codeToolSettingsPreview() => const _SettingsPreview(_SettingsKind.code);
 @Preview(name: 'TextToolSettings', size: Size(320, 620), theme: previewTheme)
 Widget textToolSettingsPreview() => const _SettingsPreview(_SettingsKind.text);
 
+@Preview(name: 'FrameToolSettings', size: Size(320, 520), theme: previewTheme)
+Widget frameToolSettingsPreview() => const _SettingsPreview(_SettingsKind.frame);
+
 @Preview(name: 'StrokeSettings', size: Size(320, 520), theme: previewTheme)
 @Preview(name: 'ToolOptions', size: Size(320, 300), theme: previewTheme)
 Widget strokeSettingsPreview() => const _SettingsPreview(_SettingsKind.stroke);
@@ -72,7 +75,7 @@ Widget arrowStrokeStyleIconPreview() => const Center(
   ),
 );
 
-enum _SettingsKind { pen, arrow, shape, code, text, stroke }
+enum _SettingsKind { pen, arrow, shape, code, text, frame, stroke }
 
 class _SettingsPreview extends StatefulWidget {
   const _SettingsPreview(this.kind);
@@ -113,6 +116,12 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
           source: 'print("Hello");',
           title: 'Example',
           showLineNumbers: true,
+        ),
+        const FrameElementData(
+          id: 'frame',
+          position: Offset.zero,
+          size: Size(300, 240),
+          color: defaultCanvasColor,
         ),
       ],
     ),
@@ -160,6 +169,7 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
     final shape = _element<ShapeElementData>();
     final code = _element<CodeElementData>();
     final style = _element<TextElementData>().style;
+    final frame = _element<FrameElementData>();
     return switch (widget.kind) {
       _SettingsKind.pen => PenToolSettings(
         color: defaults.color,
@@ -238,6 +248,16 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         onOutline: (included) => _session.setElementInOutline('text', included: included),
         onColorPickerExpandedChanged: _expandColor,
       ),
+      _SettingsKind.frame => FrameToolSettings(
+        color: frame.color,
+        inOutline: _session.isElementInOutline('frame'),
+        colorPickerExpanded: _colorExpanded,
+        onColorChanged: (color) =>
+            _session.editOption<FrameElementData>('frame', (frame) => frame.copyWith(color: color)),
+        onColorPickerExpandedChanged: _expandColor,
+        onOutline: (included) => _session.setElementInOutline('frame', included: included),
+        onFit: () {},
+      ),
       _SettingsKind.stroke => StrokeSettings(
         color: defaults.color,
         width: defaults.width,
@@ -250,10 +270,3 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
     };
   }
 }
-
-@Preview(name: 'FrameToolSettings', size: Size(320, 300), theme: previewTheme)
-Widget frameToolSettingsPreview() => Center(
-  child: ToolOptions(
-    child: FrameToolSettings(inOutline: true, onOutline: (_) {}, onFit: () {}),
-  ),
-);

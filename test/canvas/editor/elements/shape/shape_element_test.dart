@@ -704,7 +704,6 @@ void main() {
     expect(selected('shape-option-roundedRectangle'), isTrue);
     final outline = tester.widget<ColorControl>(find.byKey(const ValueKey('shape-outline-color')));
     final blue = presetColors.firstWhere((swatch) => swatch.label == 'Blue').color;
-    expect(outline.enableAlpha, isTrue);
     outline.onChanged(blue);
     await tester.pump();
 

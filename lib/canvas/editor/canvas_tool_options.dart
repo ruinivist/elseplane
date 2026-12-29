@@ -21,7 +21,7 @@ import 'package:provider/provider.dart';
 
 /// The element a panel edits. Its lifetime differs after a deletion or in another session.
 typedef _Target = ({String id, Object lifetime});
-typedef _FrameOptions = ({bool inOutline, bool canFit});
+typedef _FrameOptions = ({Color color, bool inOutline, bool canFit});
 typedef _TextOptions = ({TextNodeStyle style, bool inOutline});
 typedef _CodeOptions = ({bool lineNumbers, BlockBackgroundKind background});
 typedef _LabelOptions = ({String fontFamily, double fontSize, Color color, bool ownColor});
@@ -92,8 +92,9 @@ _Panel? _panelOf(EditorSession session) {
   if (session.controlsId case final id?) {
     final target = (id: id, lifetime: session.elementLifetime(id)!);
     switch (session.element(id)) {
-      case FrameElementData(:final locked):
+      case FrameElementData(:final color, :final locked):
         return _FramePanel(target, (
+          color: color,
           inOutline: session.isElementInOutline(id),
           canFit: !locked && session.hasMembers(id),
         ));
@@ -162,6 +163,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
   bool _shapeLabelColorPickerExpanded = false;
   bool _arrowColorPickerExpanded = false;
   bool _textColorPickerExpanded = false;
+  bool _frameColorPickerExpanded = false;
 
   EditorSession get _session => context.read<EditorSession>();
   CanvasInput get _input => context.read<CanvasInput>();
@@ -221,7 +223,11 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
   Widget? _buildPanel(_Panel? panel) => switch (panel) {
     _FramePanel(:final target, :final options) => FrameToolSettings(
       key: ValueKey(target.id),
+      color: options.color,
       inOutline: options.inOutline,
+      colorPickerExpanded: _frameColorPickerExpanded,
+      onColorChanged: (color) => _edit<FrameElementData>(target, (frame) => frame.copyWith(color: color)),
+      onColorPickerExpandedChanged: (expanded) => setState(() => _frameColorPickerExpanded = expanded),
       onOutline: (included) => _setInOutline(target, included: included),
       onFit: options.canFit ? () => _act(target, () => context.read<CanvasActions>().fitFrame(target.id)) : null,
     ),

@@ -79,6 +79,9 @@ confirmed behavior.
   A second instance could then overwrite unsaved or newer work. Ordinary
   canvas operations do not reopen the lock file. Keep the current lock and
   accept this risk unless a normal workflow exposes it.
+- **Bold text in a heading is too small:** `# Big **bold** text` shows the bold word at
+  body size, because the `strong` style in `text_markdown_preview.dart` carries the
+  body's font size. Italic and struck-through words use the same kind of style.
 
 ## Improvements
 

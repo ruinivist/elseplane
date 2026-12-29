@@ -134,7 +134,7 @@ void main() {
     final previewModel = fontModel();
     final saved = TextNodeStyle.fromJson({
       'fontFamily': 'ABeeZee',
-      'color': '#201C1A',
+      'color': 0xff201C1A,
       'background': 'card',
     });
     await tester.pumpWidget(
