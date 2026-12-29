@@ -1,4 +1,4 @@
-// Renders creation and active-element options for arrows.
+// Renders options for new and existing arrows.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_stroke_style_icon.dart';

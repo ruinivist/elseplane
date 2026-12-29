@@ -1,4 +1,4 @@
-// Renders creation and active-element options for shapes.
+// Renders options for new and existing shapes.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
@@ -132,7 +132,7 @@ class ShapeToolSettings extends StatelessWidget {
   }
 }
 
-/// Presents label typography while the active shape has visible text.
+/// Presents label typography while the shape has visible text.
 class ShapeLabelSettings extends StatelessWidget {
   const ShapeLabelSettings({
     required this.fontSize,

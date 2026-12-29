@@ -1,5 +1,5 @@
-// Renders persisted arrows, active editing points, and path-level hit testing.
-// Used by the canvas element stack and active arrow editing overlay.
+// Renders persisted arrows, editing points, and path-level hit testing.
+// Used by the canvas element stack and arrow editing overlay.
 
 import 'dart:math' as math;
 
@@ -86,7 +86,7 @@ class _ArrowElementViewState extends State<ArrowElementView> {
   }
 }
 
-/// Draws and handles every editable point of an active arrow.
+/// Draws and handles every editable point of the selected arrow.
 class ArrowEditor extends StatelessWidget {
   const ArrowEditor({
     required this.geometry,

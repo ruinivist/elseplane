@@ -24,7 +24,7 @@ final List<SelectOption<String>> _fontOptions = [
   for (final family in textNodeFontFamilies) SelectOption(value: family, label: family),
 ];
 
-/// Picks a font for the active element and applies it once it has loaded.
+/// Picks a font for the element and applies it once it has loaded.
 /// Mount one per element: a request belongs to the element it was made for.
 class CanvasFontSelect extends StatefulWidget {
   const CanvasFontSelect({

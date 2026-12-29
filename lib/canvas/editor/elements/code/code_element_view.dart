@@ -388,7 +388,7 @@ class _CodeElementViewState extends State<CodeElementView> {
 }
 
 // Provides the code tool's compact title, language, and settings controls.
-// Used internally by code rendering and by the active-element settings panel.
+// Used internally by code rendering and by the settings panel.
 
 // ---------- Geometry ----------
 

@@ -1,8 +1,5 @@
 # Editor lifecycles
 
-The single interaction state below is accepted but not implemented yet. The
-[one selection plan](../plans/one-selection.md) tracks the change.
-
 ## Ownership and lifetime
 
 ```mermaid

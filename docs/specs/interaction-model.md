@@ -1,8 +1,7 @@
 # Interaction model
 
-Status: accepted. The rules in [Selecting and typing](#selecting-and-typing) are
-accepted but not implemented yet. The [one selection plan](../plans/one-selection.md)
-tracks the change.
+Status: accepted. The [completed plan](../archive/one-selection.md) records how the
+[selecting and typing](#selecting-and-typing) rules were built and checked.
 
 ## Scope
 

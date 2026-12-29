@@ -1,4 +1,4 @@
-// Provides the animated surface that hosts active tool options.
+// Provides the animated surface that hosts tool options.
 // Used by the canvas toolbar when switching editing tools.
 
 import 'package:elseplane/ui/common/pointer_scroll_boundary.dart';

@@ -1,5 +1,5 @@
 // Renders the settings panel for the canvas text tool.
-// Used by the editor's tool-options overlay for the active text element.
+// Used by the editor's tool-options overlay for the Text being edited or selected.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 // ---------- Settings ----------
 
-/// Presents typography, color, background and outline controls for the active text element.
+/// Presents typography, color, background and outline controls for the Text being edited or selected.
 /// Used by the canvas tool-options overlay during text editing.
 class TextToolSettings extends StatelessWidget {
   const TextToolSettings({

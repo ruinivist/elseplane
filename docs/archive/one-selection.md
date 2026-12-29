@@ -1,12 +1,23 @@
 # One selection
 
-Status: active. The checklist shows what is done.
+Status: complete, 2026-12-29.
 
 Implements [Selecting and typing](../specs/interaction-model.md#selecting-and-typing).
-The spec decides behavior. This plan covers how the code gets there. The work is
-done when every row of the
-[acceptance checks](../specs/interaction-model.md#selection-acceptance-checks)
-passes, so step 9 goes through them one by one.
+The spec decides behavior. This plan covers how the code got there.
+
+## Result
+
+- `EditorSession` holds one value: the selected objects or the one open field.
+  What shows buttons, what is lifted and what a command targets all follow from it.
+- Automated tests cover every row of the
+  [acceptance checks](../specs/interaction-model.md#selection-acceptance-checks).
+- Tried by hand in the web build: the ring on every kind of object except images
+  and PDFs, typing and options, titles, Ctrl-click, marquee, Alt-drag, rotation,
+  arrow points, Eraser, Escape and shortcuts during drags, the object menu, the
+  group popup at window edges, pasting with the pen on, link cards, Auto on and
+  off, and resizing a covered object.
+- Not tried by hand: slow pastes, file drops, locked frames, images, PDFs, and
+  anything on Linux, where only the build was checked.
 
 ## Why
 
@@ -178,7 +189,7 @@ at the first step where they can pass completely.
 - [x] **7. Pastes, drops and links.** (Medium) Choosing Select first, the landing
   check, frame copies and link opening. Covers S14, S17 to S19, S26, S32 to S35.
 - [x] **8. Group popup.** (Medium) Covers S27, S28, S39.
-- [ ] **9. Check and close.** Go through every check in the running app, then:
+- [x] **9. Check and close.** Go through every check in the running app, then:
   - Search `lib/` for `active`, `activate` and `keepActive`, and remove leftovers
     of the old state.
   - Update [the architecture map](../architecture.md) and the

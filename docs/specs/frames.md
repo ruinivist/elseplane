@@ -1,8 +1,7 @@
 # Frames
 
 Status: accepted. Selection wording here follows
-[Selecting and typing](interaction-model.md#selecting-and-typing), which the
-[one selection plan](../plans/one-selection.md) has yet to implement.
+[Selecting and typing](interaction-model.md#selecting-and-typing).
 
 ## Scope
 

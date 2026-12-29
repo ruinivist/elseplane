@@ -1,4 +1,4 @@
-// Renders options for the active code element.
+// Renders options for the Code being edited or selected.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -6,7 +6,7 @@ import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Presents line-number and background settings for the active code block.
+/// Presents line-number and background settings for the Code being edited or selected.
 class CodeToolSettings extends StatelessWidget {
   const CodeToolSettings({
     required this.lineNumbers,

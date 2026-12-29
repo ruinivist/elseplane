@@ -1,5 +1,5 @@
 // Renders shared movement, rotation, arrangement, and deletion controls for canvas elements.
-// Used by the canvas overlay for active elements.
+// Used by the canvas overlay for the one object that shows its buttons.
 
 import 'dart:math' as math;
 

@@ -25,19 +25,13 @@ confirmed behavior.
   in `test/app/workspace_loading_test.dart`, "workspace save failures appear as
   notification cards".
 - **Reproduced — controls act after an interrupted press:** The Delete, Lock and
-  Arrange buttons beside an active element act on release even if their press was
+  Arrange buttons beside an object act on release even if their press was
   interrupted, or if the element was removed and restored in between. Their
   callbacks in `_buildControlsPortal` in `lib/canvas/editor/canvas_view.dart`
   don't check the press they belong to. Seen in a widget test.
-- **Reproduced — rotated text shifts on a handle press:** When a handle press
-  replaces the Markdown editor with a preview of another height, rotated text with
-  automatic height moves, because the box rotates around its center. At 0.65
+- **Reproduced — rotated text shifts when typing ends:** When the Markdown editor
+  gives way to a preview of another height, rotated text with automatic height moves, because the box rotates around its center. At 0.65
   radians, going from 168 px to 130 px moved it 11.5 px. Unrotated text is fine.
-- **Seen in code — off-screen link draft can be lost:** A changed media link is
-  applied when its field loses focus or the canvas closes it. If its block was
-  scrolled out of view, opening another element by keyboard or screen reader may
-  do neither, because `EditorSession.setActive` only clears the open field.
-  Reproduce it in a widget test first.
 - **Seen in code — empty shape corners select and erase:** A plain click on the
   empty corner of an ellipse, diamond, triangle or hexagon misses the shape, but
   Ctrl-click selects it and the Eraser removes it, even when another object is
@@ -59,14 +53,6 @@ confirmed behavior.
   [Audit details](research/ui-consistency-audit.md#2-arrange-and-delete-bypass-themed-buttons-entirely).
 - **Reported — arrow drawing over text:** An old issue says a drag starting
   over text does not draw an arrow. Reproduce and confirm expected behavior.
-- **Reported — image click-to-delete:** An old idea says clicking an image and
-  then Delete does not work. Reproduce with current selection behavior.
-- **Reported — multi-select while holding the primary button:** An old note
-  flags this case without describing expected behavior. Reproduce and specify
-  the intended result.
-- **Reported — drag selection consistency:** An old idea says drag selection
-  is inconsistent. Capture a reproducible case before deciding whether it is a
-  defect.
 - **Reported — text preview sizing:** An old issue says preview sizing differs
   substantially from edit-mode sizing. Compare both modes and identify the
   expected dimensions.

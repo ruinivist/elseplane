@@ -29,11 +29,10 @@ then read the authority relevant to the work. Do not create a separate
   record their rationale and consequences. ADR 0002 remains accepted for
   document/media separation; its transfer and replacement-import portions are
   superseded by ADR 0005.
-- **Accepted, not implemented:** one selection state for the canvas. The
+- **Implemented:** one selection state for the canvas. The
   [selecting and typing rules](specs/interaction-model.md#selecting-and-typing)
-  replace the separate active and selected states. The
-  [plan](plans/one-selection.md) covers the code change and is checked against
-  the spec's [acceptance list](specs/interaction-model.md#selection-acceptance-checks).
+  define it, with an [acceptance list](specs/interaction-model.md#selection-acceptance-checks).
+  The [completed plan](archive/one-selection.md) records the change.
 - [GitHub sync UX](specs/github-sync-ux.md) covers Sync settings and
   the canvas title's uncommitted-changes marker and commit action.
 - **Linux Milestone 1 verified:** [Desktop support](specs/desktop-support.md)

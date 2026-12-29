@@ -127,7 +127,7 @@ flowchart TB
   end
 
   subgraph CANVAS["One open canvas"]
-    session["<b>EditorSession</b><br/>document, selection, tool"]:::logic
+    session["<b>EditorSession</b><br/>document, selection or open field, tool"]:::logic
     history["EditorHistory<br/>50 undo steps"]:::logic
     input["CanvasInput<br/>pointer gestures"]:::logic
     gesture["Active gesture<br/>one per press"]:::logic
@@ -260,7 +260,7 @@ flowchart TB
   subgraph SHELL["View shell"]
     page["canvas_page.dart<br/>chrome and dialogs"]:::view
     parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
-    view["<b>canvas_view.dart</b><br/>2,500 lines, 47 project imports"]:::view
+    view["<b>canvas_view.dart</b><br/>2,500 lines, 48 project imports"]:::view
   end
 
   subgraph PARTS["Element UI"]
@@ -309,9 +309,9 @@ flowchart TB
   session --> geometry
   geometry --> document
 
-  keys -.->|"22 callbacks"| view
-  input -.->|"18 callbacks"| view
-  clip -.->|"15 callbacks"| view
+  keys -.->|"20 callbacks"| view
+  input -.->|"17 callbacks"| view
+  clip -.->|"14 callbacks"| view
 
   linkStyle 24,25,26 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
@@ -380,7 +380,8 @@ flowchart LR
 
 Commands on the current selection have no single home. Duplicate and undo are in
 `CanvasInput`, arrange, delete and frame are in `CanvasView`, and copy and paste
-are in `CanvasClipboard`.
+are in `CanvasClipboard`. What a command may apply to does have one home:
+`EditorSession` answers it for the buttons, group popup, menu and shortcuts.
 
 ### Signals out
 
@@ -584,7 +585,7 @@ These are observations to discuss, not decisions. The largest come first.
 | # | What the code does today | Question for us |
 | --- | --- | --- |
 | 1 | `CanvasView` is the hub. It draws, wires, builds menus, places arrows, ranks search results and converts blocks. | Which jobs can become plain logic with no widget? |
-| 2 | `CanvasView` passes 55 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
+| 2 | `CanvasView` passes 51 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
 | 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
 | 4 | Each element type is handled in 6 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 5 | The `editor/` root mixes view and logic files, so its folders import each other in a loop. | Split the root into logic and view folders? No handwritten file there is in an import loop. |
