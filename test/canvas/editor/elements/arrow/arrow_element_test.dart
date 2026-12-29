@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
@@ -17,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../test_helpers.dart';
 
@@ -510,6 +512,39 @@ void main() {
     ]);
     session.undo();
     expect(session.document.elements, original);
+    await pumpPastSave(tester);
+  });
+
+  testWidgets('an arrow scrolled out of view during its drag leaves no drop feedback', (tester) async {
+    const frame = FrameElementData(
+      id: 'frame',
+      position: Offset(100, 300),
+      size: Size(400, 250),
+      color: defaultCanvasColor,
+    );
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(_arrowDocument().withElements((elements) => elements.insert(0, frame))),
+    );
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
+    final input = tester.element(find.byType(LazyCanvas)).read<CanvasInput>();
+    final arrow = session.element('arrow')! as ArrowElementData;
+    final drag = await tester.startGesture(arrow.start, kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(40, 180));
+    await tester.pump();
+    expect(input.moving, isNotEmpty);
+
+    canvasController(tester).scrollBy(const Offset(5000, 5000));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArrowElementView), findsNothing);
+    expect(input.moving, isEmpty);
+    expect(input.gesture, isNull);
+    await drag.up();
+    await tester.pumpAndSettle();
+    final moved = session.element('arrow')! as ArrowElementData;
+    expect(moved.start, arrow.start + const Offset(40, 180));
+    expect(moved.frameId, isNull);
     await pumpPastSave(tester);
   });
 

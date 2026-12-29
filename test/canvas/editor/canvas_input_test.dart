@@ -121,7 +121,7 @@ void main() {
     session.dispose();
   });
 
-  test('arrow snapping receives only accepted samples in canvas coordinates', () {
+  testWidgets('arrow snapping receives only accepted samples in canvas coordinates', (tester) async {
     viewport.zoom = 2;
     input.chooseTool(CanvasTool.arrow);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
@@ -219,7 +219,7 @@ void main() {
         expectDrawnTo(tool, last);
       });
 
-      test('${tool.name} ignores other pointers and secondary mouse presses', () {
+      testWidgets('${tool.name} ignores other pointers and secondary mouse presses', (tester) async {
         input.chooseTool(tool);
         final pointer = TestPointer(1, PointerDeviceKind.mouse);
         input
@@ -258,7 +258,7 @@ void main() {
       });
     }
 
-    test('placing happens on the press and starts no gesture', () {
+    testWidgets('placing happens on the press and starts no gesture', (tester) async {
       viewport.zoom = 2;
       for (final tool in [CanvasTool.text, CanvasTool.code, CanvasTool.media]) {
         input.chooseTool(tool);
@@ -1015,7 +1015,7 @@ void main() {
     transforming.finish();
   });
 
-  test('combined activation rejects modified, Space, blocked, and non-Select input', () {
+  test('combined activation rejects modified, blocked, and non-Select input', () {
     var externalActivations = 0;
     final modified = input.target('a');
     final modifiedPointer = TestPointer(1, PointerDeviceKind.mouse);
@@ -1024,17 +1024,6 @@ void main() {
     input.modifierPressed.value = false;
     input.pointerUp(modifiedPointer.up());
     modified.activate(afterActivate: () => externalActivations++, fromPointer: true);
-    expect(session.activeId, isNull);
-    expect(externalActivations, 0);
-
-    final panned = input.target('a');
-    final pannedPointer = TestPointer(2, PointerDeviceKind.mouse);
-    input.spaceHeld = true;
-    panned.pointerDown(pannedPointer.down(const Offset(30, 30)));
-    input
-      ..spaceHeld = false
-      ..pointerUp(pannedPointer.up());
-    panned.activate(afterActivate: () => externalActivations++, fromPointer: true);
     expect(session.activeId, isNull);
     expect(externalActivations, 0);
 
@@ -1255,6 +1244,29 @@ void main() {
     }
     expect(editor.document.elements.whereType<PenElementData>(), hasLength(2));
   });
+
+  for (final cancel in [false, true]) {
+    test('a toggling marquee ${cancel ? 'canceled' : 'finished'} after a deletion skips the deleted element', () {
+      session.setSelection(['a', 'b']);
+      input.modifierPressed.value = true;
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      input
+        ..pointerDown(pointer.down(const Offset(400, 400)))
+        ..pointerMove(pointer.move(const Offset(450, 450)));
+      // The marquee covers only b.
+      expect(session.selectedIds, {'a'});
+      session.remove(['a']);
+      if (cancel) {
+        input.pointerCancel(pointer.cancel());
+      } else {
+        input
+          ..pointerMove(pointer.move(const Offset(460, 460)))
+          ..pointerUp(pointer.up());
+      }
+      expect(session.selectedIds, cancel ? {'b'} : isEmpty);
+      expect(input.gesture, isNull);
+    });
+  }
 
   test('canceling mouse marquee restores the previous selection', () {
     input.chooseTool(CanvasTool.select);

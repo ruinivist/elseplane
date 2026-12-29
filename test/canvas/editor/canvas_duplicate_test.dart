@@ -241,6 +241,18 @@ void main() {
       expect(session.document.elements, [value]);
       await tester.pumpAndSettle();
     });
+
+    testWidgets('Alt-jitter that stays near the press does not copy ${value.type}', (tester) async {
+      final session = await _mount(tester, [value]);
+      final drag = await _start(tester, _press);
+      for (final step in const [Offset(1, 0), Offset(-2, 0), Offset(1, 0)]) {
+        await drag.moveBy(step);
+      }
+      await drag.up();
+      await tester.sendKeyUpEvent(_alt);
+      await tester.pumpAndSettle();
+      expect(session.document.elements, [value]);
+    });
   }
 
   testWidgets('Alt-click, sub-slop movement and Alt double-click do not create objects', (tester) async {

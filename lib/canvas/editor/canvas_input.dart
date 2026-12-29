@@ -125,13 +125,17 @@ class CanvasInput extends ChangeNotifier {
 
   bool get blocked => !enabled() || _blockedPointers.isNotEmpty;
   bool get altPressed => HardwareKeyboard.instance.isAltPressed;
+
+  /// Whether Space is held for the canvas, whichever tool is chosen meanwhile.
   bool get spaceHeld => _spaceHeld;
   set spaceHeld(bool value) {
     if (_spaceHeld == value) return;
     _spaceHeld = value;
-    if (value) cancelDoubleClick();
     notifyListeners();
   }
+
+  /// Space hands dragging to the canvas in every tool except Select.
+  bool get spacePans => _spaceHeld && session.tool != CanvasTool.select;
 
   /// Whatever owns the pointer now. Listeners hear when it starts and ends.
   /// Follow the samples in between by listening to the gesture itself.
@@ -205,7 +209,6 @@ class CanvasInput extends ChangeNotifier {
     cancelDoubleClick();
     _blockedPointers.addAll(_pointers.keys);
     _cancelGesture();
-    spaceHeld = false;
   }
 
   void endInteraction({bool commitMediaDraft = true}) {
@@ -271,7 +274,6 @@ class CanvasInput extends ChangeNotifier {
         event.kind == PointerDeviceKind.mouse &&
         event.buttons == kPrimaryButton &&
         session.tool == CanvasTool.select &&
-        !spaceHeld &&
         !modifierPressed.value &&
         !altPressed &&
         // Native word selection keeps working inside a focused field.
@@ -296,26 +298,27 @@ class CanvasInput extends ChangeNotifier {
     _pressForDoubleClick(event, target: _emptyCanvas, action: () => _addText(event));
     pointerPosition.value = event.localPosition;
     if (seen || !canHandle(event)) return;
-    // The grid pans while Space is held, so no tool may see the press.
-    if (spaceHeld) return;
-    if (event.kind == PointerDeviceKind.mouse && _startsPan(event)) {
+    if (_startsPan(event)) {
       _beginPan(event, event.localPosition);
       return;
     }
     if (_startTool(_sample(event)) case final gesture?) _begin(gesture);
   }
 
-  /// In Select a secondary click opens a menu, so the canvas pans here instead of the grid.
-  bool _startsPan(PointerDownEvent event) => event.buttons == kSecondaryButton && session.tool == CanvasTool.select;
+  /// Decided on press, before any tool or element can use it. The grid pans only with the middle button.
+  bool _startsPan(PointerDownEvent event) =>
+      event.kind == PointerDeviceKind.mouse && event.buttons == kSecondaryButton ||
+      spacePans && event.buttons & kPrimaryButton != 0;
 
   void _beginPan(PointerDownEvent event, Offset screenPosition, {String? menuTarget}) {
     viewport.stopAnimation();
+    final opensMenu = event.buttons == kSecondaryButton && session.tool == CanvasTool.select;
     _begin(
       PanGesture(
         event,
         screenPosition,
         viewport: viewport,
-        onClick: (position) => onOpenMenu(menuTarget, position),
+        onClick: opensMenu ? (position) => onOpenMenu(menuTarget, position) : null,
       ),
     );
   }
@@ -583,7 +586,6 @@ class CanvasInputTarget {
         modified: input.modifierPressed.value,
         control: control,
         slop: input.panSlop(event.kind),
-        spaceHeld: input.spaceHeld,
       ),
     );
     if (control) {
@@ -617,12 +619,11 @@ class CanvasInputTarget {
   void activate({bool edit = false, VoidCallback? afterActivate, bool fromPointer = false}) {
     if (!attached || input.blocked || input.modifierPressed.value) return;
     final sequence = _sequence;
-    if (sequence is WidgetGesture &&
-        (sequence.modified || sequence.spaceHeld || sequence.control || sequence.copyId != null)) {
+    if (sequence is WidgetGesture && (sequence.modified || sequence.control || sequence.copyId != null)) {
       return;
     }
     if (afterActivate != null) {
-      if (input.session.tool != CanvasTool.select || input.spaceHeld || sequence != null && !current) {
+      if (input.session.tool != CanvasTool.select || sequence != null && !current) {
         return;
       }
       if (fromPointer && (sequence is! WidgetGesture || sequence.id != id || sequence.transforming || !current)) {
@@ -637,7 +638,6 @@ class CanvasInputTarget {
         !input.blocked &&
         !input.modifierPressed.value &&
         input.session.tool == CanvasTool.select &&
-        !input.spaceHeld &&
         generation == input._generation &&
         input.session.activeId == id) {
       afterActivate();
@@ -646,8 +646,9 @@ class CanvasInputTarget {
 
   void move(Offset delta) {
     if (_sequence case final WidgetGesture gesture when current && !gesture.modified) {
-      // Move handles use an immediate drag recognizer, unlike object bodies.
-      if (gesture.control && gesture.duplicate && !gesture.transforming) {
+      // A copy appears only once the pointer is clearly away from the press. Move handles
+      // report the first pixel, and object bodies count travel even if the pointer returns.
+      if (gesture.duplicate && !gesture.transforming) {
         gesture.pendingMove += delta;
         if (gesture.pendingMove.distance > gesture.slop) input._move(gesture, gesture.pendingMove);
       } else {

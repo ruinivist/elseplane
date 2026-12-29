@@ -43,8 +43,9 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
     }
     final rect = _rect = Rect.fromPoints(_start, sample.screen);
     final inside = viewport.overlapping(rect).toSet();
+    final before = _remaining();
     session.setSelection(
-      toggle ? {...previous.difference(inside), ...inside.difference(previous)} : inside,
+      toggle ? {...before.difference(inside), ...inside.difference(before)} : inside,
     );
     notifyListeners();
   }
@@ -53,5 +54,8 @@ class MarqueeGesture extends CanvasGesture with ChangeNotifier {
   void end(PointerSample sample) => move(sample);
 
   @override
-  void cancel() => session.setSelection(previous);
+  void cancel() => session.setSelection(_remaining());
+
+  /// Elements can be deleted from the keyboard during the drag.
+  Set<String> _remaining() => {...previous.where((id) => session.element(id) != null)};
 }

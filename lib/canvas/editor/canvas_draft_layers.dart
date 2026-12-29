@@ -150,7 +150,7 @@ class _PenLayer extends StatelessWidget {
 /// The pointer position for a tool that draws its own cursor, or null while Space pans instead.
 ValueListenable<Offset?>? _selectToolPointer(BuildContext context) =>
     context.select<CanvasInput, ValueListenable<Offset?>?>(
-      (input) => input.spaceHeld ? null : input.pointerPosition,
+      (input) => input.spacePans ? null : input.pointerPosition,
     );
 
 class _EraserCursor extends StatelessWidget {

@@ -211,8 +211,9 @@ class CanvasShortcuts {
       delete();
       return true;
     }
-    if (input.session.tool == CanvasTool.select || event.logicalKey != LogicalKeyboardKey.space) return false;
+    if (event.logicalKey != LogicalKeyboardKey.space) return false;
     if (down) input.spaceHeld = true;
-    return true;
+    // In Select, Space keeps its normal use, such as pressing a focused button.
+    return input.session.tool != CanvasTool.select;
   }
 }

@@ -6,6 +6,7 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/gestures/pan_gesture.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -136,7 +137,7 @@ void main() {
           expect(session.tool, tool);
           expect(session.document.elements, elements);
           final input = tester.element(find.byType(LazyCanvas)).read<CanvasInput>();
-          expect(input.gesture, isNull);
+          expect(input.gesture, anyOf(isNull, isA<PanGesture>()));
         }
 
         for (final (place, start) in [
@@ -183,6 +184,68 @@ void main() {
         await _settleFocus(tester);
       });
     }
+
+    // These press without a frame after the key, because the next press must already follow it.
+    testWidgets('a press right after space changes follows the key', (tester) async {
+      final (:session, :controller) = await _pumpNavigation(tester, 'toolbar-erase');
+      final block = tester.getCenter(find.byType(TextElementView));
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.dragFrom(block, const Offset(80, 40), kind: PointerDeviceKind.mouse);
+      expect(session.element('text'), isNotNull);
+      final panned = controller.offset;
+      expect(panned, isNot(Offset.zero));
+
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.dragFrom(block + const Offset(80, 40), const Offset(20, 10), kind: PointerDeviceKind.mouse);
+      expect(session.element('text'), isNull);
+      expect(controller.offset, panned);
+      await tester.pumpAndSettle();
+    });
+
+    for (final from in [CanvasTool.shape, CanvasTool.select]) {
+      testWidgets('space held since ${from.name} still pans after choosing Eraser', (tester) async {
+        final (:session, :controller) = await _pumpNavigation(tester);
+        session.chooseTool(from);
+        await tester.pump();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+        expect(session.tool, CanvasTool.eraser);
+        await tester.pump();
+        final block = tester.getCenter(find.byType(TextElementView));
+        await tester.dragFrom(block, const Offset(80, 40), kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        expect(session.element('text'), isNotNull);
+        expect(controller.offset, isNot(Offset.zero));
+
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+        final offset = controller.offset;
+        await tester.dragFrom(
+          tester.getCenter(find.byType(TextElementView)),
+          const Offset(20, 10),
+          kind: PointerDeviceKind.mouse,
+        );
+        expect(session.element('text'), isNull);
+        expect(controller.offset, offset);
+        await tester.pumpAndSettle();
+      });
+    }
+
+    testWidgets('secondary drags pan in a drawing tool and secondary clicks do nothing', (tester) async {
+      final (:session, :controller) = await _pumpNavigation(tester, 'toolbar-shape');
+      final elements = session.document.elements;
+      final block = tester.getCenter(find.byType(TextElementView));
+      await tester.tapAt(block, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.text('Paste'), findsNothing);
+      expect(controller.offset, Offset.zero);
+
+      await tester.dragFrom(block, const Offset(80, 40), buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(controller.offset, isNot(Offset.zero));
+      expect(session.document.elements, elements);
+      expect(session.tool, CanvasTool.shape);
+    });
 
     testWidgets('space drag in Select keeps its normal meaning', (tester) async {
       final (:session, :controller) = await _pumpNavigation(tester);

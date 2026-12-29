@@ -202,6 +202,16 @@ class _CanvasPan extends PanGestureRecognizer with _SinglePress {
       }
     };
   }
+
+  /// A dragged element unmounts when it is scrolled away, and then never hears the release.
+  @override
+  void dispose() {
+    final press = _press;
+    _press = null;
+    // Canceling notifies widgets, which is not allowed while the tree is being unmounted.
+    if (press != null) WidgetsBinding.instance.addPostFrameCallback((_) => press.cancel());
+    super.dispose();
+  }
 }
 
 Map<Type, GestureRecognizerFactory> canvasDragGestures(BuildContext context, GestureMultiDragStartCallback start) {

@@ -11,8 +11,8 @@ behavior.
 
 | You're adding | Use |
 | --- | --- |
-| A drag with no widget under it | A new `CanvasGesture` in this folder |
-| A click or drag on an element | `CanvasBodyGesture` in `../widgets/canvas_press.dart` |
+| A drag the canvas carries out, like drawing, even if it starts over an element | A new `CanvasGesture` in this folder |
+| A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../widgets/canvas_press.dart` |
 | A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)` |
 | A tool that acts on one click | A function in the tool switch, like `_place` |
 | A double-click | An action passed with the press: `CanvasInputTarget.pointerDown(event, onDoubleClick: ...)`. `DoubleClick` recognizes it |
@@ -29,6 +29,8 @@ behavior.
   `CanvasInput` decides when one may happen. Never detect one elsewhere or use
   Flutter's double-tap recognizer, which delays single taps. The innermost widget
   that reports a press owns it; without an action it ends any pending pair.
+- `CanvasInput` decides what pans. The grid only handles middle-drag, touch and
+  scrolling. Don't pass it buttons that depend on the tool or on a held key.
 - `end` commits at most once. `cancel` never commits a new result.
 - Read drawing options once, on press, from `session.defaults`.
 - A gesture with a preview is a `ChangeNotifier`, and only its preview listens

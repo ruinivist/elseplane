@@ -19,7 +19,8 @@ or is canceled and is then dropped. The tool is looked up once, on press.
 There are two kinds, named after who follows the pointer after the press:
 
 - A `CanvasGesture` is followed by the canvas from raw events. Drawing, erasing,
-  dragging a selection box and right-drag panning each have their own class.
+  dragging a selection box and panning with Space or the right button each have
+  their own class.
 - A `WidgetGesture` is followed by the recognizer of an element or handle. It
   survives the raw release, because the recognizer usually reports its end
   slightly later, sometimes earlier and sometimes never.

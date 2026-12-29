@@ -55,7 +55,6 @@ final class WidgetGesture extends ActiveGesture {
     required this.selection,
     required this.duplicate,
     required this.modified,
-    required this.spaceHeld,
     required this.control,
     required this.slop,
   });
@@ -67,7 +66,6 @@ final class WidgetGesture extends ActiveGesture {
   Set<String> selection;
   final bool duplicate;
   final bool modified;
-  final bool spaceHeld;
   final bool control;
   final double slop;
   final pendingDrop = <String, Object?>{};

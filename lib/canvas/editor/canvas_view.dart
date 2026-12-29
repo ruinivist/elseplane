@@ -2497,9 +2497,9 @@ class _CanvasPointerRegion extends StatelessWidget {
     final drawsCursor = context.select<EditorSession, bool>(
       (session) => session.tool == CanvasTool.pen || session.tool == CanvasTool.eraser,
     );
-    final spaceHeld = context.select<CanvasInput, bool>((input) => input.spaceHeld);
+    final spacePans = context.select<CanvasInput, bool>((input) => input.spacePans);
     return MouseRegion(
-      cursor: drawsCursor && !spaceHeld ? SystemMouseCursors.none : MouseCursor.defer,
+      cursor: drawsCursor && !spacePans ? SystemMouseCursors.none : MouseCursor.defer,
       onExit: onExit,
       child: child,
     );
@@ -2515,8 +2515,6 @@ class _CanvasGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final selecting = context.select<EditorSession, bool>((session) => session.tool == CanvasTool.select);
-    final spaceHeld = context.select<CanvasInput, bool>((input) => input.spaceHeld);
     return LazyCanvas(
       controller: controller,
       foregroundChildId: context.select(_foregroundIdOf),
@@ -2524,8 +2522,8 @@ class _CanvasGrid extends StatelessWidget {
         clipBehavior: Clip.none,
         child: Stack(children: [viewport, ...overlays]),
       ),
-      mousePanButtons:
-          (selecting ? 0 : kSecondaryMouseButton) | kMiddleMouseButton | (spaceHeld ? kPrimaryMouseButton : 0),
+      // CanvasInput pans with the other buttons, because their meaning depends on the tool and on Space.
+      mousePanButtons: kMiddleMouseButton,
     );
   }
 }

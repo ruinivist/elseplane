@@ -173,7 +173,6 @@ void main() {
     await tester.pump();
     expect(eraser, findsNothing);
     expect(_canvasCursor(tester), MouseCursor.defer);
-    expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).mousePanButtons & kPrimaryMouseButton, isNonZero);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
     await tester.pump();
     expect(eraser, findsOneWidget);
