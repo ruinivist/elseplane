@@ -1,16 +1,19 @@
 // Verifies mouse and keyboard canvas navigation.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/pen/pen_preview.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
+import 'package:provider/provider.dart';
 
 import '../test_helpers.dart';
 
@@ -113,68 +116,191 @@ void main() {
       expect(find.byType(PenElementView), findsOneWidget);
     });
 
-    for (final (tool, button) in [(CanvasTool.pen, 'toolbar-draw'), (CanvasTool.eraser, 'toolbar-erase')]) {
+    for (final (tool, button) in const [
+      (CanvasTool.text, 'toolbar-text'),
+      (CanvasTool.code, 'toolbar-code'),
+      (CanvasTool.media, 'toolbar-media'),
+      (CanvasTool.frame, 'toolbar-frame'),
+      (CanvasTool.shape, 'toolbar-shape'),
+      (CanvasTool.pen, 'toolbar-draw'),
+      (CanvasTool.eraser, 'toolbar-erase'),
+      (CanvasTool.arrow, 'toolbar-arrow'),
+    ]) {
       testWidgets('space drag with ${tool.name} only pans', (tester) async {
-        final document = CanvasDocument(
-          background: CanvasBackgroundKind.plain,
-          elements: [
-            TextElementData(
-              id: 'text',
-              position: const Offset(140, 180),
-              width: 200,
-              height: 100,
-              markdown: 'nearby',
-              style: const TextNodeStyle(fontFamily: 'Source Serif 4'),
-            ),
-          ],
-        );
-        await tester.pumpWidget(testElseplaneApp(TestLibraryStore(document)));
-        await tester.pump();
-        await tester.tap(find.byKey(ValueKey(button)));
-        await tester.pump();
-        final session = canvasSession(tester);
-        final controller = canvasController(tester);
+        final (:session, :controller) = await _pumpNavigation(tester, button);
         final elements = session.document.elements;
         void expectOnlyPanned() {
           expect(find.byKey(const ValueKey('drag-selection-marquee')), findsNothing);
           expect(session.selectedIds, isEmpty);
+          expect(session.activeId, isNull);
+          expect(session.tool, tool);
           expect(session.document.elements, elements);
-          if (tool == CanvasTool.pen) {
-            final preview = tester.widget<CustomPaint>(find.byKey(const ValueKey('pen-preview')));
-            expect((preview.painter! as PenPreviewPainter).tool.points, isEmpty);
-          }
+          final input = tester.element(find.byType(LazyCanvas)).read<CanvasInput>();
+          expect(input.pen.points, isEmpty);
+          expect(input.shape.preview, isNull);
+          expect(input.frame.preview, isNull);
+          expect(input.arrow.preview, isNull);
         }
 
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
-        await tester.pump();
-        final drag = await tester.startGesture(const Offset(100, 200), kind: PointerDeviceKind.mouse);
-        await drag.moveBy(const Offset(40, 20));
-        await drag.moveBy(const Offset(40, 20));
-        await tester.pump();
-        expect(controller.offset, isNot(Offset.zero));
-        expectOnlyPanned();
+        for (final (place, start) in [
+          ('empty canvas', () => const Offset(100, 200)),
+          ('a block', () => tester.getCenter(find.byType(TextElementView))),
+          ('a frame header', () => tester.getCenter(find.byType(BlockTitleTab))),
+        ]) {
+          controller.scrollBy(-controller.offset);
+          await tester.pumpAndSettle();
+          final before = controller.offset;
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+          await tester.pump();
+          final drag = await tester.startGesture(start(), kind: PointerDeviceKind.mouse);
+          await drag.moveBy(const Offset(40, 20));
+          await drag.moveBy(const Offset(40, 20));
+          await tester.pump();
+          expect(controller.offset, isNot(before), reason: place);
+          expectOnlyPanned();
 
-        // The press keeps its meaning when Space is released before the button.
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
-        await tester.pump();
-        await drag.moveTo(tester.getCenter(find.byType(TextElementView)));
-        await tester.pump();
-        expectOnlyPanned();
-        await drag.up();
-        await tester.pump();
-        expectOnlyPanned();
+          // The press keeps its meaning when Space is released before the button.
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+          await tester.pump();
+          await drag.moveTo(tester.getCenter(find.byType(TextElementView)));
+          await tester.pump();
+          expectOnlyPanned();
+          await drag.up();
+          await tester.pumpAndSettle();
+          expectOnlyPanned();
+        }
 
         final offset = controller.offset;
         await tester.dragFrom(
           tester.getCenter(find.byType(TextElementView)),
-          const Offset(80, 40),
+          const Offset(200, 140),
           kind: PointerDeviceKind.mouse,
         );
         await tester.pump();
         expect(controller.offset, offset);
-        expect(find.byType(PenElementView), tool == CanvasTool.pen ? findsOneWidget : findsNothing);
-        expect(find.byType(TextElementView), tool == CanvasTool.eraser ? findsNothing : findsOneWidget);
+        if (tool == CanvasTool.eraser) {
+          expect(session.element('text'), isNull);
+        } else {
+          expect(session.document.elements, hasLength(elements.length + 1));
+        }
+        await _settleFocus(tester);
       });
     }
+
+    testWidgets('space drag in Select keeps its normal meaning', (tester) async {
+      final (:session, :controller) = await _pumpNavigation(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+
+      final marquee = await tester.startGesture(const Offset(100, 180), kind: PointerDeviceKind.mouse);
+      await marquee.moveBy(const Offset(40, 20));
+      await marquee.moveBy(const Offset(40, 20));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('drag-selection-marquee')), findsOneWidget);
+      await marquee.up();
+      await tester.pump();
+
+      final block = session.element('text')! as TextElementData;
+      await tester.dragFrom(
+        tester.getCenter(find.byType(TextElementView)),
+        const Offset(80, 40),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect((session.element('text')! as TextElementData).position, isNot(block.position));
+      expect(controller.offset, Offset.zero);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+    });
+
+    testWidgets('space pressed while drawing keeps the drawing', (tester) async {
+      final (:session, :controller) = await _pumpNavigation(tester, 'toolbar-shape');
+      final drag = await tester.startGesture(const Offset(100, 380), kind: PointerDeviceKind.mouse);
+      await drag.moveBy(const Offset(50, 30));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await drag.moveBy(const Offset(50, 30));
+      await drag.up();
+      await tester.pump();
+
+      expect(controller.offset, Offset.zero);
+      expect(session.tool, CanvasTool.select);
+      expect(session.document.elements.whereType<ShapeElementData>().single.size, const Size(100, 60));
+
+      // Returning to Select ends Space panning even before the key is released.
+      await tester.dragFrom(const Offset(700, 100), const Offset(-40, 40), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(controller.offset, Offset.zero);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await _settleFocus(tester);
+    });
+
+    testWidgets('a focused field owns space but not its release', (tester) async {
+      final (:session, :controller) = await _pumpNavigation(tester, 'toolbar-arrow');
+      await tester.tap(find.byKey(const ValueKey('color-picker-toggle')));
+      await tester.pumpAndSettle();
+      Future<void> expectDraws(Offset start) async {
+        final count = session.document.elements.length;
+        await tester.dragFrom(start, const Offset(80, 40), kind: PointerDeviceKind.mouse);
+        await tester.pump();
+        expect(controller.offset, Offset.zero);
+        expect(session.document.elements, hasLength(count + 1));
+        session.chooseTool(CanvasTool.arrow);
+        await tester.pump();
+      }
+
+      // Space held on the canvas ends even if a field took focus before the release.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await expectDraws(const Offset(100, 380));
+
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await expectDraws(const Offset(100, 480));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await _settleFocus(tester);
+    });
   });
+}
+
+/// Opens a canvas with a block and a frame, then chooses the tool behind [button].
+Future<({EditorSession session, LazyCanvasController controller})> _pumpNavigation(
+  WidgetTester tester, [
+  String? button,
+]) async {
+  final document = CanvasDocument(
+    background: CanvasBackgroundKind.plain,
+    elements: [
+      TextElementData(
+        id: 'text',
+        position: const Offset(140, 180),
+        width: 200,
+        height: 100,
+        markdown: 'nearby',
+        style: const TextNodeStyle(fontFamily: 'Source Serif 4'),
+      ),
+      const FrameElementData(
+        id: 'frame',
+        position: Offset(400, 280),
+        size: Size(200, 150),
+        color: Color(0xFF336699),
+      ),
+    ],
+  );
+  await tester.pumpWidget(testElseplaneApp(TestLibraryStore(document)));
+  await tester.pump();
+  if (button != null) {
+    await tester.tap(find.byKey(ValueKey(button)));
+    await tester.pumpAndSettle();
+  }
+  return (session: canvasSession(tester), controller: canvasController(tester));
+}
+
+/// Lets a newly placed editor release its focus timers.
+Future<void> _settleFocus(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pump(const Duration(milliseconds: 100));
 }

@@ -117,16 +117,26 @@ class _FrameElementViewState extends State<FrameElementView> {
               ),
             ),
           ),
-          CanvasBodyGesture(
-            behavior: HitTestBehavior.deferToChild,
-            onTap: widget.onActivate,
-            onPanStart: (details) => _dragPosition = details.globalPosition,
-            onPanUpdate: (details) {
-              final previous = _dragPosition;
-              _dragPosition = details.globalPosition;
-              widget.onMove(_dragPosition - previous);
+          // The canvas owns drags in every other tool, so a frame may not claim them.
+          ValueListenableBuilder(
+            valueListenable: widget.toolListenable,
+            builder: (context, tool, child) {
+              final selecting = tool == CanvasTool.select;
+              return CanvasBodyGesture(
+                behavior: HitTestBehavior.deferToChild,
+                onTap: widget.onActivate,
+                onPanStart: selecting ? (details) => _dragPosition = details.globalPosition : null,
+                onPanUpdate: selecting
+                    ? (details) {
+                        final previous = _dragPosition;
+                        _dragPosition = details.globalPosition;
+                        widget.onMove(_dragPosition - previous);
+                      }
+                    : null,
+                onPanEnd: (_) => widget.onChangeEnd(),
+                child: child!,
+              );
             },
-            onPanEnd: (_) => widget.onChangeEnd(),
             child: SizedBox.fromSize(
               size: geometry.bounds.size,
               child: Stack(

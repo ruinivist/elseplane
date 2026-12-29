@@ -103,6 +103,8 @@ class CanvasShortcuts {
   bool handle(KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     final mac = macOS();
+    // A release must count even when a menu, dialog or field owns the keyboard.
+    if (event is KeyUpEvent && event.logicalKey == LogicalKeyboardKey.space) input.spaceHeld = false;
     if (keyboard.isAltPressed) input.cancelQuickText();
     input.modifierPressed.value = mac ? keyboard.isMetaPressed : keyboard.isControlPressed;
     final picker = SingleActivator(LogicalKeyboardKey.keyP, meta: mac, control: !mac).accepts(event, keyboard);
@@ -209,11 +211,8 @@ class CanvasShortcuts {
       delete();
       return true;
     }
-    if ((input.session.tool != CanvasTool.pen && input.session.tool != CanvasTool.eraser) ||
-        event.logicalKey != LogicalKeyboardKey.space) {
-      return false;
-    }
-    input.spaceHeld = event is! KeyUpEvent;
+    if (input.session.tool == CanvasTool.select || event.logicalKey != LogicalKeyboardKey.space) return false;
+    if (down) input.spaceHeld = true;
     return true;
   }
 }
