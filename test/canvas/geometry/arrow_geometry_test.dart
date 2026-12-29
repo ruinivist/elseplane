@@ -106,6 +106,6 @@ void main() {
       end: const Offset(100, 0),
     );
     expect(coincident.endTangent, const Offset(1, 0));
-    expect(coincident.bounds.isFinite, isTrue);
+    expect(coincident.bounds(2).isFinite, isTrue);
   });
 }

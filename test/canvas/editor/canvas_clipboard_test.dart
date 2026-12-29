@@ -384,7 +384,7 @@ void main() {
       const pointer = Offset(400, 300);
       final targets = _menuDocument.elements.cast<ShapeElementData>().take(targetCount).toList();
       final bounds = targets.fold(
-        projected.bounds,
+        projected.bounds(_boundArrow.strokeWidth),
         (bounds, shape) => bounds.expandToInclude(shape.position & shape.size),
       );
       final delta = pointer - bounds.center;

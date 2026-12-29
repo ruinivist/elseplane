@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
+import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
@@ -64,7 +65,7 @@ void main() {
     expect(view().geometry.controls, const [Offset(310, 200)]);
     expect(tester.getCenter(find.byKey(const ValueKey('arrow-end-handle'))), const Offset(510, 230));
     final controller = canvasController(tester);
-    expect(controller.getInfo(model.id).gsPosition, view().geometry.bounds.topLeft);
+    expect(controller.getInfo(model.id).gsPosition, view().geometry.bounds(model.data.strokeWidth).topLeft);
     await pumpPastSave(tester);
     expect(store.persisted!.elements.whereType<ArrowElementData>().single.endAttachment, model.data.endAttachment);
   });
@@ -610,6 +611,22 @@ void main() {
       },
     );
   }
+
+  testWidgets('changing the width of an arrow resizes its box around an unmoved line', (tester) async {
+    await pumpCanvas(tester, TestLibraryStore(_arrowDocument()));
+    final session = canvasSession(tester);
+    final arrow = session.document.elements.single as ArrowElementData;
+    final line = arrow.geometry.outlinePath.getBounds();
+    for (final width in [arrowStrokeWidthMaximum, arrowStrokeWidthMinimum]) {
+      session.editOption<ArrowElementData>(arrow.id, (arrow) => arrow.copyWith(strokeWidth: width));
+      await tester.pumpAndSettle();
+      final view = find.byType(ArrowElementView);
+      expect(tester.getRect(view), rectMoreOrLessEquals(line.inflate(width / 2), epsilon: 0.001));
+      // The grid places the box, and the margin reads its size.
+      expect(canvasController(tester).getInfo(arrow.id).gsPosition, tester.getTopLeft(view));
+    }
+    await pumpPastSave(tester);
+  });
 
   testWidgets('a dashed gap accepts a double-click without adding text, and secondary drags pan', (tester) async {
     final arrow = ArrowElementData(

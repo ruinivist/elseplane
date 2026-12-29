@@ -44,7 +44,7 @@ Rect elementBounds(CanvasElementData value, {required double codeTitleHeight, re
       final FrameElementData a => a.position & a.size,
       final ShapeElementData a => a.position & a.size,
       final PenElementData a => penBounds(a.points, a.width).shift(a.position),
-      final ArrowElementData a => ArrowGeometry(start: a.start, controls: a.controls, end: a.end).bounds,
+      final ArrowElementData a => a.bounds,
     };
 
 Rect _titledBounds(Offset position, double rotation, Size size, double codeTitleHeight) =>

@@ -136,7 +136,9 @@ values and grant no mutation rights.
 ## Input, coordinates, and asynchronous edits
 
 - Element widgets recognize the tap and drag that start on them and hit test
-  their own shape. CanvasInput carries out what reaches beyond the widget:
+  their own shape. A box around each element in CanvasView gives thin lines their
+  [click margin](../specs/interaction-model.md#clicks): it passes a near miss on to
+  the closest point of the line. CanvasInput carries out what reaches beyond the widget:
   selection, group movement, duplication, frame drops and undo grouping.
 - CanvasInput owns pointer arbitration and explicit gesture transitions. It ends
   a canvas gesture on release, but keeps a widget's press until the widget's

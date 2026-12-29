@@ -43,6 +43,8 @@ import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
+import 'package:elseplane/canvas/geometry/hit_test.dart';
+import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/geometry/transforms.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -62,6 +64,9 @@ import 'package:provider/provider.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart' show DropOperation, DropRegion, PerformDropEvent;
 import 'package:uuid/uuid.dart';
+
+/// How far from its visible line an element can be pressed, in screen pixels.
+const _clickMargin = 8.0;
 
 typedef _ElementRenderState = ({
   CanvasElementData data,
@@ -171,7 +176,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   late CanvasViewport _inputViewport;
   final _geometryListeners = <String, VoidCallback>{};
   final _resources = <String, ElementResources>{};
-  final ValueNotifier<double> _frameScale = ValueNotifier(1);
   final _renderStates = <String, ValueNotifier<_ElementRenderState?>>{};
   late final void Function(Set<String>) _attachmentInvalidator = _invalidateAttachments;
   void Function(void Function(Set<String>)?)? _registeredInvalidatorCallback;
@@ -239,7 +243,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       controller.updateScalebyDelta(target.scale - controller.scale, focalPoint: Offset.zero);
     }
     _inputViewport = _viewport;
-    _frameScale.value = scale;
     controller.addListener(_viewportChanged);
   }
 
@@ -494,7 +497,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _objectMenu.dispose();
     _dropHovering.dispose();
     _arrowLayout.dispose();
-    _frameScale.dispose();
     _canvasController.removeListener(_viewportChanged);
     _canvasController.removeListener(_scheduleArrowLayoutSync);
     _canvasController.dispose();
@@ -516,7 +518,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       for (final value in _elements) {
         if (!oldIds.contains(value.id)) {
           _mountElement(value);
-        } else if (value is! ArrowElementData) {
+        } else {
           _syncGeometry(value);
         }
       }
@@ -625,12 +627,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _viewportChanged() {
     final viewport = _viewport;
     if (_inputViewport == viewport) return;
-    final zoomed = _inputViewport.scale != viewport.scale;
     _inputViewport = viewport;
-    if (zoomed) {
-      _elements.whereType<FrameElementData>().forEach(_syncGeometry);
-      _frameScale.value = scale;
-    }
     _input.cancelDoubleClick();
     if (_objectMenu.value case final menu? when menu.viewport != viewport) _closeContextMenu();
     (widget.onViewportChanged ?? _session.setViewport)(viewport);
@@ -896,8 +893,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Element transforms ----------
 
-  GlobalKey _selectionKey(CanvasElementData model) => _selectionKeys.putIfAbsent(model.id, GlobalKey.new);
-
   void _moveSelectedChildren(CanvasElementData model, Offset delta) => _target(model).move(delta);
 
   void _resizeElement(CanvasElementData model, Offset screenDelta) {
@@ -930,9 +925,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   Offset _elementCenter(CanvasElementData model) {
-    final renderObject = _selectionKey(
-      model,
-    ).currentContext?.findRenderObject();
+    final renderObject = _selectionKeys[model.id]?.currentContext?.findRenderObject();
     if (renderObject is! RenderBox) return Offset.zero;
     final center =
         renderObject.size.center(Offset.zero) +
@@ -1001,36 +994,40 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (resource != null) _resources[value.id] = resource..canFocus = () => _documentLoaded;
     final renderState = _renderStates[value.id] = ValueNotifier(null);
     final bounds = _bounds(value);
-    final lifetime = _session.elementLifetime(value.id);
     _declaredSizes[value.id] = bounds.size;
     _canvasController.addChild(
       bounds.topLeft,
-      Stack(
-        key: ObjectKey(lifetime),
-        clipBehavior: Clip.none,
-        children: [
-          ValueListenableBuilder(
-            valueListenable: renderState,
-            builder: (context, state, _) => state == null ? const SizedBox.shrink() : _buildElement(state),
-          ),
-          Positioned.fill(
-            child: ValueListenableBuilder(
-              valueListenable: _controlsAnchorId,
-              builder: (context, anchorId, _) {
-                if (anchorId != value.id) return const SizedBox.shrink();
-                return ListenableBuilder(
-                  listenable: Listenable.merge([renderState, ?resource]),
-                  builder: (context, _) {
-                    final state = renderState.value;
-                    return state == null
-                        ? const SizedBox.shrink()
-                        : _buildControlsPortal(state.data, visible: state.showControls);
+      _ClickMargin(
+        key: _selectionKeys[value.id] = GlobalKey(),
+        closest: (position) => _closestInMargin(value.id, position),
+        child: RepaintBoundary(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ValueListenableBuilder(
+                valueListenable: renderState,
+                builder: (context, state, _) => state == null ? const SizedBox.shrink() : _buildElement(state),
+              ),
+              Positioned.fill(
+                child: ValueListenableBuilder(
+                  valueListenable: _controlsAnchorId,
+                  builder: (context, anchorId, _) {
+                    if (anchorId != value.id) return const SizedBox.shrink();
+                    return ListenableBuilder(
+                      listenable: Listenable.merge([renderState, ?resource]),
+                      builder: (context, _) {
+                        final state = renderState.value;
+                        return state == null
+                            ? const SizedBox.shrink()
+                            : _buildControlsPortal(state.data, visible: state.showControls);
+                      },
+                    );
                   },
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
       id: value.id,
       childSize: bounds.size,
@@ -1091,19 +1088,15 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final selected = state.selected;
     final blurEnabled = state.blurEnabled;
     final child = switch (value) {
-      final FrameElementData a => ValueListenableBuilder(
-        valueListenable: _frameScale,
-        builder: (context, scale, _) => FrameElementView(
-          frame: a,
-          resources: _resources[a.id]! as FrameEditorResources,
-          onActivate: target.activate,
-          onActivateWithoutPress: target.activateWithoutPress,
-          onMove: target.move,
-          onChangeEnd: target.finish,
-          scale: scale,
-          selected: selected,
-          highlight: state.candidate,
-        ),
+      final FrameElementData a => FrameElementView(
+        frame: a,
+        resources: _resources[a.id]! as FrameEditorResources,
+        onActivate: target.activate,
+        onActivateWithoutPress: target.activateWithoutPress,
+        onMove: target.move,
+        onChangeEnd: target.finish,
+        selected: selected,
+        highlight: state.candidate,
       ),
       final TextElementData a => TextElementView(
         data: a,
@@ -1171,7 +1164,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       ),
     };
     return _CanvasElementHost(
-      key: _selectionKey(value),
       session: _session,
       modifierPressed: _selectionModifierPressed,
       onPointerDown: (event) => target.pointerDown(
@@ -1195,9 +1187,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   Rect _bounds(CanvasElementData value) => value is FrameElementData
-      ? FrameGeometry.outerBounds(value, scale, elementTitleHeight)
+      ? FrameGeometry.outerBounds(value)
       : value is ArrowElementData
-      ? (_arrowGeometries[value.id] ?? value.geometry).bounds
+      ? (_arrowGeometries[value.id] ?? value.geometry).bounds(value.strokeWidth)
       : elementBounds(
           value,
           codeTitleHeight: elementTitleHeight,
@@ -1205,6 +1197,31 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               ? (_resources[value.id] as MediaResources?)?.canvasSize ?? mediaBlockSize(value)
               : Size.zero,
         );
+
+  /// The closest point of the element's visible line, or null if [position] is outside its click margin.
+  Offset? _closestInMargin(String id, Offset position) {
+    final line = switch (_session.element(id)) {
+      PenElementData() => (width: 0.0, points: () => (_resources[id]! as PenResources).edge),
+      final ArrowElementData a => (
+        width: a.strokeWidth,
+        points: () => pathLines(_arrowGeometries[id]!.shift(-_bounds(a).topLeft).outlinePath),
+      ),
+      final ShapeElementData a => (
+        width: a.strokeWidth,
+        points: () => pathLines(shapePath(a.kind, Offset.zero & a.size)),
+      ),
+      final FrameElementData a => (
+        width: frameBorderWidth,
+        points: () => pathLines(frameLayout(context, a, _resources[id]! as FrameEditorResources).outline),
+      ),
+      _ => null,
+    };
+    if (line == null) return null;
+    final reach = _clickMargin / scale + line.width / 2;
+    if (!(Offset.zero & _declaredSizes[id]!).inflate(reach).contains(position)) return null;
+    final point = closestPoint(position, line.points());
+    return (point - position).distance <= reach ? point : null;
+  }
 
   ArrowAnchorFrame _anchorFrame(CanvasElementData value) {
     final bounds = _bounds(value);
@@ -1500,7 +1517,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   Offset _center(FrameMemberData v) => _anchorFrame(v).body.center;
   Rect _fitBounds(CanvasElementData v) {
-    if (v is ArrowElementData) return _resolveArrow(v).paintBounds(v.strokeWidth);
+    if (v is ArrowElementData) return _resolveArrow(v).bounds(v.strokeWidth);
     if (v is ShapeElementData) return rotatedBounds(_bounds(v).inflate(v.strokeWidth / 2), v.rotation);
     return rotatedBounds(
       v is CodeElementData || v is MediaElementData && v.pdf != null ? _bounds(v) : _anchorFrame(v).body,
@@ -1929,8 +1946,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       final locked = _session.isLocked(anchor.id);
       final lock = _session.lockChange({anchor.id});
       final bodyOffset = switch (anchor) {
-        FrameElementData() => FrameGeometry.bodyOffset(scale, elementTitleHeight),
-        MediaElementData(pdf: != null) => const Offset(0, elementTitleHeight),
+        FrameElementData() || MediaElementData(pdf: != null) => const Offset(0, elementTitleHeight),
         CodeElementData() => Offset(0, layout.childSize.height - anchor.size.height),
         _ => Offset.zero,
       };
@@ -2227,7 +2243,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     return _canvasController.overlappingChildren(rect).where((id) {
       final value = _session.element(id);
       return value is! FrameElementData ||
-          frameLayout(context, value, _resources[id]! as FrameEditorResources, scale).overlaps(rect);
+          frameLayout(context, value, _resources[id]! as FrameEditorResources).overlaps(rect);
     });
   }
 
@@ -2291,6 +2307,8 @@ class _CanvasGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LazyCanvas(
       controller: controller,
+      // Each element has its own boundary, inside its click margin.
+      addRepaintBoundaries: false,
       foregroundChildId: context.select(_foregroundIdOf),
       viewportBuilder: (context, viewport) => Overlay.wrap(
         clipBehavior: Clip.none,
@@ -2350,13 +2368,38 @@ class _LiveControls extends StatelessWidget {
   );
 }
 
+/// Presses its child at the [closest] point of its line when a press just misses it.
+class _ClickMargin extends SingleChildRenderObjectWidget {
+  const _ClickMargin({required this.closest, super.child, super.key});
+
+  final Offset? Function(Offset position) closest;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderClickMargin(closest);
+}
+
+class _RenderClickMargin extends RenderProxyBox {
+  _RenderClickMargin(this.closest);
+
+  final Offset? Function(Offset position) closest;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    final point = closest(position);
+    if (point == null) return false;
+    // A box does not count its own right and bottom edge.
+    final inside = Offset(point.dx.clamp(0, size.width - 1e-6), point.dy.clamp(0, size.height - 1e-6));
+    return super.hitTest(result, position: inside);
+  }
+}
+
 class _CanvasElementHost extends StatelessWidget {
   const _CanvasElementHost({
     required this.session,
     required this.modifierPressed,
     required this.onPointerDown,
     required this.child,
-    super.key,
   });
 
   final EditorSession session;

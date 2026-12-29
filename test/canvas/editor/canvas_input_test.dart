@@ -785,7 +785,7 @@ void main() {
         ..scrollBy(const Offset(-160, -180));
       await tester.pumpAndSettle();
       final objectPosition = (const Offset(95, 50) - canvas.offset) * canvas.scale;
-      final emptyPosition = (const Offset(105, 50) - canvas.offset) * canvas.scale;
+      final emptyPosition = (const Offset(110, 50) - canvas.offset) * canvas.scale;
       expect((objectPosition - emptyPosition).distance, lessThanOrEqualTo(kDoubleTapSlop));
       await _doubleClick(
         tester,

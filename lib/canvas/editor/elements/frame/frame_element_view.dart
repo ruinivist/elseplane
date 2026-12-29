@@ -7,14 +7,14 @@ import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
-import 'package:elseplane/canvas/geometry/title_geometry.dart';
+import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _frameTabBorder = BorderSide();
 
-FrameGeometry frameLayout(BuildContext context, FrameElementData frame, FrameEditorResources resources, double scale) {
+FrameGeometry frameLayout(BuildContext context, FrameElementData frame, FrameEditorResources resources) {
   final width = resources.tabWidth(
     !resources.editing && frame.name.trim().isEmpty ? '' : frame.name,
     frame.locked,
@@ -26,7 +26,7 @@ FrameGeometry frameLayout(BuildContext context, FrameElementData frame, FrameEdi
     lockWidth: titleLockWidth,
     borderWidth: _frameTabBorder.width,
   );
-  return FrameGeometry(frame, scale, width, elementTitleHeight);
+  return FrameGeometry(frame, width, BTheme.of(context).geo.radiusMedium.topLeft.x);
 }
 
 class FrameElementView extends StatefulWidget {
@@ -37,7 +37,6 @@ class FrameElementView extends StatefulWidget {
     required this.onActivateWithoutPress,
     required this.onMove,
     required this.onChangeEnd,
-    required this.scale,
     required this.selected,
     required this.highlight,
     super.key,
@@ -48,7 +47,6 @@ class FrameElementView extends StatefulWidget {
   final VoidCallback onActivateWithoutPress;
   final ValueChanged<Offset> onMove;
   final VoidCallback onChangeEnd;
-  final double scale;
   final bool selected;
   final bool highlight;
 
@@ -61,13 +59,11 @@ class _FrameElementViewState extends State<FrameElementView> {
 
   @override
   Widget build(BuildContext context) {
-    final FrameElementView(:frame, :resources, :scale, :selected, :highlight) = widget;
+    final FrameElementView(:frame, :resources, :selected, :highlight) = widget;
     final theme = BTheme.of(context);
-    final geometry = frameLayout(context, frame, resources, scale);
-    final origin = geometry.bounds.topLeft;
-    final outlineRect = geometry.body.expandToInclude(geometry.tab).shift(-origin);
+    final geometry = frameLayout(context, frame, resources);
     final color = highlight ? theme.colors.accent : frame.color;
-    final border = BorderSide(color: color, width: highlight ? 2 : 1);
+    final border = BorderSide(color: color, width: highlight ? 2 : frameBorderWidth);
     final editing = resources.editing;
 
     final tab = BlockTitleTab(
@@ -86,76 +82,50 @@ class _FrameElementViewState extends State<FrameElementView> {
       finishEditing: resources.finishEditing,
     );
     final tabColor = theme.surfaceStyle == SurfaceStyle.glass ? theme.colors.simulatedGlass : theme.colors.surface;
-    final radius = theme.geo.radiusMedium.topLeft.x;
     return SelectionRing(
       strokeWidth: border.width,
-      outline: selected
-          ? (_) => frameOutlinePath(outlineRect.size, geometry.tab.size, radius).shift(outlineRect.topLeft)
-          : null,
-      child: SizedBox.fromSize(
-        size: geometry.bounds.size,
-        child: Stack(
-          children: [
-            Positioned.fromRect(
-              rect: outlineRect,
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _FrameOutlinePainter(
-                    tabSize: geometry.tab.size,
-                    radius: radius,
-                    tabColor: tabColor,
-                    border: border,
-                  ),
-                ),
-              ),
+      outline: selected ? (_) => geometry.outline : null,
+      child: CanvasBodyGesture(
+        behavior: HitTestBehavior.deferToChild,
+        onTap: widget.onActivate,
+        onPanStart: (details) => _dragPosition = details.globalPosition,
+        onPanUpdate: (details) {
+          final previous = _dragPosition;
+          _dragPosition = details.globalPosition;
+          widget.onMove(_dragPosition - previous);
+        },
+        onPanEnd: (_) => widget.onChangeEnd(),
+        child: SizedBox.fromSize(
+          size: geometry.bounds.size,
+          child: CustomPaint(
+            painter: _FrameOutlinePainter(
+              geometry: geometry,
+              tabColor: tabColor,
+              border: border,
             ),
-            CanvasBodyGesture(
-              behavior: HitTestBehavior.deferToChild,
-              onTap: widget.onActivate,
-              onPanStart: (details) => _dragPosition = details.globalPosition,
-              onPanUpdate: (details) {
-                final previous = _dragPosition;
-                _dragPosition = details.globalPosition;
-                widget.onMove(_dragPosition - previous);
-              },
-              onPanEnd: (_) => widget.onChangeEnd(),
-              child: SizedBox.fromSize(
-                size: geometry.bounds.size,
-                child: Stack(
-                  children: [
-                    for (final edge in geometry.edges)
-                      Positioned.fromRect(
-                        rect: edge.shift(-origin),
-                        child: const Listener(behavior: HitTestBehavior.opaque),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: editing
+                  ? tab
+                  : Semantics(
+                      button: true,
+                      label: frame.displayName,
+                      onTap: widget.onActivateWithoutPress,
+                      excludeSemantics: true,
+                      child: Focus(
+                        onKeyEvent: (_, event) {
+                          if (event.logicalKey != LogicalKeyboardKey.enter &&
+                              event.logicalKey != LogicalKeyboardKey.space) {
+                            return KeyEventResult.ignored;
+                          }
+                          if (event is KeyDownEvent) widget.onActivateWithoutPress();
+                          return KeyEventResult.handled;
+                        },
+                        child: tab,
                       ),
-                    Positioned(
-                      left: geometry.tab.left - origin.dx,
-                      top: geometry.tab.top - origin.dy,
-                      child: editing
-                          ? tab
-                          : Semantics(
-                              button: true,
-                              label: frame.displayName,
-                              onTap: widget.onActivateWithoutPress,
-                              excludeSemantics: true,
-                              child: Focus(
-                                onKeyEvent: (_, event) {
-                                  if (event.logicalKey != LogicalKeyboardKey.enter &&
-                                      event.logicalKey != LogicalKeyboardKey.space) {
-                                    return KeyEventResult.ignored;
-                                  }
-                                  if (event is KeyDownEvent) widget.onActivateWithoutPress();
-                                  return KeyEventResult.handled;
-                                },
-                                child: tab,
-                              ),
-                            ),
                     ),
-                  ],
-                ),
-              ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -165,22 +135,19 @@ class _FrameElementViewState extends State<FrameElementView> {
 /// Paints the frame tab fill and one seamless outline without a tab-bottom seam.
 class _FrameOutlinePainter extends CustomPainter {
   const _FrameOutlinePainter({
-    required this.tabSize,
-    required this.radius,
+    required this.geometry,
     required this.tabColor,
     required this.border,
   });
 
-  final Size tabSize;
-  final double radius;
+  final FrameGeometry geometry;
   final Color tabColor;
   final BorderSide border;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final tabW = tabSize.width;
-    final tabH = tabSize.height;
-    final tabR = math.min(radius, math.min(tabW / 2, tabH));
+    final Size(width: tabW, height: tabH) = geometry.tab.size;
+    final tabR = math.min(geometry.radius, math.min(tabW / 2, tabH));
 
     final tabPath = Path()
       ..moveTo(0, tabH)
@@ -193,7 +160,7 @@ class _FrameOutlinePainter extends CustomPainter {
     canvas
       ..drawPath(tabPath, Paint()..color = tabColor)
       ..drawPath(
-        frameOutlinePath(size, tabSize, radius),
+        geometry.outline,
         Paint()
           ..color = border.color
           ..style = PaintingStyle.stroke
@@ -202,6 +169,13 @@ class _FrameOutlinePainter extends CustomPainter {
   }
 
   @override
+  bool hitTest(Offset position) =>
+      (closestPoint(position, pathLines(geometry.outline)) - position).distance <= border.width / 2;
+
+  @override
   bool shouldRepaint(_FrameOutlinePainter old) =>
-      tabSize != old.tabSize || radius != old.radius || tabColor != old.tabColor || border != old.border;
+      geometry.tab.size != old.geometry.tab.size ||
+      geometry.radius != old.geometry.radius ||
+      tabColor != old.tabColor ||
+      border != old.border;
 }

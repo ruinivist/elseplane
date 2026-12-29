@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -44,7 +45,7 @@ class _ArrowElementViewState extends State<ArrowElementView> {
 
   @override
   Widget build(BuildContext context) {
-    final bounds = widget.geometry.bounds;
+    final bounds = widget.geometry.bounds(widget.data.strokeWidth);
     final localGeometry = widget.geometry.shift(-bounds.topLeft);
     return SizedBox.fromSize(
       size: bounds.size,
@@ -296,9 +297,8 @@ class _ArrowPainter extends CustomPainter {
   }
 
   @override
-  bool hitTest(Offset position) {
-    return geometry.hitTest(position, strokeWidth: strokeWidth);
-  }
+  bool hitTest(Offset position) =>
+      (closestPoint(position, pathLines(geometry.outlinePath)) - position).distance <= strokeWidth / 2;
 
   @override
   bool shouldRepaint(_ArrowPainter oldDelegate) {

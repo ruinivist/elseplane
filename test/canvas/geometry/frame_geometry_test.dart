@@ -6,18 +6,22 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const frame = FrameElementData(id: 'f', position: Offset.zero, size: frameMinimumSize, color: Color(0xff000000));
-  test('seven screen pixel strips leave the minimum body hollow at every zoom', () {
-    for (final scale in [canvasMinScale, 1.0, canvasMaxScale]) {
-      final g = FrameGeometry(frame, scale, 30, 34);
-      expect(g.tab.width, 76);
-      expect(g.overlaps(const Rect.fromLTWH(79, 59, 2, 2)), isFalse);
-      expect(g.overlaps(Rect.fromLTWH(-3 / scale, 50, 1, 1)), isTrue);
-      expect(g.overlaps(Rect.fromLTWH(4 / scale, 50, 1, 1)), isFalse);
-      expect(g.overlaps(g.bounds), isTrue);
+  test('a rectangle overlaps a frame at its border and title tab, not inside it', () {
+    final g = FrameGeometry(frame, 30, 8);
+    expect(g.tab.width, 76);
+    for (final (rect, overlaps) in const [
+      (Rect.fromLTWH(79, 59, 2, 2), false),
+      (Rect.fromLTWH(1, 1, 158, 118), false),
+      (Rect.fromLTWH(-1, 50, 2, 2), true),
+      (Rect.fromLTWH(159, 50, 2, 2), true),
+      (Rect.fromLTWH(50, 119, 2, 2), true),
+      (Rect.fromLTWH(-3, 50, 2, 2), false),
+      (Rect.fromLTWH(-10, -50, 200, 200), true),
+      (Rect.fromLTWH(80, -25, 10, 10), false),
+      (Rect.fromLTWH(25, -25, 10, 10), true),
+    ]) {
+      expect(g.overlaps(rect), overlaps, reason: '$rect');
     }
-    final g = FrameGeometry(frame, 1, 30, 34);
-    expect(g.overlaps(const Rect.fromLTWH(80, -25, 10, 10)), isFalse);
-    expect(g.overlaps(const Rect.fromLTWH(25, -25, 10, 10)), isTrue);
   });
   test('fit adds symmetric padding and respects minimum dimensions', () {
     expect(fittedFrame([Rect.zero]), Rect.fromCenter(center: Offset.zero, width: 160, height: 120));

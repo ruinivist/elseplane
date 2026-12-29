@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 
-const frameHitHalfWidth = 3.5;
+const frameBorderWidth = 1.0;
 
 Rect frameBody(FrameElementData frame) => frame.position & frame.size;
 
@@ -60,33 +60,27 @@ Path frameOutlinePath(Size size, Size tabSize, double radius) {
 }
 
 class FrameGeometry {
-  FrameGeometry(FrameElementData frame, double scale, double titleWidth, double titleHeight)
+  FrameGeometry(FrameElementData frame, double titleWidth, this.radius)
     : body = frameBody(frame),
-      bounds = outerBounds(frame, scale, titleHeight),
-      pad = frameHitHalfWidth / scale,
+      bounds = outerBounds(frame),
       tab = Rect.fromLTWH(
         frame.position.dx,
-        frame.position.dy - titleHeight,
+        frame.position.dy - elementTitleHeight,
         titleWidth.clamp(titleMinWidth, frame.size.width),
-        titleHeight,
+        elementTitleHeight,
       );
-  static Offset bodyOffset(double scale, double titleHeight) {
-    final pad = frameHitHalfWidth / scale;
-    return Offset(pad, math.max(titleHeight, pad));
-  }
 
-  static Rect outerBounds(FrameElementData frame, double scale, double titleHeight) {
-    final offset = bodyOffset(scale, titleHeight);
-    return Rect.fromPoints(frame.position - offset, frameBody(frame).bottomRight + Offset(offset.dx, offset.dx));
-  }
+  static Rect outerBounds(FrameElementData frame) =>
+      (frame.position - const Offset(0, elementTitleHeight)) & (frame.size + const Offset(0, elementTitleHeight));
 
   final Rect body;
   final Rect tab;
-  final double pad;
   final Rect bounds;
-  List<Rect> get edges => [
-    for (final x in [body.left, body.right]) Rect.fromLTRB(x - pad, body.top - pad, x + pad, body.bottom + pad),
-    for (final y in [body.top, body.bottom]) Rect.fromLTRB(body.left - pad, y - pad, body.right + pad, y + pad),
-  ];
-  bool overlaps(Rect rect) => tab.overlaps(rect) || edges.any(rect.overlaps);
+  final double radius;
+
+  /// The painted border, relative to the corner of [bounds].
+  Path get outline => frameOutlinePath(bounds.size, tab.size, radius);
+
+  /// Whether [rect] touches the title tab or the border, rather than only the inside.
+  bool overlaps(Rect rect) => tab.overlaps(rect) || body.overlaps(rect) && body.intersect(rect) != rect;
 }

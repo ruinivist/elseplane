@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.da
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
+import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -241,7 +242,8 @@ class _ShapePainter extends CustomPainter {
   }
 
   @override
-  bool hitTest(Offset position) => path.contains(position);
+  bool hitTest(Offset position) =>
+      path.contains(position) || (closestPoint(position, pathLines(path)) - position).distance <= strokeWidth / 2;
 
   @override
   bool shouldRepaint(_ShapePainter oldDelegate) =>

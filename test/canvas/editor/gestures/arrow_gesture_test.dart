@@ -85,13 +85,6 @@ void main() {
     expect(committed.single.strokeStyle, ArrowStrokeStyle.dashed);
     expect(committed.single.strokeWidth, 3);
     expect(committed.single.controls, preview.geometry.controls);
-    final resource = testArrowFixture(committed.single);
-    final bounds = resource.bounds;
-    resource.session.editOption<ArrowElementData>(
-      resource.id,
-      (arrow) => arrow.copyWith(strokeWidth: arrowStrokeWidthMaximum),
-    );
-    expect(resource.bounds, bounds);
 
     final tinyPointer = TestPointer(2, PointerDeviceKind.mouse);
     press(tinyPointer.down(const Offset(200, 200))).end(testSample(tinyPointer.up(), const Offset(202, 201)));

@@ -67,7 +67,7 @@ void main() {
     final field = find.descendant(of: tab, matching: find.byType(EditableText));
     FrameGeometry currentGeometry() {
       final view = tester.widget<FrameElementView>(find.byType(FrameElementView));
-      return frameLayout(tester.element(tab), view.frame, view.resources, view.scale);
+      return frameLayout(tester.element(tab), view.frame, view.resources);
     }
 
     for (final name in ['', '   ']) {
@@ -157,7 +157,7 @@ void main() {
     }
   });
 
-  testWidgets('Fit pads painted arrow and pen bounds once without hit slop', (tester) async {
+  testWidgets('Fit pads painted arrow and pen bounds once', (tester) async {
     final arrow = ArrowElementData(
       id: 'arrow',
       frameId: 'f',
@@ -298,7 +298,6 @@ void main() {
       ..updateScalebyDelta(-0.25, focalPoint: Offset.zero);
     await tester.pumpAndSettle();
     final corner = (large.size.bottomRight(Offset.zero) - grid.offset) * grid.scale;
-    expect(grid.getInfo('f').childSize!.width, greaterThan(1600));
     await tester.tapAt(corner - const Offset(2, 2), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(session.controlsId, 'f');

@@ -5,6 +5,7 @@ import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
+import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
 
 // ---------- Resources ----------
@@ -22,9 +23,15 @@ class PenResources extends ElementResources<PenElementData> {
   /// The painted line, relative to the corner of [bounds].
   late Path path;
 
+  List<List<Offset>>? _edge;
+
+  /// The edge of [path], worked out when a press first needs it.
+  List<List<Offset>> get edge => _edge ??= pathLines(path);
+
   void _measure() {
     bounds = penBounds(data.points, data.width);
     path = createPenPath(data.points, data.width, data.streamline).shift(-bounds.topLeft);
+    _edge = null;
   }
 
   @override

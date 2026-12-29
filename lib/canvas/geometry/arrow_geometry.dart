@@ -1,19 +1,16 @@
-// Defines arrow paths, bounds, hit testing, and endpoint constraints.
+// Defines arrow paths, bounds, and endpoint constraints.
 // Used by arrow models, creation previews, rendering, and hit testing.
 
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 
-import 'package:elseplane/canvas/geometry/hit_test.dart';
-
 // ---------- Geometry ----------
 
 const _arrowHeadLength = 12.0;
 const _arrowHeadHalfWidth = 5.0;
-const _arrowHitSlop = 8.0;
 
-/// Calculates the curve, arrowhead, and interaction bounds of an arrow.
+/// Calculates the curve, arrowhead, and painted bounds of an arrow.
 /// Used by arrow models, painters, and previews.
 class ArrowGeometry {
   ArrowGeometry({
@@ -64,43 +61,13 @@ class ArrowGeometry {
       ..lineTo(arrowheadRight.dx, arrowheadRight.dy);
   }
 
-  /// Combines the un-dashed shaft and arrowhead for outer ring painting.
+  /// Combines the un-dashed shaft and arrowhead for outer ring painting and hit testing.
   Path get outlinePath => Path()
     ..addPath(shaftPath, Offset.zero)
     ..addPath(arrowheadPath, Offset.zero);
 
-  Rect paintBounds(double strokeWidth) =>
+  Rect bounds(double strokeWidth) =>
       shaftPath.getBounds().expandToInclude(arrowheadPath.getBounds()).inflate(strokeWidth / 2);
-
-  Rect get bounds => paintBounds(arrowStrokeWidthMaximum).inflate(_arrowHitSlop);
-
-  bool hitTest(Offset position, {required double strokeWidth}) {
-    final radius = strokeWidth / 2 + _arrowHitSlop;
-    final radiusSquared = radius * radius;
-    for (final metric in shaftPath.computeMetrics()) {
-      var previous = start;
-      final steps = (metric.length / (radius / 2)).ceil();
-      for (var index = 1; index <= steps; index++) {
-        final current = metric.getTangentForOffset(metric.length * index / steps)!.position;
-        if (distanceToSegmentSquared(position, previous, current) <= radiusSquared) {
-          return true;
-        }
-        previous = current;
-      }
-    }
-    return distanceToSegmentSquared(
-              position,
-              arrowheadLeft,
-              end,
-            ) <=
-            radiusSquared ||
-        distanceToSegmentSquared(
-              position,
-              end,
-              arrowheadRight,
-            ) <=
-            radiusSquared;
-  }
 
   ArrowGeometry shift(Offset offset) => ArrowGeometry(
     start: start + offset,
@@ -121,7 +88,7 @@ Offset minimumLengthArrowPoint(Offset requested, Offset fixed, Offset current) {
 
 extension ArrowElementGeometry on ArrowElementData {
   ArrowGeometry get geometry => ArrowGeometry(start: start, controls: controls, end: end);
-  Rect get bounds => geometry.bounds;
+  Rect get bounds => geometry.bounds(strokeWidth);
   ArrowGeometry get localGeometry => geometry.shift(-bounds.topLeft);
   int get pointCount => controls.length + 2;
   Offset point(int index) {

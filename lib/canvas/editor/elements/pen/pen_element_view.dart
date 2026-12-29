@@ -5,7 +5,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
-import 'package:elseplane/canvas/geometry/pen_geometry.dart';
+import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Rendering ----------
@@ -67,10 +67,8 @@ class _PenElementViewState extends State<PenElementView> {
               child: CustomPaint(
                 painter: _PenStrokePainter(
                   path: widget.resources.path,
-                  points: widget.data.points,
+                  edge: () => widget.resources.edge,
                   color: widget.data.color,
-                  width: widget.data.width,
-                  origin: widget.resources.bounds.topLeft,
                 ),
               ),
             ),
@@ -86,19 +84,13 @@ class _PenElementViewState extends State<PenElementView> {
 class _PenStrokePainter extends CustomPainter {
   const _PenStrokePainter({
     required this.path,
-    required this.points,
+    required this.edge,
     required this.color,
-    required this.width,
-    required this.origin,
   });
 
   final Path path;
-  final List<PenPointData> points;
+  final List<List<Offset>> Function() edge;
   final Color color;
-  final double width;
-
-  /// The corner of the painted box in the coordinates of [points].
-  final Offset origin;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -111,7 +103,9 @@ class _PenStrokePainter extends CustomPainter {
   }
 
   @override
-  bool hitTest(Offset position) => hitTestPenStroke(position + origin, points: points, width: width);
+  bool hitTest(Offset position) =>
+      // The click margin presses a point on the edge, which rounding can put just outside the path.
+      path.contains(position) || (closestPoint(position, edge()) - position).distance <= 0.001;
 
   @override
   bool shouldRepaint(_PenStrokePainter oldDelegate) => oldDelegate.path != path || oldDelegate.color != color;

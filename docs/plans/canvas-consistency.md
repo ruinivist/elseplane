@@ -24,7 +24,7 @@ Update this table in the commit that finishes a step.
 | 6a. Fixed Text height | Small ↓ | Done |
 | 6b. One rotating type | Small | Done |
 | 6c. Width and pen strokes | Medium | Done |
-| 6d. One click margin | Medium | To do |
+| 6d. One click margin | Medium | Done |
 | 6e. Colors | Small | To do |
 | 7. Markdown shape labels | Medium | To do |
 | 8. Try it by hand and close | – | To do |
@@ -267,10 +267,11 @@ them. Delete tests and fixtures for older versions.
   - Tried in a small test: a press 2 and 7 pixels outside an ellipse works and 9 does
     not, at 25%, 100% and 200%, also rotated.
   - "The line" is the center of the stroke: the outline of a shape or frame, the shaft
-    and head of an arrow, the sampled points of a pen stroke. Gaps in a dashed arrow
-    count. Each element's own hit test counts everything within half the thickness of
-    that line, and a shape also counts its inside. One shared function finds the closest
-    point, so the test of that point can't miss.
+    and head of an arrow, the painted edge of a pen stroke, whose thickness varies.
+    Gaps in a dashed arrow count. Each element's own hit test counts everything within
+    half the thickness of that line. A shape also counts its inside, and a pen stroke
+    counts its ink. One shared function finds the closest point, so the test of that
+    point can't miss.
   - A frame paints its border inside an `IgnorePointer` and catches presses with four
     strips. The painted border takes over and the strips go away. Its `overlaps` for drag
     selection keeps working without them.
