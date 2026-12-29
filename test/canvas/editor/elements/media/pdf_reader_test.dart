@@ -132,8 +132,7 @@ void main() {
     await wheel(150);
     expect(model.data.pdf!.position.offset, closeTo(0.25, 0.0001));
     expect(canvas.offset, Offset.zero);
-    await tester.tap(find.byKey(const ValueKey('pdf-title-text')), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('pdf-title-text'))));
     expect(model.titleFocusNode.hasFocus, isTrue);
     await tester.enterText(find.byKey(const ValueKey('pdf-title-input')), 'New notes');
     expect(model.data.pdf!.title, 'New notes');
@@ -185,8 +184,7 @@ void main() {
     );
     await _waitForPages(tester);
     final model = mediaBlock(tester);
-    await tester.tap(find.byKey(const ValueKey('pdf-title-text')), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
+    await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('pdf-title-text'))));
 
     var notifications = 0;
     void count() => notifications++;

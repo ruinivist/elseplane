@@ -194,7 +194,6 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         onOutlineColorPickerExpandedChanged: _expandColor,
         onFillColorPickerExpandedChanged: (expanded) => setState(() => _fillExpanded = expanded),
         labelOptions: ShapeLabelSettings(
-          lifetime: _session.elementLifetime('shape')!,
           fontSize: shape.labelFontSize ?? defaultShapeLabelFontSize,
           color: shape.labelColor ?? shape.strokeColor,
           fontSelect: CanvasFontSelect(
@@ -227,7 +226,6 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
               _session.setTextStyle('text', _element<TextElementData>().style.copyWith(fontFamily: family)),
         ),
         colorPickerExpanded: _colorExpanded,
-        onPointerDown: () {},
         onFontSizeChanged: (size) => _session.setTextStyle('text', style.copyWith(fontSize: size)),
         onColorChanged: (color) => _session.setTextStyle('text', style.copyWith(color: color)),
         onBackgroundChanged: (background) => _session.setTextStyle('text', style.copyWith(background: background)),

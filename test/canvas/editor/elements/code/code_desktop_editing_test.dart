@@ -35,14 +35,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('dragging in the source selects code, and pressing the title switches fields', (tester) async {
+  testWidgets('dragging in the source selects code, and double-clicking the title switches fields', (tester) async {
     await pumpElseplaneApp(tester);
     await placeCodeBlock(tester, const Offset(300, 200));
     final model = codeBlock(tester)..controller.text = 'native code';
     final session = canvasSession(tester);
     await tester.pump(const Duration(milliseconds: 100));
     final source = tester.getTopLeft(find.byType(CodeEditor)) + const Offset(60, 18);
-    final title = tester.getCenter(find.byKey(const ValueKey('code-title-input')));
+    final title = tester.getCenter(find.byKey(const ValueKey('code-title-tab')));
 
     final drag = await tester.startGesture(source, kind: PointerDeviceKind.mouse);
     await drag.moveBy(const Offset(30, 0));
@@ -52,7 +52,7 @@ void main() {
     expect(model.controller.selection.isCollapsed, isFalse);
     expect(session.editing, (id: model.data.id, field: EditorField.source));
 
-    await tester.tapAt(title, kind: PointerDeviceKind.mouse);
+    await doubleClickAt(tester, title);
     await tester.pump(const Duration(milliseconds: 100));
     expect(session.editing, (id: model.data.id, field: EditorField.title));
     expect(model.titleFocusNode.hasFocus, isTrue);

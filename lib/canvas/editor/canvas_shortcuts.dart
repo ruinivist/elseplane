@@ -6,15 +6,13 @@ import 'dart:async';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show BuildContext, EditableText, FocusManager, FocusNode, SingleActivator;
+import 'package:flutter/widgets.dart' show SingleActivator;
 
 // ---------- Keyboard dispatch ----------
 
 class CanvasShortcuts {
   CanvasShortcuts({
     required this.input,
-    required this.fieldForFocus,
-    required this.keepsEditorOpen,
     required this.macOS,
     required this.enabled,
     required this.blocked,
@@ -49,8 +47,6 @@ class CanvasShortcuts {
   };
 
   final CanvasInput input;
-  final EditorContext? Function(FocusNode) fieldForFocus;
-  final bool Function(BuildContext) keepsEditorOpen;
   final bool Function() macOS;
   final bool Function() enabled;
   final bool Function() blocked;
@@ -71,23 +67,6 @@ class CanvasShortcuts {
   final VoidCallback? wrap;
   final VoidCallback? ungroup;
   final VoidCallback? toggleLock;
-
-  void focusChanged() {
-    final node = FocusManager.instance.primaryFocus;
-    if (node == null) return;
-    final field = fieldForFocus(node);
-    if (field != null) {
-      // A field stays mounted until the next frame after its element was left, and must not reopen by then.
-      if (field.id == input.session.activeId) input.session.editField(field);
-      return;
-    }
-    final context = node.context;
-    if (context != null &&
-        (context.widget is EditableText || context.findAncestorWidgetOfExactType<EditableText>() != null) &&
-        !keepsEditorOpen(context)) {
-      input.session.editField(null);
-    }
-  }
 
   bool find(KeyEvent event) {
     if (!SingleActivator(

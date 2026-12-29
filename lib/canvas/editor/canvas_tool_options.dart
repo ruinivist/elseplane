@@ -178,43 +178,30 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       _session.activeId == target.id &&
       identical(_session.elementLifetime(target.id), target.lifetime);
 
-  /// Applies [change] as its own undo step if [target] can still be edited.
-  void _edit(_Target target, void Function(EditorSession session) change, {bool closeEditor = true}) {
+  void _resumeTyping() => context.read<CanvasActions>().resumeEditorFocus();
+
+  /// Applies [change] as its own undo step if [target] can still be edited. An open field stays open.
+  void _edit(_Target target, void Function(EditorSession session) change) {
     if (!_isCurrent(target)) return;
-    if (closeEditor) _closeEditor(target);
     final session = _session..finishOperation();
     change(session);
     session.finishOperation();
+    _resumeTyping();
   }
 
-  void _closeEditor(_Target target) {
-    final editing = _session.editing;
-    if (editing?.id != target.id) return;
-    _session.editField(null);
-    if (editing?.field == EditorField.shapeText) FocusManager.instance.primaryFocus?.unfocus();
-  }
-
-  void _setInOutline(_Target target, {required bool included}) {
-    if (!_isCurrent(target)) return;
-    _session
-      ..editField(null)
-      ..setElementInOutline(target.id, included: included);
-  }
+  void _setInOutline(_Target target, {required bool included}) =>
+      _edit(target, (session) => session.setElementInOutline(target.id, included: included));
 
   // A target's lifetime ends when its element changes type, so a current target keeps the type of its panel.
   TextNodeStyle _textStyle(_Target target) => (_session.element(target.id)! as TextElementData).style;
 
-  void _editText(_Target target, TextNodeStyle Function(TextNodeStyle style) change, {bool closeEditor = true}) =>
-      _edit(
-        target,
-        (session) => session.setTextStyle(target.id, change(_textStyle(target))),
-        closeEditor: closeEditor,
-      );
+  void _editText(_Target target, TextNodeStyle Function(TextNodeStyle style) change) =>
+      _edit(target, (session) => session.setTextStyle(target.id, change(_textStyle(target))));
 
   _LabelOptions? _currentLabel(_Target target) =>
       _isCurrent(target) ? _labelOf(_session.element(target.id)! as ShapeElementData) : null;
 
-  /// Keeps the label editor open, so choosing the current value again must not split its typing into two undo steps.
+  /// Choosing the current value again must not split the label's typing into two undo steps.
   void _editLabel(_Target target, {double? fontSize, String? fontFamily, Color? color, bool clearColor = false}) {
     final label = _currentLabel(target);
     if (label == null) return;
@@ -222,6 +209,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     if ((fontSize ?? label.fontSize) == label.fontSize &&
         (fontFamily ?? label.fontFamily) == label.fontFamily &&
         sameColor) {
+      _resumeTyping();
       return;
     }
     _edit(
@@ -233,7 +221,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
         color: color,
         clearColor: clearColor,
       ),
-      closeEditor: false,
     );
   }
 
@@ -244,11 +231,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       key: ValueKey(target.id),
       inOutline: options.inOutline,
       onOutline: (included) => _setInOutline(target, included: included),
-      onFit: options.canFit
-          ? () {
-              if (_isCurrent(target)) context.read<CanvasActions>().fitFrame(target.id);
-            }
-          : null,
+      onFit: options.canFit ? () => _edit(target, (_) => context.read<CanvasActions>().fitFrame(target.id)) : null,
     ),
     _TextPanel(:final target, :final options) => _cancelDoubleClickOnPress(
       key: ValueKey('text-settings-${target.id}'),
@@ -260,12 +243,10 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
           family: options.style.fontFamily,
           readFamily: () => _isCurrent(target) ? _textStyle(target).fontFamily : null,
           loadFont: widget.loadFont,
-          onChosen: () => _closeEditor(target),
-          // The editor may have been reopened while the font loaded.
-          onLoaded: (family) => _editText(target, (style) => style.copyWith(fontFamily: family), closeEditor: false),
+          onChosen: _resumeTyping,
+          onLoaded: (family) => _editText(target, (style) => style.copyWith(fontFamily: family)),
         ),
         colorPickerExpanded: _textColorPickerExpanded,
-        onPointerDown: () => _closeEditor(target),
         onFontSizeChanged: (size) => _editText(
           target,
           (style) => (style.fontSize ?? defaultTextFontSize) == size ? style : style.copyWith(fontSize: size),
@@ -273,10 +254,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
         onColorChanged: (color) => _editText(target, (style) => style.copyWith(color: color)),
         onBackgroundChanged: (background) => _editText(target, (style) => style.copyWith(background: background)),
         onOutline: (included) => _setInOutline(target, included: included),
-        onColorPickerExpandedChanged: (expanded) {
-          _closeEditor(target);
-          setState(() => _textColorPickerExpanded = expanded);
-        },
+        onColorPickerExpandedChanged: (expanded) => setState(() => _textColorPickerExpanded = expanded),
       ),
     ),
     _CodePanel(:final target, :final options) => _cancelDoubleClickOnPress(
@@ -284,10 +262,9 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       child: CodeToolSettings(
         lineNumbers: options.lineNumbers,
         background: options.background,
-        onLineNumbersChanged: (value) =>
-            _edit(target, (session) => session.setLineNumbers(target.id, value: value), closeEditor: false),
+        onLineNumbersChanged: (value) => _edit(target, (session) => session.setLineNumbers(target.id, value: value)),
         onBackgroundChanged: (background) =>
-            _edit(target, (session) => session.setCodeBackground(target.id, background), closeEditor: false),
+            _edit(target, (session) => session.setCodeBackground(target.id, background)),
       ),
     ),
     _ShapePanel(:final target, :final options) => _shapeSettings(target, options),
@@ -313,31 +290,23 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     child: child,
   );
 
-  Widget _labelSettings(_Target target, _LabelOptions label) {
-    void resumeEditing() =>
-        context.read<CanvasActions>().resumeEditorFocus((id: target.id, field: EditorField.shapeText));
-    return ShapeLabelSettings(
-      lifetime: target.lifetime,
-      fontSize: label.fontSize,
-      color: label.color,
-      fontSelect: CanvasFontSelect(
-        selectKey: const ValueKey('shape-label-font-select'),
-        family: label.fontFamily,
-        readFamily: () => _currentLabel(target)?.fontFamily,
-        loadFont: widget.loadFont,
-        onChosen: resumeEditing,
-        onLoaded: (family) => _editLabel(target, fontFamily: family),
-      ),
-      colorPickerExpanded: _shapeLabelColorPickerExpanded,
-      onFontSizeChanged: (size) {
-        _editLabel(target, fontSize: size);
-        resumeEditing();
-      },
-      onColorChanged: (color) => _editLabel(target, color: color),
-      onUseOutlineColor: label.ownColor ? () => _editLabel(target, clearColor: true) : null,
-      onColorPickerExpandedChanged: (expanded) => setState(() => _shapeLabelColorPickerExpanded = expanded),
-    );
-  }
+  Widget _labelSettings(_Target target, _LabelOptions label) => ShapeLabelSettings(
+    fontSize: label.fontSize,
+    color: label.color,
+    fontSelect: CanvasFontSelect(
+      selectKey: const ValueKey('shape-label-font-select'),
+      family: label.fontFamily,
+      readFamily: () => _currentLabel(target)?.fontFamily,
+      loadFont: widget.loadFont,
+      onChosen: _resumeTyping,
+      onLoaded: (family) => _editLabel(target, fontFamily: family),
+    ),
+    colorPickerExpanded: _shapeLabelColorPickerExpanded,
+    onFontSizeChanged: (size) => _editLabel(target, fontSize: size),
+    onColorChanged: (color) => _editLabel(target, color: color),
+    onUseOutlineColor: label.ownColor ? () => _editLabel(target, clearColor: true) : null,
+    onColorPickerExpandedChanged: (expanded) => setState(() => _shapeLabelColorPickerExpanded = expanded),
+  );
 
   Widget _shapeSettings(_Target? target, _ShapeOptions options) {
     final settings = ShapeToolSettings(
@@ -348,7 +317,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       strokeWidth: options.strokeWidth,
       outlineColorPickerExpanded: _shapeOutlineColorPickerExpanded,
       fillColorPickerExpanded: _shapeFillColorPickerExpanded,
-      onDrawingPointerDown: target == null ? null : () => _closeEditor(target),
       labelOptions: switch ((target, options.label)) {
         (final target?, final label?) => _labelSettings(target, label),
         _ => null,

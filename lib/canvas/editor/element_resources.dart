@@ -39,10 +39,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
       session.isLive &&
       identical(_targetLifetime, session.elementLifetime(data.id));
 
-  (bool, bool, bool, EditorField?) get _currentInteraction {
-    final editing = session.editing;
-    return (selected, active, locked, editing?.id == data.id ? editing?.field : null);
-  }
+  (bool, bool, bool, EditorField?) get _currentInteraction => (selected, active, locked, openField);
 
   void _synchronize() {
     if (!attached) {
@@ -53,6 +50,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
     if (next is! T || next.runtimeType != data.runtimeType) return;
     final previous = _data;
     final interaction = _currentInteraction;
+    final previousField = _interaction.$4;
     final restored = _restoration != session.restorationGeneration;
     if (next == previous && !restored && interaction == _interaction) return;
     _data = next;
@@ -60,6 +58,11 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
     _interaction = interaction;
     synchronizeData(previous, restored: restored);
     notifyListeners();
+    if (openField == previousField) return;
+    fields[previousField]?.unfocus();
+    if (openField == null) return;
+    fieldOpened();
+    focusOpenField();
   }
 
   @protected
@@ -70,46 +73,32 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
 
   // ---------- Text fields ----------
 
-  /// The element's text fields, with the one that opens by default first.
   Map<EditorField, FocusNode> get fields => const {};
 
-  bool get editing => attached && session.editing?.id == data.id;
+  /// The open field if it belongs to this element. Only this field is editable, and focus follows it.
+  EditorField? get openField => switch (session.editing) {
+    (:final id, :final field) when attached && id == data.id => field,
+    _ => null,
+  };
+
+  bool get editing => openField != null;
 
   /// Whether the canvas accepts input. CanvasView sets this, because a blocked page must not regain focus.
   bool Function() canFocus = () => true;
 
-  /// Opens the default field.
-  void enterEditing() {
-    if (!attached || fields.isEmpty) return;
-    session.editField((id: data.id, field: fields.keys.first));
-    focusOpenField();
-  }
+  /// Prepares the field that just opened, before it takes focus.
+  @protected
+  void fieldOpened() {}
 
   /// Closes the open field if it belongs to this element.
   void finishEditing() {
-    if (!attached) return;
     if (editing) session.editField(null);
-    for (final focus in fields.values) {
-      focus.unfocus();
-    }
   }
-
-  /// Runs when the element is activated without asking for its editor.
-  void activated() {}
 
   /// Focuses the open field after this frame has built it.
   void focusOpenField() {
-    if (session.editing case final open? when editing) {
-      focusAfterFrame(() {
-        if (session.editing == open) fields[open.field]!.requestFocus();
-      });
-    }
-  }
-
-  @protected
-  void focusAfterFrame(VoidCallback focus) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (attached && canFocus()) focus();
+      if (canFocus()) fields[openField]?.requestFocus();
     });
   }
 

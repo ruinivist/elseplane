@@ -55,9 +55,10 @@ class MediaElementView extends StatefulWidget {
     required this.resources,
     required this.data,
     required this.selected,
-    required this.active,
+    required this.showControls,
     required this.onMove,
     required this.onActivate,
+    required this.onEditUrl,
     required this.onActivateLink,
     this.blurEnabled = true,
     this.onControlPointerDown,
@@ -68,11 +69,12 @@ class MediaElementView extends StatefulWidget {
   final MediaResources resources;
   final MediaElementData data;
   final bool selected;
-  final bool active;
+  final bool showControls;
   final bool blurEnabled;
   final ValueChanged<Offset> onMove;
   final VoidCallback? onChangeEnd;
   final VoidCallback onActivate;
+  final VoidCallback onEditUrl;
   final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
   final PointerDownEventListener? onControlPointerDown;
 
@@ -206,6 +208,7 @@ class _MediaElementViewState extends State<MediaElementView> {
         if (reference != null && model.attached) {
           model.session.setMediaUrl(model.data.id, reference, pdf: newPdfView(file.name));
           model.session.finishOperation();
+          model.finishEditing();
         }
         return;
       }
@@ -214,6 +217,7 @@ class _MediaElementViewState extends State<MediaElementView> {
         extension,
         canvasDirectory: canvasDirectory,
       );
+      model.finishEditing();
     } on FormatException catch (error) {
       if (!mounted || !model.attached) return;
       final message = switch (error.message) {
@@ -269,20 +273,20 @@ class _MediaElementViewState extends State<MediaElementView> {
                     child: SizedBox(
                       width: panelWidth,
                       child: IgnorePointer(
-                        ignoring: !widget.active || !showUrlPanel,
+                        ignoring: !widget.showControls || !showUrlPanel,
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 260),
                           reverseDuration: const Duration(milliseconds: 180),
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeOutCubic,
                           transitionBuilder: _mediaScaleTransition,
-                          child: widget.active && showUrlPanel
+                          child: widget.showControls && showUrlPanel
                               ? Listener(
                                   onPointerDown: widget.onControlPointerDown,
                                   child: _MediaUrlPanel(
                                     resources: model,
-                                    active: widget.active,
-                                    onActivate: widget.onActivate,
+                                    showControls: widget.showControls,
+                                    onEdit: widget.onEditUrl,
                                     onOpenLink: _openLink,
                                     onPickFile: _pickFile,
                                     onPaste: _pasteFromClipboard,
@@ -302,7 +306,7 @@ class _MediaElementViewState extends State<MediaElementView> {
                 ? _MediaBody(
                     resources: model,
                     selected: widget.selected,
-                    active: widget.active,
+                    showControls: widget.showControls,
                     blurEnabled: widget.blurEnabled,
                     onActivate: widget.onActivate,
                     onActivateLink: widget.onActivateLink,
@@ -317,9 +321,9 @@ class _MediaElementViewState extends State<MediaElementView> {
                         : null,
                     child: _MediaUrlPanel(
                       resources: model,
-                      active: widget.active,
+                      showControls: widget.showControls,
                       blurEnabled: widget.blurEnabled,
-                      onActivate: widget.onActivate,
+                      onEdit: widget.onEditUrl,
                       onOpenLink: _openLink,
                       onMove: widget.onMove,
                       onChangeEnd: widget.onChangeEnd,
@@ -339,7 +343,7 @@ class _MediaBody extends StatefulWidget {
   const _MediaBody({
     required this.resources,
     required this.selected,
-    required this.active,
+    required this.showControls,
     required this.blurEnabled,
     required this.onActivate,
     required this.onActivateLink,
@@ -351,7 +355,7 @@ class _MediaBody extends StatefulWidget {
 
   final MediaResources resources;
   final bool selected;
-  final bool active;
+  final bool showControls;
   final bool blurEnabled;
   final VoidCallback onActivate;
   final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
@@ -400,7 +404,7 @@ class _MediaBodyState extends State<_MediaBody> {
             child: PdfReader(
               key: ObjectKey(model.pdfDocument),
               resources: model,
-              active: widget.active,
+              showControls: widget.showControls,
               onControlPointerDown: widget.onControlPointerDown,
             ),
           )
@@ -437,11 +441,11 @@ class _MediaBodyState extends State<_MediaBody> {
               blurEnabled: widget.blurEnabled,
             ),
           );
-    Widget gestures(Widget child, {VoidCallback? onTap}) => Listener(
+    Widget gestures(Widget child) => Listener(
       onPointerDown: (_) => _tapSource = model.isLink ? model.data.url : null,
       child: CanvasBodyGesture(
         excludeSemanticTap: model.isLink,
-        onTap: onTap ?? _activateBody,
+        onTap: _activateBody,
         onTapCancel: () => _tapSource = null,
         onPanStart: (details) => _dragPosition = details.globalPosition,
         onPanUpdate: (details) {
@@ -504,11 +508,12 @@ class _MediaBodyState extends State<_MediaBody> {
       );
     }
     if (pdf != null) {
-      final editing = widget.active && !model.locked;
-      final showTitle = editing || pdf.title.trim().isNotEmpty;
+      final editing = model.openField == EditorField.title;
+      final showTitle = widget.showControls || pdf.title.trim().isNotEmpty;
       final border = BorderSide(color: colors.borderSubtle);
       final title = BlockTitleTab(
         kind: 'pdf',
+        field: EditorField.title,
         controller: model.titleController,
         focusNode: model.titleFocusNode,
         size: model.canvasSize,
@@ -516,6 +521,7 @@ class _MediaBodyState extends State<_MediaBody> {
         color: colors.surface,
         border: border,
         editing: editing,
+        finishEditing: model.finishEditing,
         onChanged: (text) => model.session.setPdfTitle(model.data.id, text),
       );
       return SelectionRing(
@@ -536,19 +542,10 @@ class _MediaBodyState extends State<_MediaBody> {
               child: BlockTitleBlur(
                 enabled: widget.blurEnabled,
                 child: editing
-                    ? CanvasFieldRegion(field: EditorField.title, child: title)
+                    ? title
                     : !showTitle
                     ? const SizedBox.shrink()
-                    : gestures(
-                        title,
-                        onTap: () {
-                          widget.onActivate();
-                          if (!model.active || model.locked) return;
-                          model
-                            ..session.editField((id: model.data.id, field: EditorField.title))
-                            ..focusOpenField();
-                        },
-                      ),
+                    : gestures(title),
               ),
             ),
             body,
@@ -572,8 +569,8 @@ class _MediaBodyState extends State<_MediaBody> {
 class _MediaUrlPanel extends StatefulWidget {
   const _MediaUrlPanel({
     required this.resources,
-    required this.active,
-    required this.onActivate,
+    required this.showControls,
+    required this.onEdit,
     required this.onOpenLink,
     required this.onPickFile,
     required this.onPaste,
@@ -588,9 +585,9 @@ class _MediaUrlPanel extends StatefulWidget {
   static const hint = 'Paste link';
 
   final MediaResources resources;
-  final bool active;
+  final bool showControls;
   final bool blurEnabled;
-  final VoidCallback onActivate;
+  final VoidCallback onEdit;
   final VoidCallback onOpenLink;
   final VoidCallback onPickFile;
   final VoidCallback onPaste;
@@ -605,11 +602,6 @@ class _MediaUrlPanel extends StatefulWidget {
 class _MediaUrlPanelState extends State<_MediaUrlPanel> {
   Offset? _dragPosition;
 
-  void _edit() {
-    widget.onActivate();
-    if (widget.resources.active) widget.resources.enterEditing();
-  }
-
   void _finishDrag() {
     if (_dragPosition == null) return;
     _dragPosition = null;
@@ -620,6 +612,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final colors = theme.colors;
+    final editing = widget.resources.openField == EditorField.mediaUrl;
     final compact = widget.onMove == null || MediaQuery.textScalerOf(context).scale(theme.typo.body.fontSize!) > 24;
     final panel = SizedBox(
       key: const ValueKey('media-url-panel'),
@@ -640,12 +633,12 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                 Expanded(
                   child: CanvasFieldRegion(
                     field: EditorField.mediaUrl,
-                    control: widget.onMove == null,
                     child: Row(
                       children: [
                         Expanded(
                           child: IgnorePointer(
-                            ignoring: !widget.active,
+                            // Until it opens, the free-standing panel moves by dragging anywhere on it.
+                            ignoring: !editing && widget.onMove != null,
                             child: Actions(
                               actions: {
                                 PasteTextIntent: CallbackAction<PasteTextIntent>(
@@ -660,12 +653,12 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                                 contextMenuBuilder: null,
                                 controller: widget.resources.controller,
                                 focusNode: widget.resources.focusNode,
-                                readOnly: !widget.active,
-                                canRequestFocus: widget.active,
-                                onTap: widget.onActivate,
-                                onSubmitted: (_) {
-                                  widget.resources.commitUrl();
-                                },
+                                readOnly: !editing,
+                                canRequestFocus: editing,
+                                onTap: widget.onEdit,
+                                onSubmitted: (_) => widget.resources
+                                  ..commitUrl()
+                                  ..finishEditing(),
                                 minLines: 1,
                                 maxLines: _MediaUrlPanel.maxLines,
                                 keyboardType: TextInputType.url,
@@ -681,7 +674,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                             ),
                           ),
                         ),
-                        if (widget.active && widget.resources.isLink)
+                        if (widget.showControls && widget.resources.isLink)
                           IconButton(
                             key: const ValueKey('media-open-link'),
                             tooltip: 'Open link',
@@ -709,7 +702,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                 ),
               ],
             ),
-            if (widget.active && !widget.resources.locked && widget.onMove != null)
+            if (widget.showControls && !widget.resources.locked && widget.onMove != null)
               Positioned(
                 top: 0,
                 left: 0,
@@ -734,9 +727,9 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
         ),
       ),
     );
-    if (widget.active || widget.onMove == null) return panel;
+    if (editing || widget.onMove == null) return panel;
     return CanvasBodyGesture(
-      onTap: _edit,
+      onTap: widget.onEdit,
       onPanStart: (details) => _dragPosition = details.globalPosition,
       onPanUpdate: (details) {
         final position = details.globalPosition;

@@ -38,7 +38,7 @@ void main() {
   late List<Offset> menus;
   late List<Offset> placed;
   late ArrowSnap? Function(Offset) snapArrow;
-  var focusedEditor = false;
+  var openFieldPressed = false;
   var enabled = true;
   var inputDisposed = false;
 
@@ -81,7 +81,7 @@ void main() {
     menus = [];
     placed = [];
     snapArrow = (_) => null;
-    focusedEditor = false;
+    openFieldPressed = false;
     enabled = true;
     inputDisposed = false;
     input = CanvasInput(
@@ -95,13 +95,10 @@ void main() {
         session.editField(null);
         if (!keepActive) session.setActive(null);
       },
-      onFocusElement: (id, {edit = false}) {
-        if (edit) session.editField((id: id, field: EditorField.shapeText));
-      },
       onPlace: placed.add,
       onAddText: addedText.add,
       onDrop: drops.add,
-      isFocusedEditorAt: (_) => focusedEditor,
+      isOpenFieldAt: (_) => openFieldPressed,
       onStroke: strokes.add,
       onArrow: arrows.add,
       resolveArrow: (arrow) => arrow.geometry,
@@ -602,7 +599,7 @@ void main() {
     ) async {
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
       const position = Offset(500, 300);
-      focusedEditor = rejection == 'focused';
+      openFieldPressed = rejection == 'focused';
       if (rejection == 'object below') viewport.hits = (_) => ['a'];
       input.pointerDown(pointer.down(position, timeStamp: const Duration(milliseconds: 100)));
       if (rejection == 'drag') {
@@ -830,6 +827,7 @@ void main() {
       await pumpCanvas(tester, TestLibraryStore());
       final editor = canvasSession(tester)..chooseTool(field == 'media' ? CanvasTool.media : CanvasTool.code);
       await clickAt(tester, const Offset(120, 200));
+      if (field == 'title') await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-tab'))));
       final finder = find.byKey(
         ValueKey(switch (field) {
           'code' => 'code-block-preview-surface',
@@ -1452,7 +1450,7 @@ void main() {
 void _rawTargetClick(CanvasInput input, TestPointer pointer, String id, Offset position, int time) {
   final target = input.target(id);
   final down = pointer.down(position, timeStamp: Duration(milliseconds: time));
-  target.pointerDown(down, onDoubleClick: () => target.activate(edit: true));
+  target.pointerDown(down, onDoubleClick: () => target.activate(edit: EditorField.shapeText));
   input
     ..pointerDown(down)
     ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));

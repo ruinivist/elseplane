@@ -28,15 +28,7 @@ class ShapeEditorResources extends ElementResources<ShapeElementData> {
   Size get canvasSize => data.size;
 
   @override
-  void enterEditing() {
-    if (attached) controller.selection = TextSelection.collapsed(offset: controller.text.length);
-    super.enterEditing();
-  }
-
-  @override
-  void activated() {
-    if (editing) focusNode.requestFocus();
-  }
+  void fieldOpened() => controller.selection = TextSelection.collapsed(offset: controller.text.length);
 
   @override
   void synchronizeData(ShapeElementData previous, {required bool restored}) {

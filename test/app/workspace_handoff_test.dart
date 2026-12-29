@@ -222,20 +222,6 @@ void main() {
     expect(model.data.source, 'old source');
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
-  testWidgets('focused code fields keep their logical edit history', (tester) async {
-    await pumpCanvas(tester, _twoCanvases(_codeDocument()));
-    final model = await _focusCode(tester, intoTitle: false);
-    expect(model.session.editing, (id: 'code', field: EditorField.source));
-
-    model.titleFocusNode.requestFocus();
-    await tester.pump();
-    expect(model.session.editing, (id: 'code', field: EditorField.title));
-
-    model.focusNode.requestFocus();
-    await tester.pump();
-    expect(model.session.editing, (id: 'code', field: EditorField.source));
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
-
   testWidgets('delayed Cut does not delete after its session is replaced', (tester) async {
     final store = _twoCanvases(_document());
     final write = Completer<void>();
@@ -353,8 +339,8 @@ Future<CodeEditorResources> _focusCode(WidgetTester tester, {required bool intoT
   await tester.pumpAndSettle();
   final model = tool.resources;
   if (intoTitle) {
-    model.titleFocusNode.requestFocus();
-    await tester.pump();
+    model.session.editField((id: model.data.id, field: EditorField.title));
+    await tester.pumpAndSettle();
     model.titleController.selection = const TextSelection(baseOffset: 0, extentOffset: 3);
   } else {
     model.controller.selection = const CodeLineSelection(baseIndex: 0, baseOffset: 0, extentIndex: 0, extentOffset: 3);

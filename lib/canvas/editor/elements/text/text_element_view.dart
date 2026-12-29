@@ -26,7 +26,6 @@ class TextElementView extends StatelessWidget {
     required this.resources,
     required this.data,
     required this.selected,
-    required this.active,
     required this.onEdit,
     required this.onMove,
     this.onInteract,
@@ -38,7 +37,6 @@ class TextElementView extends StatelessWidget {
   final TextEditorResources resources;
   final TextElementData data;
   final bool selected;
-  final bool active;
   final bool blurEnabled;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
@@ -55,7 +53,6 @@ class TextElementView extends StatelessWidget {
       child: ListenableBuilder(
         listenable: model,
         builder: (context, _) {
-          assert(active || !model.editing, 'An inactive text block cannot be editing.');
           final transparent = data.style.background == BlockBackgroundKind.transparent;
           final glass = data.style.background == BlockBackgroundKind.glass;
           final body = model.editing

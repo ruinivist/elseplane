@@ -75,10 +75,9 @@ void main() {
     await clickAt(tester, _codeBody);
     expect(editor.editing, (id: 'code', field: EditorField.source));
     codeBlock(tester).controller.text = 'source';
-    final title = find.byKey(const ValueKey('code-title-input'));
-    await clickAt(tester, tester.getCenter(title));
+    await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-text'))));
     expect(editor.editing, (id: 'code', field: EditorField.title));
-    await tester.enterText(title, 'title');
+    await tester.enterText(find.byKey(const ValueKey('code-title-input')), 'title');
     await clickAt(tester, _codeBody);
     expect(editor.editing, (id: 'code', field: EditorField.source));
     codeBlock(tester).controller.text = 'source again';
@@ -121,7 +120,7 @@ void main() {
   ]) {
     testWidgets('asking the canvas to edit $id opens its ${field.name} field', (tester) async {
       final editor = await _pump(tester);
-      _input(tester).target(id).activateWithoutPress(edit: true);
+      _input(tester).target(id).activateWithoutPress(edit: field);
       await tester.pumpAndSettle();
       expect(editor.activeId, id);
       expect(editor.editing, (id: id, field: field));
@@ -138,33 +137,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(editor.editing, isNull);
       expect(find.byKey(ValueKey(key)), findsNothing);
-      _input(tester).target(id).activateWithoutPress(edit: true);
+      _input(tester).target(id).activateWithoutPress(edit: field);
       await tester.pumpAndSettle();
       expect(controller().selection, TextSelection.collapsed(offset: controller().text.length));
     });
   }
 
-  testWidgets('activating an element focuses only the code source or a label already being edited', (tester) async {
+  testWidgets('activating an element opens no field', (tester) async {
     final editor = await _pump(tester);
     void activate(String id) => _input(tester).target(id).activateWithoutPress();
-    for (final id in ['text', 'shape', 'frame', 'link']) {
+    for (final id in ['text', 'shape', 'frame', 'code', 'link', 'pdf']) {
       activate(id);
       await tester.pumpAndSettle();
       expect(editor.activeId, id);
       expect(editor.editing, isNull);
     }
-    activate('code');
-    await tester.pumpAndSettle();
-    expect(editor.editing, (id: 'code', field: EditorField.source));
-
-    await _openShapeLabel(tester);
-    final label = FocusManager.instance.primaryFocus!..unfocus();
-    await tester.pump();
-    expect(label.hasFocus, isFalse);
-    activate('shape');
-    await tester.pumpAndSettle();
-    expect(label.hasFocus, isTrue);
-    expect(editor.editing, (id: 'shape', field: EditorField.shapeText));
   });
 
   // ---------- Presses inside a field ----------
@@ -192,7 +179,7 @@ void main() {
       await tester.tapAt(word, kind: PointerDeviceKind.mouse);
       await tester.pump(const Duration(seconds: 1));
       expect(selected(), isFalse);
-      await _doubleClick(tester, word);
+      await doubleClickAt(tester, word);
       expect(selected(), isTrue);
       expect(editor.editing, context);
       expect(FocusManager.instance.primaryFocus, same(focus));
@@ -243,15 +230,6 @@ void main() {
     expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
     expect(editor.activeId, 'shape');
     expect(_undoAll(editor), 1);
-  });
-
-  testWidgets('the code language picker closes the source field', (tester) async {
-    final editor = await _pump(tester);
-    await clickAt(tester, _codeBody);
-    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-language-picker'))));
-    expect(editor.editing, isNull);
-    expect(editor.activeId, 'code');
-    expect(codeBlock(tester).focusNode.hasFocus, isFalse);
   });
 
   // ---------- Handles ----------
@@ -305,12 +283,12 @@ void main() {
     }
   }
 
-  testWidgets('code stays visible and editable after a handle press takes the cursor away', (tester) async {
+  testWidgets('code stays visible after a handle press ends typing, and a click resumes it', (tester) async {
     final editor = await _pump(tester);
     await clickAt(tester, _codeBody);
     await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-handle'))));
     expect(codeBlock(tester).focusNode.hasFocus, isFalse);
-    expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, isFalse);
+    expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, isTrue);
     await clickAt(tester, _codeBody);
     expect(codeBlock(tester).focusNode.hasFocus, isTrue);
     expect(editor.editing, (id: 'code', field: EditorField.source));
@@ -513,6 +491,32 @@ void main() {
     expect((editor.element('shape')! as ShapeElementData).position, before + const Offset(60, 40));
   });
 
+  for (final (id, field, title) in [
+    ('code', EditorField.title, 'code-title-text'),
+    ('pdf', EditorField.title, 'pdf-title-text'),
+    ('frame', EditorField.frameName, 'frame-name-preview'),
+  ]) {
+    for (final locked in [false, true]) {
+      testWidgets('a ${locked ? 'locked ' : ''}$id title opens on a double-click and closes on Enter', (tester) async {
+        final editor = await _pump(tester);
+        if (locked) editor.toggleLock({id});
+        await tester.pumpAndSettle();
+        final position = tester.getCenter(find.byKey(ValueKey(title)));
+        await clickAt(tester, position);
+        expect(editor.activeId, id);
+        expect(editor.editing, isNull);
+
+        await doubleClickAt(tester, position);
+        expect(editor.editing, (id: id, field: field));
+        tester.testTextInput.enterText('typed');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(editor.editing, isNull);
+        expect(_content(editor.element(id)!, field), 'typed');
+      });
+    }
+  }
+
   for (final MapEntry(key: exit, value: leave) in <String, Future<void> Function(WidgetTester)>{
     'Escape': (tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape),
     'choosing a tool': (tester) => tester.tap(find.byKey(const ValueKey('toolbar-shape'))),
@@ -522,7 +526,7 @@ void main() {
     'another dialog': (tester) async {
       showDialog<void>(context: tester.element(find.byType(CanvasToolOptions)), builder: (_) => const SizedBox());
     },
-    'another field': (tester) async => _input(tester).target('text').activateWithoutPress(edit: true),
+    'another field': (tester) async => _input(tester).target('text').activateWithoutPress(edit: EditorField.markdown),
     'clicking away after scrolling it out of view': (tester) async {
       canvasController(tester).scrollBy(const Offset(20000, 0));
       await tester.pumpAndSettle();
@@ -595,7 +599,7 @@ final List<_Field> _fields = [
     id: 'frame',
     field: EditorField.frameName,
     key: 'frame-name',
-    open: (tester) => _doubleClick(tester, tester.getCenter(find.byKey(const ValueKey('frame-name-preview')))),
+    open: (tester) => doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('frame-name-preview')))),
     type: (tester) => tester.enterText(find.byKey(const ValueKey('frame-name')), 'typed'),
     handles: _handles('frame', rotate: false),
   ),
@@ -637,16 +641,18 @@ final List<_Field> _fields = [
   ),
 ];
 
-/// Opens a field that shows only once its element is active.
+/// Opens a media link, which shows once its element is active, or a title.
 Future<void> _openField(WidgetTester tester, String id) async {
-  canvasSession(tester).setActive(id);
-  await tester.pumpAndSettle();
-  final key = switch (id) {
-    'link' => 'media-url-field',
-    'pdf' => 'pdf-title-input',
-    _ => 'code-title-input',
-  };
-  await clickAt(tester, tester.getCenter(find.byKey(ValueKey(key))));
+  final String key;
+  if (id == 'link') {
+    key = 'media-url-field';
+    canvasSession(tester).setActive(id);
+    await tester.pumpAndSettle();
+    await clickAt(tester, tester.getCenter(find.byKey(ValueKey(key))));
+  } else {
+    key = '$id-title-input';
+    await doubleClickAt(tester, tester.getCenter(find.byKey(ValueKey('$id-title-text'))));
+  }
   // WidgetTester.enterText would focus the field itself and hide a click that did not.
   final focus = FocusManager.instance.primaryFocus!.context!;
   expect(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byWidget(focus.widget)), findsOneWidget);
@@ -744,17 +750,7 @@ Future<EditorSession> _pump(WidgetTester tester) async {
   return canvasSession(tester);
 }
 
-Future<void> _openShapeLabel(WidgetTester tester) => _doubleClick(tester, _shape);
-
-Future<void> _doubleClick(WidgetTester tester, Offset position) async {
-  for (final start in [1000, 1100]) {
-    final click = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await click.down(position, timeStamp: Duration(milliseconds: start));
-    await click.up(timeStamp: Duration(milliseconds: start + 20));
-    await tester.pump(const Duration(milliseconds: 80));
-  }
-  await tester.pumpAndSettle();
-}
+Future<void> _openShapeLabel(WidgetTester tester) => doubleClickAt(tester, _shape);
 
 Future<TestGesture> _drag(WidgetTester tester, String handle) async {
   final drag = await tester.startGesture(

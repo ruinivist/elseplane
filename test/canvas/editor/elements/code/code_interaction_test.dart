@@ -53,7 +53,7 @@ void main() {
     final model = await _addCodeBlock(tester, const Offset(120, 140));
     await tester.pump();
 
-    expect(find.byKey(const ValueKey('code-title-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
     expect(find.byKey(const ValueKey('code-language-picker')), findsOneWidget);
     expect(find.byKey(const ValueKey('code-block-resize-handle')), findsOneWidget);
     expect(find.byKey(const ValueKey('code-line-numbers')), findsOneWidget);
@@ -72,7 +72,7 @@ void main() {
     expect(
       tester
           .getBottomLeft(
-            find.byKey(const ValueKey('code-title-input-tab')),
+            find.byKey(const ValueKey('code-title-tab')),
           )
           .dy,
       codeArea.top,
@@ -89,7 +89,8 @@ void main() {
     );
 
     await tester.tap(find.byKey(const ValueKey('code-block-preview-surface')), kind: PointerDeviceKind.mouse);
-    await tester.pump();
+    await tester.pumpAndSettle();
+    await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-tab'))));
     await tester.enterText(
       find.byKey(const ValueKey('code-title-input')),
       'main.dart',
@@ -126,8 +127,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('code-block-preview-surface')), kind: PointerDeviceKind.mouse);
     await tester.pump();
     expect(model.active, isTrue);
-    expect(find.byKey(const ValueKey('code-title-tab')), findsNothing);
-    expect(find.byKey(const ValueKey('code-title-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
     expect(find.byKey(const ValueKey('code-line-numbers')), findsNothing);
 
     FocusManager.instance.primaryFocus?.unfocus();
@@ -152,7 +153,7 @@ void main() {
 
     expect(model.data.position, originalPosition + moveDelta);
     expect(model.active, isTrue);
-    expect(find.byKey(const ValueKey('code-title-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
 
     final rotate = find.byKey(const ValueKey('code-block-rotate-control'));
     final center = tester.getCenter(find.byKey(const ValueKey('code-block-surface')));
@@ -172,7 +173,7 @@ void main() {
 
     expect(model.rotation.abs(), closeTo(math.pi / 2, 0.01));
     expect(model.active, isTrue);
-    expect(find.byKey(const ValueKey('code-title-input')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
   });
@@ -187,7 +188,7 @@ void main() {
     final tab = find.byKey(const ValueKey('code-title-input-tab'));
     final surface = find.byKey(const ValueKey('code-block-surface'));
 
-    await tester.tap(input);
+    await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-tab'))));
     await tester.enterText(input, 'main.dart');
     await tester.pumpAndSettle();
 
@@ -220,7 +221,7 @@ void main() {
     final model = await _addCodeBlock(tester, const Offset(120, 140));
 
     final block = find.byType(CodeElementView);
-    model.focusNode.unfocus();
+    model.session.editField(null);
     await tester.pump();
 
     expect(model.active, isTrue);

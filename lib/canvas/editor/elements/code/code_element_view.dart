@@ -31,12 +31,13 @@ class CodeElementView extends StatefulWidget {
     required this.resources,
     required this.data,
     required this.selected,
-    required this.active,
+    required this.showControls,
+    required this.onActivate,
     required this.onEdit,
     required this.onMove,
     required this.onChangeBoundary,
     this.onInteract,
-    this.onControlPointerDown,
+    this.onOptionPointerDown,
     this.canHandlePointer,
     this.blurEnabled = true,
     super.key,
@@ -45,13 +46,14 @@ class CodeElementView extends StatefulWidget {
   final CodeEditorResources resources;
   final CodeElementData data;
   final bool selected;
-  final bool active;
+  final bool showControls;
   final bool blurEnabled;
+  final VoidCallback onActivate;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
   final ValueChanged<Offset> onMove;
   final VoidCallback onChangeBoundary;
-  final ValueChanged<PointerDownEvent>? onControlPointerDown;
+  final ValueChanged<PointerDownEvent>? onOptionPointerDown;
   final bool Function(PointerEvent event)? canHandlePointer;
 
   @override
@@ -76,7 +78,7 @@ class _CodeElementViewState extends State<CodeElementView> {
     }
   }
 
-  void _handlePreviewPointerDown(PointerDownEvent event) {
+  void _handlePreviewPointerDown(PointerDownEvent event, EditorField field) {
     if (widget.canHandlePointer?.call(event) == false) return;
     if (event.buttons != kPrimaryButton || _previewPointer != null) return;
     _previewPointer = event.pointer;
@@ -87,7 +89,7 @@ class _CodeElementViewState extends State<CodeElementView> {
       MediaQuery.maybeGestureSettingsOf(context),
     );
     _previewDragging = false;
-    _previewEditing = widget.resources.active;
+    _previewEditing = widget.resources.openField == field;
   }
 
   void _handlePreviewPointerMove(PointerMoveEvent event) {
@@ -108,7 +110,6 @@ class _CodeElementViewState extends State<CodeElementView> {
     if (!_previewDragging) {
       if ((event.position - start).distance <= _previewDragSlop) return;
       _previewDragging = true;
-      widget.resources.focusNode.unfocus();
       widget.onMove(event.position - start);
     } else {
       widget.onMove(event.position - previous);
@@ -119,7 +120,7 @@ class _CodeElementViewState extends State<CodeElementView> {
     _previewPointerPosition = event.position;
   }
 
-  void _handlePreviewPointerUp(PointerUpEvent event) {
+  void _handlePreviewPointerUp(PointerUpEvent event, VoidCallback onClick) {
     if (event.pointer != _previewPointer) return;
     final dragging = _previewDragging;
     final editing = _previewEditing;
@@ -132,11 +133,9 @@ class _CodeElementViewState extends State<CodeElementView> {
     }
     if (dragging) {
       widget.onChangeBoundary();
-      widget.resources
-        ..focusNode.unfocus()
-        ..controller.cancelSelection();
+      widget.resources.controller.cancelSelection();
     } else {
-      widget.onEdit();
+      onClick();
     }
   }
 
@@ -145,9 +144,7 @@ class _CodeElementViewState extends State<CodeElementView> {
     final editing = _previewEditing;
     _clearPreviewPointer();
     if (editing || widget.canHandlePointer?.call(event) == false) return;
-    widget.resources
-      ..focusNode.unfocus()
-      ..controller.cancelSelection();
+    widget.resources.controller.cancelSelection();
   }
 
   void _clearPreviewPointer() {
@@ -165,15 +162,20 @@ class _CodeElementViewState extends State<CodeElementView> {
     return (_previewPress ??= scope.entry.bindPress(pointer))?.current == true;
   }
 
-  Widget _previewInteraction(Widget editor, {Key? key}) {
+  Widget _previewInteraction(
+    Widget child, {
+    required EditorField field,
+    required VoidCallback onClick,
+    required Key key,
+  }) {
     return Listener(
-      key: key ?? const ValueKey('code-block-preview-surface'),
+      key: key,
       behavior: HitTestBehavior.translucent,
-      onPointerDown: _handlePreviewPointerDown,
+      onPointerDown: (event) => _handlePreviewPointerDown(event, field),
       onPointerMove: _handlePreviewPointerMove,
-      onPointerUp: _handlePreviewPointerUp,
+      onPointerUp: (event) => _handlePreviewPointerUp(event, onClick),
       onPointerCancel: _handlePreviewPointerCancel,
-      child: editor,
+      child: child,
     );
   }
 
@@ -189,19 +191,20 @@ class _CodeElementViewState extends State<CodeElementView> {
         final background = _codeSurfaceColor(colors, widget.data);
         final transparent = widget.data.background == BlockBackgroundKind.transparent;
         final card = widget.data.background == BlockBackgroundKind.card;
-        final editing = widget.active;
-        final border = _codeSurfaceBorder(colors, widget.data, widget.active);
-        final showTitle = editing || widget.data.title.trim().isNotEmpty;
+        final editing = model.openField == EditorField.source;
+        final border = _codeSurfaceBorder(colors, widget.data, editing: model.editing);
+        final showTitle = widget.showControls || widget.data.title.trim().isNotEmpty;
         final titleTab = BlockTitleTab(
           kind: 'code',
+          field: EditorField.title,
           controller: model.titleController,
           focusNode: model.titleFocusNode,
           size: widget.data.size,
           glass: widget.data.background == BlockBackgroundKind.glass,
           color: background,
           border: border,
-          editing: editing,
-          onInteract: widget.onInteract,
+          editing: model.openField == EditorField.title,
+          finishEditing: model.finishEditing,
           onPaste: () => unawaited(_paste(intoTitle: true)),
         );
         final codeBody = Stack(
@@ -210,6 +213,9 @@ class _CodeElementViewState extends State<CodeElementView> {
               child: CanvasFieldRegion(
                 field: EditorField.source,
                 child: _previewInteraction(
+                  key: const ValueKey('code-block-preview-surface'),
+                  field: EditorField.source,
+                  onClick: widget.onEdit,
                   CodeEditor(
                     controller: model.controller,
                     scrollController: model.scrollController,
@@ -270,29 +276,33 @@ class _CodeElementViewState extends State<CodeElementView> {
               right: _codeControlInset,
               top: _codeControlInset,
               child: IgnorePointer(
-                ignoring: !editing,
+                ignoring: !widget.showControls,
                 child: AnimatedSwitcher(
                   duration: _codeControlAnimationDuration,
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeOutCubic,
                   transitionBuilder: _codeControlTransition,
-                  child: editing
-                      ? SearchableSelect<CodeLanguage>(
-                          key: const ValueKey('code-language-picker'),
-                          value: widget.data.language,
-                          preferredValues: CodeLanguage.values,
-                          searchHint: 'Search languages…',
-                          onMenuPointerDown: widget.onControlPointerDown,
-                          options: [
-                            for (final language in CodeLanguage.values)
-                              SelectOption(value: language, label: language.label),
-                          ],
-                          showBorder: false,
-                          onChanged: (language) {
-                            widget.onChangeBoundary();
-                            model.session.setCodeLanguage(model.data.id, language);
-                            widget.onChangeBoundary();
-                          },
+                  child: widget.showControls
+                      ? Listener(
+                          onPointerDown: widget.onOptionPointerDown,
+                          child: SearchableSelect<CodeLanguage>(
+                            key: const ValueKey('code-language-picker'),
+                            value: widget.data.language,
+                            preferredValues: CodeLanguage.values,
+                            searchHint: 'Search languages…',
+                            onMenuPointerDown: widget.onOptionPointerDown,
+                            options: [
+                              for (final language in CodeLanguage.values)
+                                SelectOption(value: language, label: language.label),
+                            ],
+                            showBorder: false,
+                            onChanged: (language) {
+                              widget.onChangeBoundary();
+                              model.session.setCodeLanguage(model.data.id, language);
+                              widget.onChangeBoundary();
+                              model.focusOpenField();
+                            },
+                          ),
                         )
                       : const SizedBox(key: ValueKey('code-language-picker-hidden')),
                 ),
@@ -329,9 +339,12 @@ class _CodeElementViewState extends State<CodeElementView> {
                           switchOutCurve: Curves.easeOutCubic,
                           transitionBuilder: _codeControlTransition,
                           child: showTitle
-                              ? editing
-                                    ? CanvasFieldRegion(field: EditorField.title, child: titleTab)
-                                    : _previewInteraction(titleTab, key: const ValueKey('code-title-preview-surface'))
+                              ? _previewInteraction(
+                                  titleTab,
+                                  key: const ValueKey('code-title-preview-surface'),
+                                  field: EditorField.title,
+                                  onClick: widget.onActivate,
+                                )
                               : const SizedBox(key: ValueKey('code-title-hidden')),
                         ),
                       ),
@@ -411,8 +424,8 @@ Color _codeSurfaceColor(BColors colors, CodeElementData data) {
   return data.background == BlockBackgroundKind.transparent ? Colors.transparent : colors.surface;
 }
 
-BorderSide _codeSurfaceBorder(BColors colors, CodeElementData data, bool active) {
-  if (data.background == BlockBackgroundKind.transparent && !active) return BorderSide.none;
+BorderSide _codeSurfaceBorder(BColors colors, CodeElementData data, {required bool editing}) {
+  if (data.background == BlockBackgroundKind.transparent && !editing) return BorderSide.none;
   return BorderSide(color: colors.borderSubtle);
 }
 

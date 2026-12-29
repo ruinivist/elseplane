@@ -42,10 +42,9 @@ class CanvasInput extends ChangeNotifier {
     required this.onCloseMenu,
     required this.onOpenMenu,
     required this.onEndEditing,
-    required this.onFocusElement,
     required this.onPlace,
     required this.onAddText,
-    required this.isFocusedEditorAt,
+    required this.isOpenFieldAt,
     required this.onStroke,
     required this.onArrow,
     required this.resolveArrow,
@@ -71,10 +70,9 @@ class CanvasInput extends ChangeNotifier {
   final VoidCallback onCloseMenu;
   final void Function(String? id, Offset globalPosition) onOpenMenu;
   final void Function({bool commitMediaDraft, bool keepActive}) onEndEditing;
-  final void Function(String id, {bool edit}) onFocusElement;
   final ValueChanged<Offset> onPlace;
   final ValueChanged<Offset> onAddText;
-  final bool Function(Offset globalPosition) isFocusedEditorAt;
+  final bool Function(Offset globalPosition) isOpenFieldAt;
   final ValueChanged<RawPenStroke> onStroke;
   final ValueChanged<ArrowElementData> onArrow;
   final ArrowGeometry Function(ArrowElementData) resolveArrow;
@@ -274,8 +272,8 @@ class CanvasInput extends ChangeNotifier {
         session.tool == CanvasTool.select &&
         !modifierPressed.value &&
         !altPressed &&
-        // Native word selection keeps working inside a focused field.
-        !isFocusedEditorAt(event.position);
+        // Native word selection keeps working inside the open field.
+        !isOpenFieldAt(event.position);
     _doubleClick.press(event, target: target, action: allowed ? action : null);
   }
 
@@ -430,7 +428,7 @@ class CanvasInput extends ChangeNotifier {
     if (_gesture case final PenGesture stroke when stroke.pointer == event.pointer) _end(stroke, event);
   }
 
-  void _activate(String id, {bool edit = false}) {
+  void _activate(String id, {EditorField? edit}) {
     if (blocked || session.element(id) == null) return;
     if (session.editing != null && session.editing?.id != id) session.editField(null);
     _promotingForActivation = true;
@@ -440,7 +438,7 @@ class CanvasInput extends ChangeNotifier {
       _promotingForActivation = false;
     }
     session.setActive(id);
-    onFocusElement(id, edit: edit);
+    if (edit != null) session.editField((id: id, field: edit));
   }
 
   void _beginTransform(WidgetGesture gesture) {
@@ -540,7 +538,7 @@ class CanvasInputTarget {
   CanvasInputTarget? bindPress(int pointer) => attached ? input.bindObjectPress(id, pointer) : null;
   Object? get pressIdentity => current ? _sequence : null;
 
-  void activateWithoutPress({bool edit = false, VoidCallback? afterActivate}) {
+  void activateWithoutPress({EditorField? edit, VoidCallback? afterActivate}) {
     if (attached) input.target(id).activate(edit: edit, afterActivate: afterActivate);
   }
 
@@ -606,7 +604,8 @@ class CanvasInputTarget {
     session.setSelection(const []);
   }
 
-  void activate({bool edit = false, VoidCallback? afterActivate, bool fromPointer = false}) {
+  /// Applies a click on this element, opening its [edit] field if given.
+  void activate({EditorField? edit, VoidCallback? afterActivate, bool fromPointer = false}) {
     if (!attached || input.blocked || input.modifierPressed.value) return;
     final sequence = _sequence;
     if (sequence is WidgetGesture && (sequence.modified || sequence.control || sequence.copyId != null)) {

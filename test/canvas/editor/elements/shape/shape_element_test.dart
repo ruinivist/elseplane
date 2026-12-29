@@ -293,8 +293,9 @@ void main() {
     addTearDown(resources.dispose);
     expect(shapeTextBounds(value.kind, value.size, value.strokeWidth).isEmpty, isTrue);
 
-    session.setActive(value.id);
-    resources.enterEditing();
+    session
+      ..setActive(value.id)
+      ..editField((id: value.id, field: EditorField.shapeText));
     await tester.pumpWidget(
       MaterialApp(
         theme: starlessLightThemeData,
@@ -553,7 +554,7 @@ void main() {
     expect(view.data.text, 'hello world\n');
   });
 
-  testWidgets('shape options and resize finish editing but keep the shape active', (tester) async {
+  testWidgets('shape options keep the label open, and handles finish it but keep the shape active', (tester) async {
     final value = _stylingShape().copyWith(size: const Size(300, 200), text: 'label');
     await _pumpShape(tester, value);
     final session = canvasSession(tester);
@@ -563,11 +564,7 @@ void main() {
 
     tester.widget<ToolbarButton>(find.byKey(const ValueKey('shape-option-ellipse'))).onPressed?.call();
     await tester.pumpAndSettle();
-    expect(session.editing, isNull);
-    expect(session.activeId, value.id);
     expect((session.element(value.id)! as ShapeElementData).kind, ShapeKind.ellipse);
-
-    await _doubleClick(tester, tester.getCenter(shape), start: 1000);
     expect(session.editing, (id: value.id, field: EditorField.shapeText));
     final position = (session.element(value.id)! as ShapeElementData).position;
     await tester.drag(

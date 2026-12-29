@@ -95,8 +95,7 @@ void main() {
     );
     final initial = tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources
       ..session.setActive(value.id)
-      ..enterEditing();
-    initial.focusNode.requestFocus();
+      ..session.editField((id: value.id, field: EditorField.shapeText));
     await tester.pumpAndSettle();
     initial.scrollController.jumpTo(100);
     await tester.pumpAndSettle();
@@ -431,8 +430,9 @@ void main() {
 
   testWidgets('closing an element leaves the open field of another alone', (tester) async {
     final (:session, :shape, :frame) = await _pumpFields(tester);
-    session.setActive('shape');
-    shape.enterEditing();
+    session
+      ..setActive('shape')
+      ..editField((id: 'shape', field: EditorField.shapeText));
     await _pumpFrame(tester);
     frame.finishEditing();
     await _pumpFrame(tester);
@@ -443,14 +443,16 @@ void main() {
   for (final change in ['the field closes', 'another field opens', 'the element is replaced', 'input is blocked']) {
     testWidgets('a pending focus is dropped when $change', (tester) async {
       final (:session, :shape, :frame) = await _pumpFields(tester);
-      session.setActive('shape');
-      shape.enterEditing();
+      session
+        ..setActive('shape')
+        ..editField((id: 'shape', field: EditorField.shapeText));
       switch (change) {
         case 'the field closes':
           session.editField(null);
         case 'another field opens':
-          session.setActive('frame');
-          frame.enterEditing();
+          session
+            ..setActive('frame')
+            ..editField((id: 'frame', field: EditorField.frameName));
         case 'the element is replaced':
           _replaceShape(session);
         default:
@@ -462,15 +464,9 @@ void main() {
     });
   }
 
-  testWidgets('resources of a replaced element neither open nor close its field', (tester) async {
+  testWidgets('resources of a replaced element do not close its field', (tester) async {
     final (:session, :shape, frame: _) = await _pumpFields(tester);
     _replaceShape(session);
-    session.setActive('shape');
-    shape.enterEditing();
-    await _pumpFrame(tester);
-    expect(session.editing, isNull);
-    expect(shape.focusNode.hasFocus, isFalse);
-
     session.editField((id: 'shape', field: EditorField.shapeText));
     shape.finishEditing();
     expect(session.editing, (id: 'shape', field: EditorField.shapeText));

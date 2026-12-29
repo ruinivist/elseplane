@@ -9,10 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 class PdfReader extends StatelessWidget {
-  const PdfReader({required this.resources, required this.active, this.onControlPointerDown, super.key});
+  const PdfReader({required this.resources, required this.showControls, this.onControlPointerDown, super.key});
 
   final MediaResources resources;
-  final bool active;
+  final bool showControls;
   final PointerDownEventListener? onControlPointerDown;
 
   @override
@@ -25,7 +25,7 @@ class PdfReader extends StatelessWidget {
       builder: (_, document) => _Pages(
         document: document!,
         data: resources.data,
-        active: active,
+        showControls: showControls,
         onControlPointerDown: onControlPointerDown,
         onPosition: (position) {
           if (resources.attached) resources.session.setPdfPosition(resources.data.id, position);
@@ -39,14 +39,14 @@ class _Pages extends StatefulWidget {
   const _Pages({
     required this.document,
     required this.data,
-    required this.active,
+    required this.showControls,
     required this.onPosition,
     required this.onControlPointerDown,
   });
 
   final PdfDocument document;
   final MediaElementData data;
-  final bool active;
+  final bool showControls;
   final ValueChanged<PdfPosition> onPosition;
   final PointerDownEventListener? onControlPointerDown;
 
@@ -186,7 +186,7 @@ class _PagesState extends State<_Pages> {
             ),
           ),
         ),
-        if (widget.active)
+        if (widget.showControls)
           Positioned(
             top: 8,
             right: 16,

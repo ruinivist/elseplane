@@ -542,7 +542,8 @@ void main() {
   for (final editor in ['text', 'code', 'title', 'media']) {
     testWidgets('direct $editor Arrange ends editing and transfers focus', (tester) async {
       await pumpCanvas(tester, TestLibraryStore(_editorDocument(editor)));
-      await clickAt(tester, tester.getCenter(_editorPreview(editor)));
+      final preview = tester.getCenter(_editorPreview(editor));
+      await (editor == 'title' ? doubleClickAt(tester, preview) : clickAt(tester, preview));
       final focus = _editorFocus(tester, editor);
       await _openArrangePopover(tester);
       expect(focus.hasFocus, isFalse);
@@ -959,7 +960,7 @@ void main() {
         expect((body().localToGlobal(model.size.center(Offset.zero)) - center).distance, lessThan(0.001));
         expect(body().size, model.size);
         final title = tester.renderObject<RenderBox>(
-          find.byKey(ValueKey(model.active ? 'code-title-input-tab' : 'code-title-tab')),
+          find.byKey(const ValueKey('code-title-tab')),
         );
         expect(
           (title.localToGlobal(Offset(0, title.size.height)) - body().localToGlobal(Offset.zero)).distance,
@@ -1086,7 +1087,7 @@ void main() {
           expect(text.controller.text, 'contents');
         } else {
           final code = codeBlock(tester);
-          expect(code.focusNode.hasFocus, isTrue);
+          expect(code.focusNode.hasFocus, kind == 'code');
           expect(code.controller.text, 'contents');
           expect(code.title, 'Title');
         }
@@ -1382,7 +1383,8 @@ void main() {
     testWidgets('$editor right-click transfers focus and deactivates without changing content', (tester) async {
       final store = TestLibraryStore(_editorDocument(editor));
       await pumpCanvas(tester, store);
-      await clickAt(tester, tester.getCenter(_editorPreview(editor)));
+      final preview = tester.getCenter(_editorPreview(editor));
+      await (editor == 'title' ? doubleClickAt(tester, preview) : clickAt(tester, preview));
       final focus = _editorFocus(tester, editor);
       final editingSurface = switch (editor) {
         'text' => find.byKey(const ValueKey('text-markdown-editor')),
@@ -1704,13 +1706,14 @@ Finder _editorPreview(String editor) => find.byKey(
 
 FocusNode _editorFocus(WidgetTester tester, String editor) => switch (editor) {
   'text' => textBlock(tester).focusNode,
-  'code' || 'title' => codeBlock(tester).focusNode,
+  'code' => codeBlock(tester).focusNode,
+  'title' => codeBlock(tester).titleFocusNode,
   _ => mediaBlock(tester).focusNode,
 };
 
 Offset _activeEditorHitPoint(WidgetTester tester, String kind) => switch (kind) {
   'text' => tester.getCenter(find.byKey(const ValueKey('text-markdown-editor'))),
-  'title' => tester.getCenter(find.byKey(const ValueKey('code-title-input'))),
+  'title' => tester.getCenter(find.byKey(const ValueKey('code-title-text'))),
   _ => _autoHitPoint(tester, kind),
 };
 

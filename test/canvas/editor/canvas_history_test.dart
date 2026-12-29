@@ -364,17 +364,12 @@ void main() {
     await pumpCanvas(tester, store);
     final view = tester.widget<ShapeElementView>(find.byType(ShapeElementView));
     final resources = view.resources;
-    final session = resources.session;
-
-    resources
-      ..enterEditing()
-      ..finishEditing();
+    final session = resources.session..editField((id: 'shape', field: EditorField.shapeText));
+    resources.finishEditing();
     session.undo();
     expect((session.element('shape')! as ShapeElementData).text, 'original');
 
-    resources
-      ..enterEditing()
-      ..focusNode.requestFocus();
+    session.editField((id: 'shape', field: EditorField.shapeText));
     await tester.pumpAndSettle();
     resources.controller.text = 'first';
     resources.focusNode.unfocus();
@@ -801,6 +796,7 @@ void main() {
     await pumpPastSave(tester);
     expect(model().style.fontFamily, defaultFontFamily);
     expect((store.persisted!.elements.single as TextElementData).style.fontFamily, defaultFontFamily);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _shortcut(tester);
     await pumpPastSave(tester);
     expect(model().style.fontFamily, savedFamily);
@@ -827,8 +823,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('text-markdown-preview')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await choose('Card');
-    expect(model().active, isTrue);
-    expect(model().editing, isFalse);
     await pumpPastSave(tester);
     expect(store.persisted, isNull);
 
@@ -838,6 +832,7 @@ void main() {
     await expectPersisted(BlockBackgroundKind.card);
     await choose('Glass');
     await expectPersisted(BlockBackgroundKind.glass);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _shortcut(tester);
     await expectPersisted(BlockBackgroundKind.card);
     await _shortcut(tester);
@@ -886,6 +881,7 @@ void main() {
     await expectPersisted(BlockBackgroundKind.transparent);
     await choose('Glass');
     await expectPersisted(BlockBackgroundKind.glass);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _shortcut(tester);
     await expectPersisted(BlockBackgroundKind.transparent);
     await _shortcut(tester);

@@ -71,7 +71,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('font choice closes editing, but loading preserves reopened editing', (tester) async {
+  testWidgets('a font choice keeps the field open while the font loads', (tester) async {
     final model = fontModel();
     final editing = (id: model.data.id, field: EditorField.markdown);
     model.session.editField(editing);
@@ -79,11 +79,9 @@ void main() {
     await pumpFontSettings(tester, model, (_) => load.future);
     chooseFont(tester, 'ABeeZee');
     await tester.pump();
-    expect(model.editing, isFalse);
     expect(tester.widget<SearchableSelect<String>>(find.byType(SearchableSelect<String>)).onChanged, isNull);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(model.style.fontFamily, defaultFontFamily);
-    model.session.editField(editing);
     final boundaries = countBoundaries(model);
     model.controller.text = 'changed while loading';
     model.setStyle(model.style.copyWith(color: const Color(0xffABCDEF), background: BlockBackgroundKind.glass));

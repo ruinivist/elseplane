@@ -293,20 +293,22 @@ void main() {
       setViewSize(tester, const Size(1000, 540));
       const id = 'editor';
       const position = Offset(480, 180);
-      final session = _session(
-        secondPosition: const Offset(300, 140),
-        editor: media
-            ? MediaElementData(id: id, position: position, width: 180, url: '')
-            : TextElementData(
-                id: id,
-                position: position,
-                width: 180,
-                height: 100,
-                markdown: 'Editing',
-                style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
-              ),
-      )..setActive(id);
-      if (!media) session.editField((id: id, field: EditorField.markdown));
+      final session =
+          _session(
+              secondPosition: const Offset(300, 140),
+              editor: media
+                  ? MediaElementData(id: id, position: position, width: 180, url: '')
+                  : TextElementData(
+                      id: id,
+                      position: position,
+                      width: 180,
+                      height: 100,
+                      markdown: 'Editing',
+                      style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
+                    ),
+            )
+            ..setActive(id)
+            ..editField((id: id, field: media ? EditorField.mediaUrl : EditorField.markdown));
       await _show(tester, session);
       await tester.tap(dismiss, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();

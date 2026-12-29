@@ -37,15 +37,6 @@ Future<EditorSession> mount(WidgetTester tester, List<CanvasElementData> element
 
 bool highlighted(WidgetTester tester) => tester.widget<FrameElementView>(find.byType(FrameElementView)).highlight;
 
-Future<void> doubleClickAt(WidgetTester tester, Offset position) async {
-  for (var i = 0; i < 2; i++) {
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.down(position, timeStamp: Duration(milliseconds: 100 + i * 100));
-    await mouse.up(timeStamp: Duration(milliseconds: 120 + i * 100));
-    await tester.pump();
-  }
-}
-
 void main() {
   testWidgets('frame settings only toggle Outline and gate Fit', (tester) async {
     final session = await mount(tester, [frame])

@@ -36,28 +36,24 @@ class FrameElementView extends StatefulWidget {
     required this.resources,
     required this.onActivate,
     required this.onActivateWithoutPress,
-    required this.onTitlePointerDown,
     required this.onMove,
     required this.onChangeEnd,
     required this.toolListenable,
     required this.scale,
     required this.selected,
     required this.highlight,
-    required this.finishEditing,
     super.key,
   });
   final FrameElementData frame;
   final FrameEditorResources resources;
   final VoidCallback onActivate;
   final VoidCallback onActivateWithoutPress;
-  final PointerDownEventListener onTitlePointerDown;
   final ValueChanged<Offset> onMove;
   final VoidCallback onChangeEnd;
   final ValueListenable<CanvasTool> toolListenable;
   final double scale;
   final bool selected;
   final bool highlight;
-  final VoidCallback finishEditing;
 
   @override
   State<FrameElementView> createState() => _FrameElementViewState();
@@ -68,7 +64,7 @@ class _FrameElementViewState extends State<FrameElementView> {
 
   @override
   Widget build(BuildContext context) {
-    final FrameElementView(:frame, :resources, :scale, :selected, :highlight, :finishEditing) = widget;
+    final FrameElementView(:frame, :resources, :scale, :selected, :highlight) = widget;
     final theme = BTheme.of(context);
     final geometry = frameLayout(context, frame, resources, scale);
     final origin = geometry.bounds.topLeft;
@@ -82,6 +78,7 @@ class _FrameElementViewState extends State<FrameElementView> {
 
     final tab = BlockTitleTab(
       kind: 'frame',
+      field: EditorField.frameName,
       fieldKey: ValueKey(editing ? 'frame-name' : 'frame-name-preview'),
       controller: resources.controller,
       focusNode: resources.focusNode,
@@ -92,7 +89,7 @@ class _FrameElementViewState extends State<FrameElementView> {
       editing: editing,
       locked: frame.locked,
       showSurface: false,
-      onEditingComplete: finishEditing,
+      finishEditing: resources.finishEditing,
     );
     final tabColor = theme.surfaceStyle == SurfaceStyle.glass ? theme.colors.simulatedGlass : theme.colors.surface;
     final radius = theme.geo.radiusMedium.topLeft.x;
@@ -151,18 +148,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                       left: geometry.tab.left - origin.dx,
                       top: geometry.tab.top - origin.dy,
                       child: editing
-                          ? Focus(
-                              onKeyEvent: (_, event) {
-                                if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.enter) {
-                                  return KeyEventResult.ignored;
-                                }
-                                final composing = resources.controller.value.composing;
-                                if (composing.isValid && !composing.isCollapsed) return KeyEventResult.ignored;
-                                finishEditing();
-                                return KeyEventResult.handled;
-                              },
-                              child: CanvasFieldRegion(field: EditorField.frameName, child: tab),
-                            )
+                          ? tab
                           : Semantics(
                               button: true,
                               label: frame.displayName,
@@ -177,16 +163,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                                   if (event is KeyDownEvent) activate();
                                   return KeyEventResult.handled;
                                 },
-                                child: Listener(
-                                  behavior: HitTestBehavior.opaque,
-                                  onPointerDown: (event) {
-                                    // The canvas owns presses in every other tool.
-                                    if (widget.toolListenable.value == CanvasTool.select) {
-                                      widget.onTitlePointerDown(event);
-                                    }
-                                  },
-                                  child: tab,
-                                ),
+                                child: tab,
                               ),
                             ),
                     ),

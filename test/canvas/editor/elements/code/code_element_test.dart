@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/theme/starless.dart';
@@ -108,7 +109,9 @@ void main() {
   });
 
   testWidgets('active code selection drag interacts without moving or clearing the editor', (tester) async {
-    final model = _codeModel(source: 'one two three four five')..setActive(value: true);
+    final model = _codeModel(source: 'one two three four five')
+      ..setActive(value: true)
+      ..session.editField((id: 'code', field: EditorField.source));
     addTearDown(model.dispose);
     var interactions = 0;
     await tester.pumpWidget(
@@ -161,19 +164,19 @@ void main() {
 
     for (final background in BlockBackgroundKind.values) {
       model.session.setCodeBackground('code', background);
-      for (final (active, selected) in [(false, false), (true, false), (false, true), (true, true)]) {
+      for (final (editing, selected) in [(false, false), (true, false), (false, true), (true, true)]) {
         model
-          ..setActive(value: active)
+          ..session.editField(editing ? (id: 'code', field: EditorField.source) : null)
           ..setSelected(value: selected);
         await tester.pumpAndSettle();
         expect(tester.getRect(surface), bounds);
-        expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, !active);
-        final borderless = background == BlockBackgroundKind.transparent && !active;
+        expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, !editing);
+        final borderless = background == BlockBackgroundKind.transparent && !editing;
         expect(border(), borderless ? BorderSide.none : isNot(BorderSide.none));
       }
     }
     model
-      ..setActive(value: false)
+      ..session.editField(null)
       ..setTitle('');
     await tester.pumpAndSettle();
     expect(tester.getRect(surface), bounds, reason: 'a hidden title keeps its strip');
@@ -189,15 +192,7 @@ void main() {
       await tester.pumpWidget(
         _codeView(
           model,
-          onEdit: () {
-            model.setActive(value: true);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!model.active) return;
-              model.focusNode.unfocus();
-              FocusManager.instance.applyFocusChangesIfNeeded();
-              model.focusNode.requestFocus();
-            });
-          },
+          onEdit: () => model.session.editField((id: 'code', field: EditorField.source)),
           onMove: (delta) => movement += delta,
         ),
       );
@@ -218,7 +213,6 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(model.active, isTrue);
       expect(model.focusNode.hasFocus, isTrue);
       expect(
         model.controller.selection,
@@ -230,9 +224,7 @@ void main() {
         SystemMouseCursors.text,
       );
 
-      model
-        ..setActive(value: false)
-        ..focusNode.unfocus();
+      model.session.editField(null);
       await tester.pump();
       expect(
         RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1),
@@ -255,7 +247,6 @@ void main() {
       await tester.pump();
 
       expect(movement, delta);
-      expect(model.active, isFalse);
       expect(model.focusNode.hasFocus, isFalse);
       await tester.pump(const Duration(milliseconds: 600));
     });
@@ -298,7 +289,8 @@ Widget _codeView(
             resources: model,
             data: model.data,
             selected: model.selected,
-            active: model.active,
+            showControls: model.active,
+            onActivate: () {},
             onEdit: onEdit ?? () => fail('Code must not be activated'),
             onInteract: onInteract,
             onMove: onMove ?? (_) => fail('Code must not move'),

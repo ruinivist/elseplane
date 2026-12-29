@@ -1,7 +1,6 @@
 // Renders creation and active-element options for shapes.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
@@ -25,7 +24,6 @@ class ShapeToolSettings extends StatelessWidget {
     required this.onStrokeWidthChanged,
     required this.onOutlineColorPickerExpandedChanged,
     required this.onFillColorPickerExpandedChanged,
-    this.onDrawingPointerDown,
     this.labelOptions,
     super.key,
   });
@@ -42,7 +40,6 @@ class ShapeToolSettings extends StatelessWidget {
   final ValueChanged<double> onStrokeWidthChanged;
   final ValueChanged<bool> onOutlineColorPickerExpandedChanged;
   final ValueChanged<bool> onFillColorPickerExpandedChanged;
-  final VoidCallback? onDrawingPointerDown;
   final Widget? labelOptions;
 
   @override
@@ -50,11 +47,7 @@ class ShapeToolSettings extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => onDrawingPointerDown?.call(),
-        child: _drawingOptions(context),
-      ),
+      _drawingOptions(context),
       ?labelOptions,
     ],
   );
@@ -142,7 +135,6 @@ class ShapeToolSettings extends StatelessWidget {
 /// Presents label typography while the active shape has visible text.
 class ShapeLabelSettings extends StatelessWidget {
   const ShapeLabelSettings({
-    required this.lifetime,
     required this.fontSize,
     required this.color,
     required this.fontSelect,
@@ -154,9 +146,6 @@ class ShapeLabelSettings extends StatelessWidget {
     super.key,
   });
 
-  /// The [EditorSession.elementLifetime] of the shape these options were opened for.
-  /// It tells the canvas which open label editor these options belong to.
-  final Object lifetime;
   final double fontSize;
   final Color color;
 
@@ -173,37 +162,34 @@ class ShapeLabelSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = BTheme.of(context).typo.label;
-    return TextFieldTapRegion(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 10),
-          Text('Font', style: label),
-          const SizedBox(height: 6),
-          fontSelect,
-          const SizedBox(height: 10),
-          Text('Font size', style: label),
-          const SizedBox(height: 6),
-          CanvasFontSizeSelect(
-            key: const ValueKey('shape-label-size-select'),
-            value: fontSize,
-            onChanged: onFontSizeChanged,
-          ),
-          const SizedBox(height: 10),
-          Text('Text color', style: label),
-          const SizedBox(height: 6),
-          ColorControl(
-            key: const ValueKey('shape-label-color'),
-            color: color,
-            expanded: colorPickerExpanded,
-            onExpandedChanged: onColorPickerExpandedChanged,
-            onChanged: onColorChanged,
-          ),
-          if (onUseOutlineColor != null)
-            TextButton(onPressed: onUseOutlineColor, child: const Text('Use outline color')),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 10),
+        Text('Font', style: label),
+        const SizedBox(height: 6),
+        fontSelect,
+        const SizedBox(height: 10),
+        Text('Font size', style: label),
+        const SizedBox(height: 6),
+        CanvasFontSizeSelect(
+          key: const ValueKey('shape-label-size-select'),
+          value: fontSize,
+          onChanged: onFontSizeChanged,
+        ),
+        const SizedBox(height: 10),
+        Text('Text color', style: label),
+        const SizedBox(height: 6),
+        ColorControl(
+          key: const ValueKey('shape-label-color'),
+          color: color,
+          expanded: colorPickerExpanded,
+          onExpandedChanged: onColorPickerExpandedChanged,
+          onChanged: onColorChanged,
+        ),
+        if (onUseOutlineColor != null) TextButton(onPressed: onUseOutlineColor, child: const Text('Use outline color')),
+      ],
     );
   }
 }

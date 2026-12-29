@@ -267,6 +267,7 @@ void main() {
     const rawLink = '  example.com/articles/design?source=field  ';
     var publications = 0;
     model.session.documentChanges.addListener(() => publications++);
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
     await tester.enterText(find.byKey(const ValueKey('media-url-field')), rawLink);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -277,6 +278,7 @@ void main() {
     expect(find.byKey(const ValueKey('media-url-field')), findsOneWidget);
     expect(publications, 1);
 
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
     await tester.enterText(find.byKey(const ValueKey('media-url-field')), rawLink);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -286,6 +288,7 @@ void main() {
 
     const validUrl = 'https://example.com/new-image.png';
     await _cacheImage(validUrl);
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
     await tester.enterText(
       find.byKey(const ValueKey('media-url-field')),
       validUrl,
@@ -602,6 +605,7 @@ void main() {
     final model = await _pumpMedia(tester, original);
     await tester.tap(find.byType(MediaLinkCard), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
     await tester.enterText(find.byKey(const ValueKey('media-url-field')), rawSource);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -795,6 +799,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       final field = find.byKey(const ValueKey('media-url-field'));
+      await clickAt(tester, tester.getCenter(field));
 
       for (final draft in ['', 'incomplete path', editedUrl]) {
         await tester.enterText(field, draft);
@@ -826,6 +831,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
       expect((store.persisted!.elements.single as MediaElementData).url, editedUrl);
+      // Losing focus keeps the field open, where Undo belongs to its text.
+      if (exit == 'focus loss') await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await pressCommand(tester, LogicalKeyboardKey.keyZ);
       expect(model.data.url, url);
     });
@@ -837,6 +844,7 @@ void main() {
     final model = await _pumpMedia(tester, url);
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
     await tester.enterText(find.byKey(const ValueKey('media-url-field')), '');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -854,6 +862,7 @@ void main() {
     final image = model.image;
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-url-field'))));
     await tester.enterText(find.byKey(const ValueKey('media-url-field')), 'unfinished');
     model.session
       ..setBackground(CanvasBackgroundKind.dotGrid)
@@ -904,7 +913,7 @@ void main() {
     expect(model.active, isTrue);
   });
 
-  testWidgets('unfocused active media leaves paste to the canvas', (
+  testWidgets('media left with Enter leaves paste to the canvas', (
     tester,
   ) async {
     final attachments = TestAttachmentStore();
@@ -924,7 +933,8 @@ void main() {
     await tester.pump();
 
     final model = mediaBlock(tester);
-    model.focusNode.unfocus();
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(model.active, isTrue);
     expect(model.focusNode.hasFocus, isFalse);
@@ -1120,9 +1130,10 @@ Widget _mediaView(
         resources: model,
         data: model.data,
         selected: false,
-        active: false,
+        showControls: false,
         onMove: (_) {},
         onActivate: () => model.session.setActive(model.data.id),
+        onEditUrl: () {},
         onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
       ),
     ),

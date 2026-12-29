@@ -26,7 +26,8 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
 
   final controller = CodeLineEditingController(options: const CodeLineOptions(indentSize: 4));
   late final TextEditingController titleController;
-  final focusNode = FocusNode();
+  // re_editor takes focus on any press, and accepts typing only if focus arrives after it becomes editable.
+  final focusNode = FocusNode(canRequestFocus: false);
   final titleFocusNode = FocusNode();
   final scrollController = CodeScrollController(
     verticalScroller: RetainedScrollController(),
@@ -37,19 +38,6 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
 
   @override
   late final fields = {EditorField.source: focusNode, EditorField.title: titleFocusNode};
-
-  // Both fields are editable while the block is active, so focusing one is what opens it.
-  @override
-  void enterEditing() => activated();
-
-  @override
-  void activated() => focusAfterFrame(() {
-    if (!active) return;
-    // re_editor restarts its caret and input connection only when focus changes after readOnly does.
-    focusNode.unfocus();
-    FocusManager.instance.applyFocusChangesIfNeeded();
-    focusNode.requestFocus();
-  });
 
   // ---------- Geometry and language ----------
 
@@ -79,7 +67,8 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
 
   @override
   void synchronizeData(CodeElementData previous, {required bool restored}) {
-    if (!active) controller.cancelSelection();
+    focusNode.canRequestFocus = openField == EditorField.source;
+    if (openField != EditorField.source) controller.cancelSelection();
     if (controller.text != data.source) {
       controller.text = data.source;
       controller.clearHistory();

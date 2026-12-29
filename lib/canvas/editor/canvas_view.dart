@@ -28,7 +28,6 @@ import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/glass_backdrop_bounds.dart';
@@ -260,7 +259,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       onCloseMenu: _closeContextMenu,
       onOpenMenu: (id, position) => _openCanvasContextMenu(_element(id), position),
       onEndEditing: _clearElementEditing,
-      onFocusElement: _focusElement,
       onPlace: (position) => switch (_session.tool) {
         CanvasTool.text => _addTextBlock(position),
         CanvasTool.code => _addCodeBlock(position),
@@ -268,7 +266,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         _ => null,
       },
       onAddText: (position) => _addTextBlock(position, background: BlockBackgroundKind.transparent),
-      isFocusedEditorAt: _isFocusedEditorAt,
+      isOpenFieldAt: _isOpenFieldAt,
       onStroke: _addStroke,
       onArrow: _addArrow,
       onShape: _addShape,
@@ -312,27 +310,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     );
     _shortcuts = CanvasShortcuts(
       input: _input,
-      fieldForFocus: _fieldForFocus,
-      keepsEditorOpen: (context) {
-        final options = context.findAncestorWidgetOfExactType<ShapeLabelSettings>();
-        return switch (_session.editing) {
-          (:final id, field: EditorField.shapeText) when options != null => identical(
-            _session.elementLifetime(id),
-            options.lifetime,
-          ),
-          _ => false,
-        };
-      },
       macOS: () => Theme.of(context).platform == TargetPlatform.macOS,
       enabled: () => _documentLoaded,
       blocked: () => widget.libraryOpen,
       currentRoute: () => ModalRoute.of(context)?.isCurrent != false,
       editing: () => _editingElement,
       menuOpen: () => _contextMenuController.isOpen,
-      foreignMenuOpen: () {
-        final focus = FocusManager.instance.primaryFocus?.context;
-        return focus != null && MenuController.maybeOf(focus)?.isOpen == true;
-      },
+      foreignMenuOpen: () => _controlMenuOpen,
       nativeClipboard: () => _clipboardEvents != null,
       openLibrary: () => widget.onOpenLibrary(_input),
       openFind: _openFind,
@@ -373,7 +357,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       escape: () {
         if (_session.editing?.field == EditorField.frameName) {
           _session.editField(null);
-          _canvasFocus.requestFocus();
           return;
         }
         if (CanvasOutlinePanel.hasPanelFocus) return;
@@ -391,7 +374,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     );
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     FocusManager.instance.addEarlyKeyEventHandler(_handleFindKey);
-    FocusManager.instance.addListener(_shortcuts.focusChanged);
     _clipboardEvents = widget.readClipboard == null && widget.writeClipboardText == null
         ? ClipboardEvents.instance
         : null;
@@ -501,7 +483,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _registeredInvalidatorCallback?.call(null);
     _registeredInvalidatorCallback = null;
     session.removeListener(_sessionChanged);
-    FocusManager.instance.removeListener(_shortcuts.focusChanged);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleFindKey);
     _closeContextMenu();
@@ -518,15 +499,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _backdropFootprints.clear();
     _clearGlassBackdrops = const {};
     _projectedDocument = null;
-  }
-
-  EditorContext? _fieldForFocus(FocusNode node) {
-    for (final MapEntry(key: id, value: resource) in _resources.entries) {
-      for (final MapEntry(key: field, value: focus) in resource.fields.entries) {
-        if (identical(node, focus)) return (id: id, field: field);
-      }
-    }
-    return null;
   }
 
   @override
@@ -604,22 +576,18 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (active != null) _target(active).pointerDown(event, control: true);
   }
 
-  bool _isFocusedEditorAt(Offset globalPosition) {
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus == null || _fieldForFocus(focus) == null) return false;
-    final box = focus.context?.findRenderObject();
+  bool _isOpenFieldAt(Offset globalPosition) {
+    final editing = _session.editing;
+    final field = _resources[editing?.id]?.fields[editing?.field]?.context;
+    // A field that is scrolled out of view stays open without a widget.
+    final box = field != null && field.mounted ? field.findRenderObject() : null;
     return box is RenderBox && box.hitTest(BoxHitTestResult(), position: box.globalToLocal(globalPosition));
   }
 
-  void _focusElement(String id, {bool edit = false}) {
-    final resource = _resources[id];
-    edit ? resource?.enterEditing() : resource?.activated();
-  }
-
   @override
-  void resumeEditorFocus(EditorContext editing) {
-    if (_session.editing == editing) _resources[editing.id]?.focusOpenField();
-  }
+  void resumeEditorFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && !_textInputFocused && !_controlMenuOpen) _resources[_session.editing?.id]?.focusOpenField();
+  });
 
   void _clearElementEditing({bool commitMediaDraft = true, bool keepActive = false}) {
     if (_resources[_session.editing?.id] case final MediaResources media when commitMediaDraft) media.commitUrl();
@@ -844,7 +812,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               label: 'Rename',
               icon: Icons.edit,
               focusNode: _contextMenuFocusNode,
-              onPressed: run(() => _target(frame).activateWithoutPress(edit: true)),
+              onPressed: run(() => _target(frame).activateWithoutPress(edit: EditorField.frameName)),
             )
           else
             ContextMenuAction(
@@ -1066,27 +1034,20 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _addTextBlock(Offset position, {BlockBackgroundKind? background}) {
     if (!_documentLoaded) return;
-    final node = _newTextBlock(position, background ?? _newBlockBackground, '');
-    _session.insert([
-      node.copyWith(frameId: _session.frameAt(position)),
-    ], returnToSelect: _session.tool != CanvasTool.select);
-    final model = _elements.whereType<TextElementData>().firstWhere((model) => model.id == node.id);
-    _setActiveElement(model);
-    _focusElement(model.id, edit: true);
-  }
-
-  /// Focuses a new block that is editable while active. Its field takes the focus as soon as it is built.
-  void _activateNewBlock(CanvasElementData model) {
-    _setActiveElement(model);
-    _resources[model.id]!.fields.values.first.requestFocus();
+    _insertOpen(_newTextBlock(position, background ?? _newBlockBackground, ''), position, EditorField.markdown);
   }
 
   void _addMedia(Offset position) {
     if (!_documentLoaded) return;
-    final value = _newMediaData('').copyWith(position: position);
-    _session.insert([value.copyWith(frameId: _session.frameAt(position))], returnToSelect: true);
-    final model = _elements.firstWhere((model) => model.id == value.id);
-    _activateNewBlock(model);
+    _insertOpen(_newMediaData('').copyWith(position: position), position, EditorField.mediaUrl);
+  }
+
+  /// Adds a block that opens for typing.
+  void _insertOpen(FrameMemberData value, Offset position, EditorField field) {
+    _session
+      ..insert([value.copyWith(frameId: _session.frameAt(position))], returnToSelect: true)
+      ..setActive(value.id)
+      ..editField((id: value.id, field: field));
   }
 
   ElementResources? _createResources(CanvasElementData value) => switch (value) {
@@ -1208,7 +1169,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final value = state.data;
     final target = _target(value);
     final selected = state.selected;
-    final active = state.active;
     final blurEnabled = state.blurEnabled;
     final child = switch (value) {
       final FrameElementData a => ValueListenableBuilder(
@@ -1218,27 +1178,20 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           resources: _resources[a.id]! as FrameEditorResources,
           onActivate: target.activate,
           onActivateWithoutPress: target.activateWithoutPress,
-          onTitlePointerDown: (event) => target.pointerDown(event, onDoubleClick: () => target.activate(edit: true)),
           onMove: target.move,
           onChangeEnd: target.finish,
           toolListenable: _session.toolListenable,
           scale: scale,
           selected: selected,
           highlight: state.candidate,
-          finishEditing: () {
-            if (!target.attached) return;
-            _resources[a.id]!.finishEditing();
-            _canvasFocus.requestFocus();
-          },
         ),
       ),
       final TextElementData a => TextElementView(
         data: a,
         resources: _resources[a.id]! as TextEditorResources,
         selected: selected,
-        active: active,
         blurEnabled: blurEnabled,
-        onEdit: () => target.activate(edit: true),
+        onEdit: () => target.activate(edit: EditorField.markdown),
         onInteract: target.interact,
         onMove: target.move,
         onChangeEnd: target.finish,
@@ -1247,22 +1200,25 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         data: a,
         resources: _resources[a.id]! as CodeEditorResources,
         selected: selected,
-        active: active,
+        showControls: state.active,
         blurEnabled: blurEnabled,
-        onEdit: () => target.activate(edit: true),
+        onActivate: target.activate,
+        onEdit: () => target.activate(edit: EditorField.source),
         onInteract: target.interact,
         onMove: target.move,
         onChangeBoundary: target.finish,
-        onControlPointerDown: (event) => target.pointerDown(event, control: true),
+        // An option counts as part of whichever field is open, so it stays open.
+        onOptionPointerDown: (event) => target.pointerDown(event, control: true, field: _session.editing?.field),
         canHandlePointer: _canHandleCanvasPointer,
       ),
       final MediaElementData a => MediaElementView(
         data: a,
         resources: _resources[a.id]! as MediaResources,
         selected: selected,
-        active: active,
+        showControls: state.active,
         blurEnabled: blurEnabled,
         onActivate: target.activate,
+        onEditUrl: () => target.activate(edit: EditorField.mediaUrl),
         onActivateLink: (openLink, {required fromPointer}) => fromPointer
             ? target.activate(afterActivate: openLink, fromPointer: true)
             : target.activateWithoutPress(afterActivate: openLink),
@@ -1302,12 +1258,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       modifierPressed: _selectionModifierPressed,
       onPointerDown: (event) => target.pointerDown(
         event,
-        onDoubleClick: value is ShapeElementData ? () => target.activate(edit: true) : null,
+        onDoubleClick: value is ShapeElementData ? () => target.activate(edit: EditorField.shapeText) : null,
       ),
       child: CanvasPressScope(
         entry: target,
         onSemanticTap: switch (value) {
-          TextElementData() => () => target.activateWithoutPress(edit: true),
+          TextElementData() => () => target.activateWithoutPress(edit: EditorField.markdown),
+          MediaElementData() when !(_resources[value.id]! as MediaResources).canRotate =>
+            () => target.activateWithoutPress(edit: EditorField.mediaUrl),
           ShapeElementData() || MediaElementData() => target.activateWithoutPress,
           PenElementData() => target.interactWithoutPress,
           _ => null,
@@ -1626,10 +1584,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _addCodeBlock(Offset position) {
     if (!_documentLoaded) return;
     final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
-    final value = _newCodeBlock(position, _newBlockBackground, size, '', CodeLanguage.dart);
-    _session.insert([value.copyWith(frameId: _session.frameAt(position))], returnToSelect: true);
-    final model = _elements.firstWhere((model) => model.id == value.id);
-    _activateNewBlock(model);
+    _insertOpen(
+      _newCodeBlock(position, _newBlockBackground, size, '', CodeLanguage.dart),
+      position,
+      EditorField.source,
+    );
   }
 
   Size _fittedBlockSize(Size preferred, Size minimum) {
@@ -1810,13 +1769,17 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Clipboard ----------
 
-  bool get _editingElement {
-    final focusContext = FocusManager.instance.primaryFocus?.context;
-    return focusContext?.widget is EditableText ||
-        focusContext?.findAncestorWidgetOfExactType<EditableText>() != null ||
-        _resources.values.any((resource) => resource.fields.values.any((focus) => focus.hasFocus)) ||
-        _session.editing?.field == EditorField.frameName ||
-        _session.editing?.field == EditorField.shapeText;
+  bool get _editingElement => _session.editing != null || _textInputFocused;
+
+  bool get _textInputFocused {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    return focus?.widget is EditableText || focus?.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  /// Whether a menu outside the canvas's own context menu has focus.
+  bool get _controlMenuOpen {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    return focus != null && MenuController.maybeOf(focus)?.isOpen == true;
   }
 
   List<CanvasElementData> get _selectedInStackingOrder =>

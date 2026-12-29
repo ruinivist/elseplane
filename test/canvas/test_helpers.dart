@@ -118,7 +118,7 @@ class _IdleCanvasInput extends Fake with ChangeNotifier implements CanvasInput {
 
 class _IdleCanvasActions extends Fake implements CanvasActions {
   @override
-  void resumeEditorFocus(EditorContext editing) {}
+  void resumeEditorFocus() {}
 }
 
 Future<void> pumpCanvas(
@@ -210,6 +210,16 @@ MediaResources mediaBlock(WidgetTester tester) =>
 
 Future<void> clickAt(WidgetTester tester, Offset position) async {
   await tester.tapAt(position, kind: PointerDeviceKind.mouse);
+  await tester.pumpAndSettle();
+}
+
+Future<void> doubleClickAt(WidgetTester tester, Offset position) async {
+  for (final start in [1000, 1100]) {
+    final click = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await click.down(position, timeStamp: Duration(milliseconds: start));
+    await click.up(timeStamp: Duration(milliseconds: start + 20));
+    await tester.pump(const Duration(milliseconds: 80));
+  }
   await tester.pumpAndSettle();
 }
 

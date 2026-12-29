@@ -59,10 +59,7 @@ class FrameEditorResources extends ElementResources<FrameElementData> {
   }
 
   @override
-  void enterEditing() {
-    if (attached) controller.selection = TextSelection.collapsed(offset: controller.text.length);
-    super.enterEditing();
-  }
+  void fieldOpened() => controller.selection = TextSelection.collapsed(offset: controller.text.length);
 
   @override
   void synchronizeData(FrameElementData previous, {required bool restored}) {

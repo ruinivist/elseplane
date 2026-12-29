@@ -51,15 +51,6 @@ class TextEditorResources extends ElementResources<TextElementData> {
 
   TextNodeStyle get style => node.style;
 
-  // ---------- Editing ----------
-
-  @override
-  void enterEditing() {
-    super.enterEditing();
-    // Asking now gives the editor its caret in the frame that builds it.
-    if (attached) focusNode.requestFocus();
-  }
-
   // ---------- Content insertion ----------
 
   void insertPastedText(String text) => _insertText(text);

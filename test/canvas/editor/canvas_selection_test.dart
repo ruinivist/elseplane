@@ -35,7 +35,7 @@ void main() {
     final code = codeBlock(tester);
     final stroke = tester.widget<PenElementView>(find.byType(PenElementView)).resources;
     final visibleIds = canvas.controller.widgetsWithScreenPositions().map((child) => child.id).toList();
-    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -422,12 +422,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('deleting code keeps unrelated text editing open', (
+  testWidgets('Delete while typing leaves selected objects alone, even after the field loses focus', (
     tester,
   ) async {
     await pumpElseplaneApp(tester);
     await placeCodeBlock(tester, const Offset(300, 200));
-    final code = codeBlock(tester)..setSelected(value: true);
+    codeBlock(tester).setSelected(value: true);
 
     await placeTextBlock(tester, const Offset(120, 200));
     final text = textBlock(tester);
@@ -440,11 +440,10 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.byType(CodeElementView), findsNothing);
+    expect(find.byType(CodeElementView), findsOneWidget);
     expect(find.byType(TextElementView), findsOneWidget);
     expect(text.editing, isTrue);
     expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
-    expect(code.session.selectedIds, isNot(contains(code.data.id)));
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
   });

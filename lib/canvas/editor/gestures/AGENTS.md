@@ -35,9 +35,10 @@ behavior.
   handle or by element type. A press is inside only if `CanvasFieldRegion`
   reports it first. That region also stops text fields from dropping their own
   focus on outside presses, so don't add `onTapOutside` or a `TapRegion`.
-- `ElementResources` opens, focuses and closes every element's fields. Override
-  `enterEditing` or `activated` only for what is different about one element, and
-  add no branch per type to the canvas.
+- `session.editing` alone says which field is open. Focus follows it and never
+  opens or closes a field. `ElementResources` moves the focus. Override
+  `fieldOpened` only for what is different about one element, and add no branch
+  per type to the canvas.
 - `CanvasInput` decides what pans. The grid only handles middle-drag, touch and
   scrolling. Don't pass it buttons that depend on the tool or on a held key.
 - `end` commits at most once. `cancel` never commits a new result.

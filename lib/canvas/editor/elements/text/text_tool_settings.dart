@@ -19,7 +19,6 @@ class TextToolSettings extends StatelessWidget {
     required this.inOutline,
     required this.fontSelect,
     required this.colorPickerExpanded,
-    required this.onPointerDown,
     required this.onFontSizeChanged,
     required this.onColorChanged,
     required this.onBackgroundChanged,
@@ -34,7 +33,6 @@ class TextToolSettings extends StatelessWidget {
   /// The [CanvasFontSelect] of the element, which applies a font only after loading it.
   final Widget fontSelect;
   final bool colorPickerExpanded;
-  final VoidCallback onPointerDown;
   final ValueChanged<double> onFontSizeChanged;
   final ValueChanged<Color> onColorChanged;
   final ValueChanged<BlockBackgroundKind> onBackgroundChanged;
@@ -44,52 +42,48 @@ class TextToolSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
-    return Listener(
+    return Column(
       key: const ValueKey('text-settings-panel'),
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => onPointerDown(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('Font', style: theme.typo.label),
-          const SizedBox(height: 6),
-          fontSelect,
-          const SizedBox(height: 10),
-          Text('Font size', style: theme.typo.label),
-          const SizedBox(height: 6),
-          CanvasFontSizeSelect(
-            key: const ValueKey('text-font-size-select'),
-            value: style.fontSize ?? defaultTextFontSize,
-            onChanged: onFontSizeChanged,
-          ),
-          const SizedBox(height: 10),
-          Text('Color', style: theme.typo.label),
-          const SizedBox(height: 6),
-          ColorControl(
-            color: style.color ?? theme.colors.textPrimary,
-            expanded: colorPickerExpanded,
-            enableAlpha: false,
-            onExpandedChanged: onColorPickerExpandedChanged,
-            onChanged: onColorChanged,
-          ),
-          const SizedBox(height: 10),
-          Text('Background', style: theme.typo.label),
-          const SizedBox(height: 6),
-          Select<BlockBackgroundKind>(
-            key: const ValueKey('text-background-select'),
-            value: style.background,
-            options: const [
-              SelectOption(value: BlockBackgroundKind.transparent, label: 'Transparent'),
-              SelectOption(value: BlockBackgroundKind.card, label: 'Card'),
-              SelectOption(value: BlockBackgroundKind.glass, label: 'Glass'),
-            ],
-            onChanged: onBackgroundChanged,
-          ),
-          const SizedBox(height: 10),
-          LabeledSwitch(label: 'Outline item', value: inOutline, onChanged: onOutline),
-        ],
-      ),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Font', style: theme.typo.label),
+        const SizedBox(height: 6),
+        fontSelect,
+        const SizedBox(height: 10),
+        Text('Font size', style: theme.typo.label),
+        const SizedBox(height: 6),
+        CanvasFontSizeSelect(
+          key: const ValueKey('text-font-size-select'),
+          value: style.fontSize ?? defaultTextFontSize,
+          onChanged: onFontSizeChanged,
+        ),
+        const SizedBox(height: 10),
+        Text('Color', style: theme.typo.label),
+        const SizedBox(height: 6),
+        ColorControl(
+          color: style.color ?? theme.colors.textPrimary,
+          expanded: colorPickerExpanded,
+          enableAlpha: false,
+          onExpandedChanged: onColorPickerExpandedChanged,
+          onChanged: onColorChanged,
+        ),
+        const SizedBox(height: 10),
+        Text('Background', style: theme.typo.label),
+        const SizedBox(height: 6),
+        Select<BlockBackgroundKind>(
+          key: const ValueKey('text-background-select'),
+          value: style.background,
+          options: const [
+            SelectOption(value: BlockBackgroundKind.transparent, label: 'Transparent'),
+            SelectOption(value: BlockBackgroundKind.card, label: 'Card'),
+            SelectOption(value: BlockBackgroundKind.glass, label: 'Glass'),
+          ],
+          onChanged: onBackgroundChanged,
+        ),
+        const SizedBox(height: 10),
+        LabeledSwitch(label: 'Outline item', value: inOutline, onChanged: onOutline),
+      ],
     );
   }
 }

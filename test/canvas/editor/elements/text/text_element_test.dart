@@ -166,7 +166,7 @@ void main() {
     expect(find.byType(ElementTransformControls), findsNothing);
   });
 
-  testWidgets('font size closes the Markdown source and updates the active block preview', (tester) async {
+  testWidgets('font size applies while typing and shows in the preview afterwards', (tester) async {
     await _addTextBlock(tester, const Offset(120, 200));
     await tester.pumpAndSettle();
     final source = find.byKey(const ValueKey('text-markdown-editor'));
@@ -179,17 +179,14 @@ void main() {
     final trigger = _selectTrigger('text-font-size-select');
     await tester.tap(trigger, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(model.editing, isFalse);
-    expect(model.active, isTrue);
-    expect(model.focusNode.hasFocus, isFalse);
-    expect(source, findsNothing);
-
     await tester.tap(find.widgetWithText(MenuItemButton, '24'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(model.editing, isFalse);
-    expect(model.active, isTrue);
+    expect(model.focusNode.hasFocus, isTrue);
+    expect(tester.widget<TextField>(source).style!.fontSize, 24);
     expect(model.style.fontSize, 24);
     expect(model.node.markdown, '# Heading\nBody');
+    model.session.editField(null);
+    await tester.pumpAndSettle();
     final preview = tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!;
     expect(preview.p!.fontSize, 24);
     expect(preview.h1!.fontSize, greaterThan(24));
@@ -197,7 +194,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('outline item closes editing and undoes membership without undoing typing', (tester) async {
+  testWidgets('outline membership undoes without undoing typing', (tester) async {
     final model = await _addTextBlock(tester, const Offset(120, 200));
     await tester.pumpAndSettle();
     final source = find.byKey(const ValueKey('text-markdown-editor'));
@@ -209,8 +206,6 @@ void main() {
     await tester.ensureVisible(toggle);
     await tester.tap(toggle, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
-    expect(source, findsNothing);
-    expect(model.active, isTrue);
     expect(model.session.isElementInOutline(model.data.id), isTrue);
 
     model.session.undo();
@@ -986,17 +981,7 @@ x+y
 
       expect(model.style.fontFamily, defaultFontFamily);
       expect(model.node.markdown, source);
-      expect(model.active, isTrue);
-      expect(model.editing, isFalse);
-      expect(model.focusNode.hasFocus, isFalse);
-      expect(
-        find.byKey(const ValueKey('text-markdown-editor')),
-        findsNothing,
-      );
-      expect(
-        find.byKey(const ValueKey('text-markdown-preview')),
-        findsOneWidget,
-      );
+      expect(model.editing, isTrue);
       expect(find.byType(ElementTransformControls), findsOneWidget);
 
       final orangeSwatch = _labelled('Use Orange');
@@ -1008,23 +993,15 @@ x+y
       );
       expect(model.style.color, orange.color);
       expect(model.node.markdown, source);
-      expect(model.editing, isFalse);
 
       expect(model.style.background, BlockBackgroundKind.glass);
       for (final background in BlockBackgroundKind.values) {
-        await tester.tap(
-          find.byKey(const ValueKey('text-markdown-preview-surface')),
-          kind: PointerDeviceKind.mouse,
-        );
-        await tester.pumpAndSettle();
-        expect(model.editing, isTrue);
         await _chooseBackground(tester, background);
         expect(model.style.background, background);
         expect(model.style.fontFamily, defaultFontFamily);
         expect(model.style.color, orange.color);
         expect(model.node.markdown, source);
-        expect(model.active, isTrue);
-        expect(model.editing, isFalse);
+        expect(model.editing, isTrue);
       }
     },
   );
@@ -1079,16 +1056,6 @@ x+y
     expect(model.style.background, BlockBackgroundKind.glass);
     await _chooseBackground(tester, BlockBackgroundKind.transparent);
     expect(model.style.background, BlockBackgroundKind.transparent);
-    expect(model.active, isTrue);
-    expect(model.editing, isFalse);
-    expect(model.focusNode.hasFocus, isFalse);
-    expect(border(), BorderSide.none);
-
-    await tester.tap(
-      find.byKey(const ValueKey('text-markdown-preview-surface')),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pumpAndSettle();
     expect(model.editing, isTrue);
     expect(tester.widget<Material>(surface).type, MaterialType.transparency);
     expect(
@@ -1150,8 +1117,6 @@ x+y
     await tester.tap(preview, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     await _chooseBackground(tester, BlockBackgroundKind.glass);
-    expect(model.active, isTrue);
-    expect(model.editing, isFalse);
     expectGlass();
 
     await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);

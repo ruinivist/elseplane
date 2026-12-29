@@ -152,7 +152,7 @@ at the first step where they can pass completely.
   current lift for now.
 - [x] **2. One ring.** (Medium ↓) Add the ring layer for selected objects and
   remove accent painting and tints.
-- [ ] **3. Typing decides what is editable.** (Medium ↓) Every field is editable
+- [x] **3. Typing decides what is editable.** (Medium ↓) Every field is editable
   only while it is the open field. Focus follows it and never opens it. In the
   same step, because each depends on it:
   - New Code and Media blocks, and a click in the URL field, open their field

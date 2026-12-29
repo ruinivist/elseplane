@@ -207,7 +207,7 @@ void main() {
 
     session.setActive('code');
     await tester.pumpAndSettle();
-    final title = find.byKey(const ValueKey('code-title-input-tab-surface'));
+    final title = find.byKey(const ValueKey('code-title-tab-surface'));
     expect(_filters(tester, title), [true]);
     expect(_filters(tester, code), [true, true]);
 
