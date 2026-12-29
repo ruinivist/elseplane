@@ -39,7 +39,7 @@ import 'elements/media/media_element_fixtures.dart';
 void main() {
   for (final failed in [false, true]) {
     test('delayed frame Cut ${failed ? 'preserves contents on failure' : 'removes only captured elements'}', () async {
-      final session = testSession(framedDocument);
+      final session = testSession(framedDocument)..setSelection(['frame']);
       final write = Completer<void>();
       final errors = <String>[];
       String? payload;
@@ -51,7 +51,7 @@ void main() {
           return write.future;
         },
       );
-      final cut = clipboard.copy(null, targets: ['frame'], cut: true);
+      final cut = clipboard.copy(null, cut: true);
       expect(decodeCanvasClipboard(payload!)!.elements, framedDocument.elements);
       final lateMember = (session.element('title')! as TextElementData).copyWith(id: 'late');
       session
@@ -101,7 +101,8 @@ void main() {
     expect(arrow.startAttachment!.targetId, copies.whereType<TextElementData>().single.id);
     expect(arrow.endAttachment!.targetId, copies.whereType<MediaElementData>().single.id);
     expect(session.document.outline, framedDocument.outline);
-    await clipboard.copy(null, targets: ['title']);
+    session.setSelection(['title']);
+    await clipboard.copy(null);
     final lone = decodeCanvasClipboard(payload!)!.elements.single as TextElementData;
     expect(lone.frameId, isNull);
     expect(lone.autoFrame, isFalse);
@@ -308,7 +309,7 @@ void main() {
           ),
         ],
       );
-      final session = testSession(document);
+      final session = testSession(document)..setSelection(['a']);
       final original = session.document;
       String? payload;
       final clipboard = _clipboard(
@@ -317,7 +318,7 @@ void main() {
         writeClipboardText: (text) async => payload = text,
         readClipboard: () async => (text: payload, image: null),
       );
-      await clipboard.copy(null, targets: ['a'], cut: cut);
+      await clipboard.copy(null, cut: cut);
       expect(payload, encodeCanvasClipboard([original.elements.first], sourceDirectory: ''));
       final afterCopy = session.document;
       if (cut) {
@@ -361,13 +362,11 @@ void main() {
         writeClipboardText: (text) async => payload = text,
         readClipboard: () async => (text: payload, image: null),
       );
-      await clipboard.copy(
-        null,
-        targets: [
-          'arrow',
-          ...['a', 'b'].take(targetCount),
-        ],
-      );
+      session.setSelection([
+        'arrow',
+        ...['a', 'b'].take(targetCount),
+      ]);
+      await clipboard.copy(null);
       final captured = decodeCanvasClipboard(payload!)!.elements.first as ArrowElementData;
       expect(captured.start, projected.start);
       expect(captured.end, projected.end);
@@ -433,7 +432,8 @@ void main() {
   }
 
   test('delayed Cut detaches surviving arrows at the removal-time position', () async {
-    final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]));
+    final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]))
+      ..setSelection(['a']);
     final write = Completer<void>();
     final clipboard = _clipboard(
       session,
@@ -443,7 +443,7 @@ void main() {
         session.remove(ids, resolvedEnds: {'arrow': (start: (target.position & target.size).centerRight, end: null)});
       },
     );
-    final cut = clipboard.copy(null, cut: true, targets: ['a']);
+    final cut = clipboard.copy(null, cut: true);
     session.move(['a'], const Offset(40, 0));
     final beforeCut = session.document;
     write.complete();
@@ -644,30 +644,25 @@ void main() {
   });
 
   for (final cut in [false, true]) {
-    for (final explicitTargets in [false, true]) {
-      test(
-        '${cut ? 'Cut' : 'Copy'} preserves stack order with reversed ${explicitTargets ? 'targets' : 'selection'}',
-        () async {
-          final session = testSession(_menuDocument)..setSelection(explicitTargets ? ['a'] : ['b', 'a']);
-          String? payload;
-          final clipboard = _clipboard(
-            session,
-            writeClipboardText: (text) async => payload = text,
-            readClipboard: () async => (text: payload, image: null),
-          );
-
-          await clipboard.copy(null, cut: cut, targets: explicitTargets ? ['b', 'a'] : null);
-          expect(decodeCanvasClipboard(payload!)!.elements.map((value) => value.id), ['a', 'b']);
-          expect(session.document.elements, cut ? isEmpty : _menuDocument.elements);
-          await clipboard.paste(null);
-          final pasted = session.document.elements.skip(cut ? 0 : 2).toList();
-          expect(pasted, hasLength(2));
-          for (var index = 0; index < 2; index++) {
-            _expectShifted(_menuDocument.elements[index], pasted[index], cut ? Offset.zero : const Offset(24, 24));
-          }
-        },
+    test('${cut ? 'Cut' : 'Copy'} preserves stack order with reversed selection', () async {
+      final session = testSession(_menuDocument)..setSelection(['b', 'a']);
+      String? payload;
+      final clipboard = _clipboard(
+        session,
+        writeClipboardText: (text) async => payload = text,
+        readClipboard: () async => (text: payload, image: null),
       );
-    }
+
+      await clipboard.copy(null, cut: cut);
+      expect(decodeCanvasClipboard(payload!)!.elements.map((value) => value.id), ['a', 'b']);
+      expect(session.document.elements, cut ? isEmpty : _menuDocument.elements);
+      await clipboard.paste(null);
+      final pasted = session.document.elements.skip(cut ? 0 : 2).toList();
+      expect(pasted, hasLength(2));
+      for (var index = 0; index < 2; index++) {
+        _expectShifted(_menuDocument.elements[index], pasted[index], cut ? Offset.zero : const Offset(24, 24));
+      }
+    });
   }
 
   test('delayed Cut does not remove a target restored under the same ID', () async {
@@ -829,7 +824,9 @@ void main() {
 
   for (final group in [false, true]) {
     for (final action in ['Copy', 'Cut', 'Delete']) {
-      testWidgets('$action captures ${group ? 'group' : 'single'} targets, persists, and undoes once', (tester) async {
+      testWidgets('$action from menu acts on ${group ? 'group' : 'single'} selection, persists, and undoes once', (
+        tester,
+      ) async {
         final store = TestLibraryStore(_menuDocument);
         final write = Completer<void>();
         String? payload;
@@ -849,9 +846,6 @@ void main() {
         await _openMenu(tester, const Offset(310, 310));
         expect(find.text('Convert to code'), findsNothing);
         expect(find.text('Convert to text'), findsNothing);
-        for (final model in _models(tester)) {
-          model.setSelected(value: model.data.id == 'b');
-        }
         await tester.tap(find.text(action));
         await tester.pump();
         expect(find.text('Arrange'), findsNothing);
@@ -1007,7 +1001,7 @@ void main() {
     LogicalKeyboardKey.delete,
   ]) {
     for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
-      testWidgets('$platform menu shortcut $key uses captured targets and position', (tester) async {
+      testWidgets('$platform menu shortcut $key acts on selection and menu position', (tester) async {
         String? payload;
         await pumpCanvas(
           tester,
@@ -1020,9 +1014,6 @@ void main() {
           ),
         );
         await _openMenu(tester, const Offset(310, 310));
-        for (final model in _models(tester)) {
-          model.setSelected(value: model.data.id == 'b');
-        }
         if (key == LogicalKeyboardKey.delete) {
           await tester.sendKeyEvent(platform == TargetPlatform.macOS ? LogicalKeyboardKey.backspace : key);
         } else {

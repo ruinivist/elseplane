@@ -55,9 +55,7 @@ class ContextMenu extends StatefulWidget {
     this.title,
     this.controller,
     this.onClose,
-    this.onTapOutside,
     this.consumeOutsideTap = true,
-    this.tapRegionGroupId,
     super.key,
   });
 
@@ -67,9 +65,7 @@ class ContextMenu extends StatefulWidget {
   final String? title;
   final MenuController? controller;
   final VoidCallback? onClose;
-  final TapRegionCallback? onTapOutside;
   final bool consumeOutsideTap;
-  final Object? tapRegionGroupId;
 
   static const double width = _ContextMenuState._menuWidth + 8; // Includes the menu surface's padding.
 
@@ -136,7 +132,7 @@ class _ContextMenuState extends State<ContextMenu> {
             style: style,
             menuStyle: menuShellStyle(),
             leadingIcon: Icon(action.icon, size: 16),
-            menuChildren: [_surface(_items(context, action.groups))],
+            menuChildren: [MenuSurface(children: _items(context, action.groups))],
             child: label,
           )
         : MenuItemButton(
@@ -165,17 +161,6 @@ class _ContextMenuState extends State<ContextMenu> {
     ],
   ];
 
-  Widget _surface(List<Widget> children, {TapRegionCallback? onTapOutside}) {
-    final surface = MenuSurface(children: children);
-    if (widget.tapRegionGroupId == null && onTapOutside == null) return surface;
-    return TapRegion(
-      behavior: HitTestBehavior.opaque,
-      groupId: widget.tapRegionGroupId,
-      onTapOutside: onTapOutside,
-      child: surface,
-    );
-  }
-
   // ---------- Rendering ----------
 
   @override
@@ -188,8 +173,8 @@ class _ContextMenuState extends State<ContextMenu> {
       onOpen: widget.controller == null ? _focusFirstAction : null,
       onClose: widget.onClose,
       menuChildren: [
-        _surface(
-          [
+        MenuSurface(
+          children: [
             if (widget.title case final title?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
@@ -197,7 +182,6 @@ class _ContextMenuState extends State<ContextMenu> {
               ),
             ..._items(context, widget.groups),
           ],
-          onTapOutside: widget.onTapOutside,
         ),
       ],
       builder: (context, menuController, child) => widget.controller != null

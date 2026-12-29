@@ -222,11 +222,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsNothing);
     expect(find.text('Unlock'), findsOneWidget);
-    session.undo();
+    session.toggleLock({'box'});
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsOneWidget);
     expect(find.text('Unlock'), findsNothing);
+    session.undo();
+    await tester.pumpAndSettle();
+    expect(find.text('Lock'), findsNothing);
+    expect(groups(), isEmpty);
 
+    await tester.tapAt(_boxCenter, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Lock'), findsNothing);

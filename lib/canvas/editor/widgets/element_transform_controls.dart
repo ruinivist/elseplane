@@ -24,14 +24,12 @@ class ElementTransformControls extends StatelessWidget {
     this.onRotate,
     this.onLock,
     this.locked = false,
-    this.inherited = false,
     super.key,
   });
 
   final String elementName;
   final VoidCallback? onLock;
   final bool locked;
-  final bool inherited;
   final double rotation;
   final ValueChanged<Offset> onMove;
   final ValueChanged<double>? onRotate;
@@ -99,7 +97,7 @@ class ElementTransformControls extends StatelessWidget {
             size: size,
             child: IconButton(
               key: ValueKey('$elementName-block-lock-control'),
-              tooltip: inherited
+              tooltip: onLock == null
                   ? 'Locked by frame'
                   : locked
                   ? 'Unlock'

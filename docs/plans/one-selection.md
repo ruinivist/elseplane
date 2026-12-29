@@ -173,7 +173,7 @@ at the first step where they can pass completely.
   to S31, S36, S37.
 - [x] **5. Drags.** (Large) Marquee preview, Alt-drag selection on release, Escape
   and the drag guard. Covers S10 to S12.
-- [ ] **6. Commands and menus.** (Medium ↓) Shared eligibility, live menu targets,
+- [x] **6. Commands and menus.** (Medium ↓) Shared eligibility, live menu targets,
   right-click rules. Covers S25, S38.
 - [ ] **7. Pastes, drops and links.** (Medium) Choosing Select first, the landing
   check, frame copies and link opening. Covers S14, S17 to S19, S26, S32 to S35.

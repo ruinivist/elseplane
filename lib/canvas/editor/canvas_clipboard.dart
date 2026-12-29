@@ -130,7 +130,7 @@ Future<MediaFile?> readCanvasFile(DataReader? reader, Map<FileFormat, String> ty
 // ---------- Canvas clipboard workflow ----------
 
 /// Interprets clipboard values and commits accepted canvas edits.
-/// Scoped to one editor lifetime; browser events and menus supply captured targets.
+/// Scoped to one editor lifetime.
 class CanvasClipboard {
   CanvasClipboard({
     required this.session,
@@ -186,15 +186,9 @@ class CanvasClipboard {
   (String, Offset?)? _pointerReference;
 
   MediaElementData newMedia(String url) => _newMediaData(url);
-  Future<void> copy(
-    ClipboardWriter? writer, {
-    bool cut = false,
-    List<String>? targets,
-  }) async {
-    if (!enabled() || (targets == null && (menuOpen() || editing()))) {
-      return;
-    }
-    final ids = targets ?? session.selectedIds;
+  Future<void> copy(ClipboardWriter? writer, {bool cut = false}) async {
+    if (!enabled() || menuOpen() || editing()) return;
+    final ids = session.selectedIds;
     if (ids.isEmpty) return;
     final sourceDirectory = canvasDirectory;
     try {

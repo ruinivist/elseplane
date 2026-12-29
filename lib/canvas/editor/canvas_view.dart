@@ -82,17 +82,17 @@ typedef _ResizeHandleSpec = ({
   Drag Function(CanvasInputTarget target) startDrag,
 });
 
-/// The open context menu's targets and where it was opened.
+/// Where the open context menu was opened, and the interaction state it closes with.
 @immutable
 class _ObjectMenu {
   const _ObjectMenu({
-    required this.targetIds,
+    required this.interaction,
     required this.position,
     required this.viewport,
     required this.arrangeOnly,
   });
 
-  final List<String> targetIds;
+  final CanvasInteraction interaction;
   final Offset position;
   final CanvasViewport viewport;
   final bool arrangeOnly;
@@ -165,13 +165,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   ({String id, int generation})? _activeJump;
   final MenuController _contextMenuController = MenuController();
   final GlobalKey _contextMenuKey = GlobalKey();
-  final Object _contextMenuTapRegionGroup = Object();
   final _contextMenuFocusNode = FocusNode(debugLabel: 'Canvas context menu');
   final _canvasFocus = FocusNode(debugLabel: 'Canvas', skipTraversal: true);
   final _objectMenu = ValueNotifier<_ObjectMenu?>(null);
-  List<CanvasElementData> get _contextMenuTargets => [
-    for (final id in _objectMenu.value?.targetIds ?? const <String>[]) ?_session.element(id),
-  ];
   late CanvasViewport _inputViewport;
   final _geometryListeners = <String, VoidCallback>{};
   final _resources = <String, ElementResources>{};
@@ -289,7 +285,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       session: _session,
       attachments: _attachmentStore,
       enabled: () => mounted && _documentLoaded && ModalRoute.of(context)?.isCurrent != false,
-      menuOpen: () => _contextMenuController.isOpen,
+      menuOpen: () => _objectMenu.value != null,
       editing: () => _editingElement,
       pointerPosition: () => _canvasPointerPosition.value,
       scale: () => _canvasController.scale,
@@ -316,7 +312,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       blocked: () => widget.libraryOpen,
       currentRoute: () => ModalRoute.of(context)?.isCurrent != false,
       editing: () => _editingElement,
-      menuOpen: () => _contextMenuController.isOpen,
+      menuOpen: () => _objectMenu.value != null,
       foreignMenuOpen: () => _controlMenuOpen,
       nativeClipboard: () => _clipboardEvents != null,
       openLibrary: () => widget.onOpenLibrary(_input),
@@ -326,13 +322,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           forward
               ? (toEnd ? CanvasArrange.front : CanvasArrange.forward)
               : (toEnd ? CanvasArrange.back : CanvasArrange.backward),
-          _commandTargets,
+          _selectedInStackingOrder,
         );
       },
       copy: ({required cut}) {
-        final targets = _contextMenuController.isOpen ? _contextMenuTargets : null;
-        if (targets != null) _closeContextMenu();
-        if (_canCopyDirectly) unawaited(_copySelection(null, cut: cut, targets: targets));
+        _closeContextMenu();
+        if (_canCopyDirectly) unawaited(_copySelection(null, cut: cut));
       },
       paste: () {
         final position = _objectMenu.value?.position;
@@ -340,7 +335,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         if (_canPasteDirectly) unawaited(_pasteSelection(null, position: position));
       },
       delete: () {
-        final targets = _commandTargets;
+        final targets = _selectedInStackingOrder;
         _closeContextMenu();
         _removeElements(targets);
       },
@@ -537,6 +532,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     } else if (_backdropForegroundId != _foregroundIdOf(_session)) {
       _refreshGlassBackdrops();
     }
+    if (_objectMenu.value case final menu? when !identical(menu.interaction, _session.interaction)) {
+      _closeContextMenu();
+    }
     if (_session.controlsId case final id?) _controlsAnchorId.value = id;
     _publishElementRenderStates();
   }
@@ -573,9 +571,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Object context menu and ordering ----------
 
-  List<CanvasElementData> get _commandTargets =>
-      _contextMenuController.isOpen ? _contextMenuTargets : _selectedInStackingOrder;
-
   void _openArrangeMenu(CanvasElementData value, Rect buttonBounds) {
     if (_canvasInputBlocked || _session.element(value.id) == null || _session.tool != CanvasTool.select) return;
     final left = buttonBounds.left - ContextMenu.width - 4;
@@ -583,42 +578,36 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       left >= MediaQuery.paddingOf(context).left ? left : buttonBounds.right + 4,
       buttonBounds.top,
     );
-    _openCanvasContextMenu(value, position, arrangeOnly: true);
+    _session.endTyping();
+    _showMenu(position, arrangeOnly: true);
   }
 
-  void _openCanvasContextMenu(CanvasElementData? model, Offset position, {bool arrangeOnly = false}) {
+  void _openCanvasContextMenu(CanvasElementData? model, Offset position) {
     if ((model != null && _session.element(model.id) == null) || _session.tool != CanvasTool.select) return;
     if (model == null || !_session.isSelected(model.id)) _session.setSelection([?model?.id]);
     if (model != null) _promoteAuto([model]);
+    _showMenu(position);
+  }
+
+  void _showMenu(Offset position, {bool arrangeOnly = false}) {
     _finishHistoryOperation();
     _dropHovering.value = false;
-    // Reopening would otherwise close the old menu after the new targets are captured.
+    // Reopening would otherwise close the old menu after the new menu is stored.
     if (_contextMenuController.isOpen) _closeContextMenu();
     final box = _contextMenuKey.currentContext!.findRenderObject()! as RenderBox;
     final menu = _objectMenu.value = _ObjectMenu(
-      targetIds: model == null ? const [] : _selectedInStackingOrder.map((model) => model.id).toList(),
+      interaction: _session.interaction,
       position: _screenToCanvas(box.globalToLocal(position)),
       viewport: _viewport,
       arrangeOnly: arrangeOnly,
     );
-    // Build the captured targets before opening; editor release callbacks finish first.
+    // Build the menu items before opening; editor release callbacks finish first.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !identical(menu, _objectMenu.value)) return;
       final box = _contextMenuKey.currentContext!.findRenderObject()! as RenderBox;
       _contextMenuController.open(position: box.globalToLocal(position));
       _contextMenuFocusNode.requestFocus();
     });
-  }
-
-  void _handleContextMenuOutsideTap(PointerDownEvent event) {
-    _contextMenuController.close();
-    // Canvas presses decide on release.
-    if (event.kind != PointerDeviceKind.touch &&
-        !_input.hasPointer(event.pointer) &&
-        event.buttons == kPrimaryButton &&
-        !_selectionModifierPressed.value) {
-      _session.setSelection(const []);
-    }
   }
 
   void _contextMenuClosed() {
@@ -689,7 +678,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   List<List<ContextMenuAction>> _arrangeContextMenuActions({bool standalone = false}) {
-    final targets = _contextMenuTargets;
+    final targets = _selectedInStackingOrder;
     final macOS = Theme.of(context).platform == TargetPlatform.macOS;
     final members = targets.where((value) => value is! FrameElementData);
     final auto = members.isNotEmpty && members.every((model) => model.autoArrange);
@@ -702,7 +691,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         label: label,
         focusNode: focus ? _contextMenuFocusNode : null,
         icon: icon,
-        onPressed: enabled ? () => _arrange(action, _contextMenuTargets) : null,
+        onPressed: enabled ? () => _arrange(action, _selectedInStackingOrder) : null,
         closeOnActivate: false,
         shortcut: SingleActivator(
           action == CanvasArrange.forward || action == CanvasArrange.front
@@ -723,7 +712,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             value: auto,
             focusNode: standalone ? _contextMenuFocusNode : null,
             onPressed: () {
-              final targets = _contextMenuTargets;
+              final targets = _selectedInStackingOrder;
               final liveMembers = targets.where((value) => value is! FrameElementData);
               if (liveMembers.isEmpty) return;
               _setAutoArrange(targets, !liveMembers.every((model) => model.autoArrange));
@@ -743,7 +732,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   List<List<ContextMenuAction>> _objectContextMenuActions() {
-    final targets = _contextMenuTargets;
+    final targets = _selectedInStackingOrder;
     final position = _objectMenu.value?.position;
     final macOS = Theme.of(context).platform == TargetPlatform.macOS;
     SingleActivator shortcut(LogicalKeyboardKey key, {bool shift = false}) =>
@@ -760,7 +749,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       }
     }
     final auto = members.every((v) => v.autoFrame);
-    final unlock = targets.every((v) => v.locked);
+    final lock = _session.lockChange(ids);
     VoidCallback run(VoidCallback action) =>
         () => _dispatchContextMenuAction(action);
     return [
@@ -780,7 +769,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               shortcut: shortcut(LogicalKeyboardKey.keyX),
               focusNode: _canCopyDirectly ? _contextMenuFocusNode : null,
               onPressed: _canCopyDirectly
-                  ? () => _dispatchContextMenuAction(() => unawaited(_copySelection(null, cut: true, targets: targets)))
+                  ? () => _dispatchContextMenuAction(() => unawaited(_copySelection(null, cut: true)))
                   : null,
             ),
           ContextMenuAction(
@@ -788,7 +777,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             icon: LucideIcons.copy,
             shortcut: shortcut(LogicalKeyboardKey.keyC),
             onPressed: _canCopyDirectly
-                ? () => _dispatchContextMenuAction(() => unawaited(_copySelection(null, targets: targets)))
+                ? () => _dispatchContextMenuAction(() => unawaited(_copySelection(null)))
                 : null,
           ),
         ],
@@ -862,10 +851,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             ),
           ],
           ContextMenuAction(
-            label: unlock ? 'Unlock' : 'Lock',
-            icon: unlock ? Icons.lock_open : Icons.lock_outline,
+            label: lock.lock ? 'Lock' : 'Unlock',
+            icon: lock.lock ? Icons.lock_outline : Icons.lock_open,
             shortcut: shortcut(LogicalKeyboardKey.keyL, shift: true),
-            onPressed: run(() => _session.toggleLock(ids)),
+            onPressed: lock.ids.isEmpty ? null : run(() => _session.toggleLock(ids)),
           ),
           if (targets.every((value) => value is TextElementData))
             ContextMenuAction(
@@ -1603,7 +1592,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   void _command(ValueChanged<Set<String>> action) {
-    final ids = _commandTargets.map((v) => v.id).toSet();
+    final ids = _selectedInStackingOrder.map((v) => v.id).toSet();
     _closeContextMenu();
     if (ids.isNotEmpty) action(ids);
   }
@@ -1725,9 +1714,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _handleWebWrite(ClipboardWriteEvent event, {required bool cut}) {
     if (_input.pressing) return;
-    final targets = _contextMenuController.isOpen ? _contextMenuTargets : null;
-    if (targets != null) _closeContextMenu();
-    unawaited(_copySelection(event, cut: cut, targets: targets));
+    _closeContextMenu();
+    unawaited(_copySelection(event, cut: cut));
   }
 
   void _handleWebPaste(ClipboardReadEvent event) {
@@ -1738,8 +1726,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     unawaited(_pasteSelection(event.getClipboardReader(), position: position));
   }
 
-  Future<void> _copySelection(ClipboardWriter? writer, {bool cut = false, List<CanvasElementData>? targets}) =>
-      _clipboard.copy(writer, cut: cut, targets: targets?.map((a) => a.id).toList());
+  Future<void> _copySelection(ClipboardWriter? writer, {bool cut = false}) => _clipboard.copy(writer, cut: cut);
   Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) {
     final background = _newBlockBackground;
     final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
@@ -1782,7 +1769,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (values.isEmpty) return;
     final ids = values.map((a) => a.id).toSet();
     if (ids.contains(_activeJump?.id)) _interruptJump();
-    if (_objectMenu.value?.targetIds.any(ids.contains) ?? false) _closeContextMenu();
     if (ids.contains(_controlsAnchorId.value)) _controlsAnchorId.value = null;
     final retired = <ChangeNotifier>[];
     for (final id in ids) {
@@ -2028,6 +2014,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     key: _controlsPortalKey,
     overlayChildBuilder: (_, layout) {
       final locked = _session.isLocked(anchor.id);
+      final lock = _session.lockChange({anchor.id});
       final bodyOffset = switch (anchor) {
         FrameElementData() => FrameGeometry.bodyOffset(scale, elementTitleHeight),
         MediaElementData(pdf: != null) => const Offset(0, elementTitleHeight),
@@ -2058,37 +2045,31 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                         ? _LiveControls(
                             key: ValueKey(anchor.id),
                             id: anchor.id,
-                            child: Listener(
-                              onPointerDown: (event) => target.pointerDown(event, control: true),
-                              child: CanvasPressScope(
-                                entry: target,
-                                child: ElementTransformControls(
-                                  key: ValueKey(anchor.id),
-                                  elementName: anchor.type,
-                                  locked: locked,
-                                  inherited: _session.ownerLocked(anchor) && !anchor.locked,
-                                  onLock: _session.ownerLocked(anchor) && !anchor.locked
-                                      ? null
-                                      : () => _session
-                                          ..endTyping()
-                                          ..toggleLock({anchor.id}),
-                                  rotation: _rotation(anchor),
-                                  onMove: (delta) => _moveSelectedChildren(anchor, delta),
-                                  onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
-                                  onRotate: switch (anchor) {
-                                    final CanvasElementData model when _canRotate(model) => (angle) => _rotateElement(
-                                      model,
-                                      angle,
-                                    ),
-                                    _ => null,
-                                  },
-                                  onDelete: () {
-                                    if (!_canvasInputBlocked) _removeElements([anchor]);
-                                  },
-                                  onTransformEnd: target.finish,
-                                  rotationCenter: () => _elementCenter(anchor),
+                            target: target,
+                            child: ElementTransformControls(
+                              key: ValueKey(anchor.id),
+                              elementName: anchor.type,
+                              locked: locked,
+                              onLock: lock.ids.isEmpty
+                                  ? null
+                                  : () => _session
+                                      ..endTyping()
+                                      ..toggleLock({anchor.id}),
+                              rotation: _rotation(anchor),
+                              onMove: (delta) => _moveSelectedChildren(anchor, delta),
+                              onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
+                              onRotate: switch (anchor) {
+                                final CanvasElementData model when _canRotate(model) => (angle) => _rotateElement(
+                                  model,
+                                  angle,
                                 ),
-                              ),
+                                _ => null,
+                              },
+                              onDelete: () {
+                                if (!_canvasInputBlocked) _removeElements([anchor]);
+                              },
+                              onTransformEnd: target.finish,
+                              rotationCenter: () => _elementCenter(anchor),
                             ),
                           )
                         : const SizedBox(
@@ -2123,18 +2104,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                             ? _LiveControls(
                                 key: ValueKey(anchor.id),
                                 id: anchor.id,
-                                child: Listener(
-                                  onPointerDown: (event) => target.pointerDown(event, control: true),
-                                  child: CanvasPressScope(
-                                    entry: target,
-                                    child: Builder(
-                                      builder: (context) => ResizeHandle(
-                                        key: ValueKey(handleSpec.key),
-                                        semanticLabel: handleSpec.semanticLabel,
-                                        showCornerSurface: handleSpec.showCornerSurface,
-                                        gestures: canvasDragGestures(context, (_) => handleSpec.startDrag(target)),
-                                      ),
-                                    ),
+                                target: target,
+                                child: Builder(
+                                  builder: (context) => ResizeHandle(
+                                    key: ValueKey(handleSpec.key),
+                                    semanticLabel: handleSpec.semanticLabel,
+                                    showCornerSurface: handleSpec.showCornerSurface,
+                                    gestures: canvasDragGestures(context, (_) => handleSpec.startDrag(target)),
                                   ),
                                 ),
                               )
@@ -2194,7 +2170,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       onClose: () {
         if (identical(menu, _objectMenu.value)) _contextMenuClosed();
       },
-      onTapOutside: _handleContextMenuOutsideTap,
       consumeOutsideTap: false,
       title: menu != null && menu.arrangeOnly ? 'Arrange' : null,
       groups: switch (menu) {
@@ -2202,7 +2177,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         _ObjectMenu(arrangeOnly: true) => _arrangeContextMenuActions(standalone: true),
         _ => _objectContextMenuActions(),
       },
-      tapRegionGroupId: _contextMenuTapRegionGroup,
       child: child!,
     );
   }
@@ -2417,15 +2391,23 @@ class _DropHighlight extends StatelessWidget {
 
 /// Refuses presses once [id] no longer shows its controls, while they animate away.
 class _LiveControls extends StatelessWidget {
-  const _LiveControls({required this.id, required this.child, super.key});
+  const _LiveControls({required this.id, required this.target, required this.child, super.key});
 
   final String id;
+  final CanvasInputTarget target;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     ignoring: context.select<EditorSession, bool>((session) => session.controlsId != id),
-    child: child,
+    child: Listener(
+      onPointerDown: (event) => target.pointerDown(event, control: true),
+      child: ValueListenableBuilder(
+        valueListenable: context.read<CanvasInput>().modifierPressed,
+        builder: (context, absorbing, child) => AbsorbPointer(absorbing: absorbing, child: child),
+        child: CanvasPressScope(entry: target, child: child),
+      ),
+    ),
   );
 }
 

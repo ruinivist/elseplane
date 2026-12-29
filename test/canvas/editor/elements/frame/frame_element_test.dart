@@ -585,6 +585,46 @@ void main() {
     expect(session.element('f')!.autoArrange, isFalse);
   });
 
+  testWidgets('locked frame member gates Lock and Frame selection in button, menu and keyboard', (tester) async {
+    final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
+    final session = await mount(tester, [frame.copyWith(locked: true), member])
+      ..setSelection(['s']);
+    await tester.pumpAndSettle();
+    IconButton lockButton() => tester.widget(find.byKey(const ValueKey('shape-block-lock-control')));
+    MenuItemButton item(String label) => tester.widget(find.widgetWithText(MenuItemButton, label));
+
+    expect(lockButton().onPressed, isNull);
+    expect(lockButton().tooltip, 'Locked by frame');
+    await tester.tapAt(const Offset(340, 290), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(item('Lock').onPressed, isNull);
+    expect(item('Frame selection').onPressed, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await pressCommand(tester, LogicalKeyboardKey.keyL, shift: true);
+    await pressCommand(tester, LogicalKeyboardKey.keyG);
+    expect(session.element('s')!.locked, isFalse);
+    expect(session.document.elements.whereType<FrameElementData>(), hasLength(1));
+
+    session
+      ..toggleLock({'f'})
+      ..toggleLock({'s'})
+      ..toggleLock({'f'});
+    await tester.pumpAndSettle();
+    expect(lockButton().onPressed, isNotNull);
+    expect(lockButton().tooltip, 'Unlock');
+    await tester.tapAt(const Offset(340, 290), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    expect(item('Unlock').onPressed, isNotNull);
+    expect(item('Frame selection').onPressed, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await pressCommand(tester, LogicalKeyboardKey.keyL, shift: true);
+    await tester.pumpAndSettle();
+    expect(session.element('s')!.locked, isFalse);
+    expect(lockButton().onPressed, isNull);
+  });
+
   testWidgets('frame resize handle receives presses when a member covers its corner', (tester) async {
     final cover = shape.copyWith(
       position: const Offset(520, 410),

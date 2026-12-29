@@ -445,12 +445,21 @@ class EditorSession extends ChangeNotifier {
     return ids;
   }
 
+  /// What the Lock command would do to [ids]. It does nothing if the returned ids are empty.
+  ({bool lock, Set<String> ids}) lockChange(Set<String> ids) {
+    if (ids.any((id) => element(id) == null)) return (lock: true, ids: const {});
+    final lockable = ids.where((id) => !isLocked(id)).toSet();
+    if (lockable.isNotEmpty) return (lock: true, ids: lockable);
+    final unlockable = ids.where((id) => element(id)!.locked).toSet();
+    return unlockable.isEmpty ? (lock: true, ids: const {}) : (lock: false, ids: unlockable);
+  }
+
   void toggleLock(Set<String> ids) {
     if (!_live) return;
-    if (ids.isEmpty || ids.any((id) => element(id) == null)) return;
-    final lock = !ids.every((id) => element(id)!.locked);
+    final change = lockChange(ids);
+    if (change.ids.isEmpty) return;
     finishOperation();
-    _change(ids, (v) => v.copyWith(locked: lock));
+    _change(change.ids, (v) => v.copyWith(locked: change.lock));
     finishOperation();
   }
 

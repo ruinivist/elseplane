@@ -496,19 +496,19 @@ void main() {
     });
   }
 
-  testWidgets('direct shortcuts use captured targets and navigation dismisses the popover', (tester) async {
+  testWidgets('direct shortcuts act on selection and navigation dismisses the popover', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     await _openArrangePopover(tester);
-    _models(tester)['a']!.setSelected(value: false);
-    _models(tester)['c']!.setSelected(value: true);
     await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
     expect(canvasController(tester).childOrder, ['b', 'c', 'd', 'a']);
     expect(find.byType(MenuSurface), findsOneWidget);
     await pressCommand(tester, LogicalKeyboardKey.bracketLeft, repeat: true);
     expect(canvasController(tester).childOrder, ['b', 'a', 'c', 'd']);
     expect(find.byType(MenuSurface), findsOneWidget);
-    await _dismissMenu(tester);
+    _models(tester)['c']!.setSelected(value: true);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuSurface), findsNothing);
     await clickAt(tester, const Offset(305, 305));
     await _openArrangePopover(tester);
     canvasController(tester).updateScalebyDelta(0.1);
@@ -579,12 +579,6 @@ void main() {
           } else {
             await _open(tester, const Offset(305, 305));
             await _openArrange(tester);
-          }
-          if (group) {
-            _models(tester)['a']!.setSelected(value: false);
-            _models(tester)['b']!.setSelected(value: false);
-            _models(tester)['c']!.setSelected(value: true);
-            await tester.pump();
           }
           final surface = tester.getRect(find.byType(MenuSurface).last);
           final forwardOrders = group
@@ -1067,11 +1061,54 @@ void main() {
 
   testWidgets('outside right-click replaces the menu targets', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_document()));
+    final models = _models(tester);
+    models['b']!.setSelected(value: true);
+    models['d']!.setSelected(value: true);
     await _open(tester, const Offset(375, 375));
+    expect(models['b']!.selected, isTrue);
+    expect(models['d']!.selected, isTrue);
     await _open(tester, const Offset(305, 305));
     expect(find.byType(MenuSurface), findsOneWidget);
+    expect(models['a']!.selected, isTrue);
+    expect(models['b']!.selected, isFalse);
+    expect(models['d']!.selected, isFalse);
+  });
+
+  testWidgets('clicking Zoom closes the object menu and keeps the selection', (tester) async {
+    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await _open(tester, const Offset(305, 305));
+    expect(find.byType(MenuSurface), findsOneWidget);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.moveTo(tester.getCenter(find.byKey(const ValueKey('zoom-control'))));
+    await tester.pumpAndSettle();
+    final before = canvasController(tester).scale;
+    await tester.tap(find.byKey(const ValueKey('zoom-out')), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuSurface), findsNothing);
+    expect(canvasController(tester).scale, lessThan(before));
     expect(_models(tester)['a']!.selected, isTrue);
-    expect(_models(tester)['d']!.selected, isFalse);
+    await mouse.removePointer();
+  });
+
+  testWidgets('Control-clicking an object button only toggles the object', (tester) async {
+    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await clickAt(tester, const Offset(305, 305));
+    final session = canvasSession(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('shape-block-lock-control')), kind: PointerDeviceKind.mouse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(session.element('a')!.locked, isFalse);
+    expect(session.selectedIds, isEmpty);
+    await clickAt(tester, const Offset(305, 305));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('shape-block-delete-control')), kind: PointerDeviceKind.mouse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(session.element('a'), isNotNull);
+    expect(session.selectedIds, isEmpty);
   });
 
   testWidgets('Arrange outside editor click clears selection and resumes editing', (tester) async {
@@ -1285,11 +1322,9 @@ void main() {
     });
   }
 
-  testWidgets('menu shortcuts use captured targets and block unrelated canvas keys', (tester) async {
+  testWidgets('menu shortcuts act on selection and block unrelated canvas keys', (tester) async {
     await pumpCanvas(tester, TestLibraryStore(_document()));
     await _open(tester, const Offset(305, 305));
-    _models(tester)['a']!.setSelected(value: false);
-    _models(tester)['c']!.setSelected(value: true);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
     expect(canvasController(tester).childOrder, ['b', 'c', 'd', 'a']);
