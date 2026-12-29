@@ -16,7 +16,7 @@ Update this table in the commit that finishes a step.
 | Step | Size | State |
 | --- | --- | --- |
 | 0. Commit the specs and this plan | – | Done |
-| 1. Clicking | Small ↓ | To do |
+| 1. Clicking | Small ↓ | Done |
 | 2. Undo | Medium ↓ | To do |
 | 3. Clipboard and frames | Small | To do |
 | 4. Keys and buttons | Small ↓ | To do |
@@ -55,15 +55,19 @@ One lead designs, delegates, reviews and commits. Implementers write the code.
 7. Commits the step on this branch, with the progress table. Never pushes or merges
    without being asked.
 
-**Who does what.** Simple steps go to a cheaper implementer, and steps that need
-judgment go to a stronger one. A second model checks steps 2, 6d and 7 for
-unneeded complexity.
+**Who does what.** Mix the models. Helium and Sonnet do most of the work, to save
+limits, and Opus takes the harder steps. This is the owner's guideline: the lead may
+change the model or its reasoning level when a step needs it. A second model checks
+steps 2, 6d and 7 for unneeded complexity.
 
 | Work | Model |
 | --- | --- |
-| Steps 1, 3, 4, 5, 6a, 6b, 6c, 6e | Gemini Helium, high |
+| Steps 1, 3, 5, 6a, 6b, 6e | Gemini Helium, high |
+| Steps 4, 6c, complexity checks, test cleanup | Claude Sonnet 5.6, high |
 | Steps 2, 6d, 7 | Claude Opus 5.6, medium |
-| Complexity checks, test cleanup | Claude Sonnet 5.6, medium |
+
+If a Helium or Sonnet step comes back wrong twice, give it to Opus instead of sending
+it back again.
 
 **Every brief contains:**
 
@@ -293,13 +297,8 @@ them. Delete tests and fixtures for older versions.
 
 ### 7. Markdown shape labels
 
-**Ask the owner first:**
-
-1. Can an image be pasted into a label? Suggested: yes, if sharing the Text code makes
-   it nearly free. Transfers must then look for images in labels too
-   (`attachment_references.dart`).
-2. While typing, does a label show its Markdown in the code font, as Text does?
-   Suggested: yes, the same as Text.
+The owner decided: images can be pasted into a label, and while typing a label shows
+its Markdown in the code font, as Text does.
 
 (31) Reuse, don't copy:
 
@@ -309,11 +308,14 @@ them. Delete tests and fixtures for older versions.
 - `TextMarkdownPreview` gets alignment and padding. Its own clicks and drags and its
   **Click to edit** text belong to Text only. The shape owns clicks and drags, so only
   links react inside a label. The spec says how a long label is placed and clipped.
+- Copying, exporting and GitHub transfers only keep image files they find in a Text or a
+  Media. `canvasAttachmentPaths` in `attachment_references.dart` must also look in shape
+  labels, or their images get lost. Check every place that reads or rewrites these paths.
 - Remove the Enter handling and the plain text field from `shape_element_view.dart`.
 - Follow the outline color until a color is chosen, as today.
 - Tests: Markdown shows in a label, Enter adds a line, Escape and clicking away
-  finish, Ctrl+B works, a link opens, a double-click still opens the label, and Find
-  still finds it.
+  finish, Ctrl+B works, a pasted image survives copy and export, a link opens, a
+  double-click still opens the label, and Find still finds it.
 
 ### 8. Try it by hand and close
 
@@ -328,7 +330,7 @@ them. Delete tests and fixtures for older versions.
   [ownership doc](../arch/ownership.md), the
   [gesture guide](../../lib/canvas/editor/gestures/AGENTS.md) and the
   [element guide](../../lib/canvas/editor/elements/AGENTS.md).
-- Remove fixed entries from the [backlog](../backlog.md): empty shape corners, Markdown
+- Remove fixed entries from the [backlog](../backlog.md): Markdown
   in shape labels, rotated text that shifts, and Arrange and Delete controls. Recheck
   "controls act after an interrupted press".
 - Ask whether to delete the [audit report](../research/canvas-tool-interactions.md) and

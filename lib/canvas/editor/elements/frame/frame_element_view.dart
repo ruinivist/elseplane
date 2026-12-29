@@ -9,7 +9,6 @@ import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,7 +37,6 @@ class FrameElementView extends StatefulWidget {
     required this.onActivateWithoutPress,
     required this.onMove,
     required this.onChangeEnd,
-    required this.toolListenable,
     required this.scale,
     required this.selected,
     required this.highlight,
@@ -50,7 +48,6 @@ class FrameElementView extends StatefulWidget {
   final VoidCallback onActivateWithoutPress;
   final ValueChanged<Offset> onMove;
   final VoidCallback onChangeEnd;
-  final ValueListenable<CanvasTool> toolListenable;
   final double scale;
   final bool selected;
   final bool highlight;
@@ -112,26 +109,16 @@ class _FrameElementViewState extends State<FrameElementView> {
                 ),
               ),
             ),
-            // The canvas owns drags in every other tool, so a frame may not claim them.
-            ValueListenableBuilder(
-              valueListenable: widget.toolListenable,
-              builder: (context, tool, child) {
-                final selecting = tool == CanvasTool.select;
-                return CanvasBodyGesture(
-                  behavior: HitTestBehavior.deferToChild,
-                  onTap: widget.onActivate,
-                  onPanStart: selecting ? (details) => _dragPosition = details.globalPosition : null,
-                  onPanUpdate: selecting
-                      ? (details) {
-                          final previous = _dragPosition;
-                          _dragPosition = details.globalPosition;
-                          widget.onMove(_dragPosition - previous);
-                        }
-                      : null,
-                  onPanEnd: (_) => widget.onChangeEnd(),
-                  child: child!,
-                );
+            CanvasBodyGesture(
+              behavior: HitTestBehavior.deferToChild,
+              onTap: widget.onActivate,
+              onPanStart: (details) => _dragPosition = details.globalPosition,
+              onPanUpdate: (details) {
+                final previous = _dragPosition;
+                _dragPosition = details.globalPosition;
+                widget.onMove(_dragPosition - previous);
               },
+              onPanEnd: (_) => widget.onChangeEnd(),
               child: SizedBox.fromSize(
                 size: geometry.bounds.size,
                 child: Stack(

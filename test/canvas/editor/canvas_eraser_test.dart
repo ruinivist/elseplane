@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -192,6 +193,84 @@ void main() {
       await tester.tapAt(onScreen(const Offset(200, 300)), kind: PointerDeviceKind.mouse);
       await tester.pump();
       expect(session.document.elements, isEmpty);
+      await pumpPastSave(tester);
+    });
+  }
+
+  for (final (name, front, hit) in [
+    (
+      'empty corner of an ellipse',
+      ShapeElementData(
+        id: 'front',
+        position: const Offset(220, 220),
+        size: const Size(200, 200),
+        kind: ShapeKind.ellipse,
+        strokeColor: const Color(0xff000000),
+        strokeWidth: 2,
+        fillColor: null,
+      ),
+      const Offset(228, 228),
+    ),
+    (
+      'hidden title strip of a Code block',
+      CodeElementData(
+        id: 'front',
+        position: const Offset(220, 220 + elementTitleHeight),
+        size: const Size(280, 240),
+        language: CodeLanguage.dart,
+        source: '',
+        title: '',
+        showLineNumbers: true,
+      ),
+      const Offset(260, 220 + elementTitleHeight / 2),
+    ),
+    (
+      'hidden title strip of a PDF',
+      MediaElementData(
+        id: 'front',
+        position: const Offset(220, 220 + elementTitleHeight),
+        width: 300,
+        url: 'attachments/00000000-0000-4000-8000-000000000000.pdf',
+        pdf: (title: '', height: 200, position: initialPdfPosition),
+      ),
+      const Offset(260, 220 + elementTitleHeight / 2),
+    ),
+  ]) {
+    testWidgets('click, Ctrl-click and eraser pass through $name', (tester) async {
+      final behind = ShapeElementData(
+        id: 'behind',
+        position: const Offset(200, 200),
+        size: const Size(340, 300),
+        kind: ShapeKind.rectangle,
+        strokeColor: const Color(0xff000000),
+        strokeWidth: 2,
+        fillColor: const Color(0xffffffff),
+        autoArrange: false,
+      );
+      await pumpCanvas(
+        tester,
+        TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [behind, front])),
+      );
+      final session = canvasSession(tester);
+
+      await tester.tapAt(hit, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(session.selectedIds, {'behind'}, reason: 'plain click');
+
+      session.setSelection(const []);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      await tester.tapAt(hit, kind: PointerDeviceKind.mouse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(session.selectedIds, {'behind'}, reason: 'Ctrl-click');
+
+      session.chooseTool(CanvasTool.eraser);
+      await tester.pumpAndSettle();
+      await tester.tapAt(hit, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(session.document.elements.map((element) => element.id), ['front'], reason: 'eraser');
       await pumpPastSave(tester);
     });
   }

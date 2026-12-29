@@ -32,14 +32,6 @@ confirmed behavior.
 - **Reproduced — rotated text shifts when typing ends:** When the Markdown editor
   gives way to a preview of another height, rotated text with automatic height moves, because the box rotates around its center. At 0.65
   radians, going from 168 px to 130 px moved it 11.5 px. Unrotated text is fine.
-- **Seen in code — empty shape corners select and erase:** A plain click on the
-  empty corner of an ellipse, diamond, triangle or hexagon misses the shape, but
-  Ctrl-click selects it and the Eraser removes it, even when another object is
-  visible there. Clicks test the drawn path, while the `AbsorbPointer` around
-  each element in `lib/canvas/editor/canvas_view.dart` takes the whole box for
-  modifier clicks and other tools. All three should miss the empty corner. Use
-  one shared hit test for them.
-  [Audit details](research/canvas-tool-interactions.md).
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.

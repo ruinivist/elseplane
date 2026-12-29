@@ -309,6 +309,8 @@ Check the finished work against every row, for each object kind it can apply to.
 - A shape label is Markdown, with the same formatting shortcuts, links and paste
   rules as a [Text block](#text-blocks). *Why:* the owner does not want plain text
   anywhere, and text should not work differently because it is inside a shape.
+- Images can be pasted into a label, as in Text. While typing, the label shows its
+  Markdown source in the code font. After that it shows the formatted result.
 - In Select, a single click selects the shape at once and does not start typing.
   Primary-mouse double-click opens the label and places the caret at the end. A
   double-click inside an already open label keeps native word selection.

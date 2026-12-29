@@ -1135,7 +1135,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           onActivateWithoutPress: target.activateWithoutPress,
           onMove: target.move,
           onChangeEnd: target.finish,
-          toolListenable: _session.toolListenable,
           scale: scale,
           selected: selected,
           highlight: state.candidate,
@@ -1208,7 +1207,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     };
     return _CanvasElementHost(
       key: _selectionKey(value),
-      model: value,
       session: _session,
       modifierPressed: _selectionModifierPressed,
       onPointerDown: (event) => target.pointerDown(
@@ -2331,28 +2329,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   Iterable<String> hitTest(Offset globalPosition) sync* {
     for (final model in _elements) {
       final box = _selectionKeys[model.id]?.currentContext?.findRenderObject();
-      if (box is RenderBox &&
-          box.hitTest(BoxHitTestResult(), position: box.globalToLocal(globalPosition)) &&
-          _hitsLine(model, screenToCanvas(globalToScreen(globalPosition)))) {
+      if (box is RenderBox && box.hitTest(BoxHitTestResult(), position: box.globalToLocal(globalPosition))) {
         yield model.id;
       }
     }
   }
-
-  /// Outside Select, hosts absorb presses across their whole box, but a stroke or arrow is only its line.
-  bool _hitsLine(CanvasElementData value, Offset canvasPosition) => switch (value) {
-    PenElementData(:final position, :final points, :final width, :final hitSlop) => hitTestPenStroke(
-      canvasPosition - position,
-      points: points,
-      width: width,
-      hitSlop: hitSlop,
-    ),
-    ArrowElementData(:final id, :final strokeWidth) => _arrowGeometries[id]!.hitTest(
-      canvasPosition,
-      strokeWidth: strokeWidth,
-    ),
-    _ => true,
-  };
 
   @override
   void startPan(Offset screenPosition) {
@@ -2465,7 +2446,6 @@ class _LiveControls extends StatelessWidget {
 
 class _CanvasElementHost extends StatelessWidget {
   const _CanvasElementHost({
-    required this.model,
     required this.session,
     required this.modifierPressed,
     required this.onPointerDown,
@@ -2473,7 +2453,6 @@ class _CanvasElementHost extends StatelessWidget {
     super.key,
   });
 
-  final CanvasElementData model;
   final EditorSession session;
   final ValueListenable<bool> modifierPressed;
   final ValueChanged<PointerDownEvent> onPointerDown;
@@ -2481,7 +2460,7 @@ class _CanvasElementHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final listener = Listener(
+    return Listener(
       onPointerDown: (event) {
         if (session.tool == CanvasTool.select) {
           onPointerDown(event);
@@ -2489,20 +2468,31 @@ class _CanvasElementHost extends StatelessWidget {
       },
       child: ListenableBuilder(
         listenable: Listenable.merge([session.toolListenable, modifierPressed]),
-        builder: (context, child) => AbsorbPointer(
-          absorbing: switch (model) {
-            FrameElementData() => false,
-            // Absorbing hits the whole box, but modifier clicks may only select these on their path.
-            PenElementData() || ArrowElementData() => session.tool != CanvasTool.select,
-            _ => session.tool != CanvasTool.select || modifierPressed.value,
-          },
+        builder: (context, child) => _ShapedAbsorbPointer(
+          absorbing: session.tool != CanvasTool.select || modifierPressed.value,
           child: child,
         ),
         child: child,
       ),
     );
-    return listener;
   }
+}
+
+/// Absorbs pointers only where [child] actually hits, instead of its whole box.
+class _ShapedAbsorbPointer extends AbsorbPointer {
+  const _ShapedAbsorbPointer({required super.absorbing, super.child});
+
+  @override
+  RenderAbsorbPointer createRenderObject(BuildContext context) => _RenderShapedAbsorbPointer(absorbing: absorbing);
+}
+
+class _RenderShapedAbsorbPointer extends RenderAbsorbPointer {
+  _RenderShapedAbsorbPointer({super.absorbing});
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => absorbing
+      ? child?.hitTest(BoxHitTestResult(), position: position) ?? false
+      : super.hitTest(result, position: position);
 }
 
 class _ElementControlsPortal extends StatefulWidget {
