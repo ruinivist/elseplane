@@ -61,7 +61,8 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 - Pressing a move, resize or rotate handle ends editing but keeps the element
   active, and the same press can drag it. The media section covers a changed link.
 - Panning, Ctrl/Cmd-clicking elements and presses the canvas ignores leave the
-  field open. A right-click closes it when its menu opens.
+  field open and typing continues. So do page controls that keep the canvas in
+  use, such as zoom and the outline. A right-click closes it when its menu opens.
 
 ### Shape text
 

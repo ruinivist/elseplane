@@ -33,7 +33,8 @@ behavior.
 - An accepted editing press outside the open field closes it. This one check in
   `CanvasInputTarget.pointerDown` covers every element. Don't close fields from a
   handle or by element type. A press is inside only if `CanvasFieldRegion`
-  reports it first.
+  reports it first. That region also stops text fields from dropping their own
+  focus on outside presses, so don't add `onTapOutside` or a `TapRegion`.
 - `ElementResources` opens, focuses and closes every element's fields. Override
   `enterEditing` or `activated` only for what is different about one element, and
   add no branch per type to the canvas.

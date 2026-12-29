@@ -60,7 +60,6 @@ class MediaElementView extends StatefulWidget {
     required this.onResize,
     required this.onActivate,
     required this.onActivateLink,
-    required this.onDeactivate,
     this.blurEnabled = true,
     this.onControlPointerDown,
     this.onChangeEnd,
@@ -77,7 +76,6 @@ class MediaElementView extends StatefulWidget {
   final ValueChanged<Offset> onResize;
   final VoidCallback onActivate;
   final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
-  final VoidCallback onDeactivate;
   final PointerDownEventListener? onControlPointerDown;
 
   static double inlineUrlPanelMaxHeight(BuildContext context) {
@@ -281,19 +279,16 @@ class _MediaElementViewState extends State<MediaElementView> {
                           switchOutCurve: Curves.easeOutCubic,
                           transitionBuilder: _mediaScaleTransition,
                           child: widget.active && showUrlPanel
-                              ? TapRegion(
-                                  groupId: model,
-                                  child: Listener(
-                                    onPointerDown: widget.onControlPointerDown,
-                                    child: _MediaUrlPanel(
-                                      resources: model,
-                                      selected: widget.selected,
-                                      active: widget.active,
-                                      onActivate: widget.onActivate,
-                                      onOpenLink: _openLink,
-                                      onPickFile: _pickFile,
-                                      onPaste: _pasteFromClipboard,
-                                    ),
+                              ? Listener(
+                                  onPointerDown: widget.onControlPointerDown,
+                                  child: _MediaUrlPanel(
+                                    resources: model,
+                                    selected: widget.selected,
+                                    active: widget.active,
+                                    onActivate: widget.onActivate,
+                                    onOpenLink: _openLink,
+                                    onPickFile: _pickFile,
+                                    onPaste: _pasteFromClipboard,
                                   ),
                                 )
                               : const SizedBox(
@@ -307,22 +302,18 @@ class _MediaElementViewState extends State<MediaElementView> {
               );
             },
             child: showUrlPanel || model.data.pdf != null
-                ? TapRegion(
-                    groupId: model,
-                    onTapOutside: (_) => widget.onDeactivate(),
-                    child: _MediaBody(
-                      resources: model,
-                      selected: widget.selected,
-                      active: widget.active,
-                      blurEnabled: widget.blurEnabled,
-                      onActivate: widget.onActivate,
-                      onActivateLink: widget.onActivateLink,
-                      onOpenLink: _openLink,
-                      onMove: widget.onMove,
-                      onChangeEnd: widget.onChangeEnd,
-                      onResize: widget.onResize,
-                      onControlPointerDown: widget.onControlPointerDown,
-                    ),
+                ? _MediaBody(
+                    resources: model,
+                    selected: widget.selected,
+                    active: widget.active,
+                    blurEnabled: widget.blurEnabled,
+                    onActivate: widget.onActivate,
+                    onActivateLink: widget.onActivateLink,
+                    onOpenLink: _openLink,
+                    onMove: widget.onMove,
+                    onChangeEnd: widget.onChangeEnd,
+                    onResize: widget.onResize,
+                    onControlPointerDown: widget.onControlPointerDown,
                   )
                 : _MediaUrlPanel(
                     resources: model,
@@ -680,17 +671,12 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                               },
                               child: TextField(
                                 key: const ValueKey('media-url-field'),
-                                groupId: widget.resources,
                                 contextMenuBuilder: null,
                                 controller: widget.resources.controller,
                                 focusNode: widget.resources.focusNode,
                                 readOnly: !widget.active,
                                 canRequestFocus: widget.active,
                                 onTap: widget.onActivate,
-                                onTapOutside: (_) {
-                                  widget.resources.commitUrl();
-                                  widget.resources.focusNode.unfocus();
-                                },
                                 onSubmitted: (_) {
                                   widget.resources.commitUrl();
                                 },
@@ -710,32 +696,26 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                           ),
                         ),
                         if (widget.active && widget.resources.isLink)
-                          TextFieldTapRegion(
-                            groupId: widget.resources,
-                            child: IconButton(
-                              key: const ValueKey('media-open-link'),
-                              tooltip: 'Open link',
-                              onPressed: widget.onOpenLink,
-                              icon: const Icon(Icons.open_in_new, size: 20),
-                            ),
+                          IconButton(
+                            key: const ValueKey('media-open-link'),
+                            tooltip: 'Open link',
+                            onPressed: widget.onOpenLink,
+                            icon: const Icon(Icons.open_in_new, size: 20),
                           ),
-                        TextFieldTapRegion(
-                          groupId: widget.resources,
-                          child: Tooltip(
-                            message: 'Choose file or drop here',
-                            child: compact
-                                ? IconButton(
-                                    key: const ValueKey('media-device-picker'),
-                                    onPressed: widget.onPickFile,
-                                    icon: const Icon(LucideIcons.upload, size: 18),
-                                  )
-                                : TextButton.icon(
-                                    key: const ValueKey('media-device-picker'),
-                                    onPressed: widget.onPickFile,
-                                    icon: const Icon(LucideIcons.upload, size: 18),
-                                    label: const Text('Choose file'),
-                                  ),
-                          ),
+                        Tooltip(
+                          message: 'Choose file or drop here',
+                          child: compact
+                              ? IconButton(
+                                  key: const ValueKey('media-device-picker'),
+                                  onPressed: widget.onPickFile,
+                                  icon: const Icon(LucideIcons.upload, size: 18),
+                                )
+                              : TextButton.icon(
+                                  key: const ValueKey('media-device-picker'),
+                                  onPressed: widget.onPickFile,
+                                  icon: const Icon(LucideIcons.upload, size: 18),
+                                  label: const Text('Choose file'),
+                                ),
                         ),
                       ],
                     ),

@@ -11,8 +11,9 @@ import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:re_editor/re_editor.dart';
 
@@ -382,35 +383,61 @@ void main() {
 
   // ---------- Presses that are not edits ----------
 
-  testWidgets('panning while typing keeps the field and its undo step', (tester) async {
-    final editor = await _pump(tester);
-    await clickAt(tester, _text);
-    final field = find.byKey(const ValueKey('text-markdown-editor'));
-    await tester.enterText(field, 'before');
-    final handle = tester.getCenter(find.byKey(const ValueKey('text-block-handle')));
-    for (final (buttons, position) in [
-      (kSecondaryButton, _text),
-      (kSecondaryButton, _shape),
-      (kSecondaryButton, handle),
-      (kSecondaryButton, _empty),
-      (kMiddleMouseButton, _shape),
-      (kMiddleMouseButton, handle),
-    ]) {
-      final offset = canvasController(tester).offset;
-      final pan = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: buttons);
-      await pan.moveBy(const Offset(30, 0));
-      await pan.moveBy(const Offset(30, 0));
-      expect(editor.editing, (id: 'text', field: EditorField.markdown));
-      expect(canvasController(tester).offset, isNot(offset));
-      await pan.moveBy(const Offset(-60, 0));
-      await pan.up();
-      await tester.pumpAndSettle();
-      expect(editor.editing, (id: 'text', field: EditorField.markdown));
-    }
-    await tester.enterText(field, 'after');
-    await clickAt(tester, _empty);
-    expect(_undoAll(editor), 1);
-  });
+  for (final field in _fields) {
+    testWidgets('panning, Ctrl-clicks, fingers and zooming leave ${field.name} open and typing', (tester) async {
+      final editor = await _pump(tester);
+      final original = editor.element(field.id);
+      await field.open(tester);
+      final focus = FocusManager.instance.primaryFocus!;
+      void expectOpen(String after) {
+        expect(editor.editing, (id: field.id, field: field.field), reason: after);
+        expect(editor.activeId, field.id, reason: after);
+        expect(focus.hasPrimaryFocus, isTrue, reason: after);
+      }
+
+      void type(String text) => field.field == EditorField.source
+          ? codeBlock(tester).controller.text = text
+          // Unlike WidgetTester.enterText, this does not give back a lost focus.
+          : tester.testTextInput.enterText(text);
+
+      final handle = tester.getCenter(find.byKey(ValueKey(field.handles.first.$2)));
+      for (final (position, selected) in [
+        (_shape, {'shape'}),
+        (_text, {'shape', 'text'}),
+        (handle, {'shape', 'text'}),
+      ]) {
+        await controlClickAt(tester, position);
+        expect(editor.selectedIds, selected);
+        expectOpen('Ctrl-click at $position');
+      }
+      type('https://example.com/before');
+      for (final position in [_shape, _text, _empty, handle]) {
+        await tester.tapAt(position);
+        await tester.pumpAndSettle();
+        expectOpen('finger at $position');
+        for (final buttons in [kSecondaryButton, kMiddleMouseButton]) {
+          final offset = canvasController(tester).offset;
+          final pan = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: buttons);
+          await pan.moveBy(const Offset(30, 0));
+          await pan.moveBy(const Offset(30, 0));
+          expect(canvasController(tester).offset, isNot(offset));
+          await pan.moveBy(const Offset(-60, 0));
+          await pan.up();
+          await tester.pumpAndSettle();
+          expectOpen('pan with $buttons at $position');
+        }
+      }
+      await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('zoom-out'))));
+      expectOpen('zoom');
+      if (field.id == 'link') expect(editor.element('link'), original, reason: 'the draft is not applied yet');
+      type('https://example.com/after');
+      await clickAt(tester, _empty);
+      expect(editor.editing, isNull);
+      expect(_content(editor.element(field.id)!, field.field), 'https://example.com/after');
+      expect(_undoAll(editor), 1);
+      expect(editor.element(field.id), original);
+    });
+  }
 
   testWidgets('a right-click closes a field when its menu opens, not on press', (tester) async {
     final editor = await _pump(tester);
@@ -424,16 +451,40 @@ void main() {
     expect(editor.selectedIds, {'text'});
   });
 
-  testWidgets('Ctrl-clicking elements while typing selects them and keeps the field', (tester) async {
-    final editor = await _pump(tester);
-    await clickAt(tester, _text);
-    await controlClickAt(tester, _shape);
-    expect(editor.selectedIds, {'shape'});
-    await controlClickAt(tester, _text);
-    expect(editor.selectedIds, {'shape', 'text'});
-    await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('text-block-handle'))));
-    expect(editor.editing, (id: 'text', field: EditorField.markdown));
-  });
+  // ---------- Leaving a typed link ----------
+
+  for (final MapEntry(key: exit, value: leave) in <String, Future<void> Function(WidgetTester)>{
+    'Escape': (tester) => tester.sendKeyEvent(LogicalKeyboardKey.escape),
+    'choosing a tool': (tester) => tester.tap(find.byKey(const ValueKey('toolbar-shape'))),
+    'opening its menu': (tester) => tester.tapAt(_linkCard, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton),
+    'opening Settings': (tester) => tester.tap(find.byKey(const ValueKey('settings-button'))),
+    'opening Find': (tester) => pressCommand(tester, LogicalKeyboardKey.keyF),
+    'another dialog': (tester) async {
+      showDialog<void>(context: tester.element(find.byType(CanvasToolOptions)), builder: (_) => const SizedBox());
+    },
+    'another field': (tester) async => _input(tester).target('text').activateWithoutPress(edit: true),
+    'clicking away after scrolling it out of view': (tester) async {
+      canvasController(tester).scrollBy(const Offset(20000, 0));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('media-url-field')), findsNothing);
+      await clickAt(tester, _empty);
+    },
+  }.entries) {
+    testWidgets('$exit applies a typed link as one undo step', (tester) async {
+      final editor = await _pump(tester);
+      await _openField(tester, 'link');
+      tester.testTextInput.enterText('https://example.com/other');
+      await leave(tester);
+      await tester.pumpAndSettle();
+      expect(_content(editor.element('link')!, EditorField.mediaUrl), 'https://example.com/other');
+      while ((editor.element('link')! as MediaElementData).url != _link) {
+        final generation = editor.restorationGeneration;
+        editor.undo();
+        expect(editor.restorationGeneration, isNot(generation));
+      }
+      expect(_undoAll(editor), 0);
+    });
+  }
 }
 
 // ---------- Helpers ----------
@@ -545,6 +596,15 @@ Offset _bodyCenter(WidgetTester tester, EditorSession session, String id) => swi
   MediaElementData(:final position, :final width, :final pdf) =>
     position + Offset(width, pdf?.height ?? mediaLinkCardSize(_link, width).height) / 2,
   _ => Offset.zero,
+};
+
+String _content(CanvasElementData value, EditorField field) => switch (value) {
+  TextElementData(:final markdown) => markdown,
+  ShapeElementData(:final text) => text,
+  FrameElementData(:final name) => name,
+  CodeElementData(:final source, :final title) => field == EditorField.source ? source : title,
+  MediaElementData(:final url, :final pdf) => pdf?.title ?? url,
+  _ => '',
 };
 
 double _rotation(CanvasElementData value) => switch (value) {

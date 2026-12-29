@@ -616,11 +616,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   void _clearElementEditing({bool commitMediaDraft = true, bool keepActive = false}) {
-    if (commitMediaDraft) {
-      for (final resource in _resources.values.whereType<MediaResources>()) {
-        if (resource.focusNode.hasFocus) resource.commitUrl();
-      }
-    }
+    if (_resources[_session.editing?.id] case final MediaResources media when commitMediaDraft) media.commitUrl();
     _session.editField(null);
     FocusManager.instance.primaryFocus?.unfocus();
     if (!keepActive) _session.setActive(null);
@@ -1273,9 +1269,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         onChangeEnd: target.finish,
         onResize: (delta) => _resizeMedia(a, delta),
         onControlPointerDown: (event) => target.pointerDown(event, control: true),
-        onDeactivate: () {
-          if (!_contextMenuController.isOpen && _session.activeId == a.id) _setActiveElement(null);
-        },
       ),
       final ShapeElementData a => ShapeElementView(
         data: a,
@@ -1995,12 +1988,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   @override
   void focusCanvas() => _canvasFocus.requestFocus();
 
-  @override
-  Object? get activeTapRegionGroup => switch (_resources[_session.activeId]) {
-    final MediaResources media => media,
-    _ => null,
-  };
-
   void _interruptJump() {
     final wasActive = _activeJump?.generation == _jumpGeneration;
     _activeJump = null;
@@ -2141,7 +2128,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                             ? null
                             : () => _session.toggleLock({editing.id}),
                         rotation: _rotation(editing),
-                        tapRegionGroupId: editing is MediaElementData ? _resources[editing.id] : null,
                         onMove: (delta) => _moveSelectedChildren(editing, delta),
                         onArrange: (bounds) => _openArrangeMenu(editing, bounds),
                         onRotate: switch (editing) {

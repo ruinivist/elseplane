@@ -13,8 +13,4 @@ abstract interface class CanvasActions {
   /// Whether outline actions are unavailable at this moment.
   /// It does not notify; widgets that show it must select its sources.
   bool get outlineBlocked;
-
-  /// The tap region of the active block's own field, or null if it has none.
-  /// It changes only with the session's active element.
-  Object? get activeTapRegionGroup;
 }

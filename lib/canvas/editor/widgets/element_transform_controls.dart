@@ -25,7 +25,6 @@ class ElementTransformControls extends StatelessWidget {
     this.onLock,
     this.locked = false,
     this.inherited = false,
-    this.tapRegionGroupId,
     super.key,
   });
 
@@ -40,108 +39,103 @@ class ElementTransformControls extends StatelessWidget {
   final ValueChanged<Rect> onArrange;
   final VoidCallback onTransformEnd;
   final ValueGetter<Offset> rotationCenter;
-  final Object? tapRegionGroupId;
 
   static const Size size = BSizes.defaultIconButtonSize;
   @override
   Widget build(BuildContext context) {
-    final controls = SizedBox(
+    return SizedBox(
       width: size.width,
-      child: TextFieldTapRegion(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!locked)
-              IconDrag(
-                createGestures: canvasDragGestures,
-                key: ValueKey('$elementName-block-handle'),
-                semanticLabel: 'Move $elementName block',
-                onDragStart: (_) => CallbackDrag(onMove, onEnd: onTransformEnd),
-                icon: const Icon(Icons.drag_indicator, size: 20),
-              ),
-            if (onRotate case final onRotate? when !locked)
-              IconDrag(
-                createGestures: canvasDragGestures,
-                key: ValueKey('$elementName-block-rotate-control'),
-                semanticLabel: 'Rotate $elementName block',
-                onDragStart: (position) => _ElementRotateDrag(
-                  position,
-                  center: rotationCenter,
-                  rotation: rotation,
-                  onRotate: onRotate,
-                  onEnd: onTransformEnd,
-                ),
-                icon: const Icon(Icons.rotate_right, size: 20),
-              ),
-            Tooltip(
-              message: 'Arrange',
-              child: Builder(
-                builder: (context) => MouseRegion(
-                  key: ValueKey('$elementName-block-arrange-control'),
-                  cursor: SystemMouseCursors.click,
-                  child: Semantics(
-                    button: true,
-                    label: 'Arrange $elementName block',
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        final box = context.findRenderObject()! as RenderBox;
-                        onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
-                      },
-                      child: SizedBox.fromSize(
-                        size: BSizes.defaultIconButtonSize,
-                        child: Icon(LucideIcons.layers, size: 20, color: BTheme.of(context).colors.textSecondary),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!locked)
+            IconDrag(
+              createGestures: canvasDragGestures,
+              key: ValueKey('$elementName-block-handle'),
+              semanticLabel: 'Move $elementName block',
+              onDragStart: (_) => CallbackDrag(onMove, onEnd: onTransformEnd),
+              icon: const Icon(Icons.drag_indicator, size: 20),
             ),
-            SizedBox.fromSize(
-              size: size,
-              child: IconButton(
-                key: ValueKey('$elementName-block-lock-control'),
-                tooltip: inherited
-                    ? 'Locked by frame'
-                    : locked
-                    ? 'Unlock'
-                    : 'Lock',
-                onPressed: onLock,
-                iconSize: 20,
-                padding: EdgeInsets.zero,
-                icon: Icon(locked ? Icons.lock_outline : Icons.lock_open),
+          if (onRotate case final onRotate? when !locked)
+            IconDrag(
+              createGestures: canvasDragGestures,
+              key: ValueKey('$elementName-block-rotate-control'),
+              semanticLabel: 'Rotate $elementName block',
+              onDragStart: (position) => _ElementRotateDrag(
+                position,
+                center: rotationCenter,
+                rotation: rotation,
+                onRotate: onRotate,
+                onEnd: onTransformEnd,
               ),
+              icon: const Icon(Icons.rotate_right, size: 20),
             ),
-            Tooltip(
-              message: 'Delete',
-              child: MouseRegion(
-                key: ValueKey('$elementName-block-delete-control'),
+          Tooltip(
+            message: 'Arrange',
+            child: Builder(
+              builder: (context) => MouseRegion(
+                key: ValueKey('$elementName-block-arrange-control'),
                 cursor: SystemMouseCursors.click,
                 child: Semantics(
                   button: true,
-                  label: 'Delete $elementName block',
+                  label: 'Arrange $elementName block',
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: onDelete,
+                    onTap: () {
+                      final box = context.findRenderObject()! as RenderBox;
+                      onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
+                    },
                     child: SizedBox.fromSize(
                       size: BSizes.defaultIconButtonSize,
-                      child: Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: BTheme.of(context).colors.textSecondary,
-                      ),
+                      child: Icon(LucideIcons.layers, size: 20, color: BTheme.of(context).colors.textSecondary),
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          SizedBox.fromSize(
+            size: size,
+            child: IconButton(
+              key: ValueKey('$elementName-block-lock-control'),
+              tooltip: inherited
+                  ? 'Locked by frame'
+                  : locked
+                  ? 'Unlock'
+                  : 'Lock',
+              onPressed: onLock,
+              iconSize: 20,
+              padding: EdgeInsets.zero,
+              icon: Icon(locked ? Icons.lock_outline : Icons.lock_open),
+            ),
+          ),
+          Tooltip(
+            message: 'Delete',
+            child: MouseRegion(
+              key: ValueKey('$elementName-block-delete-control'),
+              cursor: SystemMouseCursors.click,
+              child: Semantics(
+                button: true,
+                label: 'Delete $elementName block',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onDelete,
+                  child: SizedBox.fromSize(
+                    size: BSizes.defaultIconButtonSize,
+                    child: Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: BTheme.of(context).colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
-    final groupId = tapRegionGroupId;
-    return groupId == null ? controls : TapRegion(groupId: groupId, child: controls);
   }
 }
 

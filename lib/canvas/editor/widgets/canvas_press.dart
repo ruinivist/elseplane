@@ -22,6 +22,9 @@ class CanvasPressScope extends InheritedWidget {
 }
 
 /// Reports presses inside an element's text [field], which stays open for them.
+///
+/// Text fields drop their focus when a surrounding [TapRegionSurface] reports a press outside them.
+/// The field gets a surface of its own, so it never hears of those presses and the canvas alone closes it.
 class CanvasFieldRegion extends StatelessWidget {
   const CanvasFieldRegion({required this.field, required this.child, this.control = false, super.key});
 
@@ -30,10 +33,15 @@ class CanvasFieldRegion extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Listener(
-    behavior: HitTestBehavior.opaque,
-    onPointerDown: (event) => CanvasPressScope.read(context)?.entry.pointerDown(event, control: control, field: field),
-    child: child,
+  Widget build(BuildContext context) => TapRegionSurface(
+    child: TextFieldTapRegion(
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) =>
+            CanvasPressScope.read(context)?.entry.pointerDown(event, control: control, field: field),
+        child: child,
+      ),
+    ),
   );
 }
 

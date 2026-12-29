@@ -124,7 +124,6 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
     final inputBlocked = context.select<CanvasInput, bool>((input) => input.blocked);
     final covered = ModalRoute.isCurrentOf(context) == false;
     final blocked = widget.blocked || inputBlocked || covered;
-    final groupId = context.select<EditorSession, Object?>((_) => _actions.activeTapRegionGroup);
     return LayoutBuilder(
       builder: (context, constraints) {
         if (_outline.isEmpty || MediaQuery.sizeOf(context).width < 900 || constraints.maxHeight < _headerHeight) {
@@ -140,14 +139,9 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
                   onPressed: blocked ? null : () => _setOpen(true),
                 ),
               );
-        return TextFieldTapRegion(
-          child: ExcludeFocus(
-            excluding: blocked,
-            child: AbsorbPointer(
-              absorbing: blocked,
-              child: TextFieldTapRegion(enabled: groupId != null, groupId: groupId, child: content),
-            ),
-          ),
+        return ExcludeFocus(
+          excluding: blocked,
+          child: AbsorbPointer(absorbing: blocked, child: content),
         );
       },
     );

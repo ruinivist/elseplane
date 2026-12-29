@@ -666,7 +666,7 @@ void main() {
     expect(find.byKey(const ValueKey('media-url-field')), findsNothing);
   });
 
-  for (final exit in ['Enter', 'mouse outside', 'touch outside', 'focus loss']) {
+  for (final exit in ['Enter', 'mouse outside', 'focus loss']) {
     testWidgets('loaded media keeps its image while drafting until $exit', (tester) async {
       const url = 'https://example.com/image.png';
       const editedUrl = 'https://example.com/edited.png';
@@ -701,8 +701,6 @@ void main() {
           await tester.testTextInput.receiveAction(TextInputAction.done);
         case 'mouse outside':
           await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-        case 'touch outside':
-          await tester.tapAt(const Offset(700, 500));
         case 'focus loss':
           model.focusNode.unfocus();
       }
@@ -1015,7 +1013,6 @@ Widget _mediaView(
         onResize: (_) {},
         onActivate: () => model.session.setActive(model.data.id),
         onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
-        onDeactivate: () => model.session.setActive(null),
       ),
     ),
   ),

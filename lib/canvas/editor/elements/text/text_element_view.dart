@@ -120,13 +120,11 @@ class TextElementView extends StatelessWidget {
                         switchOutCurve: Curves.easeOutCubic,
                         transitionBuilder: _resizeHandleTransition,
                         child: active && !resources.locked
-                            ? TextFieldTapRegion(
-                                child: ResizeHandle(
-                                  key: const ValueKey('text-block-resize-handle'),
-                                  semanticLabel: 'Resize text block',
-                                  onPointerDown: onControlPointerDown,
-                                  gestures: resizeGestures,
-                                ),
+                            ? ResizeHandle(
+                                key: const ValueKey('text-block-resize-handle'),
+                                semanticLabel: 'Resize text block',
+                                onPointerDown: onControlPointerDown,
+                                gestures: resizeGestures,
                               )
                             : const SizedBox(
                                 key: ValueKey('text-block-resize-handle-hidden'),

@@ -24,12 +24,12 @@ confirmed behavior.
   [notification rules](specs/notifications.md). When fixed, drop the reused error
   in `test/app/workspace_loading_test.dart`, "workspace save failures appear as
   notification cards".
-- **Reproduced — panning while typing drops the cursor on web:** In a release web
-  build in Chrome, pressing the right button on empty canvas while typing in a
-  code block moves browser focus from the text input to the page. The block
-  stays active but further typing is lost, although panning should
-  [leave the field open](specs/interaction-model.md#leaving-a-text-field).
-  Widget tests don't show it. Check the other field types and middle-drag too.
+- **Needs a browser check — panning while typing drops the cursor on web:** In a
+  release web build in Chrome, pressing the right button on empty canvas while
+  typing in a code block lost further typing. Fields no longer drop their own
+  focus on [presses that leave them open](specs/interaction-model.md#leaving-a-text-field).
+  Confirm in Chrome that the browser keeps its text input focused too, for every
+  field type and with middle-drag, then remove this entry.
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.
