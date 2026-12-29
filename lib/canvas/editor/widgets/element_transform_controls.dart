@@ -19,7 +19,6 @@ class ElementTransformControls extends StatelessWidget {
     required this.onMove,
     required this.onDelete,
     required this.onArrange,
-    required this.onTransformStart,
     required this.onTransformEnd,
     required this.rotationCenter,
     this.onRotate,
@@ -39,7 +38,6 @@ class ElementTransformControls extends StatelessWidget {
   final ValueChanged<double>? onRotate;
   final VoidCallback onDelete;
   final ValueChanged<Rect> onArrange;
-  final VoidCallback onTransformStart;
   final VoidCallback onTransformEnd;
   final ValueGetter<Offset> rotationCenter;
   final Object? tapRegionGroupId;
@@ -59,10 +57,7 @@ class ElementTransformControls extends StatelessWidget {
                 createGestures: canvasDragGestures,
                 key: ValueKey('$elementName-block-handle'),
                 semanticLabel: 'Move $elementName block',
-                onDragStart: (_) {
-                  onTransformStart();
-                  return CallbackDrag(onMove, onEnd: onTransformEnd);
-                },
+                onDragStart: (_) => CallbackDrag(onMove, onEnd: onTransformEnd),
                 icon: const Icon(Icons.drag_indicator, size: 20),
               ),
             if (onRotate case final onRotate? when !locked)
@@ -70,16 +65,13 @@ class ElementTransformControls extends StatelessWidget {
                 createGestures: canvasDragGestures,
                 key: ValueKey('$elementName-block-rotate-control'),
                 semanticLabel: 'Rotate $elementName block',
-                onDragStart: (position) {
-                  onTransformStart();
-                  return _ElementRotateDrag(
-                    startPosition: position,
-                    center: rotationCenter(),
-                    rotation: rotation,
-                    onRotate: onRotate,
-                    onEnd: onTransformEnd,
-                  );
-                },
+                onDragStart: (position) => _ElementRotateDrag(
+                  position,
+                  center: rotationCenter,
+                  rotation: rotation,
+                  onRotate: onRotate,
+                  onEnd: onTransformEnd,
+                ),
                 icon: const Icon(Icons.rotate_right, size: 20),
               ),
             Tooltip(
@@ -156,28 +148,29 @@ class ElementTransformControls extends StatelessWidget {
 // ---------- Gestures ----------
 
 class _ElementRotateDrag extends Drag {
-  _ElementRotateDrag({
-    required Offset startPosition,
+  _ElementRotateDrag(
+    this._pointer, {
     required this.center,
     required this._rotation,
     required this.onRotate,
     required this.onEnd,
-  }) : _lastPointerAngle = _pointerAngle(startPosition, center);
+  });
 
-  final Offset center;
+  /// Read on every update, because closing a field on press can still change the element's height.
+  final ValueGetter<Offset> center;
   final ValueChanged<double> onRotate;
   final VoidCallback onEnd;
-  double _lastPointerAngle;
+  Offset _pointer;
   double _rotation;
 
   @override
   void update(DragUpdateDetails details) {
-    final pointerAngle = _pointerAngle(details.globalPosition, center);
-    var delta = pointerAngle - _lastPointerAngle;
+    final center = this.center();
+    var delta = _pointerAngle(details.globalPosition, center) - _pointerAngle(_pointer, center);
     if (delta > math.pi) delta -= math.pi * 2;
     if (delta < -math.pi) delta += math.pi * 2;
     _rotation += delta;
-    _lastPointerAngle = pointerAngle;
+    _pointer = details.globalPosition;
     onRotate(_rotation);
   }
 

@@ -440,7 +440,7 @@ rules.
 
 | Feature | Existing source and current behavior | Proposed local owner and callback use | Required behavior and tests |
 | --- | --- | --- | --- |
-| Text | `TextElementView`, `TextMarkdownPreview`, `TextMarkdownEditor`, and `TextEditorResources`; input currently uses `_focusElement(edit: true)` and view callbacks. | Preview/native editor owns edit, focus, and interaction effects. `CanvasView` binds generic activation/interact/move and feature end-edit callback. | Preview activates and edits; Markdown link interaction keeps its behavior and Auto promotion; focused native selection remains native. Resize stays editing; options, move, and rotate end editing as accepted. Test `text_element_test.dart` and `canvas_history_test.dart`. |
+| Text | `TextElementView`, `TextMarkdownPreview`, `TextMarkdownEditor`, and `TextEditorResources`; input currently uses `_focusElement(edit: true)` and view callbacks. | Preview/native editor owns edit, focus, and interaction effects. `CanvasView` binds generic activation/interact/move and feature end-edit callback. | Preview activates and edits; Markdown link interaction keeps its behavior and Auto promotion; focused native selection remains native. Options and every handle press end editing as accepted. Test `text_element_test.dart` and `canvas_history_test.dart`. |
 | Code | `CodeElementView` custom preview pointer tracking, title/source surfaces, and `CodeEditorResources`. | Inactive source/title preview is a `body` role (including a read-only `CodeEditor`); its existing child raw listener owns activation/drag and cancels transient `re_editor` selection. Active editable source/title is a `nativeField` role; Flutter owns caret, selection, IME, and native interaction. Code view/resource owns the state-dependent role and feature policy; generic target provides common operations. | Preserve both roles by interaction state, not widget class. A child raw-up callback completes synchronously before root raw-up; an ordinary recognizer completion may follow root up. Test both timelines, duplicate supplied/root release, stale callback after cancel, exactly-once action/no Select fallback, inactive drag cleanup, and untouched active native editing. Also test rotation, controls, wrapping/scroll boundaries, and history. Update every direct `CodeElementView` constructor caller atomically. |
 | Media | `MediaElementView`, `_MediaBody`, `_MediaUrlPanel`, and `MediaResources`; `CanvasView` currently supplies `target.activate(afterActivate, fromPointer)`. | Shared `_MediaBody` remains the body interaction surface; existing media view/resource owns inactive activation, active open, unresolved URL focus, and image behavior. | Inactive link tap activates only; active admitted body tap opens once; images never open; unresolved links are not launched. Keep native link keyboard/semantics Open, raw resolved URL, launch errors, and source-keyed guards. Preserve `afterActivate`/`fromPointer`. Test media element/link/card/request and clipboard tests. |
 | Shape | `ShapeElementView`, `ShapeEditorResources`, `_QuickTextTap.shapeTarget`, and `_focusElement`. | Shape view captures accepted body tap; `ShapeEditorResources.acceptBodyTap` owns its candidate; common target performs immediate activation/Auto promotion. | First click activates immediately, eligible second same-live-shape click edits; A-B-A, controls, modifiers, drags, fields, culling, restoration, and document change reject stale recognition. Test shape element, input, resources, and history. |
@@ -448,9 +448,8 @@ rules.
 | Arrow | `ArrowElementView` path painter and separate `ArrowEditor` point overlay; `_ArrowDragGesture` is in input. | Arrow view owns body tap/pan and transient body-drag state; common target owns activation/group movement/history. | Path-level hit test still includes dashed gaps; selected group movement and Auto promotion remain; arrow point handles stay separate; secondary button held during drawing still pins handles without changing pointer owner. Test arrow element/tool and input. |
 
 Do not build a central control-action-by-element-type matrix. Keep existing
-feature-specific differences explicit in callbacks: text resize stays editing
-while text options/move/rotate end it; code controls stay editable; shape
-controls end shape editing while leaving it active; media URL draft commits on
+feature-specific differences explicit in callbacks: every handle press ends
+editing while leaving its element active; code stays editable; media URL draft commits on
 normal end but is not committed during undo/redo or restoration. `CanvasView` may
 retain its focus-node-to-`EditorField` lookup for shortcut routing and its closed
 resource/layout switch. Neither becomes a click/edit policy owner.
@@ -775,8 +774,8 @@ only in
 `test/canvas/editor/elements/text/text_element_test.dart`.
 
 Add the existing local activation/edit/focus methods while retaining native
-Markdown editor input, link interaction and Auto promotion. Resize continues
-editing; options, move, and rotate end editing. Preserve existing immediate
+Markdown editor input, link interaction and Auto promotion. Options
+and every handle press end editing. Preserve existing immediate
 `FocusNode.requestFocus` on logical field entry when baseline ordering permits;
 deferred focus belongs to the existing mounted `TextMarkdownEditor` State and
 uses the shared expected-resource/field/target validation contract below. Do not

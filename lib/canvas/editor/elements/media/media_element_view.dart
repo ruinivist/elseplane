@@ -8,6 +8,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/elements/media/pdf_reader.dart';
@@ -560,7 +561,7 @@ class _MediaBodyState extends State<_MediaBody> {
             child: BlockTitleBlur(
               enabled: widget.blurEnabled,
               child: editing
-                  ? Listener(onPointerDown: widget.onControlPointerDown, child: title)
+                  ? CanvasFieldRegion(field: EditorField.title, child: title)
                   : pdf.title.trim().isEmpty
                   ? const SizedBox.shrink()
                   : gestures(
@@ -660,75 +661,86 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                     padding: const EdgeInsets.only(left: 12),
                     child: Text('Media', style: theme.typo.body.copyWith(color: colors.textHeading)),
                   ),
+                // The buttons keep the draft too, so a press on one does not apply it and swap the panel away.
                 Expanded(
-                  child: IgnorePointer(
-                    ignoring: !widget.active,
-                    child: Actions(
-                      actions: {
-                        PasteTextIntent: CallbackAction<PasteTextIntent>(
-                          onInvoke: (_) {
-                            widget.onPaste();
-                            return null;
-                          },
-                        ),
-                      },
-                      child: TextField(
-                        key: const ValueKey('media-url-field'),
-                        groupId: widget.resources,
-                        contextMenuBuilder: null,
-                        controller: widget.resources.controller,
-                        focusNode: widget.resources.focusNode,
-                        readOnly: !widget.active,
-                        canRequestFocus: widget.active,
-                        onTap: widget.onActivate,
-                        onTapOutside: (_) {
-                          widget.resources.commitUrl();
-                          widget.resources.focusNode.unfocus();
-                        },
-                        onSubmitted: (_) {
-                          widget.resources.commitUrl();
-                        },
-                        minLines: 1,
-                        maxLines: _MediaUrlPanel.maxLines,
-                        keyboardType: TextInputType.url,
-                        textInputAction: TextInputAction.done,
-                        cursorColor: colors.accent,
-                        style: theme.typo.body.copyWith(color: colors.textPrimary),
-                        decoration: const InputDecoration(
-                          hintText: _MediaUrlPanel.hint,
-                          border: InputBorder.none,
-                          contentPadding: _MediaUrlPanel.padding,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (widget.active && widget.resources.isLink)
-                  TextFieldTapRegion(
-                    groupId: widget.resources,
-                    child: IconButton(
-                      key: const ValueKey('media-open-link'),
-                      tooltip: 'Open link',
-                      onPressed: widget.onOpenLink,
-                      icon: const Icon(Icons.open_in_new, size: 20),
-                    ),
-                  ),
-                TextFieldTapRegion(
-                  groupId: widget.resources,
-                  child: Tooltip(
-                    message: 'Choose file or drop here',
-                    child: compact
-                        ? IconButton(
-                            key: const ValueKey('media-device-picker'),
-                            onPressed: widget.onPickFile,
-                            icon: const Icon(LucideIcons.upload, size: 18),
-                          )
-                        : TextButton.icon(
-                            key: const ValueKey('media-device-picker'),
-                            onPressed: widget.onPickFile,
-                            icon: const Icon(LucideIcons.upload, size: 18),
-                            label: const Text('Choose file'),
+                  child: CanvasFieldRegion(
+                    field: EditorField.mediaUrl,
+                    control: widget.onMove == null,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: IgnorePointer(
+                            ignoring: !widget.active,
+                            child: Actions(
+                              actions: {
+                                PasteTextIntent: CallbackAction<PasteTextIntent>(
+                                  onInvoke: (_) {
+                                    widget.onPaste();
+                                    return null;
+                                  },
+                                ),
+                              },
+                              child: TextField(
+                                key: const ValueKey('media-url-field'),
+                                groupId: widget.resources,
+                                contextMenuBuilder: null,
+                                controller: widget.resources.controller,
+                                focusNode: widget.resources.focusNode,
+                                readOnly: !widget.active,
+                                canRequestFocus: widget.active,
+                                onTap: widget.onActivate,
+                                onTapOutside: (_) {
+                                  widget.resources.commitUrl();
+                                  widget.resources.focusNode.unfocus();
+                                },
+                                onSubmitted: (_) {
+                                  widget.resources.commitUrl();
+                                },
+                                minLines: 1,
+                                maxLines: _MediaUrlPanel.maxLines,
+                                keyboardType: TextInputType.url,
+                                textInputAction: TextInputAction.done,
+                                cursorColor: colors.accent,
+                                style: theme.typo.body.copyWith(color: colors.textPrimary),
+                                decoration: const InputDecoration(
+                                  hintText: _MediaUrlPanel.hint,
+                                  border: InputBorder.none,
+                                  contentPadding: _MediaUrlPanel.padding,
+                                ),
+                              ),
+                            ),
                           ),
+                        ),
+                        if (widget.active && widget.resources.isLink)
+                          TextFieldTapRegion(
+                            groupId: widget.resources,
+                            child: IconButton(
+                              key: const ValueKey('media-open-link'),
+                              tooltip: 'Open link',
+                              onPressed: widget.onOpenLink,
+                              icon: const Icon(Icons.open_in_new, size: 20),
+                            ),
+                          ),
+                        TextFieldTapRegion(
+                          groupId: widget.resources,
+                          child: Tooltip(
+                            message: 'Choose file or drop here',
+                            child: compact
+                                ? IconButton(
+                                    key: const ValueKey('media-device-picker'),
+                                    onPressed: widget.onPickFile,
+                                    icon: const Icon(LucideIcons.upload, size: 18),
+                                  )
+                                : TextButton.icon(
+                                    key: const ValueKey('media-device-picker'),
+                                    onPressed: widget.onPickFile,
+                                    icon: const Icon(LucideIcons.upload, size: 18),
+                                    label: const Text('Choose file'),
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

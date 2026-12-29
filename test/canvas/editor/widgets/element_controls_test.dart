@@ -24,7 +24,6 @@ void main() {
               onRotate: (_) {},
               onDelete: () => deleted = true,
               onArrange: (_) {},
-              onTransformStart: () {},
               onTransformEnd: () {},
               rotationCenter: () => Offset.zero,
             ),

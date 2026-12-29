@@ -310,7 +310,7 @@ flowchart TB
   geometry --> document
 
   keys -.->|"22 callbacks"| view
-  input -.->|"20 callbacks"| view
+  input -.->|"18 callbacks"| view
   clip -.->|"15 callbacks"| view
 
   linkStyle 24,25,26 stroke:#dc2626,stroke-width:2px
@@ -560,7 +560,7 @@ flowchart LR
   shape --> geo["element_geometry.dart<br/>move, resize, bounds"]:::logic
   shape --> gesture["shape_gesture.dart<br/>drag to create"]:::logic
   shape --> session["editor_session.dart<br/>setShapeText, setShapeOptions, resizeShape"]:::logic
-  shape --> input["canvas_input.dart<br/>label editing rules"]:::logic
+  shape --> input["canvas_input.dart<br/>passes new shapes on"]:::logic
   shape --> search["canvas_search_client.dart<br/>label text"]:::logic
 
   shape --> view["canvas_view.dart<br/>resources, widget, focus, bounds, glass"]:::view
@@ -573,7 +573,7 @@ flowchart LR
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-Text and Arrow touch 11 files outside their folders, Code 9, Media 9, Frame 8 and
+Arrow touches 11 files outside its folder, Text 10, Code 9, Media 9, Frame 8 and
 Pen 6. Some spread is healthy, because saved data and widgets should be
 separate. `canvas_view.dart` stands out: 112 of its lines name a specific type.
 
@@ -584,7 +584,7 @@ These are observations to discuss, not decisions. The largest come first.
 | # | What the code does today | Question for us |
 | --- | --- | --- |
 | 1 | `CanvasView` is the hub. It draws, wires, builds menus, places arrows, ranks search results and converts blocks. | Which jobs can become plain logic with no widget? |
-| 2 | `CanvasView` passes 57 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
+| 2 | `CanvasView` passes 55 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
 | 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
 | 4 | Each element type is handled in 6 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 5 | The `editor/` root mixes view and logic files, so its folders import each other in a loop. | Split the root into logic and view folders? No handwritten file there is in an import loop. |

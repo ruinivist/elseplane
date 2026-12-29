@@ -42,7 +42,6 @@ class CanvasInput extends ChangeNotifier {
     required this.onCloseMenu,
     required this.onOpenMenu,
     required this.onEndEditing,
-    required this.onEndShapeEditing,
     required this.onFocusElement,
     required this.onPlace,
     required this.onAddText,
@@ -52,7 +51,6 @@ class CanvasInput extends ChangeNotifier {
     required this.resolveArrow,
     required this.onShape,
     required this.onFrame,
-    this.headerHit,
     this.onDrop,
     this.snapArrow,
     this.resolveArrowAnchor,
@@ -73,7 +71,6 @@ class CanvasInput extends ChangeNotifier {
   final VoidCallback onCloseMenu;
   final void Function(String? id, Offset globalPosition) onOpenMenu;
   final void Function({bool commitMediaDraft, bool keepActive}) onEndEditing;
-  final VoidCallback onEndShapeEditing;
   final void Function(String id, {bool edit}) onFocusElement;
   final ValueChanged<Offset> onPlace;
   final ValueChanged<Offset> onAddText;
@@ -86,7 +83,6 @@ class CanvasInput extends ChangeNotifier {
   final ArrowSnap? Function(Offset)? snapArrow;
   final Offset? Function(ArrowAttachment)? resolveArrowAnchor;
   final void Function(Iterable<String>) _removeElements;
-  final bool Function(String, Offset)? headerHit;
   final ValueChanged<Set<String>>? onDrop;
   Set<String> get moving => switch (_gesture) {
     WidgetGesture(:final pendingDrop) => {
@@ -550,16 +546,13 @@ class CanvasInputTarget {
     if (attached) input.target(id).interact();
   }
 
-  /// Reports a press on this element. [onDoubleClick] runs if the press completes a double-click here.
-  void pointerDown(PointerDownEvent event, {bool control = false, VoidCallback? onDoubleClick}) {
+  /// Reports a press on this element, inside [field] if it landed on a text field.
+  /// [onDoubleClick] runs if the press completes a double-click here.
+  void pointerDown(PointerDownEvent event, {bool control = false, EditorField? field, VoidCallback? onDoubleClick}) {
     if (!attached || !_supportsCanvasEditing(event.kind)) return;
     input
       .._observeDown(event)
       .._pressForDoubleClick(event, target: _lifetime, action: onDoubleClick);
-    if (control) {
-      if (input.session.editing == (id: id, field: EditorField.frameName)) input.session.editField(null);
-      if (input.session.editing == (id: id, field: EditorField.shapeText)) input.onEndShapeEditing();
-    }
     if (!input.canHandle(event) || !attached) return;
     if (input._gesture case WidgetGesture(:final pointer, id: final target)
         when pointer == event.pointer && target == id) {
@@ -588,11 +581,8 @@ class CanvasInputTarget {
         slop: input.panSlop(event.kind),
       ),
     );
-    if (control) {
-      if (!input.modifierPressed.value) session.setSelection(const []);
-      return;
-    }
     if (input.modifierPressed.value) {
+      if (control) return;
       session
         ..finishOperation()
         ..setSelection(selection.contains(id) ? selection.difference({id}) : {...selection, id})
@@ -600,18 +590,16 @@ class CanvasInputTarget {
         ..finishOperation();
       return;
     }
-    if (session.activeId != id && session.editing?.id != id) {
-      session.setActive(null);
-      input.onEndEditing();
-    }
-    if (session.editing?.field == EditorField.frameName && input.headerHit?.call(id, event.position) != true) {
-      session.editField(null);
-    }
-    if (session.editing?.field == EditorField.markdown && (value is! TextElementData || session.editing?.id != id)) {
-      session.editField(null);
-    }
-    if (session.editing?.field == EditorField.shapeText && (value is! ShapeElementData || session.editing?.id != id)) {
-      session.editField(null);
+    final active = session.activeId == id;
+    final editing = session.editing;
+    final inside = editing?.id == id && editing?.field == field;
+    if (!inside && (editing != null || !active)) {
+      input.onEndEditing(keepActive: active);
+      // Leaving a media field applies its link, which can replace the pressed handle with another view.
+      if (control && !identical(session.element(id), value)) {
+        input.interrupt();
+        return;
+      }
     }
     session.setSelection(const []);
   }

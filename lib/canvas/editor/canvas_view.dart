@@ -252,7 +252,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       onCloseMenu: _closeContextMenu,
       onOpenMenu: (id, position) => _openCanvasContextMenu(_element(id), position),
       onEndEditing: _clearElementEditing,
-      onEndShapeEditing: _clearShapeTextEditing,
       onFocusElement: _focusElement,
       onPlace: (position) => switch (_session.tool) {
         CanvasTool.text => _addTextBlock(position),
@@ -266,16 +265,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       onArrow: _addArrow,
       onShape: _addShape,
       onFrame: _createFrame,
-      headerHit: (id, global) {
-        final f = _session.element(id);
-        return f is FrameElementData &&
-            frameLayout(
-              context,
-              f,
-              _resources[id]! as FrameEditorResources,
-              scale,
-            ).tab.contains(screenToCanvas(globalToScreen(global)));
-      },
       onDrop: (ids) => _session.applyDrop(_drops(ids)),
       snapArrow: _snapArrow,
       resolveArrowAnchor: _resolveArrowAnchor,
@@ -308,10 +297,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       resolveArrow: _resolveArrow,
       removeElements: _removeIds,
       mediaWidth: mediaNodeDefaultWidth,
-      clearEditing: () {
-        _clearTextEditing();
-        _setActiveElement(null);
-      },
+      clearEditing: () => _setActiveElement(null),
       onError: _showCanvasError,
       canvasDirectory: widget.canvasDirectory,
       invalidateAttachments: _invalidateAttachments,
@@ -700,17 +686,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       final value = session.element(editing.id);
       if (value != null) _editorFocusNode(value)?.requestFocus();
     });
-  }
-
-  void _clearTextEditing() {
-    if (_session.editing?.field == EditorField.markdown) _session.editField(null);
-  }
-
-  void _clearShapeTextEditing() {
-    if (_session.editing?.field == EditorField.shapeText) _session.editField(null);
-    for (final resource in _resources.values.whereType<ShapeEditorResources>()) {
-      if (resource.focusNode.hasFocus) resource.focusNode.unfocus();
-    }
   }
 
   void _clearElementEditing({bool commitMediaDraft = true, bool keepActive = false}) {
@@ -2258,16 +2233,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                         },
                         onDelete: () {
                           if (!_canvasInputBlocked) _removeElements([editing]);
-                        },
-                        onTransformStart: () {
-                          if (_canvasInputBlocked) return;
-                          if (editing is TextElementData) {
-                            _clearTextEditing();
-                          } else if (editing is ShapeElementData) {
-                            _clearShapeTextEditing();
-                          } else {
-                            _finishHistoryOperation();
-                          }
                         },
                         onTransformEnd: _target(editing).finish,
                         rotationCenter: () => _elementCenter(editing),

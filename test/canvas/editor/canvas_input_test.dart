@@ -95,7 +95,6 @@ void main() {
         session.editField(null);
         if (!keepActive) session.setActive(null);
       },
-      onEndShapeEditing: () {},
       onFocusElement: (id, {edit = false}) {
         if (edit) session.editField((id: id, field: EditorField.shapeText));
       },
@@ -1141,6 +1140,72 @@ void main() {
     inputDisposed = true;
     target.activate(afterActivate: () => externalActivations++);
     expect(externalActivations, 0);
+  });
+
+  group('an open field', () {
+    const open = (id: 'a', field: EditorField.shapeText);
+    late CanvasInputTarget target;
+
+    setUp(() {
+      session
+        ..setActive('a')
+        ..editField(open);
+      target = input.target('a');
+    });
+
+    for (final (name, down) in [
+      ('a finger', TestPointer(2).down(Offset.zero)),
+      ('a right press', TestPointer(2, PointerDeviceKind.mouse).down(Offset.zero, buttons: kSecondaryButton)),
+      ('a middle press', TestPointer(2, PointerDeviceKind.mouse).down(Offset.zero, buttons: kMiddleMouseButton)),
+    ]) {
+      testWidgets('ignores $name', (tester) async {
+        target.pointerDown(down, control: true);
+        input.target('b').pointerDown(down);
+        expect(session.editing, open);
+      });
+    }
+
+    test('ignores presses while the canvas is blocked', () {
+      enabled = false;
+      target.pointerDown(TestPointer(2, PointerDeviceKind.mouse).down(Offset.zero), control: true);
+      expect(session.editing, open);
+    });
+
+    test('ignores a second pointer while the first is held inside it', () {
+      target
+        ..pointerDown(TestPointer(1, PointerDeviceKind.mouse).down(Offset.zero), field: EditorField.shapeText)
+        ..pointerDown(TestPointer(2, PointerDeviceKind.stylus).down(Offset.zero), control: true);
+      expect(session.editing, open);
+    });
+
+    test('stays open for a press the field reports before its element does', () {
+      final down = TestPointer(1, PointerDeviceKind.mouse).down(Offset.zero);
+      target
+        ..pointerDown(down, field: EditorField.shapeText)
+        ..pointerDown(down);
+      input.pointerDown(down);
+      expect(session.editing, open);
+    });
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
+      test('closes for a ${kind.name} press on a handle, its element, another one or empty canvas', () {
+        final pointer = TestPointer(1, kind);
+        for (final (press, active) in <(void Function(PointerDownEvent), String?)>[
+          ((down) => target.pointerDown(down, control: true), 'a'),
+          (target.pointerDown, 'a'),
+          (input.target('b').pointerDown, null),
+          (input.pointerDown, null),
+        ]) {
+          session
+            ..setActive('a')
+            ..editField(open);
+          press(pointer.down(Offset.zero));
+          expect(session.editing, isNull);
+          expect(session.activeId, active);
+          input.pointerUp(pointer.up());
+        }
+      });
+    }
   });
 
   test('modified presses cannot transform after modifier release', () {

@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
@@ -208,59 +209,62 @@ class _CodeElementViewState extends State<CodeElementView> {
         final codeBody = Stack(
           children: [
             Positioned.fill(
-              child: _previewInteraction(
-                CodeEditor(
-                  controller: model.controller,
-                  scrollController: model.scrollController,
-                  focusNode: model.focusNode,
-                  autofocus: false,
-                  // Enabling wrapping reintroduces re_editor 0.10.0's scroll jump after culling.
-                  wordWrap: false,
-                  readOnly: !editing,
-                  shortcutOverrideActions: editing
-                      ? {
-                          CodeShortcutPasteIntent: CallbackAction<CodeShortcutPasteIntent>(
-                            onInvoke: (_) {
-                              if (!model.controller.isComposing) unawaited(_paste());
-                              return null;
-                            },
-                          ),
-                        }
-                      : null,
-                  showCursorWhenReadOnly: false,
-                  padding: const EdgeInsets.fromLTRB(
-                    _codeEditorPadding,
-                    _codeEditorPadding,
-                    _codeEditorPadding,
-                    _codeEditorPadding,
-                  ),
-                  style: CodeEditorStyle(
-                    fontFamily: codeStyle.fontFamily,
-                    fontFamilyFallback: codeStyle.fontFamilyFallback,
-                    fontSize: codeStyle.fontSize,
-                    fontHeight: codeStyle.height,
-                    textColor: colors.textPrimary,
-                    backgroundColor: Colors.transparent,
-                    cursorColor: colors.accent,
-                    selectionColor: colors.accentSubtle,
-                    codeTheme: widget.data.language.theme(theme.syntaxTheme),
-                  ),
-                  indicatorBuilder: widget.data.showLineNumbers
-                      ? (context, controller, chunkController, notifier) => ColoredBox(
-                          key: const ValueKey('code-line-numbers'),
-                          color: card ? colors.surfaceSubtle : Colors.transparent,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: DefaultCodeLineNumber(
-                              controller: controller,
-                              notifier: notifier,
-                              minNumberCount: 1,
-                              textStyle: codeStyle.copyWith(color: colors.textMuted),
-                              focusedTextStyle: codeStyle.copyWith(color: colors.textSecondary),
+              child: CanvasFieldRegion(
+                field: EditorField.source,
+                child: _previewInteraction(
+                  CodeEditor(
+                    controller: model.controller,
+                    scrollController: model.scrollController,
+                    focusNode: model.focusNode,
+                    autofocus: false,
+                    // Enabling wrapping reintroduces re_editor 0.10.0's scroll jump after culling.
+                    wordWrap: false,
+                    readOnly: !editing,
+                    shortcutOverrideActions: editing
+                        ? {
+                            CodeShortcutPasteIntent: CallbackAction<CodeShortcutPasteIntent>(
+                              onInvoke: (_) {
+                                if (!model.controller.isComposing) unawaited(_paste());
+                                return null;
+                              },
                             ),
-                          ),
-                        )
-                      : null,
+                          }
+                        : null,
+                    showCursorWhenReadOnly: false,
+                    padding: const EdgeInsets.fromLTRB(
+                      _codeEditorPadding,
+                      _codeEditorPadding,
+                      _codeEditorPadding,
+                      _codeEditorPadding,
+                    ),
+                    style: CodeEditorStyle(
+                      fontFamily: codeStyle.fontFamily,
+                      fontFamilyFallback: codeStyle.fontFamilyFallback,
+                      fontSize: codeStyle.fontSize,
+                      fontHeight: codeStyle.height,
+                      textColor: colors.textPrimary,
+                      backgroundColor: Colors.transparent,
+                      cursorColor: colors.accent,
+                      selectionColor: colors.accentSubtle,
+                      codeTheme: widget.data.language.theme(theme.syntaxTheme),
+                    ),
+                    indicatorBuilder: widget.data.showLineNumbers
+                        ? (context, controller, chunkController, notifier) => ColoredBox(
+                            key: const ValueKey('code-line-numbers'),
+                            color: card ? colors.surfaceSubtle : Colors.transparent,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              child: DefaultCodeLineNumber(
+                                controller: controller,
+                                notifier: notifier,
+                                minNumberCount: 1,
+                                textStyle: codeStyle.copyWith(color: colors.textMuted),
+                                focusedTextStyle: codeStyle.copyWith(color: colors.textSecondary),
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
                 ),
               ),
             ),
@@ -334,7 +338,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                         transitionBuilder: _codeControlTransition,
                         child: showTitle
                             ? editing
-                                  ? titleTab
+                                  ? CanvasFieldRegion(field: EditorField.title, child: titleTab)
                                   : _previewInteraction(titleTab, key: const ValueKey('code-title-preview-surface'))
                             : const SizedBox(key: ValueKey('code-title-hidden')),
                       ),

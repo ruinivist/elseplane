@@ -515,7 +515,8 @@ void main() {
       expect(model.node.height, textNodeMinimumHeight);
       expect(tester.getSize(block).height, textNodeMinimumHeight);
       expect(model.scrollController.position.maxScrollExtent, greaterThan(0));
-      expect(model.editing, isTrue);
+      expect(model.editing, isFalse);
+      expect(model.active, isTrue);
       expect(scrollbars, findsOneWidget);
       expect(
         tester.widget<Scrollbar>(scrollbars).thumbVisibility,

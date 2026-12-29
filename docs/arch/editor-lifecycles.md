@@ -116,6 +116,9 @@ values and grant no mutation rights.
 - CanvasInput owns pointer arbitration and explicit gesture transitions. It ends
   a canvas gesture on release, but keeps a widget's press until the widget's
   recognizer finishes it or the next press replaces it.
+- A widget that contains a text field reports presses inside it. CanvasInput
+  closes the open field on any other accepted editing press, before the press
+  can start a transform.
 - DoubleClick recognizes two clicks on the same target without delaying the
   first. The pressed widget passes the action with its press, CanvasInput passes
   "add text" for empty canvas, and CanvasInput decides when a double-click may

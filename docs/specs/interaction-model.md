@@ -51,6 +51,18 @@ Text can remain active without being edited. For code, active currently also mea
 
 Shapes follow the same state separation: clicking or creating a shape makes it active without selecting it. Ctrl-click, Cmd-click, or marquee selection can select a shape without making it active. An active shape may also be selected, but changing either state does not change the other.
 
+### Leaving a text field
+
+- In Select, pressing outside an open text field closes it and keeps its text.
+  This includes the rest of the same element, its handles and controls, another
+  element and empty canvas.
+- A frame's whole title tab and the buttons beside a media URL count as part of
+  the field. Pressing another field of the same element moves editing there.
+- Pressing a move, resize or rotate handle ends editing but keeps the element
+  active, and the same press can drag it. The media section covers a changed link.
+- Panning, Ctrl/Cmd-clicking elements and presses the canvas ignores leave the
+  field open. A right-click closes it when its menu opens.
+
 ### Shape text
 
 - Shapes keep a plain-text label in their saved value. In Select, an ordinary
@@ -69,9 +81,8 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 - Text wraps within the conservative bounds for its shape. Fitting preview text is vertically centered; overflowing preview content is clipped and top-aligned. The editor scrolls to keep the caret visible. Styling does not resize the shape, add an ellipsis, or truncate saved text.
 - Enter finishes editing unless an IME composition is active; Shift+Enter
   inserts a newline. Escape and clicking away preserve text and follow normal
-  deactivation and target routing. Move or resize controls finish editing while
-  keeping the shape active. Shape text editing adds no rotation control or new
-  rotation behavior.
+  deactivation and target routing. Shape text editing adds no rotation control
+  or new rotation behavior.
 - While focused, native selection, cut, copy, paste, delete, and local undo take
   priority. Plain-text paste inserts label text, including URL-looking content;
   it does not start media URL handling or attachment workflows. Shape copy and
@@ -99,8 +110,7 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 - In the focused source editor, Cmd on macOS or Ctrl elsewhere plus B wraps a valid nonempty selection in `**`, and the same modifier plus I wraps it in `*`. The selected text and selection direction are retained; shortcuts do nothing without a valid selection or during IME composition.
 - While the source editor is focused, Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z undo and redo its typing and formatting through Flutter's local text history. When focus returns to the canvas, these shortcuts use canvas history.
 - Dragging the preview moves the block without activating it.
-- Using any Text option (Font, Font size, Color, Background, or Outline item), or starting a move or rotation, closes the Markdown source editor but leaves the block active. Options and transform controls remain available.
-- Resizing is available whenever the block is active, including while editing.
+- Using any Text option (Font, Font size, Color, Background, or Outline item) closes the Markdown source editor but leaves the block active. Options and transform controls remain available.
 - Clicking empty canvas or another block, changing tools, or pressing Escape returns the block to its inactive preview.
 - Text options control font, font size, color, and background. New text blocks use the first color preset for both headings and body text; picking a color applies that fixed color to both. Saved blocks without an explicit color continue to use the theme’s heading and body colors. Existing saved custom colors remain fixed when switching themes. The Background dropdown offers Transparent, Card, and Glass; new text blocks use Glass in app-wide Glass mode and Card in Solid mode. Changing the app mode affects only future blocks; existing and pasted blocks retain their backgrounds. Transparent hides the surface, shadow, and preview border while preserving editing borders and selection highlighting. Glass blurs the canvas behind its rounded bounds and retains a translucent surface, fine border, and faint exterior shadow during preview, activation, and editing. Selected Glass keeps its blur and translucency with an accent tint and outline.
 - Font size appears below Font for the active Text block after placement, including when the block is empty. The presets are 12, 13, 14, 16, 18, 24, 32, and 48, with 14 as the default. The saved size applies to the entire block. The Markdown preview uses the same base size and keeps headings and other Markdown typography distinct. The source keeps its existing font and color.
@@ -128,7 +138,7 @@ Shapes follow the same state separation: clicking or creating a shape makes it a
 
 - Media does not switch between separate preview and editor surfaces: its content remains visible in both inactive and active states.
 - Media elements save their raw source string and geometry, plus [reading state and title for local PDFs](#pdf-viewing); there is no saved display kind, automatic mode, or manual Image/Link selector. Local attachments keep their exact path validation. At use time, the editor trims a copy of an external source, preserves explicit HTTP/HTTPS, maps `//host` to HTTPS, and defaults bare addresses to HTTPS. An image is shown only for a resolved HTTPS URI whose `URI.path` ends in `.png`, `.jpg`, `.jpeg`, `.gif`, or `.webp`, ignoring case; query and fragment do not affect the suffix. HTTP image-looking sources remain generic links. Unsupported schemes and unusable sources stay in the URL panel and are never loaded or opened. Do not probe remote content to infer image type. Uploading or pasting image bytes creates a local image attachment.
-- Enter or leaving the URL field applies its exact text, including surrounding whitespace; typing alone does not change saved content. Device selection and image paste apply immediately. Plain-text canvas paste recognizes explicit HTTP(S), protocol-relative, or link-like dotted-domain, IPv4, bracketed IPv6, or localhost text with an optional numeric port and path/query/fragment; recognition trims only for classification and stores the original clipboard string. A single fenced code block creates a Code block. Other nonblank text creates a Markdown block. Serialized clipboard, project, and library transfer preserve raw sources without URL rejection or rewriting; structural decoding and attachment validation remain enforced.
+- Enter or leaving the URL field applies its exact text, including surrounding whitespace, as its own undo step; typing alone does not change saved content. Applying a link can replace the pressed handle with another view, so a handle press that applies a changed link does nothing else. The next press drags normally. Device selection and image paste apply immediately. Plain-text canvas paste recognizes explicit HTTP(S), protocol-relative, or link-like dotted-domain, IPv4, bracketed IPv6, or localhost text with an optional numeric port and path/query/fragment; recognition trims only for classification and stores the original clipboard string. A single fenced code block creates a Code block. Other nonblank text creates a Markdown block. Serialized clipboard, project, and library transfer preserve raw sources without URL rejection or rewriting; structural decoding and attachment validation remain enforced.
 - Clicking an image activates it and reveals its URL panel, resize handle, and top-left transform controls, including Arrange; image clicks do not open links. Clicking an unresolved block activates it and focuses the URL field; unresolved sources are never opened. For generic and provider link cards, a completed, unmodified primary-button body click accepted by the canvas activates an inactive card without opening it; a body click on an already-active card opens its resolved HTTP(S) destination in a new tab and keeps its controls. Opening uses the already resolved destination without awaiting metadata or another network request, and does not rewrite the raw source. The body cursor is default while inactive and click while active. URL fields and buttons retain their normal cursors and do not bubble interactions to the body. The active card also keeps its accessible Open link action.
 - The device file button opens the picker with one click, including while inactive. While active, the URL field supports normal caret movement and text selection, and the block exposes move, arrange, and delete controls.
 - A drag never opens a destination and preserves existing inactive-block and selected-group movement. Ctrl/Cmd selection clicks, Space panning, secondary/menu input, middle-button navigation, non-Select tools, blocked or canceled gestures, and stale targets never launch a destination. Enter or Space on a focused link card, including semantics activation, follows the same inactive-activates / active-opens behavior; key repeat is ignored, and Enter in the URL field only commits the edit. No double-click timing recognizer or delay is used: rapid two clicks naturally activate then open once, and a later separate click on the active card opens again. If launching fails, activation and controls remain; surface failures returned or thrown by the launcher, but do not promise detection of browser popup blocking or fall back to same-tab/blank-tab navigation. Returning to the canvas leaves its controls ready; browser focus switching is not guaranteed. Rotation is available for resolved images and links.

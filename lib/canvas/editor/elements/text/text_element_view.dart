@@ -2,6 +2,7 @@
 // Used by the canvas element stack for text display and editing.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
@@ -63,9 +64,12 @@ class TextElementView extends StatelessWidget {
           final transparent = data.style.background == BlockBackgroundKind.transparent;
           final glass = data.style.background == BlockBackgroundKind.glass;
           final body = model.editing
-              ? TextMarkdownEditor(
-                  model: resources,
-                  onInteract: onInteract,
+              ? CanvasFieldRegion(
+                  field: EditorField.markdown,
+                  child: TextMarkdownEditor(
+                    model: resources,
+                    onInteract: onInteract,
+                  ),
                 )
               : TextMarkdownPreview(
                   source: data.markdown,
@@ -90,7 +94,11 @@ class TextElementView extends StatelessWidget {
                 );
           final resizeGestures = canvasDragGestures(
             context,
-            (_) => CallbackDrag((delta) => onResize(context.size!, delta), onEnd: onChangeEnd),
+            (_) {
+              // The pressed size, because the preview that replaces an open editor can have another height.
+              final size = context.size!;
+              return CallbackDrag((delta) => onResize(size, delta), onEnd: onChangeEnd);
+            },
           );
           final surfaceBody = SizedBox(
             width: data.width,

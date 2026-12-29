@@ -162,7 +162,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                               finishEditing();
                               return KeyEventResult.handled;
                             },
-                            child: tab,
+                            child: CanvasFieldRegion(field: EditorField.frameName, child: tab),
                           )
                         : Semantics(
                             button: true,

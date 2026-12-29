@@ -1,11 +1,17 @@
 // Verifies what closes an open text field and how its typing is grouped for undo.
 // Exercises real fields on a mounted canvas.
 
+import 'dart:math' as math;
+
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
+import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:re_editor/re_editor.dart';
 
 import '../test_helpers.dart';
 
@@ -107,11 +113,401 @@ void main() {
     expect(editor.document, document);
     expect(_undoAll(editor), 0);
   });
+
+  // ---------- Presses inside a field ----------
+
+  // The code editor picks its desktop gestures once per process, so its own desktop test covers the source.
+  for (final field in _fields.where((field) => field.field != EditorField.source)) {
+    testWidgets('clicks and drags inside ${field.name} keep it open and select natively', (tester) async {
+      final editor = await _pump(tester);
+      await field.open(tester);
+      final context = (id: field.id, field: field.field);
+      expect(editor.editing, context);
+      final focus = FocusManager.instance.primaryFocus;
+      final input = find.descendant(of: find.byKey(ValueKey(field.key)), matching: find.byType(EditableText));
+      final text = tester.getRect(input).deflate(2);
+      bool selected() => !tester.widget<EditableText>(input).controller.selection.isCollapsed;
+
+      final drag = await tester.startGesture(text.centerLeft, kind: PointerDeviceKind.mouse);
+      expect(editor.editing, context);
+      await drag.moveTo(text.center);
+      await drag.moveTo(text.centerRight);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(selected(), isTrue);
+      final word = field.id == 'shape' ? text.center : text.centerLeft + const Offset(8, 0);
+      await tester.tapAt(word, kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(seconds: 1));
+      expect(selected(), isFalse);
+      await _doubleClick(tester, word);
+      expect(selected(), isTrue);
+      expect(editor.editing, context);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      await clickAt(tester, _empty);
+      expect(_undoAll(editor), 0);
+    });
+  }
+
+  testWidgets('the padding of a frame title belongs to its open field', (tester) async {
+    final editor = await _pump(tester);
+    final field = _fields.firstWhere((field) => field.id == 'frame');
+    await field.open(tester);
+    final tab = tester.getRect(find.byKey(const ValueKey('frame-title-input-tab')));
+    await clickAt(tester, tab.centerLeft + const Offset(4, 0));
+    expect(editor.editing, (id: 'frame', field: EditorField.frameName));
+    await clickAt(tester, tab.bottomLeft + const Offset(1, 60));
+    expect(editor.editing, isNull);
+    expect(editor.activeId, 'frame');
+  });
+
+  testWidgets('the buttons beside a media field keep its draft', (tester) async {
+    final editor = await _pump(tester);
+    await _openField(tester, 'link');
+    await tester.enterText(find.byKey(const ValueKey('media-url-field')), 'https://example.com/other');
+    for (final button in ['media-open-link', 'media-device-picker']) {
+      final press = await tester.startGesture(
+        tester.getCenter(find.byKey(ValueKey(button))),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(editor.editing, (id: 'link', field: EditorField.mediaUrl));
+      expect((editor.element('link')! as MediaElementData).url, _link);
+      await press.cancel();
+    }
+  });
+
+  // ---------- Presses outside a field ----------
+
+  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
+    testWidgets('a ${kind.name} press on the shape outside its label closes the label', (tester) async {
+      final editor = await _pump(tester);
+      await _openShapeLabel(tester);
+      await tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed');
+      final press = await tester.startGesture(_shapeEdge, kind: kind);
+      expect(editor.editing, isNull);
+      expect(editor.activeId, 'shape');
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('shape-text-editor')), findsNothing);
+      expect(editor.activeId, 'shape');
+      expect(_undoAll(editor), 1);
+    });
+  }
+
+  testWidgets('the code language picker closes the source field', (tester) async {
+    final editor = await _pump(tester);
+    await clickAt(tester, _codeBody);
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-language-picker'))));
+    expect(editor.editing, isNull);
+    expect(editor.activeId, 'code');
+    expect(codeBlock(tester).focusNode.hasFocus, isFalse);
+  });
+
+  // ---------- Handles ----------
+
+  for (final field in _fields) {
+    for (final (action, handle) in field.handles) {
+      for (final frame in [true, false]) {
+        testWidgets('$action from ${field.name} leaves the field and drags, with a frame between $frame', (
+          tester,
+        ) async {
+          final editor = await _pump(tester);
+          final original = editor.element(field.id)!;
+          await field.open(tester);
+          await field.type?.call(tester);
+          final typed = editor.element(field.id)!;
+          final finder = find.byKey(ValueKey(handle));
+          final start = tester.getCenter(finder);
+          final drag = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+          expect(editor.editing, isNull);
+          expect(editor.activeId, field.id);
+          if (frame) await tester.pumpAndSettle();
+          final center = _bodyCenter(tester, editor, field.id);
+          await drag.moveBy(const Offset(30, 20));
+          await drag.moveBy(const Offset(10, 20));
+          await drag.up();
+          await tester.pumpAndSettle();
+
+          const delta = Offset(40, 40);
+          final dragged = editor.element(field.id)!;
+          switch (action) {
+            case 'moving':
+              expect(dragged, moveElement(typed, delta));
+              expect(tester.getCenter(finder), offsetMoreOrLessEquals(start + delta, epsilon: 0.01));
+            case 'resizing' when field.id == 'link':
+              expect((dragged as MediaElementData).width, greaterThan((typed as MediaElementData).width));
+            case 'resizing':
+              expect(tester.getCenter(finder), offsetMoreOrLessEquals(start + delta, epsilon: 0.01));
+            default:
+              final angle = (start + delta - center).direction - (start - center).direction;
+              expect(math.cos(_rotation(dragged) - angle), moreOrLessEquals(1, epsilon: 1e-8));
+          }
+          expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNull);
+          expect(editor.activeId, field.id);
+          editor.undo();
+          expect(editor.element(field.id), typed);
+          expect(_undoAll(editor), field.type == null ? 0 : 1);
+          expect(editor.element(field.id), original);
+        });
+      }
+    }
+  }
+
+  testWidgets('code stays visible and editable after a handle press takes the cursor away', (tester) async {
+    final editor = await _pump(tester);
+    await clickAt(tester, _codeBody);
+    await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-block-handle'))));
+    expect(codeBlock(tester).focusNode.hasFocus, isFalse);
+    expect(tester.widget<CodeEditor>(find.byType(CodeEditor)).readOnly, isFalse);
+    await clickAt(tester, _codeBody);
+    expect(codeBlock(tester).focusNode.hasFocus, isTrue);
+    expect(editor.editing, (id: 'code', field: EditorField.source));
+  });
+
+  for (final (view, link) in [
+    ('a link', 'https://example.com/other'),
+    ('an image that is not loaded', 'https://example.com/other.png'),
+  ]) {
+    for (final handle in ['media-block-handle', 'media-resize-handle', 'media-block-rotate-control']) {
+      testWidgets('pressing $handle only applies a typed link to $view', (tester) async {
+        final editor = await _pump(tester);
+        final original = editor.element('link')! as MediaElementData;
+        await _openField(tester, 'link');
+        await tester.enterText(find.byKey(const ValueKey('media-url-field')), link);
+        expect(editor.element('link'), original);
+        final drag = await _drag(tester, handle);
+        await tester.pump();
+        await drag.moveBy(const Offset(30, 20));
+        await drag.up();
+        await tester.pumpAndSettle();
+        final applied = original.copyWith(url: link);
+        expect(editor.element('link'), applied);
+        expect(editor.activeId, 'link');
+        expect(editor.editing, isNull);
+
+        final next = await _drag(tester, 'media-block-handle');
+        await next.up();
+        await tester.pumpAndSettle();
+        expect(editor.element('link'), applied.copyWith(position: original.position + const Offset(60, 40)));
+        editor.undo();
+        expect(editor.element('link'), applied);
+        expect(_undoAll(editor), 1);
+        expect(editor.element('link'), original);
+      });
+    }
+  }
+
+  for (final typed in ['', 'https://example.com/other']) {
+    testWidgets('the drag strip of an empty media panel ${typed.isEmpty ? 'drags' : 'only applies a typed link'}', (
+      tester,
+    ) async {
+      final editor = await _pump(tester)
+        ..setMediaUrl('link', '')
+        ..finishOperation();
+      final original = editor.element('link')! as MediaElementData;
+      await _openField(tester, 'link');
+      await tester.enterText(find.byKey(const ValueKey('media-url-field')), typed);
+      final drag = await _drag(tester, 'media-panel-drag-strip');
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(
+        editor.element('link'),
+        typed.isEmpty ? moveElement(original, const Offset(60, 40)) : original.copyWith(url: typed),
+      );
+      expect(editor.editing, isNull);
+      expect(editor.activeId, 'link');
+      editor.undo();
+      expect(editor.element('link'), original);
+    });
+  }
+
+  testWidgets('pressing the body of a link card applies a typed link without opening one', (tester) async {
+    final launcher = installUrlLauncher();
+    final editor = await _pump(tester);
+    await _openField(tester, 'link');
+    await tester.enterText(find.byKey(const ValueKey('media-url-field')), 'https://example.com/other');
+    await clickAt(tester, _linkCard);
+    expect((editor.element('link')! as MediaElementData).url, 'https://example.com/other');
+    expect(launcher.launched, isEmpty);
+    await clickAt(tester, _linkCard);
+    expect(launcher.launched, ['https://example.com/other']);
+  });
+
+  // ---------- Presses that are not edits ----------
+
+  testWidgets('panning while typing keeps the field and its undo step', (tester) async {
+    final editor = await _pump(tester);
+    await clickAt(tester, _text);
+    final field = find.byKey(const ValueKey('text-markdown-editor'));
+    await tester.enterText(field, 'before');
+    final handle = tester.getCenter(find.byKey(const ValueKey('text-block-handle')));
+    for (final (buttons, position) in [
+      (kSecondaryButton, _text),
+      (kSecondaryButton, _shape),
+      (kSecondaryButton, handle),
+      (kSecondaryButton, _empty),
+      (kMiddleMouseButton, _shape),
+      (kMiddleMouseButton, handle),
+    ]) {
+      final offset = canvasController(tester).offset;
+      final pan = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: buttons);
+      await pan.moveBy(const Offset(30, 0));
+      await pan.moveBy(const Offset(30, 0));
+      expect(editor.editing, (id: 'text', field: EditorField.markdown));
+      expect(canvasController(tester).offset, isNot(offset));
+      await pan.moveBy(const Offset(-60, 0));
+      await pan.up();
+      await tester.pumpAndSettle();
+      expect(editor.editing, (id: 'text', field: EditorField.markdown));
+    }
+    await tester.enterText(field, 'after');
+    await clickAt(tester, _empty);
+    expect(_undoAll(editor), 1);
+  });
+
+  testWidgets('a right-click closes a field when its menu opens, not on press', (tester) async {
+    final editor = await _pump(tester);
+    await clickAt(tester, _text);
+    final click = await tester.startGesture(_text, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await tester.pump();
+    expect(editor.editing, (id: 'text', field: EditorField.markdown));
+    await click.up();
+    await tester.pumpAndSettle();
+    expect(editor.editing, isNull);
+    expect(editor.selectedIds, {'text'});
+  });
+
+  testWidgets('Ctrl-clicking elements while typing selects them and keeps the field', (tester) async {
+    final editor = await _pump(tester);
+    await clickAt(tester, _text);
+    await controlClickAt(tester, _shape);
+    expect(editor.selectedIds, {'shape'});
+    await controlClickAt(tester, _text);
+    expect(editor.selectedIds, {'shape', 'text'});
+    await controlClickAt(tester, tester.getCenter(find.byKey(const ValueKey('text-block-handle'))));
+    expect(editor.editing, (id: 'text', field: EditorField.markdown));
+  });
 }
 
 // ---------- Helpers ----------
 
-const _empty = Offset(800, 600);
+const _shapeEdge = Offset(540, 88);
+const _linkCard = Offset(640, 415);
+const _link = 'https://example.com/page';
+
+typedef _Field = ({
+  String name,
+  String id,
+  EditorField field,
+  String key,
+  Future<void> Function(WidgetTester tester) open,
+  Future<void> Function(WidgetTester tester)? type,
+  List<(String, String)> handles,
+});
+
+List<(String, String)> _handles(String type, {bool rotate = true}) => [
+  ('moving', '$type-block-handle'),
+  ('resizing', type == 'text' || type == 'code' ? '$type-block-resize-handle' : '$type-resize-handle'),
+  if (rotate) ('rotating', '$type-block-rotate-control'),
+];
+
+/// Every kind of field, how to open it, and the handles of its element.
+/// Typing a link has its own tests, because the handle press then only applies it.
+final List<_Field> _fields = [
+  (
+    name: 'text',
+    id: 'text',
+    field: EditorField.markdown,
+    key: 'text-markdown-editor',
+    open: (tester) => clickAt(tester, _text),
+    type: (tester) => tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), '# typed\n\n# lines\n\n\n'),
+    handles: _handles('text'),
+  ),
+  (
+    name: 'a shape label',
+    id: 'shape',
+    field: EditorField.shapeText,
+    key: 'shape-text-editor',
+    open: _openShapeLabel,
+    type: (tester) => tester.enterText(find.byKey(const ValueKey('shape-text-editor')), 'typed'),
+    handles: _handles('shape', rotate: false),
+  ),
+  (
+    name: 'a frame title',
+    id: 'frame',
+    field: EditorField.frameName,
+    key: 'frame-name',
+    open: (tester) => _doubleClick(tester, tester.getCenter(find.byKey(const ValueKey('frame-name-preview')))),
+    type: (tester) => tester.enterText(find.byKey(const ValueKey('frame-name')), 'typed'),
+    handles: _handles('frame', rotate: false),
+  ),
+  (
+    name: 'code source',
+    id: 'code',
+    field: EditorField.source,
+    key: 'code-block-preview-surface',
+    open: (tester) => clickAt(tester, _codeBody),
+    type: (tester) async => codeBlock(tester).controller.text = 'typed',
+    handles: _handles('code'),
+  ),
+  (
+    name: 'a code title',
+    id: 'code',
+    field: EditorField.title,
+    key: 'code-title-input',
+    open: (tester) => _openField(tester, 'code'),
+    type: (tester) => tester.enterText(find.byKey(const ValueKey('code-title-input')), 'typed'),
+    handles: _handles('code'),
+  ),
+  (
+    name: 'a media link',
+    id: 'link',
+    field: EditorField.mediaUrl,
+    key: 'media-url-field',
+    open: (tester) => _openField(tester, 'link'),
+    type: null,
+    handles: _handles('media'),
+  ),
+  (
+    name: 'a PDF title',
+    id: 'pdf',
+    field: EditorField.title,
+    key: 'pdf-title-input',
+    open: (tester) => _openField(tester, 'pdf'),
+    type: (tester) => tester.enterText(find.byKey(const ValueKey('pdf-title-input')), 'typed'),
+    handles: _handles('media'),
+  ),
+];
+
+/// Opens a field that shows only once its element is active.
+Future<void> _openField(WidgetTester tester, String id) async {
+  canvasSession(tester).setActive(id);
+  await tester.pumpAndSettle();
+  final key = switch (id) {
+    'link' => 'media-url-field',
+    'pdf' => 'pdf-title-input',
+    _ => 'code-title-input',
+  };
+  await clickAt(tester, tester.getCenter(find.byKey(ValueKey(key))));
+}
+
+/// Where the element rotates around on screen, as it is laid out now.
+Offset _bodyCenter(WidgetTester tester, EditorSession session, String id) => switch (session.element(id)!) {
+  TextElementData() => tester.getCenter(find.byType(TextElementView)),
+  CodeElementData(:final position, :final size) => position + size.center(Offset.zero),
+  MediaElementData(:final position, :final width, :final pdf) =>
+    position + Offset(width, pdf?.height ?? mediaLinkCardSize(_link, width).height) / 2,
+  _ => Offset.zero,
+};
+
+double _rotation(CanvasElementData value) => switch (value) {
+  TextElementData(:final rotation) => rotation,
+  CodeElementData(:final rotation) => rotation,
+  MediaElementData(:final rotation) => rotation,
+  _ => 0,
+};
+
+const _empty = Offset(620, 760);
 const _text = Offset(200, 130);
 const _shape = Offset(540, 130);
 const _codeBody = Offset(300, 420);
@@ -137,9 +533,10 @@ Future<EditorSession> _pump(WidgetTester tester) async {
             id: 'shape',
             position: const Offset(460, 80),
             size: const Size(160, 100),
-            kind: ShapeKind.rectangle,
+            kind: ShapeKind.ellipse,
             strokeColor: const Color(0xff000000),
             strokeWidth: 2,
+            text: 'label',
             fillColor: const Color(0xffffffff),
             autoArrange: false,
           ),
@@ -151,6 +548,22 @@ Future<EditorSession> _pump(WidgetTester tester) async {
             source: 'code',
             title: 'name',
             showLineNumbers: false,
+            autoArrange: false,
+          ),
+          const FrameElementData(
+            id: 'frame',
+            position: Offset(700, 150),
+            size: Size(250, 150),
+            name: 'frame name',
+            color: Color(0xff000000),
+          ),
+          MediaElementData(id: 'link', position: const Offset(580, 400), width: 240, url: _link, autoArrange: false),
+          MediaElementData(
+            id: 'pdf',
+            position: const Offset(940, 440),
+            width: 300,
+            url: 'attachments/00000000-0000-4000-8000-000000000000.pdf',
+            pdf: (title: 'pdf title', height: 200, position: initialPdfPosition),
             autoArrange: false,
           ),
         ],

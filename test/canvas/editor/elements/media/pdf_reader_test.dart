@@ -190,12 +190,15 @@ void main() {
 
     var notifications = 0;
     void count() => notifications++;
-    model.session.addListener(count);
-    addTearDown(() => model.session.removeListener(count));
+    model.session.documentChanges.addListener(count);
+    addTearDown(() => model.session.documentChanges.removeListener(count));
     await tester.tap(find.byTooltip('Next page'), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     expect(model.data.pdf!.position, (page: 2, offset: 0.0, zoom: 1.0));
     expect(notifications, 1);
+    expect(model.session.editing, isNull, reason: 'page controls are outside the title field');
+    expect(model.titleFocusNode.hasFocus, isFalse);
+    expect(model.active, isTrue);
   });
 }
 

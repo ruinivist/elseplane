@@ -1,6 +1,7 @@
 // Connects Flutter recognizers to the CanvasInput press they recognize.
 
 import 'package:elseplane/canvas/editor/canvas_input.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -18,6 +19,22 @@ class CanvasPressScope extends InheritedWidget {
   @override
   bool updateShouldNotify(CanvasPressScope oldWidget) =>
       entry != oldWidget.entry || onSemanticTap != oldWidget.onSemanticTap;
+}
+
+/// Reports presses inside an element's text [field], which stays open for them.
+class CanvasFieldRegion extends StatelessWidget {
+  const CanvasFieldRegion({required this.field, required this.child, this.control = false, super.key});
+
+  final EditorField field;
+  final bool control;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (event) => CanvasPressScope.read(context)?.entry.pointerDown(event, control: control, field: field),
+    child: child,
+  );
 }
 
 const Set<PointerDeviceKind> _devices = {

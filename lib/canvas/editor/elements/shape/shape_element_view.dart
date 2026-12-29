@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
@@ -166,25 +167,28 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                                   widget.resources.finishEditing();
                                   return KeyEventResult.handled;
                                 },
-                                child: TextField(
-                                  key: const ValueKey('shape-text-editor'),
-                                  controller: widget.resources.controller,
-                                  focusNode: widget.resources.focusNode,
-                                  scrollController: widget.resources.scrollController,
-                                  contextMenuBuilder: null,
-                                  keyboardType: TextInputType.multiline,
-                                  expands: true,
-                                  maxLines: null,
-                                  scrollPadding: EdgeInsets.zero,
-                                  textAlign: TextAlign.center,
-                                  textAlignVertical: TextAlignVertical.center,
-                                  style: textStyle,
-                                  cursorColor: colors.accent,
-                                  decoration: const InputDecoration(
-                                    border: InputBorder.none,
-                                    enabledBorder: InputBorder.none,
-                                    focusedBorder: InputBorder.none,
-                                    isCollapsed: true,
+                                child: CanvasFieldRegion(
+                                  field: EditorField.shapeText,
+                                  child: TextField(
+                                    key: const ValueKey('shape-text-editor'),
+                                    controller: widget.resources.controller,
+                                    focusNode: widget.resources.focusNode,
+                                    scrollController: widget.resources.scrollController,
+                                    contextMenuBuilder: null,
+                                    keyboardType: TextInputType.multiline,
+                                    expands: true,
+                                    maxLines: null,
+                                    scrollPadding: EdgeInsets.zero,
+                                    textAlign: TextAlign.center,
+                                    textAlignVertical: TextAlignVertical.center,
+                                    style: textStyle,
+                                    cursorColor: colors.accent,
+                                    decoration: const InputDecoration(
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      isCollapsed: true,
+                                    ),
                                   ),
                                 ),
                               )
