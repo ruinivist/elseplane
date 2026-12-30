@@ -1,5 +1,7 @@
 # Shared UI instructions
 
+- Follow the [theme guide](../../docs/arch/theme.md) for colors, text, sizes, icons,
+  states and which shared widget to use.
 - Read the [UI architecture](../../docs/arch/ui.md) and
   [documentation map](../../docs/README.md); the accepted
   [interaction model](../../docs/specs/interaction-model.md) governs behavior.

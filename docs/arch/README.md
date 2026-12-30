@@ -25,6 +25,7 @@ verification are tracked in the [active plan](../plans/folder-based-canvas-trans
   rendering resources, and asynchronous edit workflows.
 - [Persistence](persistence.md): library ownership, saving, and import/restore.
 - [UI](ui.md): theme, presentation, shared components, and UI dependencies.
+- [Theme guide](theme.md): choosing colors, text styles, sizes, icons and widgets.
 
 ## Dependency direction
 

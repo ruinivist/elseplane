@@ -14,6 +14,8 @@ then read the authority relevant to the work. Do not create a separate
   dependency contract. Its detail is split into
   [ownership](arch/ownership.md), [editor lifecycles](arch/editor-lifecycles.md),
   [persistence](arch/persistence.md), and [UI](arch/ui.md).
+- [Theme guide](arch/theme.md) sets how to choose colors, text styles, sizes, icons and
+  shared widgets. Read it before changing anything visible.
 - [Architecture map](architecture.md) shows the current code in diagrams and
   lists where boundaries blur. It describes the code and is not a contract.
 - [ADR 0015](adr/0015-provider-for-shared-widget-state.md) sets how widgets find

@@ -1,5 +1,8 @@
 # UI architecture
 
+The [theme guide](theme.md) says which color, text style, size, icon and shared
+widget to use.
+
 ## Ownership
 
 - App-wide Flutter primitives live in `lib/ui/common/`; canvas-specific widgets

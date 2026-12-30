@@ -12,6 +12,9 @@
   research, and archived notes do not override the accepted contracts.
 - Prefer coherent root-cause changes over local patches. Validate input at
   trust boundaries and preserve error handling that prevents data loss.
+- Before adding or changing anything visible, read the
+  [theme guide](docs/arch/theme.md). It covers colors, text, sizes, icons and
+  shared widgets.
 - We own `infinite_lazy_grid`; suggest changes there when its behavior belongs
   to that library. We maintain a `flutter_markdown_plus` fork: use its exposed
   styling API first, and suggest a fork change when rendering mechanics require
