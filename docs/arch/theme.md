@@ -34,9 +34,10 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 | `canvas` | The canvas |
 | `grid` | Canvas dots and lines |
 | `surface` | Blocks on the canvas |
-| `raised` | The thumb of a switch that is on, color picker handles and drag previews. For panels use `Surface` |
+| `raised` | The thumb of a switch that is on, color picker handles, the button that opens the custom color picker, the value bubble of a slider and drag previews. For panels use `Surface` |
 | `inset` | Quotes, code fences, line number columns, and disabled filled buttons |
 | `backdrop` | The dimming behind a dialog |
+| `shadow` | The shadow of cards, drag previews and color picker handles. The shadow of `Surface` is the same in every theme |
 | `text` | Body text and menu rows |
 | `strong` | Headings, titles and labels |
 | `secondary` | Ordinary icons, hints, shortcuts and supporting text |
@@ -46,7 +47,7 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 | `controlHover` | That same fill while hovered, and the track of a switch that is off |
 | `controlPressed` | That same fill while pressed |
 | `field` | The inside of a text field |
-| `accent` | Switches, sliders, the text cursor and the ring around selected canvas objects |
+| `accent` | Switches, sliders, progress bars, checkboxes, the text cursor, quote bars, the ring around selected canvas objects, arrow handles and guides, the pen and eraser cursors, and the lines and edges that show where a drag or drop lands |
 | `indicator` | Current-item markers, the keyboard outline, the edge of a field being edited, and links |
 | `action`, `onAction` | The filled main button and its label |
 | `danger` | Errors, Delete in menus, and buttons that lead to a loss |
@@ -62,7 +63,7 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 - State colors and control fills can be see-through. Paint one once, straight over the background.
 - The three `control` fills and `field` are always calculated. A theme cannot set them.
 - There are no success, warning or info colors. Say it in words, with a `secondary` icon.
-- `Surface` draws the Glass fill, blur, edge and shadow of panels. Do not read those colors yourself.
+- `Surface` draws the Glass fill, blur, edge and shadow of panels and blocks. Do not read those colors yourself.
   The fill is `surface`, made see-through by the `glassOpacity` that every theme sets.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
   pictures of color itself, such as the hue bar. Rule 3 says how to mark one.
@@ -112,7 +113,8 @@ use the text color of another shared style, or mark the active tool's icon.
 - **Exceptions.** `danger` text stays `danger` in every state. Icons keep their color. Outlined
   buttons and dropdowns use `controlHover` and `controlPressed`. Filled buttons mix in 6% of their
   label color on hover and 12% on press, and use the label color for the keyboard outline. An active
-  tool's icon uses `indicator`. Shortcuts rest at `secondary`.
+  tool's icon uses `indicator`. Shortcuts in a menu stay `secondary`. The keyboard outline of a slider
+  goes around its thumb.
 - **The marker** is a 3 px bar at the front for lists you move through, a check at the end
   for lists you choose from, an 8 × 2 px line under a tool, and a ring around a color. The ring
   replaces the `current` background.
@@ -149,7 +151,7 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 | Spacing, `BSpacing` | `tight` 4 inside a group, `related` 8 between related items, `panel` 12 for panel padding, `group` 16 between groups |
 | Dialogs | `BSpacing.dialog` 24 at the top and sides, `BSpacing.group` 16 above and below the buttons |
 | Corners, `BGeo` | `radiusSmall` 4 for list rows and tooltips, `radiusMedium` 8 for controls, menus and the roomier rows of Settings and Find, `radiusLarge` 10 for panels and dialogs |
-| Heights, `BSizes` | `controlSmall` 32 for tree rows, small icon buttons, swatches and the color code field. `controlLarge` 40 for the main toolbar and buttons that float on the canvas. `controlMedium` 36 for everything else |
+| Heights, `BSizes` | `controlSmall` 32 for tree rows, small icon buttons, swatches, the color code field and the language dropdown of a code block. `controlLarge` 40 for the main toolbar and buttons that float on the canvas. `controlMedium` 36 for everything else |
 | Icons, `BSizes` | `iconSmall` 16 in menus, fields, checks and arrows. `iconMedium` 18 for actions |
 | Lines | 1 for edges, 2 for focus and selection |
 | Motion, `BMotion` | `quick` 150 ms for small controls. `reveal` 260 ms in and `dismiss` 180 ms out for larger reveals |
@@ -175,7 +177,7 @@ them colors, corners or text styles. The rest live in `lib/ui/common`.
 
 | You need | Use |
 | --- | --- |
-| A panel or menu background | `Surface` |
+| A panel, menu or Glass block background | `Surface` |
 | A dialog | `showScaleDialog` with `SurfaceDialog`. Never Flutter's `showDialog` |
 | A yes or no question | `showConfirmation`. Pass `danger: true` if yes loses something |
 | A form or other content with buttons below it | `showScaleDialog` with `SurfaceConfirmationDialog` |
