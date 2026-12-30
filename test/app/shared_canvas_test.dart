@@ -51,7 +51,6 @@ void main() {
         attachmentStore: persistentImages,
         projectFiles: files,
         initialTheme: starlessLight,
-        initialSurfaceStyle: SurfaceStyle.solid,
         createShareHttpClient: () => client,
       ),
     );
@@ -68,7 +67,6 @@ void main() {
     // The viewer's own appearance applies, but only their library can change it.
     final theme = BTheme.of(tester.element(find.byType(CanvasPage)));
     expect(theme.colors.canvas, starlessLight.canvas);
-    expect(theme.surfaceStyle, SurfaceStyle.solid);
     expect(canvasProvided<AppearanceController?>(tester), isNull);
     canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
     await expectLater(page.onExportCanvas(), throwsFormatException);

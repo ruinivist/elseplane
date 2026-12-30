@@ -71,10 +71,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late CanvasBackgroundKind _canvasBackgroundKind = widget.canvasBackgroundKind;
   var _transferActive = false;
   var _themeSaveAttempt = 0;
-  var _surfaceSaveAttempt = 0;
   var _linkAttempt = 0;
   var _themeSaveFailed = false;
-  var _surfaceSaveFailed = false;
   String? _failedLink;
   ({String message, bool error})? _exportStatus;
   final GlobalKey _exportStatusKey = GlobalKey();
@@ -94,16 +92,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
       await context.read<AppearanceController>().setTheme(theme);
     } on Object {
       if (mounted && attempt == _themeSaveAttempt) setState(() => _themeSaveFailed = true);
-    }
-  }
-
-  Future<void> _changeSurfaceStyle(SurfaceStyle style) async {
-    final attempt = ++_surfaceSaveAttempt;
-    setState(() => _surfaceSaveFailed = false);
-    try {
-      await context.read<AppearanceController>().setSurfaceStyle(style);
-    } on Object {
-      if (mounted && attempt == _surfaceSaveAttempt) setState(() => _surfaceSaveFailed = true);
     }
   }
 
@@ -281,9 +269,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       _SettingsSection.about => _aboutContent(context),
       _SettingsSection.appearance => _AppearanceSettings(
         themeSaveFailed: _themeSaveFailed,
-        surfaceSaveFailed: _surfaceSaveFailed,
         onThemeChanged: _changeTheme,
-        onSurfaceStyleChanged: _changeSurfaceStyle,
       ),
       _SettingsSection.canvas => _canvasContent(context),
       _SettingsSection.sync => widget.syncContent!,
@@ -434,19 +420,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
 // ---------- Appearance ----------
 
-/// Shows the current appearance choices. The dialog keeps the save outcomes across section changes.
+/// Shows the current theme. The dialog keeps the save outcome across section changes.
 class _AppearanceSettings extends StatelessWidget {
   const _AppearanceSettings({
     required this.themeSaveFailed,
-    required this.surfaceSaveFailed,
     required this.onThemeChanged,
-    required this.onSurfaceStyleChanged,
   });
 
   final bool themeSaveFailed;
-  final bool surfaceSaveFailed;
   final ValueChanged<ThemeDefinition> onThemeChanged;
-  final ValueChanged<SurfaceStyle> onSurfaceStyleChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -464,19 +446,6 @@ class _AppearanceSettings extends StatelessWidget {
           onChanged: onThemeChanged,
         ),
         if (themeSaveFailed) const InlineStatus('Could not save theme preference.'),
-        const SizedBox(height: BSpacing.group),
-        Text('Surface style', style: theme.typo.label),
-        const SizedBox(height: BSpacing.related),
-        Select<SurfaceStyle>(
-          key: const ValueKey('surface-style-select'),
-          value: appearance.surfaceStyle,
-          options: const [
-            SelectOption(value: SurfaceStyle.solid, label: 'Solid'),
-            SelectOption(value: SurfaceStyle.glass, label: 'Glass'),
-          ],
-          onChanged: onSurfaceStyleChanged,
-        ),
-        if (surfaceSaveFailed) const InlineStatus('Could not save surface style preference.'),
       ],
     );
   }

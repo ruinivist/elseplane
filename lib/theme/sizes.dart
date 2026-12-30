@@ -43,7 +43,6 @@ abstract final class BGeo {
   static const radiusLarge = BorderRadius.all(Radius.circular(10));
 
   static const elevationLow = 4.0;
-  static const elevationMedium = 8.0;
   static const glassBlurSigma = 16.0;
   static const glassShadow = BoxShadow(color: Color(0x1f000000), blurRadius: 24, blurStyle: BlurStyle.outer);
 }

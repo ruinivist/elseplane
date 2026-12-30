@@ -3,7 +3,6 @@
 import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -83,7 +82,7 @@ Future<void> _pumpCard(
   final target = recognizeMediaLink(url);
   return tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+      theme: buildThemeData(starlessLight),
       home: Center(
         child: MediaLinkCard(
           url: url,

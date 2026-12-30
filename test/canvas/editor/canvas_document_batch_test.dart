@@ -5,7 +5,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -125,7 +124,7 @@ Future<void> _pumpEditor(WidgetTester tester, CanvasDocument document, ValueChan
   session.documentChanges.addListener(() => onChanged(session.document));
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(starlessLight, SurfaceStyle.solid).copyWith(platform: TargetPlatform.linux),
+      theme: buildThemeData(starlessLight).copyWith(platform: TargetPlatform.linux),
       home: provideEditor(
         session: session,
         child: CanvasPage(

@@ -82,7 +82,6 @@ class _FrameElementViewState extends State<FrameElementView> {
       showSurface: false,
       finishEditing: resources.finishEditing,
     );
-    final tabColor = theme.surfaceStyle == SurfaceStyle.glass ? theme.colors.simulatedGlass : theme.colors.surface;
     return SelectionRing(
       strokeWidth: border.width,
       outline: selected ? (_) => geometry.outline : null,
@@ -101,7 +100,7 @@ class _FrameElementViewState extends State<FrameElementView> {
           child: CustomPaint(
             painter: _FrameOutlinePainter(
               geometry: geometry,
-              tabColor: tabColor,
+              tabColor: theme.colors.simulatedGlass,
               border: border,
             ),
             child: Align(

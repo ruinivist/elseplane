@@ -17,8 +17,8 @@ import 'package:material_ui/material_ui.dart';
 import '../test_helpers.dart';
 
 const _red = PresetColor(CanvasPreset.red);
-final BColors _light = BTheme(starlessLight, SurfaceStyle.solid).colors;
-final BColors _dark = BTheme(starlessDark, SurfaceStyle.solid).colors;
+final BColors _light = BTheme(starlessLight).colors;
+final BColors _dark = BTheme(starlessDark).colors;
 
 void main() {
   testWidgets('a preset and the same custom color stay apart through history, copies and theme changes', (

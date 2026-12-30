@@ -22,7 +22,6 @@ import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/foundation.dart' show Diagnosticable;
 import 'package:flutter/gestures.dart';
@@ -1504,10 +1503,10 @@ void main() {
       },
     ),
   ]) {
-    testWidgets('menu Paste captures position and background for one $kind block without editing it', (tester) async {
+    testWidgets('menu Paste captures the position of one $kind block without editing it', (tester) async {
       final store = TestLibraryStore(_emptyDocument);
       final read = Completer<CanvasClipboardSnapshot>();
-      await pumpCanvas(tester, store, readClipboard: () => read.future, surfaceStyle: SurfaceStyle.glass);
+      await pumpCanvas(tester, store, readClipboard: () => read.future);
       final canvas = canvasController(tester)..updateScalebyDelta(1, focalPoint: Offset.zero);
       await tester.pumpAndSettle();
       const position = Offset(320, 240);
@@ -1539,7 +1538,7 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: text, file: null));
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     final model = _models(tester).single;
-    expect((model.data as TextElementData).style.background, BlockBackgroundKind.card);
+    expect((model.data as TextElementData).style.background, BlockBackgroundKind.glass);
     text = ' \n\t ';
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     expect(model.session.document.elements.single.id, model.id);

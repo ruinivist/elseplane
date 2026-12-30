@@ -25,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../test_helpers.dart';
 
 const _background = Color(0xff101214);
-final Color _accent = BTheme(starlessDark, SurfaceStyle.solid).colors.accent;
+final Color _accent = BTheme(starlessDark).colors.accent;
 
 Future<({Uint8List bytes, int width, int height})> _capture(
   WidgetTester tester,
@@ -39,7 +39,7 @@ Future<({Uint8List bytes, int width, int height})> _capture(
   final key = GlobalKey();
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(starlessDark, SurfaceStyle.solid),
+      theme: buildThemeData(starlessDark),
       home: ColoredBox(
         color: _background,
         child: Center(

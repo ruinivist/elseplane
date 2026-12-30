@@ -6,7 +6,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -26,8 +25,8 @@ void main() {
   testWidgets('both themes and default Markdown render with fetching disabled', (tester) async {
     await loadTextFont(defaultFontFamily);
     for (final theme in [
-      buildThemeData(starlessLight, SurfaceStyle.solid),
-      buildThemeData(starlessDark, SurfaceStyle.solid),
+      buildThemeData(starlessLight),
+      buildThemeData(starlessDark),
     ]) {
       await pumpMarkdown(
         tester,

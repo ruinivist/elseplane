@@ -440,7 +440,7 @@ Future<void> _setBlocked(WidgetTester tester, EditorSession session, {required b
     provideEditor(
       session: session,
       child: MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: CanvasPage(
           libraryPath: const ['Canvas'],
           onOpenLibrary: () async {},

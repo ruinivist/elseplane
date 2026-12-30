@@ -3,7 +3,6 @@
 
 import 'package:elseplane/library/widgets/file_tree_popup.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/tree_drop_row.dart';
@@ -35,7 +34,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: Center(
             child: StatefulBuilder(
@@ -243,7 +242,7 @@ void main() {
     var selections = 0;
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: Center(
             child: FileTreePopup(
@@ -318,7 +317,7 @@ Future<void> _pumpTree(
   final expandedIds = expanded ?? <String>{};
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+      theme: buildThemeData(starlessLight),
       home: Scaffold(
         body: Center(
           child: StatefulBuilder(

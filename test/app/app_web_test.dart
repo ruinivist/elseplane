@@ -24,11 +24,9 @@ void main() {
   setUp(() async {
     SharedPreferencesAsyncWeb.registerWith(null);
     await SharedPreferencesAsync().remove(themePreferenceKey);
-    await SharedPreferencesAsync().remove(surfaceStylePreferenceKey);
   });
   tearDown(() async {
     await SharedPreferencesAsync().remove(themePreferenceKey);
-    await SharedPreferencesAsync().remove(surfaceStylePreferenceKey);
   });
 
   testWidgets('hides GitHub actions when no API is configured', (tester) async {
@@ -44,24 +42,19 @@ void main() {
     expect(find.byKey(const ValueKey('github-connect')), findsNothing);
   });
 
-  testWidgets('new users and unreadable settings get the default theme and Glass', (tester) async {
+  testWidgets('new users and unreadable settings get the default theme', (tester) async {
     final preferences = SharedPreferencesAsync();
     expect(await loadTheme(preferences), defaultTheme);
-    expect(await loadSurfaceStyle(preferences), SurfaceStyle.glass);
     await preferences.setString(themePreferenceKey, 'unknown');
-    await preferences.setString(surfaceStylePreferenceKey, 'unknown');
     expect(await loadTheme(preferences), defaultTheme);
-    expect(await loadSurfaceStyle(preferences), SurfaceStyle.glass);
     web.window.localStorage.setItem(themePreferenceKey, 'not JSON');
     expect(await loadTheme(preferences), defaultTheme);
     final unavailable = _FailingPreferences();
     expect(await loadTheme(unavailable), defaultTheme);
-    expect(await loadSurfaceStyle(unavailable), SurfaceStyle.glass);
     await tester.pumpWidget(ElseplaneApp(libraryStore: TestLibraryStore()));
     await tester.pumpAndSettle();
     final theme = BTheme.of(tester.element(find.byType(CanvasPage)));
     expect(theme.colors.canvas, defaultTheme.canvas);
-    expect(theme.surfaceStyle, SurfaceStyle.glass);
   });
 
   testWidgets('a chosen theme recolors the page and is saved the way the web loader reads it', (tester) async {

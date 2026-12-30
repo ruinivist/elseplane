@@ -1,5 +1,4 @@
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/gestures.dart';
@@ -325,7 +324,7 @@ Future<void> _pumpHost(
   setViewSize(tester, size);
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+      theme: buildThemeData(starlessLight),
       home: Scaffold(
         body: Stack(
           children: [

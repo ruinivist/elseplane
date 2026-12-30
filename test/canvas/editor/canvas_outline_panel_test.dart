@@ -5,7 +5,6 @@ import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_outline_panel.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -468,7 +467,7 @@ Future<void> _show(WidgetTester tester, EditorSession session, {bool blocked = f
     provideEditor(
       session: session,
       child: MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: CanvasView(
             session: session,

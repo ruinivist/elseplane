@@ -21,8 +21,8 @@ import '../canvas/test_helpers.dart';
 void main() {
   testWidgets('glass without blur is the opaque equivalent of live glass', (tester) async {
     for (final theme in [
-      buildThemeData(starlessDark, SurfaceStyle.solid),
-      buildThemeData(starlessLight, SurfaceStyle.solid),
+      buildThemeData(starlessDark),
+      buildThemeData(starlessLight),
     ]) {
       final background = theme.extension<BTheme>()!.colors.canvas;
       final fills = <bool, Color>{};
@@ -503,7 +503,7 @@ Future<void> _pumpSearchable(WidgetTester tester, {required ValueChanged<int> on
 );
 
 Widget _app(Widget child) => MaterialApp(
-  theme: buildThemeData(starlessLight, SurfaceStyle.glass).copyWith(
+  theme: buildThemeData(starlessLight).copyWith(
     // Android draws a text selection handle over the first search result.
     platform: TargetPlatform.linux,
   ),

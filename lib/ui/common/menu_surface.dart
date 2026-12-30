@@ -44,7 +44,7 @@ class MenuSurface extends StatelessWidget {
     );
     return PointerScrollBoundary(
       child: Surface(
-        kind: SurfaceKind.menu,
+        menu: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: math.max(0, media.size.height - media.padding.vertical - media.viewInsets.bottom - 48),

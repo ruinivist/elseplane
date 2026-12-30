@@ -84,8 +84,6 @@ class ThemeDefinition {
   final Color? glassTint;
   final Color? glassEdge;
   final Color? shadow;
-
-  // Glass only. Solid panels are lighter, so a color picked for Glass can vanish on them.
   final Color? hover;
   final Color? pressed;
   final Color? current;

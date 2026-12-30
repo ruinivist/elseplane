@@ -14,8 +14,6 @@ import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart'
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
-import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:flutter/gestures.dart';
@@ -516,13 +514,13 @@ void main() {
     expect(find.byType(MenuSurface), findsNothing);
   });
 
-  for (final (position, rotation, scale, style) in [
-    (const Offset(100, 130), 0.0, 1.0, SurfaceStyle.solid),
-    (const Offset(650, 330), 0.0, 1.0, SurfaceStyle.glass),
-    (const Offset(500, 470), 0.0, 1.0, SurfaceStyle.solid),
-    (const Offset(240, 130), math.pi / 4, 1.5, SurfaceStyle.glass),
+  for (final (position, rotation, scale) in [
+    (const Offset(100, 130), 0.0, 1.0),
+    (const Offset(650, 330), 0.0, 1.0),
+    (const Offset(500, 470), 0.0, 1.0),
+    (const Offset(240, 130), math.pi / 4, 1.5),
   ]) {
-    testWidgets('direct $style popover stays upright and bounded at $position, $rotation, $scale', (tester) async {
+    testWidgets('direct popover stays upright and bounded at $position, $rotation, $scale', (tester) async {
       final document = _editorDocument('code').withElements(
         (elements) => elements
           ..removeLast()
@@ -532,7 +530,7 @@ void main() {
             size: codeBlockMinimumSize,
           ),
       );
-      await pumpCanvas(tester, TestLibraryStore(document), surfaceStyle: style);
+      await pumpCanvas(tester, TestLibraryStore(document));
       canvasController(tester).updateScalebyDelta(scale - 1, focalPoint: Offset.zero);
       await tester.pumpAndSettle();
       await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-text'))));
@@ -551,10 +549,6 @@ void main() {
       }
       final row = tester.getRect(find.byType(MenuItemButton).first);
       expect(row.width, greaterThan(row.height));
-      expect(
-        find.descendant(of: find.byType(MenuSurface), matching: find.byType(GlassSurface)),
-        style == SurfaceStyle.glass ? findsOneWidget : findsNothing,
-      );
     });
   }
 

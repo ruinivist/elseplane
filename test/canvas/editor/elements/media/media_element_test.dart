@@ -12,7 +12,6 @@ import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -1053,39 +1052,33 @@ void main() {
     expect(store.persisted!.elements, [model.data]);
   });
 
-  for (final style in SurfaceStyle.values) {
-    testWidgets('floating ${style.name} media URL editor scales without fading', (tester) async {
-      const url = 'https://example.com/image.png';
-      await _cacheImage(url);
-      await _pumpMedia(tester, url, surfaceStyle: style);
-      await tester.pumpAndSettle();
-      final panel = find.byKey(const ValueKey('media-url-panel'));
-      final scale = find.ancestor(of: panel, matching: find.byType(ScaleTransition));
-      final fades = find.ancestor(of: panel, matching: find.byType(FadeTransition));
-      final filter = find.descendant(of: panel, matching: find.byType(BackdropFilter));
+  testWidgets('floating media URL editor scales without fading', (tester) async {
+    const url = 'https://example.com/image.png';
+    await _cacheImage(url);
+    await _pumpMedia(tester, url);
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('media-url-panel'));
+    final scale = find.ancestor(of: panel, matching: find.byType(ScaleTransition));
+    final fades = find.ancestor(of: panel, matching: find.byType(FadeTransition));
+    final filter = find.descendant(of: panel, matching: find.byType(BackdropFilter));
 
-      expect(panel, findsNothing);
-      await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      expect(tester.widget<ScaleTransition>(scale).scale.value, lessThan(1));
-      expect(tester.widgetList<FadeTransition>(fades).every((fade) => fade.opacity.value == 1), isTrue);
-      if (style == SurfaceStyle.glass) {
-        expect(tester.widget<BackdropFilter>(filter).enabled, isTrue);
-      } else {
-        expect(filter, findsNothing);
-      }
-      await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(tester.widget<ScaleTransition>(scale).scale.value, lessThan(1));
+    expect(tester.widgetList<FadeTransition>(fades).every((fade) => fade.opacity.value == 1), isTrue);
+    expect(tester.widget<BackdropFilter>(filter).enabled, isTrue);
+    await tester.pumpAndSettle();
 
-      await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 90));
-      expect(tester.widget<ScaleTransition>(scale).scale.value, lessThan(1));
-      expect(tester.widgetList<FadeTransition>(fades).every((fade) => fade.opacity.value == 1), isTrue);
-      if (style == SurfaceStyle.glass) expect(tester.widget<BackdropFilter>(filter).enabled, isTrue);
-      await tester.pumpAndSettle();
-      expect(panel, findsNothing);
-    });
-  }
+    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(tester.widget<ScaleTransition>(scale).scale.value, lessThan(1));
+    expect(tester.widgetList<FadeTransition>(fades).every((fade) => fade.opacity.value == 1), isTrue);
+    expect(tester.widget<BackdropFilter>(filter).enabled, isTrue);
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+  });
 }
 
 /// Bounds on screen, including the canvas zoom.
@@ -1100,12 +1093,10 @@ Future<MediaResources> _pumpMedia(
   WidgetTester tester,
   String url, {
   double width = 400,
-  SurfaceStyle surfaceStyle = SurfaceStyle.solid,
 }) async {
   await pumpCanvas(
     tester,
     TestLibraryStore(mediaDocument(_media(url, width: width))),
-    surfaceStyle: surfaceStyle,
   );
   return mediaBlock(tester);
 }
@@ -1117,7 +1108,7 @@ Widget _mediaView(
 }) => provideEditor(
   session: model.session,
   child: MaterialApp(
-    theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+    theme: buildThemeData(starlessLight),
     home: Scaffold(
       body: MediaElementView(
         resources: model,

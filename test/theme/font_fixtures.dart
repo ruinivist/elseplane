@@ -33,7 +33,7 @@ Future<void> pumpMarkdown(WidgetTester tester, String source, TextNodeStyle styl
     tester.pumpWidget(
       provideEditor(
         child: MaterialApp(
-          theme: theme ?? buildThemeData(starlessLight, SurfaceStyle.solid),
+          theme: theme ?? buildThemeData(starlessLight),
           home: Scaffold(body: fontPreview(source, style)),
         ),
       ),
@@ -58,7 +58,7 @@ Future<void> pumpFontSettings(
   provideEditor(
     session: model.session,
     child: MaterialApp(
-      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+      theme: buildThemeData(starlessLight),
       home: Scaffold(
         body: Stack(
           children: [

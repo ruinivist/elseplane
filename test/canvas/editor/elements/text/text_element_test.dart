@@ -709,8 +709,8 @@ x+y
   testWidgets('Markdown follows the theme until a custom color overrides every role', (tester) async {
     const custom = ExactColor(0x80ABCDEF);
     for (final theme in [
-      buildThemeData(starlessLight, SurfaceStyle.solid),
-      buildThemeData(starlessDark, SurfaceStyle.solid),
+      buildThemeData(starlessLight),
+      buildThemeData(starlessDark),
     ]) {
       final colors = theme.extension<BTheme>()!.colors;
       for (final (color, heading, body) in [
@@ -751,7 +751,7 @@ x+y
 
     InlineSpan rendered(String code) => tester.widget<Text>(find.text(code)).textSpan!;
     Set<String> tokens(InlineSpan span, String scope) {
-      final color = BTheme(starlessLight, SurfaceStyle.solid).syntaxTheme[scope]!.color;
+      final color = BTheme(starlessLight).syntaxTheme[scope]!.color;
       final tokens = <String>{};
       span.visitChildren((child) {
         if (child is TextSpan && child.style?.color == color) tokens.add(child.text ?? '');
@@ -1080,7 +1080,6 @@ x+y
     await pumpCanvas(
       tester,
       TestLibraryStore(document.copyWith(elements: [behind, ...document.elements])),
-      surfaceStyle: SurfaceStyle.glass,
     );
     await tester.pumpAndSettle();
     final block = find.byType(TextElementView);
@@ -1234,7 +1233,7 @@ Future<void> _pumpPreview(
 }) => tester.pumpWidget(
   provideEditor(
     child: MaterialApp(
-      theme: theme ?? buildThemeData(starlessLight, SurfaceStyle.solid),
+      theme: theme ?? buildThemeData(starlessLight),
       home: Scaffold(
         body: SingleChildScrollView(
           child: SizedBox(

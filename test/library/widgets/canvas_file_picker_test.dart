@@ -11,7 +11,6 @@ import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/library/widgets/file_tree_popup.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -341,7 +340,7 @@ void main() {
     addTearDown(controller.dispose);
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: Center(
             child: CanvasFilePicker(

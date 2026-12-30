@@ -78,7 +78,7 @@ class SurfaceDialog extends StatelessWidget {
     surfaceTintColor: Colors.transparent,
     elevation: 0,
     insetPadding: const EdgeInsets.all(16),
-    child: Surface(kind: SurfaceKind.dialog, child: child),
+    child: Surface(child: child),
   );
 }
 

@@ -3,7 +3,6 @@
 
 import 'package:elseplane/github/github_commit_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,7 +14,7 @@ void main() {
     final results = <String?>[];
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: StatefulBuilder(
           builder: (context, setState) => Scaffold(
             body: TextButton(

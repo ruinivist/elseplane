@@ -3,7 +3,6 @@
 
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -61,7 +60,7 @@ void main() {
   });
 
   testWidgets('the chosen option still reacts to hover and press', (tester) async {
-    await tester.pumpWidget(_app(_select(count: 3), surfaces: SurfaceStyle.glass));
+    await tester.pumpWidget(_app(_select(count: 3)));
     await tester.tap(find.byType(Select<int>));
     await tester.pumpAndSettle();
     final option = find.byKey(const ValueKey('select-option-0'));
@@ -189,8 +188,8 @@ void main() {
 
 // ---------- Helpers ----------
 
-Widget _app(Widget child, {double textScale = 1, SurfaceStyle surfaces = SurfaceStyle.solid}) => MaterialApp(
-  theme: buildThemeData(starlessDark, surfaces),
+Widget _app(Widget child, {double textScale = 1}) => MaterialApp(
+  theme: buildThemeData(starlessDark),
   builder: (context, app) => MediaQuery.withClampedTextScaling(
     minScaleFactor: textScale,
     maxScaleFactor: textScale,

@@ -4,7 +4,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +17,7 @@ void main() {
       var ancestorScrolls = 0;
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+          theme: buildThemeData(starlessLight),
           home: Scaffold(
             body: Listener(
               behavior: HitTestBehavior.opaque,

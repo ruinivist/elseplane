@@ -17,7 +17,6 @@ import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -301,7 +300,7 @@ void main() {
           session: session,
           attachmentStore: attachments,
           child: MaterialApp(
-            theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+            theme: buildThemeData(starlessLight),
             home: Scaffold(
               body: CanvasView(
                 key: const ValueKey('canvas-view'),
@@ -385,7 +384,7 @@ void main() {
     Widget view(EditorSession session, void Function(void Function(Set<String>)?) callback) => provideEditor(
       session: session,
       child: MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: CanvasView(
             key: const ValueKey('canvas-view'),

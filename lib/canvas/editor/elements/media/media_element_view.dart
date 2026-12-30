@@ -500,7 +500,7 @@ class _MediaBodyState extends State<_MediaBody> {
         controller: model.titleController,
         focusNode: model.titleFocusNode,
         size: model.canvasSize,
-        glass: theme.surfaceStyle == SurfaceStyle.glass,
+        glass: true,
         color: colors.surface,
         border: border,
         editing: editing,
@@ -604,7 +604,6 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
       width: widget.resources.urlPanelWidth,
       child: Surface(
         blurEnabled: widget.blurEnabled,
-        raised: false,
         child: Stack(
           children: [
             Row(

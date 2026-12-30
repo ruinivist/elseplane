@@ -191,7 +191,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   ArrowSnap? _arrowEndpointSnap;
   final _backdropFootprints = <String, GlassBackdropFootprint>{};
   Set<String> _clearGlassBackdrops = const {};
-  late bool _mediaUsesGlass;
   late double _inlineUrlPanelMaxHeight;
   String? _backdropForegroundId;
 
@@ -380,7 +379,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     super.didChangeDependencies();
     if (ModalRoute.of(context)?.isCurrent == false) _dropHovering.value = false;
     final theme = BTheme.of(context);
-    _mediaUsesGlass = theme.surfaceStyle == SurfaceStyle.glass;
     _inlineUrlPanelMaxHeight = MediaElementView.inlineUrlPanelMaxHeight(context);
     if (_projectedDocument == null) {
       _sessionChanged();
@@ -937,10 +935,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Element creation ----------
 
-  BlockBackgroundKind get _newBlockBackground =>
-      BTheme.of(context).surfaceStyle == SurfaceStyle.glass ? BlockBackgroundKind.glass : BlockBackgroundKind.card;
-
-  TextElementData _newTextBlock(Offset position, BlockBackgroundKind background, String markdown) => TextElementData(
+  TextElementData _newTextBlock(
+    Offset position,
+    String markdown, {
+    BlockBackgroundKind background = BlockBackgroundKind.glass,
+  }) => TextElementData(
     id: const Uuid().v4(),
     position: position,
     size: const Size(textNodeDefaultWidth, textNodeDefaultHeight),
@@ -952,9 +951,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     ),
   );
 
-  void _addTextBlock(Offset position, {BlockBackgroundKind? background}) {
+  void _addTextBlock(Offset position, {BlockBackgroundKind background = BlockBackgroundKind.glass}) {
     if (!_documentLoaded) return;
-    _insertOpen(_newTextBlock(position, background ?? _newBlockBackground, ''), position, EditorField.markdown);
+    _insertOpen(_newTextBlock(position, '', background: background), position, EditorField.markdown);
   }
 
   void _addMedia(Offset position) {
@@ -1394,8 +1393,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final media = resource is MediaResources && value is MediaElementData && resource.data.url == value.url
         ? resource
         : null;
-    final mediaHasSurface = media != null && !media.hasImage;
-    final glass = background == BlockBackgroundKind.glass || mediaHasSurface && _mediaUsesGlass;
+    final glass = background == BlockBackgroundKind.glass || (media != null && !media.hasImage);
     final bounds = switch (value) {
       MediaElementData(pdf: != null) => _bounds(value),
       MediaElementData(:final position) =>
@@ -1411,8 +1409,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       // Default miter joins can extend to four times the stroke's half-width.
       ShapeElementData(:final strokeWidth) => 2 * strokeWidth,
       _ when glass => _glassHaloOutset,
-      // Solid cards can paint an elevation shadow outside their bounds.
-      _ when background == BlockBackgroundKind.card || mediaHasSurface => math.max(_glassHaloOutset, 48),
+      // Cards can paint an elevation shadow outside their bounds.
+      _ when background == BlockBackgroundKind.card => math.max(_glassHaloOutset, 48),
       _ => 0.0,
     };
     return (
@@ -1480,7 +1478,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   CodeElementData _newCodeBlock(
     Offset position,
-    BlockBackgroundKind background,
     Size size,
     String source,
     CodeLanguage language,
@@ -1492,14 +1489,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     source: source,
     title: '',
     showLineNumbers: true,
-    background: background,
+    background: BlockBackgroundKind.glass,
   );
 
   void _addCodeBlock(Offset position) {
     if (!_documentLoaded) return;
     final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
     _insertOpen(
-      _newCodeBlock(position, _newBlockBackground, size, '', CodeLanguage.plainText),
+      _newCodeBlock(position, size, '', CodeLanguage.plainText),
       position,
       EditorField.source,
     );
@@ -1685,13 +1682,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) {
-    final background = _newBlockBackground;
     final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
     return _clipboard.paste(
       reader,
       position: position,
-      newCodeBlock: (source, language) => _newCodeBlock(Offset.zero, background, size, source, language),
-      newTextBlock: (markdown) => _newTextBlock(Offset.zero, background, markdown),
+      newCodeBlock: (source, language) => _newCodeBlock(Offset.zero, size, source, language),
+      newTextBlock: (markdown) => _newTextBlock(Offset.zero, markdown),
     );
   }
 

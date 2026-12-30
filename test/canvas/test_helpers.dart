@@ -27,7 +27,6 @@ import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -133,12 +132,11 @@ Future<void> pumpCanvas(
   Future<CanvasClipboardSnapshot> Function()? readClipboard,
   Future<void> Function(String text)? writeClipboardText,
   TargetPlatform? platform,
-  SurfaceStyle surfaceStyle = SurfaceStyle.solid,
   ThemeDefinition theme = starlessLight,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(theme, surfaceStyle).copyWith(platform: platform),
+      theme: buildThemeData(theme).copyWith(platform: platform),
       home: Workspace(
         libraryStore: libraryStore,
         attachmentStore: attachmentStore ?? TestAttachmentStore(),
@@ -358,7 +356,7 @@ Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) asy
   canvasSession(tester).endLifetime();
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+      theme: buildThemeData(starlessLight),
       home: provideEditor(
         session: testSession(document),
         attachmentStore: canvasProvided<AttachmentStore>(tester),

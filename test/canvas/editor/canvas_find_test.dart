@@ -8,7 +8,6 @@ import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_find_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +19,7 @@ import 'package:squadron/squadron.dart' show Channel, TaskTerminatedException;
 import '../test_helpers.dart';
 
 void main() {
-  testWidgets('outside dismissal in a short Solid dialog does not press the underlying control', (tester) async {
+  testWidgets('outside dismissal in a short dialog does not press the underlying control', (tester) async {
     setViewSize(tester, const Size(600, 240));
     final session = _session([]);
     final worker = _Worker();
@@ -29,7 +28,7 @@ void main() {
     var presses = 0;
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: Builder(
             builder: (context) => Align(
@@ -74,7 +73,7 @@ void main() {
     ];
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async {
@@ -159,7 +158,7 @@ void main() {
       addTearDown(search.dispose);
       await tester.pumpWidget(
         MaterialApp(
-          theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+          theme: buildThemeData(starlessLight),
           home: Scaffold(
             body: CanvasFindDialog(search: search, rank: (_) => []),
           ),
@@ -194,7 +193,7 @@ void main() {
     final lifetime = Object();
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: CanvasFindDialog(
             search: search,
@@ -259,7 +258,7 @@ void main() {
     ];
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: CanvasFindDialog(search: search, rank: (_) => rows),
         ),
@@ -409,7 +408,7 @@ Future<LazyCanvasController> _pumpCanvas(
     provideEditor(
       session: session,
       child: MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid).copyWith(platform: TargetPlatform.linux),
+        theme: buildThemeData(starlessLight).copyWith(platform: TargetPlatform.linux),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(disableAnimations: disableAnimations),
           child: child!,

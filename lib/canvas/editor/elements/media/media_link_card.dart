@@ -49,7 +49,6 @@ class MediaLinkCard extends StatelessWidget {
       size: size,
       child: Surface(
         blurEnabled: blurEnabled,
-        raised: false,
         child: rich
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

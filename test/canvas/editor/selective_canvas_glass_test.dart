@@ -10,7 +10,6 @@ import 'package:elseplane/canvas/editor/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts_lite.dart';
@@ -128,10 +127,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(_filters(tester, link), [true]);
       expect(_filters(tester, urlPanel), [true]);
-
-      await _pumpCanvas(tester, session, surfaceStyle: SurfaceStyle.solid);
-      expect(_filters(tester, link), isEmpty);
-      expect(_filters(tester, urlPanel), isEmpty);
     }, () => MockClient((_) async => http.Response('', 404)));
   });
 
@@ -274,7 +269,6 @@ Future<void> _pumpCanvas(
   WidgetTester tester,
   EditorSession session, {
   TestAttachmentStore? attachments,
-  SurfaceStyle surfaceStyle = SurfaceStyle.glass,
   TextScaler textScaler = TextScaler.noScaling,
   TextStyle? hintStyle,
 }) async {
@@ -283,7 +277,7 @@ Future<void> _pumpCanvas(
       session: session,
       attachmentStore: attachments,
       child: MaterialApp(
-        theme: buildThemeData(starlessLight, surfaceStyle).copyWith(
+        theme: buildThemeData(starlessLight).copyWith(
           inputDecorationTheme: InputDecorationTheme(hintStyle: hintStyle),
         ),
         builder: (context, child) => MediaQuery(

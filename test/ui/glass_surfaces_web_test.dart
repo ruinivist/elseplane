@@ -16,8 +16,8 @@ void main() {
     try {
       final boundaryKey = GlobalKey();
       for (final theme in [
-        buildThemeData(starlessLight, SurfaceStyle.solid),
-        buildThemeData(starlessDark, SurfaceStyle.solid),
+        buildThemeData(starlessLight),
+        buildThemeData(starlessDark),
       ]) {
         await tester.pumpWidget(
           MaterialApp(

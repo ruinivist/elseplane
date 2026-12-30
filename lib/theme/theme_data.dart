@@ -1,4 +1,4 @@
-// Turns a theme and a surface style into Flutter's ThemeData.
+// Turns a theme definition into Flutter's ThemeData.
 // Used by the app shell and previews. control_style.dart draws the states of controls.
 
 import 'package:elseplane/theme/control_style.dart';
@@ -9,8 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 // ---------- Theme data ----------
 
-ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) {
-  final theme = BTheme(definition, surfaceStyle);
+ThemeData buildThemeData(ThemeDefinition definition) {
+  final theme = BTheme(definition);
   final BTheme(:colors, :typo) = theme;
   ButtonStyle button(ButtonStyle style) => style.copyWith(
     textStyle: WidgetStatePropertyAll(typo.label),

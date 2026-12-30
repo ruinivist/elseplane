@@ -13,26 +13,24 @@ import 'package:material_ui/material_ui.dart';
 
 // ---------- Preview theme ----------
 
-PreviewThemeData previewTheme() => const _AppPreviewTheme(SurfaceStyle.glass);
+PreviewThemeData previewTheme() => const _AppPreviewTheme();
 
 /// Draws a preview in [theme], or without one in the Starless theme of the preview's brightness.
 final class _AppPreviewTheme extends PreviewThemeData {
-  const _AppPreviewTheme(this.surfaceStyle, [this.theme]);
+  const _AppPreviewTheme([this.theme]);
 
-  final SurfaceStyle surfaceStyle;
   final ThemeDefinition? theme;
 
   @override
   Widget apply(BuildContext context, Widget child) => Theme(
     data: buildThemeData(
       theme ?? (MediaQuery.platformBrightnessOf(context) == Brightness.dark ? starlessDark : starlessLight),
-      surfaceStyle,
     ),
     child: child,
   );
 }
 
-/// Previews a widget in every theme, with Glass and with Solid.
+/// Previews a widget in every theme.
 final class PreviewInEveryTheme extends MultiPreview {
   const PreviewInEveryTheme(this.name, {required this.size});
 
@@ -42,13 +40,12 @@ final class PreviewInEveryTheme extends MultiPreview {
   @override
   List<Preview> get previews => [
     for (final theme in themes)
-      for (final style in SurfaceStyle.values)
-        Preview(
-          name: '$name, ${theme.name}, ${style.name}',
-          size: size,
-          theme: () => _AppPreviewTheme(style, theme),
-          brightness: theme.brightness,
-        ),
+      Preview(
+        name: '$name, ${theme.name}',
+        size: size,
+        theme: () => _AppPreviewTheme(theme),
+        brightness: theme.brightness,
+      ),
   ];
 }
 

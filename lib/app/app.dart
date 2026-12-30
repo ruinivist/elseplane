@@ -10,7 +10,6 @@ import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/theme/themes.dart';
@@ -27,7 +26,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ElseplaneApp extends StatefulWidget {
   const ElseplaneApp({
     this.initialTheme = defaultTheme,
-    this.initialSurfaceStyle = SurfaceStyle.glass,
     this.preferences,
     this.attachmentStore,
     this.libraryStore,
@@ -44,7 +42,6 @@ class ElseplaneApp extends StatefulWidget {
   });
 
   final ThemeDefinition initialTheme;
-  final SurfaceStyle initialSurfaceStyle;
   final SharedPreferencesAsync? preferences;
   final AttachmentStore? attachmentStore;
   final LibraryStore? libraryStore;
@@ -67,7 +64,6 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
 
   late final _appearance = AppearanceController(
     theme: widget.initialTheme,
-    surfaceStyle: widget.initialSurfaceStyle,
     preferences: widget.preferences,
   );
   late final LibraryStore _libraryStore = widget.libraryStore ?? platform.createLibraryStore();
@@ -136,7 +132,7 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
             key: ValueKey(route != null),
             title: 'elseplane',
             debugShowCheckedModeBanner: false,
-            theme: buildThemeData(theme, _appearance.surfaceStyle),
+            theme: buildThemeData(theme),
             themeAnimationStyle: AnimationStyle.noAnimation,
             color: theme.canvas,
             // Colors the browser bar and the installed app's title bar. Without it, MaterialApp clears that color.

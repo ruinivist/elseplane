@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/themes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,11 +19,10 @@ void main() {
 
     final saves = [
       appearance.setTheme(starlessLight),
-      appearance.setSurfaceStyle(SurfaceStyle.solid),
       appearance.setTheme(starlessDark),
+      appearance.setTheme(starlessLight),
     ];
-    expect(appearance.theme, starlessDark);
-    expect(appearance.surfaceStyle, SurfaceStyle.solid);
+    expect(appearance.theme, starlessLight);
     expect(notifications, 3);
 
     await pumpEventQueue();
@@ -33,23 +31,25 @@ void main() {
     await Future.wait(saves);
     expect(preferences.saves, [
       (themePreferenceKey, 'starless-light'),
-      (surfaceStylePreferenceKey, 'solid'),
       (themePreferenceKey, 'starless-dark'),
+      (themePreferenceKey, 'starless-light'),
     ]);
   });
 
   test('a failed save reaches its caller, keeps the choice and does not stop later saves', () async {
     final preferences = TestPreferences(
-      onSave: (key, _) async => key == themePreferenceKey ? throw StateError('Storage unavailable') : null,
+      onSave: (_, value) async => value == 'starless-light' ? throw StateError('Storage unavailable') : null,
     );
     final appearance = _appearance(preferences);
 
     final failed = appearance.setTheme(starlessLight);
-    final saved = appearance.setSurfaceStyle(SurfaceStyle.solid);
+    final saved = appearance.setTheme(starlessDark);
     await expectLater(failed, throwsStateError);
     await expectLater(saved, completes);
+    expect(preferences.saves, [(themePreferenceKey, 'starless-light'), (themePreferenceKey, 'starless-dark')]);
+
+    await expectLater(appearance.setTheme(starlessLight), throwsStateError);
     expect(appearance.theme, starlessLight);
-    expect(preferences.saves, [(themePreferenceKey, 'starless-light'), (surfaceStylePreferenceKey, 'solid')]);
   });
 
   test('every theme can be saved and found again, and an unknown id is the default', () {

@@ -7,17 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 export 'package:elseplane/theme/sizes.dart';
 
-enum SurfaceStyle { solid, glass }
-
 // ---------- Color roles ----------
 
 /// Colors named by purpose. docs/arch/theme.md says when to use each one.
 @immutable
 class BColors {
-  BColors(this._theme, this._surfaceStyle);
+  BColors(this._theme);
 
   final ThemeDefinition _theme;
-  final SurfaceStyle _surfaceStyle;
 
   bool get _dark => _theme.brightness == Brightness.dark;
 
@@ -63,16 +60,14 @@ class BColors {
   // ---------- States ----------
 
   // See-through, so a state looks right on every background. Paint each one once.
-  late final Color hover = _onGlass(_theme.hover) ?? _hoverMix;
-  late final Color pressed = _onGlass(_theme.pressed) ?? accent.withValues(alpha: _dark ? 0.24 : 0.16);
-  late final Color current = _onGlass(_theme.current) ?? hover;
-  late final Color currentHover = _onGlass(_theme.currentHover) ?? pressed;
+  late final Color hover = _theme.hover ?? _hoverMix;
+  late final Color pressed = _theme.pressed ?? accent.withValues(alpha: _dark ? 0.24 : 0.16);
+  late final Color current = _theme.current ?? hover;
+  late final Color currentHover = _theme.currentHover ?? pressed;
   late final Color selection = _theme.selection ?? accent.withValues(alpha: 0.22);
   late final Color dropTarget = _theme.dropTarget ?? _hoverMix;
 
   Color get _hoverMix => accent.withValues(alpha: _dark ? 0.16 : 0.1);
-
-  Color? _onGlass(Color? override) => _surfaceStyle == SurfaceStyle.glass ? override : null;
 
   // ---------- Surface ----------
 
@@ -131,14 +126,11 @@ class BTypo {
 /// Carries the roles and text styles in Material's theme. Create one with buildThemeData.
 @immutable
 class BTheme extends ThemeExtension<BTheme> {
-  BTheme(ThemeDefinition theme, this.surfaceStyle)
-    : colors = BColors(theme, surfaceStyle),
-      syntaxTheme = theme.syntax.styles;
+  BTheme(ThemeDefinition theme) : colors = BColors(theme), syntaxTheme = theme.syntax.styles;
 
   final BColors colors;
   late final BTypo typo = BTypo(colors);
   final Map<String, TextStyle> syntaxTheme;
-  final SurfaceStyle surfaceStyle;
 
   static BTheme of(BuildContext context) {
     final theme = Theme.of(context).extension<BTheme>();

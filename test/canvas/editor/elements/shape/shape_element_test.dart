@@ -13,7 +13,6 @@ import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/discrete_slider.dart';
 import 'package:elseplane/ui/common/select.dart';
@@ -103,7 +102,7 @@ void main() {
       provideEditor(
         session: session,
         child: MaterialApp(
-          theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+          theme: buildThemeData(starlessLight),
           home: Scaffold(
             body: testToolOptions(loadFont: (family) => family == 'Abel' ? first.future : second.future),
           ),
@@ -302,7 +301,7 @@ void main() {
       ..editField((id: value.id, field: EditorField.markdown));
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: Center(
             child: SizedBox.fromSize(
@@ -357,7 +356,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+        theme: buildThemeData(starlessLight),
         home: Stack(
           children: [
             Positioned.fill(

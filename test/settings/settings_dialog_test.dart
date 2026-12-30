@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/ui/common/select.dart';
@@ -61,29 +60,19 @@ void main() {
     expect(find.textContaining(RegExp('^Build')), findsNothing);
   });
 
-  testWidgets('Appearance offers the theme and the surface style and saves each choice', (tester) async {
+  testWidgets('Appearance shows and saves the chosen theme', (tester) async {
     final preferences = TestPreferences();
     await _openCanvasSettings(tester, appearance: _appearance(preferences));
     await tester.tap(find.text('Appearance').last);
     await tester.pumpAndSettle();
     final theme = find.byKey(const ValueKey('theme-select'));
-    final surface = find.byKey(const ValueKey('surface-style-select'));
-    expect(tester.getTopLeft(theme).dy, lessThan(tester.getTopLeft(surface).dy));
 
     await tester.tap(theme);
     await tester.pumpAndSettle();
     await tester.tap(find.text(starlessLight.name).last);
     await tester.pumpAndSettle();
-    await tester.tap(surface);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Solid').last);
-    await tester.pumpAndSettle();
     expect(find.descendant(of: theme, matching: find.text(starlessLight.name)), findsOneWidget);
-    expect(find.descendant(of: surface, matching: find.text('Solid')), findsOneWidget);
-    expect(preferences.saves, [
-      (themePreferenceKey, starlessLight.id),
-      (surfaceStylePreferenceKey, 'solid'),
-    ]);
+    expect(preferences.saves, [(themePreferenceKey, starlessLight.id)]);
   });
 
   testWidgets('Settings without an appearance controller omits Appearance', (tester) async {
@@ -122,16 +111,11 @@ void main() {
   testWidgets('Appearance reports save failures inline and ignores superseded failures', (tester) async {
     final firstThemeSave = Completer<void>();
     var themeSaves = 0;
-    var failSurface = true;
     await _openCanvasSettings(
       tester,
       appearance: _appearance(
         TestPreferences(
-          onSave: (key, _) async {
-            if (key == surfaceStylePreferenceKey) {
-              if (failSurface) throw StateError('Surface save failed');
-              return;
-            }
+          onSave: (_, _) async {
             final attempt = ++themeSaves;
             if (attempt == 1) await firstThemeSave.future;
             if (attempt == 3) throw StateError('Theme save failed');
@@ -142,34 +126,22 @@ void main() {
     await tester.tap(find.text('Appearance').last);
     await tester.pumpAndSettle();
     final changeTheme = tester.widget<Select<ThemeDefinition>>(find.byKey(const ValueKey('theme-select'))).onChanged!;
-    final changeSurface = tester
-        .widget<Select<SurfaceStyle>>(
-          find.byKey(const ValueKey('surface-style-select')),
-        )
-        .onChanged!;
     final themeError = _dialogText('Could not save theme preference.');
-    final surfaceError = _dialogText('Could not save surface style preference.');
 
     changeTheme(starlessDark);
     changeTheme(starlessLight);
-    changeSurface(SurfaceStyle.solid);
     firstThemeSave.completeError(StateError('Superseded theme save failed'));
     await tester.pumpAndSettle();
     expect(themeError, findsNothing);
-    expect(surfaceError, findsOneWidget);
 
     changeTheme(starlessDark);
     await tester.pumpAndSettle();
     expect(themeError, findsOneWidget);
-    expect(surfaceError, findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
 
-    failSurface = false;
-    changeSurface(SurfaceStyle.solid);
     changeTheme(starlessDark);
     await tester.pumpAndSettle();
     expect(themeError, findsNothing);
-    expect(surfaceError, findsNothing);
   });
 
   testWidgets(
@@ -276,7 +248,7 @@ void main() {
     var exports = 0;
     await _openCanvasSettings(
       tester,
-      theme: buildThemeData(starlessDark, SurfaceStyle.solid),
+      theme: buildThemeData(starlessDark),
       onExport: () async {
         exports++;
         return true;
@@ -336,7 +308,7 @@ Future<void> _openCanvasSettings(
   AppearanceController? appearance,
 }) async {
   final app = MaterialApp(
-    theme: theme ?? buildThemeData(starlessLight, SurfaceStyle.solid),
+    theme: theme ?? buildThemeData(starlessLight),
     home: Builder(
       builder: (context) => Scaffold(
         body: TextButton(
