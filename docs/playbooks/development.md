@@ -62,9 +62,10 @@ and `make build` remain unchanged.
 | `make test-js` | Test the inline script in `web/index.html`. Needs Node. |
 | `make test` | Run all three suites locally. CI runs them in parallel, except for pushes and pull requests that change only `docs/` or root Markdown files. |
 | `make test-tools` | Test the `elseplane-debug` scripts. Not part of `make test` or CI. |
+| `make test-lints` | Check and test the theme lint rules in `tool/theme_lints`. Not part of `make test`, but CI runs it. |
 | `make workers` | Generate Squadron bindings and compile the worker assets for JavaScript and WebAssembly. |
 | `make deploy` | Build, then run `wrangler deploy`. |
-| `make fmt` | Format Dart files under `lib/`, excluding generated files. |
+| `make fmt` | Format Dart files under `lib/`, `test/` and `tool/theme_lints/`. |
 | `make preview` | Start Flutter's widget preview tool. |
 
 The five `make debug-*` commands are listed in the quick start above.
@@ -88,6 +89,16 @@ Follow the [project testing guidance](../../AGENTS.md#project-guidance): run
 focused tests for the behavior your change affects. The full Chrome suite is
 not a routine pre-commit step. Documentation-only changes need link and diff
 checks, not a Flutter test or build.
+
+## Theme lint rules
+
+`flutter analyze` also checks app widgets against the [theme guide](../arch/theme.md), using the
+analyzer plugin in `tool/theme_lints`. CI runs both `flutter analyze` and `make test-lints`. Turn a
+rule on or off with its line under `plugins` in `analysis_options.yaml`. The folders it skips are
+listed in `tool/theme_lints/lib/src/scope.dart`. For a real exception, write
+`// ignore: theme_lints/raw_color, <reason>` above the line. When upgrading Flutter, also move
+`analysis_server_plugin` in `tool/theme_lints/pubspec.yaml` to the release that matches, then run
+`make test-lints`: `flutter analyze` reports no issues when the plugin fails to load.
 
 ## Feature flags
 

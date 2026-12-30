@@ -1,0 +1,19 @@
+name: theme_lints
+description: Analyzer rules that keep app widgets on the theme's colors, sizes and icons.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  # Each release needs one exact analyzer version, so this pin also fixes that.
+  # Move it when upgrading Flutter.
+  analysis_server_plugin: 0.3.27
+  analyzer: any
+  path: ^1.9.1
+
+dev_dependencies:
+  analyzer_testing: any
+  test: any
+  test_reflective_loader: any
+  very_good_analysis: ^11.0.0

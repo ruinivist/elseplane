@@ -33,7 +33,8 @@
   the inline script in `web/index.html` and needs Node. Use
   `CHROME_EXECUTABLE=/usr/bin/chromium make test` for all three. Select files
   before compilation so Chrome never imports native SQLite code. Run
-  `make test-tools` after changing the `elseplane-debug` scripts.
+  `make test-tools` after changing the `elseplane-debug` scripts, and
+  `make test-lints` after changing `tool/theme_lints`.
   Run the full Chrome suite when focused tests can't cover the likely impact
   or when explicitly requested, not as a routine pre-commit step. For code
   changes, use `flutter analyze` and `make build`. Styling and

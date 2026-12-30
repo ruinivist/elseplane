@@ -14,6 +14,21 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # A separate package with its own options, checked by `make test-lints`.
+    - tool/theme_lints/**
+
+# The rules live in tool/theme_lints. docs/playbooks/development.md explains them.
+plugins:
+  theme_lints:
+    path: tool/theme_lints
+    diagnostics:
+      raw_color: false
+      faded_role: false
+      raw_text_size: false
+      raw_radius: false
+      raw_icon_size: false
+      raw_duration: false
+      unapproved_icon: false
 
 linter:
   rules:

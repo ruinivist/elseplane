@@ -1,4 +1,4 @@
-.PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop test test-vm test-web test-js test-tools
+.PHONY: build deploy fmt preview run run-release workers debug-start debug-status debug-reload debug-restart debug-stop test test-vm test-web test-js test-tools test-lints
 
 GIT_SHA ?= $(shell git rev-parse HEAD)
 GITHUB_MEDIATOR_URL ?=
@@ -17,7 +17,7 @@ WORKER_SERVICES := lib/canvas/editor/canvas_search_service
 export TASK
 
 fmt:
-	dart format lib test
+	dart format lib test tool/theme_lints/lib tool/theme_lints/test
 
 test: test-vm test-web test-js
 
@@ -35,6 +35,10 @@ test-js:
 # Covers the elseplane-debug scripts, not the app, so `make test` leaves it out.
 test-tools:
 	python3 -m unittest discover -s .agents/skills/elseplane-debug/scripts
+
+# Checks the theme rules that `flutter analyze` loads from tool/theme_lints.
+test-lints:
+	cd tool/theme_lints && dart pub get && dart analyze && dart test
 
 workers:
 	dart run build_runner build

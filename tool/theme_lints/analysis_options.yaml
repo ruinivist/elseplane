@@ -1,0 +1,14 @@
+include: package:very_good_analysis/analysis_options.11.0.0.yaml
+
+formatter:
+  page_width: 120
+  trailing_commas: preserve
+
+linter:
+  rules:
+    public_member_api_docs: false
+    lines_longer_than_80_chars: false
+    # The rule test loader finds tests by their test_ prefix.
+    non_constant_identifier_names: false
+    # Keep explicit type names in constructor declarations.
+    unnecessary_type_name_in_constructor: false
