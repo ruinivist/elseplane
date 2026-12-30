@@ -3,6 +3,7 @@ library;
 
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,7 +15,10 @@ void main() {
     debugDisableShadows = false;
     try {
       final boundaryKey = GlobalKey();
-      for (final theme in [starlessLightThemeData, starlessDarkThemeData]) {
+      for (final theme in [
+        buildThemeData(starlessLight, SurfaceStyle.solid),
+        buildThemeData(starlessDark, SurfaceStyle.solid),
+      ]) {
         await tester.pumpWidget(
           MaterialApp(
             theme: theme,
@@ -33,7 +37,7 @@ void main() {
                       left: 450,
                       top: 50,
                       child: Material(
-                        color: theme.extension<BTheme>()!.colors.glassSurface,
+                        color: theme.extension<BTheme>()!.colors.glassTint,
                         child: const SizedBox(width: 300, height: 300),
                       ),
                     ),

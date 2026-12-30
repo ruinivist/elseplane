@@ -12,11 +12,11 @@ import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 extension CanvasBackgroundPresentation on CanvasBackgroundKind {
   CanvasBackground build(BColors colors) => switch (this) {
     CanvasBackgroundKind.dotGrid => DotGridBackground(
-      dotColor: colors.canvasGrid,
-      backgroundColor: colors.canvasBackground,
+      dotColor: colors.grid,
+      backgroundColor: colors.canvas,
     ),
     CanvasBackgroundKind.plain => SingleColorBackground(
-      colors.canvasBackground,
+      colors.canvas,
     ),
   };
 }

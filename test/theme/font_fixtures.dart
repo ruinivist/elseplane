@@ -3,6 +3,8 @@ import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,7 +32,7 @@ Future<void> pumpMarkdown(WidgetTester tester, String source, TextNodeStyle styl
     tester.pumpWidget(
       provideEditor(
         child: MaterialApp(
-          theme: theme ?? starlessLightThemeData,
+          theme: theme ?? buildThemeData(starlessLight, SurfaceStyle.solid),
           home: Scaffold(body: fontPreview(source, style)),
         ),
       ),
@@ -53,7 +55,7 @@ Future<void> pumpFontSettings(
   provideEditor(
     session: model.session,
     child: MaterialApp(
-      theme: starlessLightThemeData,
+      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
       home: Scaffold(
         body: Stack(
           children: [

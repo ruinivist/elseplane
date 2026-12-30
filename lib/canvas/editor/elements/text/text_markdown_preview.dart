@@ -180,18 +180,18 @@ MarkdownStyleSheet _styleSheet(BuildContext context, TextMarkdownPreview preview
   final align = preview.centered ? WrapAlignment.center : WrapAlignment.start;
   final font = textFontStyle(
     fontFamily,
-    TextStyle(fontSize: fontSize, color: preview.color ?? colors.textPrimary),
+    TextStyle(fontSize: fontSize, color: preview.color ?? colors.text),
   );
   final base = font.copyWith(height: 1.5);
   final scale = fontSize / defaultTextFontSize;
   double scaledSize(double size) => size * scale;
   final semibold = textFontStyle(fontFamily, base.copyWith(fontWeight: FontWeight.w600));
-  final heading = semibold.copyWith(color: preview.color == null ? colors.textHeading : base.color);
+  final heading = semibold.copyWith(color: preview.color == null ? colors.strong : base.color);
   final italic = textFontStyle(fontFamily, base.copyWith(fontStyle: FontStyle.italic));
   final code = theme.typo.code.copyWith(
-    color: colors.textPrimary,
+    color: colors.text,
     fontSize: scaledSize(13),
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.inset,
   );
   final table = base.copyWith(fontSize: scaledSize(13), height: 1.45);
 
@@ -218,11 +218,11 @@ MarkdownStyleSheet _styleSheet(BuildContext context, TextMarkdownPreview preview
     del: base.copyWith(decoration: TextDecoration.lineThrough),
     blockquote: base,
     img: base.copyWith(fontSize: defaultTextFontSize),
-    checkbox: base.copyWith(color: colors.accent, fontSize: BSizes.defaultIconSize),
+    checkbox: base.copyWith(color: colors.accent, fontSize: BSizes.iconMedium),
     listBullet: base,
     tableHead: heading.copyWith(fontSize: table.fontSize, height: table.height),
     tableBody: table,
-    codeblockDecoration: BoxDecoration(color: colors.surfaceSubtle),
+    codeblockDecoration: BoxDecoration(color: colors.inset),
   );
 }
 

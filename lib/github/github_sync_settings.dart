@@ -185,7 +185,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
     final theme = BTheme.of(context);
     final itemStyle = menuItemStyle(theme, destructive: false).copyWith(
       foregroundColor: WidgetStatePropertyAll(
-        disabled ? theme.colors.textMuted : theme.colors.textPrimary,
+        disabled ? theme.colors.disabled : theme.colors.text,
       ),
     );
     return MenuAnchor(
@@ -235,7 +235,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               focusNode: _manageAccessFocus,
               onPressed: disabled ? null : () => controller.isOpen ? controller.close() : controller.open(),
               style: controller.isOpen && !disabled
-                  ? TextButton.styleFrom(backgroundColor: theme.colors.surfacePressed)
+                  ? TextButton.styleFrom(backgroundColor: theme.colors.pressed)
                   : null,
               iconAlignment: IconAlignment.end,
               icon: const Icon(Icons.keyboard_arrow_down, size: 16),
@@ -271,6 +271,6 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
     'assets/icons/octicons/$name-16.svg',
     width: 16,
     height: 16,
-    colorFilter: ColorFilter.mode(BTheme.of(context).colors.textPrimary, BlendMode.srcIn),
+    colorFilter: ColorFilter.mode(BTheme.of(context).colors.text, BlendMode.srcIn),
   );
 }

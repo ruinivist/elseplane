@@ -23,10 +23,10 @@ class ArrowStrokeStyleIcon extends StatelessWidget {
     final label = style == ArrowStrokeStyle.solid ? 'Solid' : 'Dashed';
     return SvgPicture.asset(
       style == ArrowStrokeStyle.solid ? 'assets/icons/arrow-solid.svg' : 'assets/icons/arrow-dashed.svg',
-      width: iconTheme.size ?? BSizes.defaultIconSize,
-      height: iconTheme.size ?? BSizes.defaultIconSize,
+      width: iconTheme.size ?? BSizes.iconMedium,
+      height: iconTheme.size ?? BSizes.iconMedium,
       colorFilter: ColorFilter.mode(
-        iconTheme.color ?? BTheme.of(context).colors.textSecondary,
+        iconTheme.color ?? BTheme.of(context).colors.secondary,
         BlendMode.srcIn,
       ),
       semanticsLabel: label,

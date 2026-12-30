@@ -16,10 +16,10 @@ class ResizeIcon extends StatelessWidget {
       opacity: 0.8,
       child: SvgPicture.asset(
         'assets/icons/resize.svg',
-        width: BSizes.defaultIconSize,
-        height: BSizes.defaultIconSize,
+        width: BSizes.iconMedium,
+        height: BSizes.iconMedium,
         colorFilter: ColorFilter.mode(
-          BTheme.of(context).colors.resizeHandle,
+          BTheme.of(context).colors.secondary,
           BlendMode.srcIn,
         ),
       ),

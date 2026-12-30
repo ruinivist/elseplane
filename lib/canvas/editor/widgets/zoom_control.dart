@@ -26,8 +26,8 @@ class _ZoomControlState extends State<ZoomControl> {
 
   static const _animationDuration = Duration(milliseconds: 150);
   static const _collapsedWidth = 48.0;
-  static final double _expandedWidth = _collapsedWidth + 2 * BSizes.defaultIconButtonSize.width;
-  static final double _height = BSizes.defaultIconButtonSize.height;
+  static const double _expandedWidth = _collapsedWidth + 2 * BSizes.controlLarge;
+  static const double _height = BSizes.controlLarge;
   static const _scaleStep = 0.1;
 
   // ---------- State ----------
@@ -165,9 +165,9 @@ class _ZoomPercentage extends StatelessWidget {
         key: const ValueKey('zoom-reset'),
         onPressed: resetZoom,
         style: ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(theme.colors.textMuted),
+          foregroundColor: WidgetStatePropertyAll(theme.colors.disabled),
           minimumSize: const WidgetStatePropertyAll(Size.zero),
-          fixedSize: WidgetStatePropertyAll(Size(_ZoomControlState._collapsedWidth, _ZoomControlState._height)),
+          fixedSize: const WidgetStatePropertyAll(Size(_ZoomControlState._collapsedWidth, _ZoomControlState._height)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),

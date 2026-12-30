@@ -70,10 +70,10 @@ class IconDrag extends StatelessWidget {
                 ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(onDragStart),
               },
           child: SizedBox.square(
-            dimension: BSizes.defaultIconButtonSize.width,
+            dimension: BSizes.controlLarge,
             child: Center(
               child: IconTheme.merge(
-                data: const IconThemeData(size: BSizes.defaultIconSize),
+                data: const IconThemeData(size: BSizes.iconMedium),
                 child: icon,
               ),
             ),

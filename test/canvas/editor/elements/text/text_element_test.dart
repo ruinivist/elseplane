@@ -16,6 +16,7 @@ import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/gestures.dart';
@@ -705,10 +706,13 @@ x+y
 
   testWidgets('Markdown follows the theme until a custom color overrides every role', (tester) async {
     const custom = Color(0x80ABCDEF);
-    for (final theme in [starlessLightThemeData, starlessDarkThemeData]) {
+    for (final theme in [
+      buildThemeData(starlessLight, SurfaceStyle.solid),
+      buildThemeData(starlessDark, SurfaceStyle.solid),
+    ]) {
       final colors = theme.extension<BTheme>()!.colors;
       for (final (color, heading, body) in [
-        (null, colors.textHeading, colors.textPrimary),
+        (null, colors.strong, colors.text),
         (custom, custom, custom),
       ]) {
         final style = TextNodeStyle(fontFamily: defaultFontFamily, color: color);
@@ -745,7 +749,7 @@ x+y
 
     InlineSpan rendered(String code) => tester.widget<Text>(find.text(code)).textSpan!;
     Set<String> tokens(InlineSpan span, String scope) {
-      final color = starlessLightThemeData.extension<BTheme>()!.syntaxTheme[scope]!.color;
+      final color = BTheme(starlessLight, SurfaceStyle.solid).syntaxTheme[scope]!.color;
       final tokens = <String>{};
       span.visitChildren((child) {
         if (child is TextSpan && child.style?.color == color) tokens.add(child.text ?? '');
@@ -1230,7 +1234,7 @@ Future<void> _pumpPreview(
 }) => tester.pumpWidget(
   provideEditor(
     child: MaterialApp(
-      theme: theme ?? starlessLightThemeData,
+      theme: theme ?? buildThemeData(starlessLight, SurfaceStyle.solid),
       home: Scaffold(
         body: SingleChildScrollView(
           child: SizedBox(

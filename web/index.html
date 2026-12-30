@@ -35,16 +35,16 @@
 
   <style>
     :root {
-      /* Mirrors Starless Dark canvasBackground and textSecondary in lib/theme/starless.dart. */
-      --canvas-background: #16191e;
-      --text-secondary: #a3a3a3;
-      background: var(--canvas-background);
+      /* Mirrors the canvas and secondary colors of Starless Dark in lib/theme/starless.dart. */
+      --canvas: #16191e;
+      --secondary: #a3a3a3;
+      background: var(--canvas);
       color-scheme: dark;
     }
 
     body {
       margin: 0;
-      background: var(--canvas-background);
+      background: var(--canvas);
     }
 
     #startup-loader {
@@ -56,8 +56,8 @@
       align-items: center;
       justify-content: center;
       gap: 20px;
-      background: var(--canvas-background);
-      color: var(--text-secondary);
+      background: var(--canvas);
+      color: var(--secondary);
       font: 14px monospace;
     }
 

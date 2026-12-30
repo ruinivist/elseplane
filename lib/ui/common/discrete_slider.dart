@@ -59,24 +59,25 @@ class DiscreteSlider extends StatelessWidget {
         child: SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: colors.accent,
-            inactiveTrackColor: colors.surfacePressed,
+            inactiveTrackColor: colors.pressed,
+            // ignore: theme_lints/faded_role, a disabled track still shows its value
             disabledActiveTrackColor: colors.accent.withValues(alpha: 0.38),
-            disabledInactiveTrackColor: colors.surfaceSubtle,
+            disabledInactiveTrackColor: colors.inset,
             trackHeight: _trackHeight,
             trackShape: const RoundedRectSliderTrackShape(),
-            thumbColor: colors.surfaceRaised,
-            disabledThumbColor: colors.surfaceSubtle,
+            thumbColor: colors.raised,
+            disabledThumbColor: colors.inset,
             thumbShape: _DiscreteSliderThumbShape(colors),
             overlayShape: SliderComponentShape.noOverlay,
             overlayColor: Colors.transparent,
             tickMarkShape: SliderTickMarkShape.noTickMark,
             valueIndicatorShape: _DiscreteSliderValueIndicatorShape(
               accentColor: colors.accent,
-              backgroundColor: colors.surfaceRaised,
-              borderColor: colors.borderSubtle,
+              backgroundColor: colors.raised,
+              borderColor: colors.divider,
               textStyle: labelStyle,
             ),
-            valueIndicatorColor: colors.surfaceRaised,
+            valueIndicatorColor: colors.raised,
             valueIndicatorTextStyle: labelStyle,
             showValueIndicator: ShowValueIndicator.onDrag,
           ),
@@ -134,9 +135,9 @@ class _DiscreteSliderThumbShape extends SliderComponentShape {
     canvas.drawShadow(thumbPath, colors.shadow, 2, true);
 
     final thumbColor = Color.lerp(
-      colors.surfaceSubtle,
+      colors.inset,
       Color.lerp(
-        colors.surfaceRaised,
+        colors.raised,
         colors.surface,
         activationAnimation.value,
       ),
@@ -152,7 +153,7 @@ class _DiscreteSliderThumbShape extends SliderComponentShape {
         center,
         _thumbDiameter / 2 - 0.5,
         Paint()
-          ..color = colors.borderSubtle
+          ..color = colors.divider
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1,
       );

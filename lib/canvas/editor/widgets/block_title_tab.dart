@@ -16,7 +16,7 @@ const titleLockWidth = 20.0;
 
 TextStyle blockTitleStyle(BuildContext context) {
   final theme = BTheme.of(context);
-  return Theme.of(context).textTheme.bodyLarge!.merge(theme.typo.body).copyWith(color: theme.colors.textHeading);
+  return Theme.of(context).textTheme.bodyLarge!.merge(theme.typo.body).copyWith(color: theme.colors.strong);
 }
 
 /// Measures the title tab width to match [BlockTitleTab]'s intrinsic layout.
@@ -57,7 +57,7 @@ Path Function(Size size) titledBlockOutline(
   required String title,
   required double borderWidth,
 }) {
-  final radius = BTheme.of(context).geo.radiusMedium;
+  const radius = BGeo.radiusMedium;
   if (!showTitle) {
     return (size) => Path()
       ..addRRect(radius.toRRect(Rect.fromLTWH(0, elementTitleHeight, size.width, size.height - elementTitleHeight)));
@@ -144,8 +144,8 @@ class BlockTitleTab extends StatelessWidget {
     final style = blockTitleStyle(context);
 
     final borderRadius = BorderRadius.only(
-      topLeft: theme.geo.radiusMedium.topLeft,
-      topRight: theme.geo.radiusMedium.topRight,
+      topLeft: BGeo.radiusMedium.topLeft,
+      topRight: BGeo.radiusMedium.topRight,
     );
     final tab = IntrinsicWidth(
       child: Stack(
@@ -154,20 +154,20 @@ class BlockTitleTab extends StatelessWidget {
         children: [
           if (showSurface)
             Positioned.fill(
-              bottom: -theme.geo.radiusMedium.topLeft.y,
+              bottom: -BGeo.radiusMedium.topLeft.y,
               child: glass
                   ? GlassSurface(
                       key: ValueKey(editing ? '$kind-title-input-tab-surface' : '$kind-title-tab-surface'),
                       blurEnabled: context.dependOnInheritedWidgetOfExactType<BlockTitleBlur>()!.enabled,
                       borderRadius: borderRadius,
                       clipper: _TitleSurfaceClipper(
-                        theme.geo.radiusMedium.toRRect(const Offset(0, elementTitleHeight) & size),
+                        BGeo.radiusMedium.toRRect(const Offset(0, elementTitleHeight) & size),
                       ),
                       child: const SizedBox.expand(),
                     )
                   : ClipPath(
                       clipper: _TitleSurfaceClipper(
-                        theme.geo.radiusMedium.toRRect(const Offset(0, elementTitleHeight) & size),
+                        BGeo.radiusMedium.toRRect(const Offset(0, elementTitleHeight) & size),
                       ),
                       child: Container(
                         key: ValueKey(editing ? '$kind-title-input-tab-surface' : '$kind-title-tab-surface'),
@@ -195,7 +195,7 @@ class BlockTitleTab extends StatelessWidget {
                       if (locked) const SizedBox(width: titleLockWidth, child: Icon(Icons.lock_outline, size: 16)),
                       Expanded(
                         child: !editing && controller.text.trim().isEmpty
-                            ? Text(titleHint, maxLines: 1, style: style.copyWith(color: colors.textMuted))
+                            ? Text(titleHint, maxLines: 1, style: style.copyWith(color: colors.disabled))
                             : TextFormField(
                                 key: fieldKey ?? ValueKey(editing ? '$kind-title-input' : '$kind-title-text'),
                                 contextMenuBuilder: null,
@@ -213,7 +213,7 @@ class BlockTitleTab extends StatelessWidget {
                                 enableInteractiveSelection: editing,
                                 decoration: InputDecoration(
                                   hintText: titleHint,
-                                  hintStyle: style.copyWith(color: colors.textMuted),
+                                  hintStyle: style.copyWith(color: colors.disabled),
                                   border: InputBorder.none,
                                   isCollapsed: true,
                                 ),

@@ -1,308 +1,73 @@
-// Defines elseplane's concrete themes, typography, colors, and shared geometry.
-// Used by the app shell and themed editor widgets.
+// Defines the colors of Starless Dark and Starless Light.
+// Used by the app shell and previews through buildThemeData.
 
-import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/preset_colors.dart';
-import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_definition.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:re_highlight/styles/atom-one-dark.dart';
-import 'package:re_highlight/styles/atom-one-light.dart';
 
-// ---------- Palette and geometry ----------
+// ---------- Dark ----------
 
-final _starlessLightColors = BColors(
-  canvasBackground: const Color(0xfffbf9f7),
-  canvasGrid: const Color(0xffded7d2),
-  surface: const Color(0xffffffff),
-  glassSurface: const Color(0x7affffff),
-  glassBorder: const Color(0xb8ffffff),
-  surfaceRaised: const Color(0xfffffefd),
-  surfaceSubtle: const Color(0xfff7f3f0),
-  surfaceHover: const Color(0xfff8f4f1),
-  surfacePressed: const Color(0xfff2ece8),
-  textHeading: const Color(0xff201c1a),
-  textPrimary: const Color(0xff201c1a),
-  textSecondary: const Color(0xff655a53),
-  textMuted: const Color(0xff887b73),
-  destructive: const Color(0xff914534),
-  resizeHandle: const Color(0xff6b6b6b),
-  borderSubtle: const Color(0xffeae3de),
-  accent: const Color(0xffc66b53),
-  accentHover: const Color(0xffae5742),
-  accentPressed: const Color(0xff914534),
-  accentSoft: const Color(0xfffdf4f1),
-  accentSubtle: const Color(0xfff9e4de),
-  focusRing: const Color(0xffe5a48f),
-  shadow: const Color(0x1f302a27),
-  scrim: const Color(0x52201c1a),
-);
-
-final _starlessDarkColors = BColors(
-  canvasBackground: const Color(0xff16191e),
-  canvasGrid: const Color(0xff262b32),
-  surface: const Color(0xff252930),
-  glassSurface: const Color(0x99252930),
-  glassBorder: const Color(0x29d0d0d0),
-  surfaceRaised: const Color(0xff2b3038),
-  surfaceSubtle: const Color(0xff1e2229),
-  surfaceHover: const Color(0xff30363f),
-  surfacePressed: const Color(0xff38414c),
-  textHeading: const Color(0xffd0d0d0),
-  textPrimary: defaultCanvasColor,
-  textSecondary: const Color(0xffa3a3a3),
-  textMuted: const Color(0xff989898),
-  destructive: const Color(0xffd09a9a),
-  resizeHandle: const Color(0xff9da6b1),
-  borderSubtle: const Color(0xff393e46),
-  accent: const Color(0xff879db8),
-  accentHover: const Color(0xff9cafc6),
-  accentPressed: const Color(0xff73879f),
-  accentSoft: const Color(0xff252f3b),
-  accentSubtle: const Color(0xff303d4d),
-  focusRing: const Color(0xffa3b5c9),
-  shadow: const Color(0x80000000),
-  scrim: const Color(0x80000000),
-);
-
-const _starlessGeo = BGeo(
-  radiusSmall: BorderRadius.all(Radius.circular(4)),
-  radiusMedium: BorderRadius.all(Radius.circular(8)),
-  radiusLarge: BorderRadius.all(Radius.circular(10)),
-  elevationLow: 4,
-  elevationMedium: 8,
-  glassBlurSigma: 16,
-  glassShadow: BoxShadow(color: Color(0x1f000000), blurRadius: 24, blurStyle: BlurStyle.outer),
-);
-
-// ---------- Typography ----------
-
-BTypo _starlessTypo(BColors colors) => BTypo(
-  display: TextStyle(
-    fontFamily: defaultFontFamily,
-    fontSize: 40,
-    fontWeight: FontWeight.w600,
-    height: 1.1,
-    color: colors.textHeading,
-  ),
-  heading: TextStyle(
-    fontFamily: defaultFontFamily,
-    fontSize: 20,
-    fontWeight: FontWeight.w600,
-    height: 1.3,
-    color: colors.textHeading,
-  ),
-  title: TextStyle(fontFamily: defaultFontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: colors.textHeading),
-  body: TextStyle(fontFamily: defaultFontFamily, fontSize: 13, fontWeight: FontWeight.w400, color: colors.textPrimary),
-  label: TextStyle(fontFamily: defaultFontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: colors.textHeading),
-  code: TextStyle(
-    fontFamily: defaultFontFamily,
-    fontSize: 14,
-    fontWeight: FontWeight.w400,
-    height: 1.4,
-    color: colors.textPrimary,
+const starlessDark = ThemeDefinition(
+  brightness: Brightness.dark,
+  canvas: Color(0xff16191e),
+  surface: Color(0xff252930),
+  text: Color(0xffb8b8b8),
+  secondary: Color(0xffa3a3a3),
+  controlBorder: Color(0xff393e46),
+  accent: Color(0xff879db8),
+  action: Color(0xff879db8),
+  danger: Color(0xffd09a9a),
+  grid: Color(0xff262b32),
+  raised: Color(0xff2b3038),
+  inset: Color(0xff1e2229),
+  strong: Color(0xffd0d0d0),
+  disabled: Color(0xff989898),
+  divider: Color(0xff393e46),
+  indicator: Color(0xffa3b5c9),
+  onAction: Color(0xff16191e),
+  onDanger: Color(0xff16191e),
+  selection: Color(0xff303d4d),
+  dropTarget: Color(0xff252f3b),
+  hover: Color(0xff30363f),
+  pressed: Color(0xff38414c),
+  current: Color(0xff252f3b),
+  currentHover: Color(0xff303d4d),
+  syntax: SyntaxColors(
+    comment: Color(0xff97999f),
+    keyword: Color(0xffb2a5be),
+    tag: Color(0xffbc9ea5),
+    literal: Color(0xffa3b5c9),
+    string: Color(0xffa5b8a3),
+    number: Color(0xffb7adb8),
+    title: Color(0xffa3b5c9),
+    type: Color(0xffb7adb8),
   ),
 );
 
-// ---------- Theme instances ----------
+// ---------- Light ----------
 
-final Map<String, TextStyle> _starlessDarkSyntaxTheme = atomOneDarkTheme.map(
-  (name, style) => MapEntry(
-    name,
-    style.copyWith(
-      color: switch (style.color?.toARGB32()) {
-        0xffabb2bf => _starlessDarkColors.textPrimary,
-        0xff5c6370 => const Color(0xff97999f),
-        0xffc678dd => const Color(0xffb2a5be),
-        0xffe06c75 => const Color(0xffbc9ea5),
-        0xff56b6c2 || 0xff61aeee => _starlessDarkColors.focusRing,
-        0xff98c379 => const Color(0xffa5b8a3),
-        0xffd19a66 || 0xffe6c07b => const Color(0xffb7adb8),
-        _ => style.color,
-      },
-      backgroundColor: name == 'root' ? _starlessDarkColors.surface : style.backgroundColor,
-    ),
+const starlessLight = ThemeDefinition(
+  brightness: Brightness.light,
+  canvas: Color(0xfffbf9f7),
+  surface: Color(0xffffffff),
+  text: Color(0xff201c1a),
+  secondary: Color(0xff655a53),
+  controlBorder: Color(0xff827974),
+  accent: Color(0xff914534),
+  action: Color(0xff385875),
+  danger: Color(0xff91163b),
+  grid: Color(0xffded7d2),
+  raised: Color(0xfffffefd),
+  inset: Color(0xfff7f3f0),
+  divider: Color(0xffeae3de),
+  shadow: Color(0x1f302a27),
+  syntax: SyntaxColors(
+    comment: Color(0xffa0a1a7),
+    keyword: Color(0xffa626a4),
+    tag: Color(0xffe45649),
+    literal: Color(0xff0184bb),
+    string: Color(0xff50a14f),
+    number: Color(0xff986801),
+    title: Color(0xff4078f2),
+    type: Color(0xffc18401),
   ),
-);
-
-final ThemeData starlessLightThemeData = _starlessThemeData(
-  _starlessLightColors,
-  Brightness.light,
-  atomOneLightTheme,
-);
-
-final ThemeData starlessDarkThemeData = _starlessThemeData(
-  _starlessDarkColors,
-  Brightness.dark,
-  _starlessDarkSyntaxTheme,
-);
-
-// ---------- Theme construction ----------
-
-ThemeData _starlessThemeData(BColors colors, Brightness brightness, Map<String, TextStyle> syntaxTheme) {
-  final isDark = brightness == Brightness.dark;
-  final onAccent = isDark ? colors.canvasBackground : colors.surface;
-  final onAccentContainer = isDark ? colors.textPrimary : colors.accentPressed;
-  final typo = _starlessTypo(colors);
-  final theme = BTheme(
-    colors: colors,
-    typo: typo,
-    geo: _starlessGeo,
-    syntaxTheme: syntaxTheme,
-  );
-  final actionStyle = _actionButtonStyle(theme);
-  final colorScheme = ColorScheme(
-    brightness: brightness,
-    primary: colors.accent,
-    onPrimary: onAccent,
-    primaryContainer: colors.accentSoft,
-    onPrimaryContainer: onAccentContainer,
-    primaryFixed: colors.accentSoft,
-    primaryFixedDim: colors.accentSubtle,
-    onPrimaryFixed: onAccentContainer,
-    onPrimaryFixedVariant: isDark ? colors.textSecondary : colors.accentHover,
-    secondary: colors.accent,
-    onSecondary: onAccent,
-    secondaryContainer: colors.accentSoft,
-    onSecondaryContainer: onAccentContainer,
-    secondaryFixed: colors.accentSoft,
-    secondaryFixedDim: colors.accentSubtle,
-    onSecondaryFixed: onAccentContainer,
-    onSecondaryFixedVariant: isDark ? colors.textSecondary : colors.accentHover,
-    tertiary: colors.accent,
-    onTertiary: onAccent,
-    tertiaryContainer: colors.accentSoft,
-    onTertiaryContainer: onAccentContainer,
-    tertiaryFixed: colors.accentSoft,
-    tertiaryFixedDim: colors.accentSubtle,
-    onTertiaryFixed: onAccentContainer,
-    onTertiaryFixedVariant: isDark ? colors.textSecondary : colors.accentHover,
-    error: colors.destructive,
-    onError: onAccent,
-    errorContainer: isDark ? const Color(0xff3b2b2c) : colors.accentSoft,
-    onErrorContainer: isDark ? const Color(0xffeccccc) : colors.accentPressed,
-    surface: colors.surface,
-    onSurface: colors.textPrimary,
-    surfaceDim: colors.surfacePressed,
-    surfaceBright: colors.surfaceRaised,
-    surfaceContainerLowest: colors.surfaceRaised,
-    surfaceContainerLow: colors.surface,
-    surfaceContainer: colors.surfaceSubtle,
-    surfaceContainerHigh: colors.surfaceHover,
-    surfaceContainerHighest: colors.surfacePressed,
-    onSurfaceVariant: colors.textSecondary,
-    outline: colors.borderSubtle,
-    outlineVariant: colors.borderSubtle,
-    shadow: colors.shadow,
-    scrim: colors.scrim,
-    inverseSurface: colors.textPrimary,
-    onInverseSurface: colors.surface,
-    inversePrimary: colors.focusRing,
-    surfaceTint: Colors.transparent,
-  );
-
-  final textActionStyle = actionStyle.copyWith(
-    padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 6)),
-  );
-  const emphasizedMinimumSize = WidgetStatePropertyAll(Size(0, 36));
-
-  return ThemeData(
-    fontFamily: defaultFontFamily,
-    brightness: brightness,
-    colorScheme: colorScheme,
-    scaffoldBackgroundColor: colors.canvasBackground,
-    extensions: [theme],
-    textTheme: TextTheme(
-      displayLarge: typo.display,
-      displayMedium: typo.display,
-      displaySmall: typo.display.copyWith(fontSize: 28),
-      headlineLarge: typo.heading,
-      headlineMedium: typo.heading,
-      headlineSmall: typo.heading,
-      titleLarge: typo.title.copyWith(fontSize: 14),
-      titleMedium: typo.title,
-      titleSmall: typo.title,
-      bodyLarge: typo.body.copyWith(fontSize: 14),
-      bodyMedium: typo.body,
-      bodySmall: typo.body.copyWith(fontSize: 12),
-      labelLarge: typo.label,
-      labelMedium: typo.label,
-      labelSmall: typo.label,
-    ),
-    iconTheme: IconThemeData(color: colors.textSecondary, size: BSizes.defaultIconSize),
-    textButtonTheme: TextButtonThemeData(style: textActionStyle),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: textActionStyle.copyWith(
-        minimumSize: emphasizedMinimumSize,
-        side: WidgetStatePropertyAll(BorderSide(color: colors.borderSubtle)),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: textActionStyle.copyWith(
-        minimumSize: emphasizedMinimumSize,
-        elevation: const WidgetStatePropertyAll(0),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled) ? colors.textMuted : colorScheme.onPrimary,
-        ),
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) return colors.surfaceSubtle;
-          return isDark ? colors.accent : colors.accentPressed;
-        }),
-        overlayColor: FilledButton.styleFrom(foregroundColor: colorScheme.onPrimary).overlayColor,
-      ),
-    ),
-    iconButtonTheme: IconButtonThemeData(
-      style: actionStyle.copyWith(
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled)
-              ? colors.textSecondary.withValues(alpha: 0.38)
-              : colors.textSecondary,
-        ),
-        iconSize: const WidgetStatePropertyAll(BSizes.defaultIconSize),
-        minimumSize: const WidgetStatePropertyAll(BSizes.defaultIconButtonSize),
-        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-      ),
-    ),
-    dividerTheme: DividerThemeData(color: colors.borderSubtle, thickness: 1),
-    textSelectionTheme: TextSelectionThemeData(
-      cursorColor: colors.accent,
-      selectionColor: colors.accentSubtle,
-      selectionHandleColor: colors.accent,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      hintStyle: TextStyle(color: colors.textMuted),
-    ),
-    focusColor: colors.focusRing,
-    hoverColor: colors.surfaceHover,
-    splashColor: colors.surfacePressed,
-    splashFactory: NoSplash.splashFactory,
-    tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(
-        color: colors.textPrimary,
-        borderRadius: _starlessGeo.radiusSmall,
-      ),
-      textStyle: typo.body.copyWith(
-        color: colors.surface,
-        fontSize: 12,
-      ),
-    ),
-  );
-}
-
-// Shared action states; feature widgets only add their own layout or selection.
-ButtonStyle _actionButtonStyle(BTheme theme) => ButtonStyle(
-  foregroundColor: WidgetStateProperty.resolveWith(
-    (states) => states.contains(WidgetState.disabled) ? theme.colors.textMuted : theme.colors.textPrimary,
-  ),
-  backgroundColor: WidgetStateProperty.resolveWith((states) {
-    if (states.contains(WidgetState.disabled)) return Colors.transparent;
-    if (states.contains(WidgetState.pressed)) return theme.colors.surfacePressed;
-    if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-      return theme.colors.surfaceHover;
-    }
-    return Colors.transparent;
-  }),
-  overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-  shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: theme.geo.radiusMedium)),
-  textStyle: WidgetStatePropertyAll(theme.typo.body),
-  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );

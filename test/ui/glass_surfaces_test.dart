@@ -3,6 +3,7 @@
 
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
@@ -19,8 +20,11 @@ import '../canvas/test_helpers.dart';
 
 void main() {
   testWidgets('glass without blur is the opaque equivalent of live glass', (tester) async {
-    for (final theme in [starlessDarkThemeData, starlessLightThemeData]) {
-      final background = theme.extension<BTheme>()!.colors.canvasBackground;
+    for (final theme in [
+      buildThemeData(starlessDark, SurfaceStyle.solid),
+      buildThemeData(starlessLight, SurfaceStyle.solid),
+    ]) {
+      final background = theme.extension<BTheme>()!.colors.canvas;
       final fills = <bool, Color>{};
       for (final blurEnabled in [false, true]) {
         await tester.pumpWidget(
@@ -501,10 +505,9 @@ Future<void> _pumpSearchable(WidgetTester tester, {required ValueChanged<int> on
 );
 
 Widget _app(Widget child) => MaterialApp(
-  theme: starlessLightThemeData.copyWith(
+  theme: buildThemeData(starlessLight, SurfaceStyle.glass).copyWith(
     // Android draws a text selection handle over the first search result.
     platform: TargetPlatform.linux,
-    extensions: [starlessLightThemeData.extension<BTheme>()!.copyWith(surfaceStyle: SurfaceStyle.glass)],
   ),
   home: Scaffold(
     body: Align(alignment: Alignment.topLeft, child: child),

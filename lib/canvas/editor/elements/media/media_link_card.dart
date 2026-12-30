@@ -52,16 +52,16 @@ class MediaLinkCard extends StatelessWidget {
                     child: Padding(
                       padding: EdgeInsets.all(inset),
                       child: ClipRRect(
-                        borderRadius: theme.geo.radiusMedium,
+                        borderRadius: BGeo.radiusMedium,
                         child: ColoredBox(
-                          color: colors.surfaceSubtle,
+                          color: colors.inset,
                           child: thumbnail != null && !thumbnailFailed
                               ? Image(
                                   image: thumbnail!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => _thumbnailFallback(colors.textMuted),
+                                  errorBuilder: (_, _, _) => _thumbnailFallback(colors.disabled),
                                 )
-                              : _thumbnailFallback(colors.textMuted),
+                              : _thumbnailFallback(colors.disabled),
                         ),
                       ),
                     ),
@@ -82,8 +82,8 @@ class MediaLinkCard extends StatelessWidget {
                                         ? theme.typo.label.copyWith(fontSize: 10)
                                         : compact
                                         ? theme.typo.label.copyWith(fontSize: 14)
-                                        : theme.typo.title)
-                                    .copyWith(color: colors.textPrimary),
+                                        : theme.typo.label)
+                                    .copyWith(color: colors.text),
                           ),
                           SizedBox(height: tiny || compact ? 0 : 4),
                           Text(
@@ -91,7 +91,7 @@ class MediaLinkCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.typo.label.copyWith(
-                              color: colors.textMuted,
+                              color: colors.disabled,
                               fontSize: tiny ? 8 : null,
                             ),
                           ),
@@ -107,14 +107,14 @@ class MediaLinkCard extends StatelessWidget {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: colors.surfaceSubtle,
-                        borderRadius: theme.geo.radiusMedium,
+                        color: colors.inset,
+                        borderRadius: BGeo.radiusMedium,
                       ),
                       child: SizedBox.square(
                         dimension: (width / 6 - 4).clamp(16, 48),
                         child: Icon(
                           Icons.language,
-                          color: colors.textSecondary,
+                          color: colors.secondary,
                           size: (width / 12 - 2).clamp(8, 24),
                         ),
                       ),
@@ -134,9 +134,9 @@ class MediaLinkCard extends StatelessWidget {
                                         ? theme.typo.label.copyWith(fontSize: 10)
                                         : compact
                                         ? theme.typo.label
-                                        : theme.typo.title)
+                                        : theme.typo.label)
                                     .copyWith(
-                                      color: colors.textPrimary,
+                                      color: colors.text,
                                     ),
                           ),
                           if (!compact && location.contains('\n'))
@@ -144,7 +144,7 @@ class MediaLinkCard extends StatelessWidget {
                               location.split('\n').last,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.typo.label.copyWith(color: colors.textSecondary),
+                              style: theme.typo.label.copyWith(color: colors.secondary),
                             ),
                         ],
                       ),

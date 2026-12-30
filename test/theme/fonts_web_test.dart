@@ -8,6 +8,8 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -141,7 +143,7 @@ void main() {
       provideEditor(
         session: previewModel.session,
         child: MaterialApp(
-          theme: starlessLightThemeData,
+          theme: buildThemeData(starlessLight, SurfaceStyle.solid),
           home: Scaffold(
             body: Column(
               children: [

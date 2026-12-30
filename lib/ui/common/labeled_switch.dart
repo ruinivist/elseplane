@@ -59,7 +59,7 @@ class LabeledSwitch extends StatelessWidget {
       alignment: Alignment.centerLeft,
       side: WidgetStateProperty.resolveWith(
         (states) =>
-            states.contains(WidgetState.focused) ? BorderSide(color: colors.focusRing, width: 1.5) : BorderSide.none,
+            states.contains(WidgetState.focused) ? BorderSide(color: colors.indicator, width: 1.5) : BorderSide.none,
       ),
       shape: menuStyle.shape,
     );
@@ -71,8 +71,8 @@ class LabeledSwitch extends StatelessWidget {
           size: _switchSize,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: value ? colors.accent : colors.surfacePressed,
-              border: value ? null : Border.all(color: colors.borderSubtle),
+              color: value ? colors.accent : colors.pressed,
+              border: value ? null : Border.all(color: colors.divider),
               borderRadius: BorderRadius.circular(_switchSize.height / 2),
             ),
             child: Padding(
@@ -83,7 +83,7 @@ class LabeledSwitch extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.surfaceRaised,
+                    color: colors.raised,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(

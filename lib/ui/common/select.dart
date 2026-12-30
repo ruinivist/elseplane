@@ -65,7 +65,8 @@ double _selectPreferredWidth<T>(
 
 WidgetStateProperty<Color?> _selectForegroundColor(BColors colors) {
   return WidgetStateProperty.resolveWith((states) {
-    return states.contains(WidgetState.disabled) ? colors.textPrimary.withValues(alpha: 0.38) : colors.textPrimary;
+    // ignore: theme_lints/faded_role, a disabled dropdown fades its label and edge together
+    return states.contains(WidgetState.disabled) ? colors.text.withValues(alpha: 0.38) : colors.text;
   });
 }
 
@@ -81,21 +82,21 @@ ButtonStyle _selectTriggerStyle({
     overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return colors.surface;
-      if (states.contains(WidgetState.pressed)) return colors.surfacePressed;
-      if (states.contains(WidgetState.hovered)) {
-        return colors.surfaceHover;
-      }
+      // State colors can be see-through, so keep the fill below them.
+      if (states.contains(WidgetState.pressed)) return Color.alphaBlend(colors.pressed, colors.surface);
+      if (states.contains(WidgetState.hovered)) return Color.alphaBlend(colors.hover, colors.surface);
       return colors.surface;
     }),
     side: WidgetStateProperty.resolveWith((states) {
       if (!showBorder) return const BorderSide(color: Colors.transparent);
       if (states.contains(WidgetState.disabled)) {
-        return BorderSide(color: colors.borderSubtle.withValues(alpha: 0.38));
+        // ignore: theme_lints/faded_role, matches the faded label
+        return BorderSide(color: colors.controlBorder.withValues(alpha: 0.38));
       }
-      return BorderSide(color: colors.borderSubtle);
+      return BorderSide(color: colors.controlBorder);
     }),
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: theme.geo.radiusMedium),
+    shape: const WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BGeo.radiusMedium),
     ),
     textStyle: WidgetStatePropertyAll(theme.typo.body),
     padding: WidgetStatePropertyAll(
@@ -122,10 +123,10 @@ ButtonStyle _selectOptionStyle({
     foregroundColor: _selectForegroundColor(colors),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) return Colors.transparent;
-      if (isHighlighted) return colors.surfaceHover;
-      if (isSelected || states.contains(WidgetState.pressed)) return colors.surfacePressed;
+      if (isHighlighted) return colors.hover;
+      if (isSelected || states.contains(WidgetState.pressed)) return colors.pressed;
       if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-        return colors.surfaceHover;
+        return colors.hover;
       }
       return Colors.transparent;
     }),
@@ -138,8 +139,8 @@ ButtonStyle _selectOptionStyle({
     minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     alignment: Alignment.centerLeft,
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: theme.geo.radiusSmall),
+    shape: const WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BGeo.radiusSmall),
     ),
   );
 }
@@ -194,7 +195,7 @@ Widget _buildSelectTrigger({
             Icon(
               Icons.keyboard_arrow_down,
               size: _selectTriggerIconSize,
-              color: theme.colors.textPrimary,
+              color: theme.colors.text,
             ),
           ],
         ),
@@ -598,7 +599,7 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                       style: _textStyle,
                       decoration: InputDecoration(
                         hintText: widget.searchHint,
-                        hintStyle: _textStyle.copyWith(color: _colors.textMuted),
+                        hintStyle: _textStyle.copyWith(color: _colors.disabled),
                         isDense: true,
                         filled: true,
                         fillColor: _colors.surface,
@@ -607,12 +608,10 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                           vertical: 8,
                         ),
                         enabledBorder: OutlineInputBorder(
-                          borderRadius: _theme.geo.radiusSmall,
-                          borderSide: BorderSide(color: _colors.borderSubtle),
+                          borderSide: BorderSide(color: _colors.controlBorder),
                         ),
                         focusedBorder: OutlineInputBorder(
-                          borderRadius: _theme.geo.radiusSmall,
-                          borderSide: BorderSide(color: _colors.focusRing, width: 2),
+                          borderSide: BorderSide(color: _colors.indicator, width: 2),
                         ),
                       ),
                     ),
@@ -627,7 +626,7 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     child: Text(
                       'No results',
-                      style: _textStyle.copyWith(color: _colors.textSecondary),
+                      style: _textStyle.copyWith(color: _colors.secondary),
                     ),
                   ),
                 )

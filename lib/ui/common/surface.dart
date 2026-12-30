@@ -31,17 +31,17 @@ class Surface extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final colors = theme.colors;
-    final radius = kind == SurfaceKind.menu ? theme.geo.radiusMedium : theme.geo.radiusLarge;
+    final radius = kind == SurfaceKind.menu ? BGeo.radiusMedium : BGeo.radiusLarge;
     if (theme.surfaceStyle == SurfaceStyle.glass) {
       return GlassSurface(borderRadius: radius, blurEnabled: blurEnabled, child: child);
     }
     return Material(
-      color: raised ? colors.surfaceRaised : colors.surface,
-      elevation: kind == SurfaceKind.panel ? theme.geo.elevationLow : theme.geo.elevationMedium,
+      color: raised ? colors.raised : colors.surface,
+      elevation: kind == SurfaceKind.panel ? BGeo.elevationLow : BGeo.elevationMedium,
       shadowColor: colors.shadow,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: BorderSide(color: colors.borderSubtle),
+        side: BorderSide(color: colors.divider),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,

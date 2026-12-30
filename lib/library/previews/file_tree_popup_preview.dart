@@ -75,7 +75,7 @@ class _FileTreePopupPreviewState extends State<_FileTreePopupPreview> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: BTheme.of(context).colors.canvasBackground,
+      color: BTheme.of(context).colors.canvas,
       child: Center(
         child: FileTreePopup(
           nodes: _nodes(null),

@@ -127,7 +127,7 @@ class _CanvasPageState extends State<CanvasPage> {
     try {
       await showScaleDialog<void>(
         context: context,
-        barrierColor: BTheme.of(context).colors.scrim,
+        barrierColor: BTheme.of(context).colors.backdrop,
         builder: (_) => SettingsDialog(
           canvasBackgroundKind: _canvasBackgroundKind,
           onCanvasBackgroundChanged: _setCanvasBackground,

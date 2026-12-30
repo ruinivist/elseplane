@@ -203,7 +203,8 @@ class _Marquee extends StatelessWidget {
       },
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.accentSubtle.withValues(alpha: 0.45),
+          // ignore: theme_lints/faded_role, the marquee stays lighter than a drop target
+          color: colors.selection.withValues(alpha: 0.45),
           border: Border.all(color: colors.accent),
         ),
       ),

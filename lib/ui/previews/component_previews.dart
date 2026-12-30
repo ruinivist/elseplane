@@ -152,8 +152,8 @@ Widget contextMenuPreview() => Builder(
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: theme.colors.surface,
-            borderRadius: theme.geo.radiusMedium,
-            border: Border.all(color: theme.colors.borderSubtle),
+            borderRadius: BGeo.radiusMedium,
+            border: Border.all(color: theme.colors.divider),
           ),
           child: Text('Click or right-click', style: theme.typo.body),
         ),
@@ -244,7 +244,7 @@ Widget searchableSelectPreview() => const _SearchableSelectPreview();
 
 Widget _surface(Widget child) => Builder(
   builder: (context) => ColoredBox(
-    color: BTheme.of(context).colors.canvasBackground,
+    color: BTheme.of(context).colors.canvas,
     child: Center(child: child),
   ),
 );
@@ -270,7 +270,7 @@ class _LabeledSwitchPreviewState extends State<_LabeledSwitchPreview> {
           Icon(
             Icons.settings_outlined,
             size: 17,
-            color: theme.colors.textSecondary,
+            color: theme.colors.secondary,
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -301,6 +301,7 @@ class _ColorPickerPreview extends StatefulWidget {
 }
 
 class _ColorPickerPreviewState extends State<_ColorPickerPreview> {
+  // ignore: theme_lints/raw_color, stands in for a color the user picked
   Color _color = const Color(0xff3b82f6);
   var _expanded = true;
 

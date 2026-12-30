@@ -144,10 +144,10 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
             contentPadding: widget.padding,
             hintText: widget.hintText,
             maintainHintSize: false,
-            hintStyle: theme.typo.body.copyWith(color: colors.textMuted, fontSize: widget.fontSize),
+            hintStyle: theme.typo.body.copyWith(color: colors.disabled, fontSize: widget.fontSize),
             floatingLabelBehavior: FloatingLabelBehavior.never,
           ),
-          style: theme.typo.code.copyWith(color: widget.color ?? colors.textPrimary, fontSize: widget.fontSize),
+          style: theme.typo.code.copyWith(color: widget.color ?? colors.text, fontSize: widget.fontSize),
         ),
       ),
     );

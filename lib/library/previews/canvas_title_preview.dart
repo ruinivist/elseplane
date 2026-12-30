@@ -17,7 +17,7 @@ import 'package:flutter/widgets.dart';
 )
 Widget canvasTitlePreview() => Builder(
   builder: (context) => ColoredBox(
-    color: BTheme.of(context).colors.canvasBackground,
+    color: BTheme.of(context).colors.canvas,
     child: const Center(
       child: CanvasTitle(path: ['Notes', 'Projects', 'Brainstorm']),
     ),

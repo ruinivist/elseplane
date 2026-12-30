@@ -38,7 +38,7 @@ class ElementTransformControls extends StatelessWidget {
   final VoidCallback onTransformEnd;
   final ValueGetter<Offset> rotationCenter;
 
-  static const Size size = BSizes.defaultIconButtonSize;
+  static const Size size = Size.square(BSizes.controlLarge);
 
   Widget _button(String action, String tooltip, IconData icon, VoidCallback? onPressed) => SizedBox.fromSize(
     size: size,

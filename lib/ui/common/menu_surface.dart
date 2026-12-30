@@ -30,12 +30,12 @@ MenuStyle menuShellStyle({double Function()? width, AlignmentGeometry? alignment
 
 ButtonStyle menuItemStyle(BTheme theme, {required bool destructive}) {
   final colors = theme.colors;
-  final foreground = destructive ? colors.destructive : colors.textPrimary;
+  final foreground = destructive ? colors.danger : colors.text;
   return MenuItemButton.styleFrom(
-    foregroundColor: colors.textMuted,
-    disabledForegroundColor: colors.textMuted,
+    foregroundColor: colors.disabled,
+    disabledForegroundColor: colors.disabled,
     iconColor: foreground,
-    disabledIconColor: colors.textMuted,
+    disabledIconColor: colors.disabled,
     backgroundColor: Colors.transparent,
     disabledBackgroundColor: Colors.transparent,
     textStyle: theme.typo.body,
@@ -43,12 +43,12 @@ ButtonStyle menuItemStyle(BTheme theme, {required bool destructive}) {
     minimumSize: const Size(0, 34),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     alignment: Alignment.centerLeft,
-    shape: RoundedRectangleBorder(borderRadius: theme.geo.radiusSmall),
+    shape: const RoundedRectangleBorder(borderRadius: BGeo.radiusSmall),
   ).copyWith(
     overlayColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.pressed)) return colors.surfacePressed;
+      if (states.contains(WidgetState.pressed)) return colors.pressed;
       if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-        return colors.surfaceHover;
+        return colors.hover;
       }
       return Colors.transparent;
     }),

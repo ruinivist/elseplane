@@ -102,7 +102,7 @@ class _TextElementViewState extends State<TextElementView> {
                               'Click to edit',
                               style: textFontStyle(
                                 data.style.fontFamily,
-                                TextStyle(fontSize: fontSize, color: colors.textMuted),
+                                TextStyle(fontSize: fontSize, color: colors.disabled),
                               ),
                             ),
                           )
@@ -132,11 +132,11 @@ class _TextElementViewState extends State<TextElementView> {
             key: const ValueKey('text-block-surface'),
             type: transparent ? MaterialType.transparency : MaterialType.canvas,
             color: transparent ? null : colors.surface,
-            elevation: transparent ? 0 : theme.geo.elevationLow,
+            elevation: transparent ? 0 : BGeo.elevationLow,
             shadowColor: colors.shadow,
             shape: RoundedRectangleBorder(
-              borderRadius: theme.geo.radiusLarge,
-              side: transparent && !model.editing ? BorderSide.none : BorderSide(color: colors.borderSubtle),
+              borderRadius: BGeo.radiusLarge,
+              side: transparent && !model.editing ? BorderSide.none : BorderSide(color: colors.divider),
             ),
             child: surfaceBody,
           );
@@ -144,7 +144,7 @@ class _TextElementViewState extends State<TextElementView> {
             container: true,
             selected: selected,
             child: SelectionRing(
-              outline: selected ? (size) => Path()..addRRect(theme.geo.radiusLarge.toRRect(Offset.zero & size)) : null,
+              outline: selected ? (size) => Path()..addRRect(BGeo.radiusLarge.toRRect(Offset.zero & size)) : null,
               child: glass
                   ? GlassSurface(
                       key: const ValueKey('text-block-surface'),

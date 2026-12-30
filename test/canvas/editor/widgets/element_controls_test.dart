@@ -3,6 +3,8 @@
 
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +18,7 @@ void main() {
     var deleted = false;
     await tester.pumpWidget(
       MaterialApp(
-        theme: starlessLightThemeData,
+        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
         home: Scaffold(
           body: Center(
             child: ElementTransformControls(
@@ -55,7 +57,7 @@ void main() {
     var deleted = 0;
     await tester.pumpWidget(
       MaterialApp(
-        theme: starlessLightThemeData,
+        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
         home: Scaffold(
           body: ElementTransformControls(
             elementName: 'text',

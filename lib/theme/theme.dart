@@ -1,212 +1,132 @@
-// Defines the semantic color, typography, geometry, and theme contracts.
-// Used by reusable foundation widgets and concrete application themes.
+// Defines the color roles and text styles that widgets read through BTheme.
+// Built from a ThemeDefinition and used by every themed widget.
 
+import 'package:elseplane/theme/fonts.dart';
+import 'package:elseplane/theme/theme_definition.dart';
 import 'package:material_ui/material_ui.dart';
 
 export 'package:elseplane/theme/sizes.dart';
 
-// ---------- Semantic tokens ----------
-
 enum SurfaceStyle { solid, glass }
 
-/// Holds semantic colors shared by elseplane components.
-/// Supplied by concrete app themes and consumed through [BTheme].
+// ---------- Color roles ----------
+
+/// Colors named by purpose. docs/arch/theme.md says when to use each one.
 @immutable
 class BColors {
-  // ---------- Construction ----------
+  BColors(this._theme, this._surfaceStyle);
 
-  BColors({
-    required this.canvasBackground,
-    required this.canvasGrid,
-    required this.surface,
-    required this.glassSurface,
-    required this.glassBorder,
-    required this.surfaceRaised,
-    required this.surfaceSubtle,
-    required this.surfaceHover,
-    required this.surfacePressed,
-    required this.textHeading,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.textMuted,
-    required this.destructive,
-    required this.resizeHandle,
-    required this.borderSubtle,
-    required this.accent,
-    required this.accentHover,
-    required this.accentPressed,
-    required this.accentSoft,
-    required this.accentSubtle,
-    required this.focusRing,
-    required this.shadow,
-    required this.scrim,
-  }) : simulatedGlass = Color.alphaBlend(glassSurface, canvasBackground);
+  final ThemeDefinition _theme;
+  final SurfaceStyle _surfaceStyle;
 
-  final Color canvasBackground;
-  final Color canvasGrid;
-  final Color surface;
-  final Color glassSurface;
-  final Color glassBorder;
-  final Color surfaceRaised;
-  final Color surfaceSubtle;
-  final Color surfaceHover;
-  final Color surfacePressed;
-  final Color textHeading;
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color textMuted;
-  final Color destructive;
-  final Color resizeHandle;
-  final Color borderSubtle;
-  final Color accent;
-  final Color accentHover;
-  final Color accentPressed;
-  final Color accentSoft;
-  final Color accentSubtle;
-  final Color focusRing;
-  final Color shadow;
-  final Color scrim;
+  bool get _dark => _theme.brightness == Brightness.dark;
 
-  /// Opaque fill matching [glassSurface] over [canvasBackground] for surfaces that skip live blur.
-  final Color simulatedGlass;
+  // ---------- Backgrounds ----------
 
-  Color glassFill({required bool blurEnabled}) => blurEnabled ? glassSurface : simulatedGlass;
+  late final Color canvas = _theme.canvas;
+  late final Color grid = _theme.grid ?? _mix(canvas, text, 0.12);
+  late final Color surface = _theme.surface;
+  late final Color raised = _theme.raised ?? _mix(surface, text, 0.04);
+  late final Color inset = _theme.inset ?? _mix(surface, canvas, 0.5);
+  late final Color backdrop = _theme.backdrop ?? (_dark ? Colors.black.withAlpha(128) : text.withAlpha(82));
 
-  // ---------- Interpolation ----------
+  // ---------- Text and lines ----------
 
-  BColors lerp(BColors? other, double t) {
-    if (other == null) return this;
-    return BColors(
-      canvasBackground: Color.lerp(
-        canvasBackground,
-        other.canvasBackground,
-        t,
-      )!,
-      canvasGrid: Color.lerp(canvasGrid, other.canvasGrid, t)!,
-      surface: Color.lerp(surface, other.surface, t)!,
-      glassSurface: Color.lerp(glassSurface, other.glassSurface, t)!,
-      glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
-      surfaceRaised: Color.lerp(surfaceRaised, other.surfaceRaised, t)!,
-      surfaceSubtle: Color.lerp(surfaceSubtle, other.surfaceSubtle, t)!,
-      surfaceHover: Color.lerp(surfaceHover, other.surfaceHover, t)!,
-      surfacePressed: Color.lerp(surfacePressed, other.surfacePressed, t)!,
-      textHeading: Color.lerp(textHeading, other.textHeading, t)!,
-      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
-      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
-      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
-      destructive: Color.lerp(destructive, other.destructive, t)!,
-      resizeHandle: Color.lerp(resizeHandle, other.resizeHandle, t)!,
-      borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
-      accent: Color.lerp(accent, other.accent, t)!,
-      accentHover: Color.lerp(accentHover, other.accentHover, t)!,
-      accentPressed: Color.lerp(accentPressed, other.accentPressed, t)!,
-      accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
-      accentSubtle: Color.lerp(accentSubtle, other.accentSubtle, t)!,
-      focusRing: Color.lerp(focusRing, other.focusRing, t)!,
-      shadow: Color.lerp(shadow, other.shadow, t)!,
-      scrim: Color.lerp(scrim, other.scrim, t)!,
-    );
-  }
+  late final Color text = _theme.text;
+  late final Color strong = _theme.strong ?? text;
+  late final Color secondary = _theme.secondary;
+  late final Color disabled = _theme.disabled ?? text.withValues(alpha: 0.6);
+  late final Color divider = _theme.divider ?? _mix(surface, text, 0.16);
+  late final Color controlBorder = _theme.controlBorder;
+
+  // ---------- Emphasis ----------
+
+  late final Color accent = _theme.accent;
+  late final Color indicator = _theme.indicator ?? accent;
+  late final Color action = _theme.action;
+  late final Color onAction = _theme.onAction ?? readableOn(action);
+  late final Color danger = _theme.danger;
+  late final Color dangerFill = _theme.dangerFill ?? danger;
+  late final Color onDanger = _theme.onDanger ?? readableOn(dangerFill);
+
+  // ---------- States ----------
+
+  // See-through, so a state looks right on every background. Paint each one once.
+  late final Color hover = _onGlass(_theme.hover) ?? _hoverMix;
+  late final Color pressed = _onGlass(_theme.pressed) ?? accent.withValues(alpha: _dark ? 0.24 : 0.16);
+  late final Color current = _onGlass(_theme.current) ?? hover;
+  late final Color currentHover = _onGlass(_theme.currentHover) ?? pressed;
+  late final Color selection = _theme.selection ?? accent.withValues(alpha: 0.22);
+  late final Color dropTarget = _theme.dropTarget ?? _hoverMix;
+
+  Color get _hoverMix => accent.withValues(alpha: _dark ? 0.16 : 0.1);
+
+  Color? _onGlass(Color? override) => _surfaceStyle == SurfaceStyle.glass ? override : null;
+
+  // ---------- Surface ----------
+
+  late final Color glassTint = _theme.glassTint ?? surface.withAlpha(_dark ? 153 : 122);
+  late final Color glassEdge = _theme.glassEdge ?? (_dark ? strong.withAlpha(41) : Colors.white.withAlpha(184));
+  late final Color shadow = _theme.shadow ?? Colors.black.withAlpha(_dark ? 128 : 31);
+
+  /// Opaque fill matching [glassTint] over [canvas] for surfaces that skip live blur.
+  late final Color simulatedGlass = Color.alphaBlend(glassTint, canvas);
+
+  Color glassFill({required bool blurEnabled}) => blurEnabled ? glassTint : simulatedGlass;
 }
 
-/// Holds semantic typography roles shared by elseplane components.
-/// Supplied by concrete app themes and consumed through [BTheme].
+/// Black or white, whichever reads better on an opaque [fill].
+Color readableOn(Color fill) {
+  final luminance = fill.computeLuminance() + 0.05;
+  return luminance / 0.05 > 1.05 / luminance ? Colors.black : Colors.white;
+}
+
+Color _mix(Color base, Color added, double strength) => Color(Color.lerp(base, added, strength)!.toARGB32());
+
+// ---------- Text styles ----------
+
+/// Text styles for the app itself. Text on the canvas uses the font the user chose.
 @immutable
 class BTypo {
-  // ---------- Construction ----------
+  BTypo(BColors colors)
+    : caption = TextStyle(fontFamily: defaultFontFamily, fontSize: 12, fontWeight: FontWeight.w400, color: colors.text),
+      body = TextStyle(fontFamily: defaultFontFamily, fontSize: 13, fontWeight: FontWeight.w400, color: colors.text),
+      label = TextStyle(fontFamily: defaultFontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: colors.strong),
+      heading = TextStyle(
+        fontFamily: defaultFontFamily,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        height: 1.3,
+        color: colors.strong,
+      ),
+      code = TextStyle(
+        fontFamily: defaultFontFamily,
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        height: 1.4,
+        color: colors.text,
+      );
 
-  const BTypo({
-    required this.display,
-    required this.heading,
-    required this.title,
-    required this.body,
-    required this.label,
-    required this.code,
-  });
-
-  final TextStyle display;
-  final TextStyle heading;
-  final TextStyle title;
+  final TextStyle caption;
   final TextStyle body;
   final TextStyle label;
+  final TextStyle heading;
   final TextStyle code;
-
-  // ---------- Interpolation ----------
-
-  BTypo lerp(BTypo? other, double t) {
-    if (other == null) return this;
-    return BTypo(
-      display: TextStyle.lerp(display, other.display, t)!,
-      heading: TextStyle.lerp(heading, other.heading, t)!,
-      title: TextStyle.lerp(title, other.title, t)!,
-      body: TextStyle.lerp(body, other.body, t)!,
-      label: TextStyle.lerp(label, other.label, t)!,
-      code: TextStyle.lerp(code, other.code, t)!,
-    );
-  }
 }
 
-/// Holds reusable geometry and elevation values for elseplane components.
-/// Supplied by concrete app themes and consumed through [BTheme].
-@immutable
-class BGeo {
-  // ---------- Construction ----------
+// ---------- Theme ----------
 
-  const BGeo({
-    required this.radiusSmall,
-    required this.radiusMedium,
-    required this.radiusLarge,
-    required this.elevationLow,
-    required this.elevationMedium,
-    required this.glassBlurSigma,
-    required this.glassShadow,
-  });
-
-  final BorderRadius radiusSmall;
-  final BorderRadius radiusMedium;
-  final BorderRadius radiusLarge;
-  final double elevationLow;
-  final double elevationMedium;
-  final double glassBlurSigma;
-  final BoxShadow glassShadow;
-
-  // ---------- Interpolation ----------
-
-  BGeo lerp(BGeo? other, double t) {
-    if (other == null) return this;
-    return BGeo(
-      radiusSmall: BorderRadius.lerp(radiusSmall, other.radiusSmall, t)!,
-      radiusMedium: BorderRadius.lerp(radiusMedium, other.radiusMedium, t)!,
-      radiusLarge: BorderRadius.lerp(radiusLarge, other.radiusLarge, t)!,
-      elevationLow: elevationLow + (other.elevationLow - elevationLow) * t,
-      elevationMedium: elevationMedium + (other.elevationMedium - elevationMedium) * t,
-      glassBlurSigma: glassBlurSigma + (other.glassBlurSigma - glassBlurSigma) * t,
-      glassShadow: BoxShadow.lerp(glassShadow, other.glassShadow, t)!,
-    );
-  }
-}
-
-/// Registers elseplane's semantic tokens as a Material theme extension.
-/// Read by foundation and editor widgets from their build context.
+/// Carries the roles and text styles in Material's theme. Create one with buildThemeData.
 @immutable
 class BTheme extends ThemeExtension<BTheme> {
-  // ---------- Construction ----------
-
-  const BTheme({
-    required this.colors,
-    required this.typo,
-    required this.geo,
-    required this.syntaxTheme,
-    this.surfaceStyle = SurfaceStyle.solid,
-  });
+  BTheme(ThemeDefinition theme, this.surfaceStyle)
+    : colors = BColors(theme, surfaceStyle),
+      syntaxTheme = theme.syntax.styles;
 
   final BColors colors;
-  final BTypo typo;
-  final BGeo geo;
+  late final BTypo typo = BTypo(colors);
   final Map<String, TextStyle> syntaxTheme;
   final SurfaceStyle surfaceStyle;
-
-  // ---------- Lookup ----------
 
   static BTheme of(BuildContext context) {
     final theme = Theme.of(context).extension<BTheme>();
@@ -218,34 +138,10 @@ class BTheme extends ThemeExtension<BTheme> {
     return theme;
   }
 
-  // ---------- Theme extension ----------
+  // Flutter requires both methods. Themes are never edited in place, and they switch instantly.
+  @override
+  BTheme copyWith() => this;
 
   @override
-  BTheme copyWith({
-    BColors? colors,
-    BTypo? typo,
-    BGeo? geo,
-    Map<String, TextStyle>? syntaxTheme,
-    SurfaceStyle? surfaceStyle,
-  }) {
-    return BTheme(
-      colors: colors ?? this.colors,
-      typo: typo ?? this.typo,
-      geo: geo ?? this.geo,
-      syntaxTheme: syntaxTheme ?? this.syntaxTheme,
-      surfaceStyle: surfaceStyle ?? this.surfaceStyle,
-    );
-  }
-
-  @override
-  BTheme lerp(covariant BTheme? other, double t) {
-    if (other == null) return this;
-    return BTheme(
-      colors: colors.lerp(other.colors, t),
-      typo: typo.lerp(other.typo, t),
-      geo: geo.lerp(other.geo, t),
-      syntaxTheme: t < 0.5 ? syntaxTheme : other.syntaxTheme,
-      surfaceStyle: t < 0.5 ? surfaceStyle : other.surfaceStyle,
-    );
-  }
+  BTheme lerp(covariant BTheme? other, double t) => t < 0.5 ? this : other ?? this;
 }

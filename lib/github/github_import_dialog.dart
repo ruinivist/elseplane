@@ -67,7 +67,7 @@ class _GitHubImportDialog extends StatelessWidget {
                                 Expanded(
                                   child: Semantics(
                                     namesRoute: true,
-                                    child: Text('Import from GitHub', style: theme.typo.title),
+                                    child: Text('Import from GitHub', style: theme.typo.label),
                                   ),
                                 ),
                                 IconButton(
@@ -127,7 +127,7 @@ class _GitHubImportDialog extends StatelessWidget {
       ExcludeSemantics(
         child: SizedBox.square(
           dimension: 18,
-          child: CircularProgressIndicator(strokeWidth: 2, color: theme.colors.textPrimary),
+          child: CircularProgressIndicator(strokeWidth: 2, color: theme.colors.text),
         ),
       ),
       const SizedBox(width: 12),

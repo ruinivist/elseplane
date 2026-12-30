@@ -59,7 +59,7 @@ class SelectionPopup extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8, bottom: 4),
                 child: Text(
                   '$count',
-                  style: theme.typo.label.copyWith(color: theme.colors.textSecondary),
+                  style: theme.typo.label.copyWith(color: theme.colors.secondary),
                 ),
               ),
             ),

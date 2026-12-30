@@ -13,6 +13,8 @@ import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/zoom_control.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:flutter/gestures.dart';
@@ -436,7 +438,7 @@ Future<void> _setBlocked(WidgetTester tester, EditorSession session, {required b
     provideEditor(
       session: session,
       child: MaterialApp(
-        theme: starlessLightThemeData,
+        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
         home: CanvasPage(
           libraryPath: const ['Canvas'],
           onOpenLibrary: () async {},

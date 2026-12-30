@@ -175,7 +175,7 @@ class _CodeElementViewState extends State<CodeElementView> {
         final model = widget.resources;
         final theme = BTheme.of(context);
         final colors = theme.colors;
-        final codeStyle = theme.typo.code.copyWith(color: colors.textPrimary);
+        final codeStyle = theme.typo.code.copyWith(color: colors.text);
         final background = _codeSurfaceColor(colors, widget.data);
         final transparent = widget.data.background == BlockBackgroundKind.transparent;
         final card = widget.data.background == BlockBackgroundKind.card;
@@ -233,24 +233,24 @@ class _CodeElementViewState extends State<CodeElementView> {
                       fontFamilyFallback: codeStyle.fontFamilyFallback,
                       fontSize: codeStyle.fontSize,
                       fontHeight: codeStyle.height,
-                      textColor: colors.textPrimary,
+                      textColor: colors.text,
                       backgroundColor: Colors.transparent,
                       cursorColor: colors.accent,
-                      selectionColor: colors.accentSubtle,
+                      selectionColor: colors.selection,
                       codeTheme: widget.data.language.theme(theme.syntaxTheme),
                     ),
                     indicatorBuilder: widget.data.showLineNumbers
                         ? (context, controller, chunkController, notifier) => ColoredBox(
                             key: const ValueKey('code-line-numbers'),
-                            color: card ? colors.surfaceSubtle : Colors.transparent,
+                            color: card ? colors.inset : Colors.transparent,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 10),
                               child: DefaultCodeLineNumber(
                                 controller: controller,
                                 notifier: notifier,
                                 minNumberCount: 1,
-                                textStyle: codeStyle.copyWith(color: colors.textMuted),
-                                focusedTextStyle: codeStyle.copyWith(color: colors.textSecondary),
+                                textStyle: codeStyle.copyWith(color: colors.disabled),
+                                focusedTextStyle: codeStyle.copyWith(color: colors.secondary),
                               ),
                             ),
                           )
@@ -349,17 +349,17 @@ class _CodeElementViewState extends State<CodeElementView> {
                               ? GlassSurface(
                                   key: const ValueKey('code-block-surface'),
                                   blurEnabled: widget.blurEnabled,
-                                  borderRadius: theme.geo.radiusMedium,
+                                  borderRadius: BGeo.radiusMedium,
                                   child: codeBody,
                                 )
                               : Material(
                                   key: const ValueKey('code-block-surface'),
                                   type: transparent ? MaterialType.transparency : MaterialType.canvas,
                                   color: transparent ? null : background,
-                                  elevation: card ? theme.geo.elevationLow : 0,
+                                  elevation: card ? BGeo.elevationLow : 0,
                                   shadowColor: colors.shadow,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: theme.geo.radiusMedium,
+                                    borderRadius: BGeo.radiusMedium,
                                     side: border,
                                   ),
                                   clipBehavior: Clip.antiAlias,
@@ -426,7 +426,7 @@ Color _codeSurfaceColor(BColors colors, CodeElementData data) {
 
 BorderSide _codeSurfaceBorder(BColors colors, CodeElementData data, {required bool editing}) {
   if (data.background == BlockBackgroundKind.transparent && !editing) return BorderSide.none;
-  return BorderSide(color: colors.borderSubtle);
+  return BorderSide(color: colors.divider);
 }
 
 // ---------- Clipboard edits ----------

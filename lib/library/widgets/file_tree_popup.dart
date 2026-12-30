@@ -311,7 +311,7 @@ class _FileTreePopupState extends State<FileTreePopup> {
     final isFolder = node.type == FileTreeNodeType.folder;
     final isExpanded = isFolder && widget.expandedIds.contains(node.id);
     final isSelected = !isFolder && widget.selectedId == node.id;
-    final radius = theme.geo.radiusSmall;
+    const radius = BGeo.radiusSmall;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -356,9 +356,9 @@ class _FileTreePopupState extends State<FileTreePopup> {
                       }
                     },
                     overlayColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.pressed)) return theme.colors.surfacePressed;
+                      if (states.contains(WidgetState.pressed)) return theme.colors.pressed;
                       if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                        return theme.colors.surfaceHover;
+                        return theme.colors.hover;
                       }
                       return Colors.transparent;
                     }),
@@ -367,9 +367,9 @@ class _FileTreePopupState extends State<FileTreePopup> {
                       padding: const EdgeInsets.only(right: 6),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? theme.colors.accentSoft
+                            ? theme.colors.current
                             : widget.editingId == node.id
-                            ? theme.colors.surfaceSubtle
+                            ? theme.colors.inset
                             : Colors.transparent,
                         borderRadius: radius,
                       ),
@@ -390,7 +390,7 @@ class _FileTreePopupState extends State<FileTreePopup> {
                                 ? Icon(
                                     isExpanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
                                     size: 14,
-                                    color: theme.colors.textMuted,
+                                    color: theme.colors.disabled,
                                   )
                                 : null,
                           ),
@@ -398,7 +398,7 @@ class _FileTreePopupState extends State<FileTreePopup> {
                           Icon(
                             isFolder ? LucideIcons.folder : LucideIcons.file,
                             size: _iconSize,
-                            color: theme.colors.textSecondary,
+                            color: theme.colors.secondary,
                           ),
                           const SizedBox(width: 7),
                           Expanded(

@@ -1,6 +1,8 @@
 // Verifies native keyboard and disabled behavior of the raised icon action.
 
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +14,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       MaterialApp(
-        theme: starlessLightThemeData,
+        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
         home: Scaffold(
           body: Row(
             children: [

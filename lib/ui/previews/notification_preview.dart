@@ -47,7 +47,7 @@ class _NotificationPreviewState extends State<_NotificationPreview> {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     return ColoredBox(
-      color: theme.colors.canvasBackground,
+      color: theme.colors.canvas,
       child: Stack(
         children: [
           Positioned.fill(

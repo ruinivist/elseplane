@@ -9,6 +9,8 @@ import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,7 +51,7 @@ void main() {
     });
     await tester.pumpWidget(
       MaterialApp(
-        theme: starlessLightThemeData,
+        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
         home: Scaffold(body: SingleChildScrollView(child: publisher.settings)),
       ),
     );

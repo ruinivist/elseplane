@@ -16,6 +16,8 @@ import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:flutter/gestures.dart';
@@ -315,7 +317,7 @@ Future<EditorSession> _pump(WidgetTester tester) async {
 Widget _page(EditorSession session) => provideEditor(
   session: session,
   child: MaterialApp(
-    theme: starlessLightThemeData,
+    theme: buildThemeData(starlessLight, SurfaceStyle.solid),
     home: CanvasPage(libraryPath: const ['Canvas'], onOpenLibrary: () async {}, onExportCanvas: () async => true),
   ),
 );

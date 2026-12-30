@@ -51,7 +51,7 @@ class ColorControl extends StatelessWidget {
                   label: 'Use ${swatch.label}',
                   child: IconButton(
                     key: ValueKey('color-preset-${swatch.label}'),
-                    constraints: BoxConstraints.tight(BSizes.colorButtonSize),
+                    constraints: BoxConstraints.tight(const Size.square(BSizes.controlSmall)),
                     onPressed: () => onChanged(swatch.color),
                     style: IconButton.styleFrom(
                       padding: const EdgeInsets.all(_swatchRingInset),
@@ -61,16 +61,16 @@ class ColorControl extends StatelessWidget {
                     icon: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: color == swatch.color ? Border.all(color: colors.focusRing, width: 2) : null,
+                        border: color == swatch.color ? Border.all(color: colors.indicator, width: 2) : null,
                       ),
                       child: SizedBox.square(
-                        dimension: BSizes.colorButtonSize.width - 2 * _swatchRingInset,
+                        dimension: BSizes.controlSmall - 2 * _swatchRingInset,
                         child: Center(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               color: swatch.color,
                               shape: BoxShape.circle,
-                              border: Border.all(color: colors.borderSubtle),
+                              border: Border.all(color: colors.divider),
                             ),
                             child: const SizedBox.square(dimension: _swatchSize),
                           ),
@@ -83,8 +83,8 @@ class ColorControl extends StatelessWidget {
             IconButton(
               key: const ValueKey('color-picker-toggle'),
               tooltip: expanded ? 'Hide custom color picker' : 'Show custom color picker',
-              constraints: BoxConstraints.tight(BSizes.colorButtonSize),
-              iconSize: BSizes.defaultIconSize,
+              constraints: BoxConstraints.tight(const Size.square(BSizes.controlSmall)),
+              iconSize: BSizes.iconMedium,
               style: IconButton.styleFrom(
                 padding: const EdgeInsets.all(6),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -93,9 +93,9 @@ class ColorControl extends StatelessWidget {
               onPressed: () => onExpandedChanged(!expanded),
               icon: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: colors.surfaceRaised,
+                  color: colors.raised,
                   shape: BoxShape.circle,
-                  border: Border.all(color: colors.borderSubtle),
+                  border: Border.all(color: colors.divider),
                 ),
                 child: SizedBox.square(
                   dimension: _swatchSize,
@@ -238,9 +238,9 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
                 dimension: _swatchSize,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Color.alphaBlend(_color, Colors.white),
+                    color: Color.alphaBlend(_color, _white),
                     shape: BoxShape.circle,
-                    border: Border.all(color: colors.borderSubtle),
+                    border: Border.all(color: colors.divider),
                   ),
                 ),
               ),
@@ -277,12 +277,12 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
       fillColor: colors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
       enabledBorder: OutlineInputBorder(
-        borderRadius: theme.geo.radiusMedium,
-        borderSide: BorderSide(color: colors.borderSubtle),
+        borderRadius: BGeo.radiusMedium,
+        borderSide: BorderSide(color: colors.controlBorder),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: theme.geo.radiusMedium,
-        borderSide: BorderSide(color: colors.focusRing, width: 2),
+        borderRadius: BGeo.radiusMedium,
+        borderSide: BorderSide(color: colors.indicator, width: 2),
       ),
     );
   }
@@ -306,6 +306,7 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
   void _setHex(String value) {
     final digits = value.startsWith('#') ? value.substring(1) : value;
     if (!RegExp(r'^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$').hasMatch(digits)) return;
+    // ignore: theme_lints/raw_color, the user typed this color
     final color = Color(int.parse('ff${digits.substring(0, 6)}', radix: 16));
     final alpha = digits.length == 8 ? int.parse(digits.substring(6), radix: 16) / 255 : 1.0;
     setState(() {
@@ -385,7 +386,7 @@ class _SaturationValuePicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _SaturationValuePainter(hsv, colors.surfaceRaised, colors.textPrimary),
+                painter: _SaturationValuePainter(hsv, colors.raised, colors.text),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -425,7 +426,7 @@ class _HuePicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _HuePainter(hue, colors.surfaceRaised, colors.textPrimary),
+                painter: _HuePainter(hue, colors.raised, colors.text),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -471,7 +472,7 @@ class _AlphaPicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _AlphaPainter(alpha, color, colors.surfacePressed, colors.surfaceRaised, colors.textPrimary),
+                painter: _AlphaPainter(alpha, color, colors.pressed, colors.raised, colors.text),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -483,6 +484,12 @@ class _AlphaPicker extends StatelessWidget {
 }
 
 // ---------- Painting ----------
+
+// The picker draws color itself, so these never follow the theme.
+// ignore: theme_lints/raw_color, every color is shown over white and shaded with black
+const Color _white = Colors.white;
+// ignore: theme_lints/raw_color, every color is shown over white and shaded with black
+const Color _black = Colors.black;
 
 class _SaturationValuePainter extends CustomPainter {
   const _SaturationValuePainter(this.hsv, this.handle, this.handleBorder);
@@ -500,7 +507,7 @@ class _SaturationValuePainter extends CustomPainter {
       ..drawRect(rect, Paint()..color = HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor())
       ..drawRect(
         rect,
-        Paint()..shader = const LinearGradient(colors: [Colors.white, Colors.transparent]).createShader(rect),
+        Paint()..shader = const LinearGradient(colors: [_white, Colors.transparent]).createShader(rect),
       )
       ..drawRect(
         rect,
@@ -508,7 +515,7 @@ class _SaturationValuePainter extends CustomPainter {
           ..shader = const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.transparent, Colors.black],
+            colors: [Colors.transparent, _black],
           ).createShader(rect),
       )
       ..restore();
@@ -532,14 +539,8 @@ class _SaturationValuePainter extends CustomPainter {
 class _HuePainter extends CustomPainter {
   const _HuePainter(this.hue, this.handle, this.handleBorder);
 
-  static const _colors = [
-    Color(0xffff0000),
-    Color(0xffffff00),
-    Color(0xff00ff00),
-    Color(0xff00ffff),
-    Color(0xff0000ff),
-    Color(0xffff00ff),
-    Color(0xffff0000),
+  static final List<Color> _colors = [
+    for (var hue = 0.0; hue <= 360; hue += 60) HSVColor.fromAHSV(1, hue, 1, 1).toColor(),
   ];
 
   final double hue;
@@ -552,7 +553,7 @@ class _HuePainter extends CustomPainter {
     canvas
       ..save()
       ..clipRRect(_trackRadius.toRRect(track))
-      ..drawRect(track, Paint()..shader = const LinearGradient(colors: _colors).createShader(track))
+      ..drawRect(track, Paint()..shader = LinearGradient(colors: _colors).createShader(track))
       ..restore();
     _paintHandle(
       canvas,
@@ -585,7 +586,7 @@ class _AlphaPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRRect(_trackRadius.toRRect(track))
-      ..drawRect(track, Paint()..color = Colors.white);
+      ..drawRect(track, Paint()..color = _white);
     _paintCheckerboard(canvas, track, checker, 5);
     canvas
       ..drawRect(
@@ -625,7 +626,7 @@ void _paintCheckerboard(Canvas canvas, Rect rect, Color checker, double square) 
 
 void _paintHandle(Canvas canvas, Offset center, Color fill, Color border) {
   canvas
-    ..drawCircle(center.translate(0, 1), _handleRadius, Paint()..color = Colors.black.withValues(alpha: 0.16))
+    ..drawCircle(center.translate(0, 1), _handleRadius, Paint()..color = _black.withValues(alpha: 0.16))
     ..drawCircle(center, _handleRadius, Paint()..color = fill)
     ..drawCircle(
       center,

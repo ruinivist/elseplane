@@ -45,7 +45,7 @@ void main() {
     final scale = find.ancestor(of: dialog, matching: find.byType(ScaleTransition));
     final fades = find.ancestor(of: dialog, matching: find.byType(FadeTransition));
     final barrier = find.byType(AnimatedModalBarrier);
-    final shownBarrier = BTheme.of(tester.element(dialog)).colors.scrim;
+    final shownBarrier = BTheme.of(tester.element(dialog)).colors.backdrop;
     expect(tester.widget<ScaleTransition>(scale).scale.value, lessThan(1));
     expect(tester.widgetList<FadeTransition>(fades).every((fade) => fade.opacity.value == 1), isTrue);
     expect(tester.widget<AnimatedModalBarrier>(barrier).color.value!.a, lessThan(shownBarrier.a));

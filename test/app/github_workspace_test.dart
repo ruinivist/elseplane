@@ -16,6 +16,8 @@ import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -667,7 +669,7 @@ void main() {
       _savedStore(),
       _commitApi(),
       open: (url) => opened.add(Uri.parse(url)),
-      theme: starlessDarkThemeData,
+      theme: buildThemeData(starlessDark, SurfaceStyle.solid),
     );
     await _openSync(tester);
     await _waitForRepositoryPicker(tester);
@@ -1467,7 +1469,7 @@ Future<void> _pumpWorkspace(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: theme ?? starlessLightThemeData,
+      theme: theme ?? buildThemeData(starlessLight, SurfaceStyle.solid),
       home: Workspace(
         libraryStore: store,
         attachmentStore: attachments ?? TestAttachmentStore(),

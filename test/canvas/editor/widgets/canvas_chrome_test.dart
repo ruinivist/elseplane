@@ -9,6 +9,8 @@ import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -41,7 +43,7 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: starlessLightThemeData,
+          theme: buildThemeData(starlessLight, SurfaceStyle.solid),
           home: Scaffold(
             body: StatefulBuilder(
               builder: (context, setState) {
@@ -286,7 +288,7 @@ void main() {
     setViewSize(tester, const Size(1200, 700));
     await tester.pumpWidget(
       MaterialApp(
-        theme: starlessLightThemeData,
+        theme: buildThemeData(starlessLight, SurfaceStyle.solid),
         home: const Scaffold(
           body: CanvasChrome(
             title: CanvasTitle(path: ['Physics']),
@@ -323,7 +325,7 @@ void main() {
     late StateSetter update;
 
     Widget app() => MaterialApp(
-      theme: starlessLightThemeData,
+      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
       home: Scaffold(
         body: StatefulBuilder(
           builder: (context, setState) {
@@ -400,7 +402,7 @@ class _Chrome {
     VisualDensity density = VisualDensity.standard,
     MediaQueryData media = const MediaQueryData(),
   }) => MaterialApp(
-    theme: starlessLightThemeData.copyWith(visualDensity: density),
+    theme: buildThemeData(starlessLight, SurfaceStyle.solid).copyWith(visualDensity: density),
     home: MediaQuery(
       data: media,
       child: Scaffold(

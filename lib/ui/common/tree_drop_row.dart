@@ -83,8 +83,8 @@ class _TreeDropRowState extends State<TreeDropRow> {
             allowedButtonsFilter: (buttons) => buttons == kPrimaryButton,
             dragAnchorStrategy: pointerDragAnchorStrategy,
             feedback: Material(
-              color: theme.colors.surfaceRaised,
-              borderRadius: theme.geo.radiusSmall,
+              color: theme.colors.raised,
+              borderRadius: BGeo.radiusSmall,
               elevation: 4,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: feedbackMaxWidth ?? double.infinity),
@@ -120,7 +120,7 @@ class _TreeDropRowState extends State<TreeDropRow> {
       },
       builder: (context, _, _) => DecoratedBox(
         decoration: BoxDecoration(
-          color: _hover == TreeDropPosition.inside ? theme.colors.accentSoft : null,
+          color: _hover == TreeDropPosition.inside ? theme.colors.dropTarget : null,
           border: Border(
             top: _hover == TreeDropPosition.before ? BorderSide(color: theme.colors.accent, width: 2) : BorderSide.none,
             bottom: _hover == TreeDropPosition.after

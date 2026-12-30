@@ -120,10 +120,10 @@ class _ContextMenuState extends State<ContextMenu> {
       action.label,
       style: TextStyle(
         color: !enabled
-            ? theme.colors.textMuted
+            ? theme.colors.disabled
             : action.destructive
-            ? theme.colors.destructive
-            : theme.colors.textPrimary,
+            ? theme.colors.danger
+            : theme.colors.text,
       ),
     );
     final item = action.groups.isNotEmpty
@@ -155,7 +155,7 @@ class _ContextMenuState extends State<ContextMenu> {
       if (index > 0)
         SizedBox(
           width: _menuWidth,
-          child: Divider(height: 8, color: BTheme.of(context).colors.borderSubtle),
+          child: Divider(height: 8, color: BTheme.of(context).colors.divider),
         ),
       for (final action in groups[index]) _item(context, action),
     ],
@@ -178,7 +178,7 @@ class _ContextMenuState extends State<ContextMenu> {
             if (widget.title case final title?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-                child: Text(title, style: theme.typo.label.copyWith(color: theme.colors.textMuted)),
+                child: Text(title, style: theme.typo.label.copyWith(color: theme.colors.disabled)),
               ),
             ..._items(context, widget.groups),
           ],
@@ -190,14 +190,14 @@ class _ContextMenuState extends State<ContextMenu> {
               label: widget.semanticLabel,
               button: true,
               child: InkWell(
-                borderRadius: theme.geo.radiusSmall,
+                borderRadius: BGeo.radiusSmall,
                 mouseCursor: SystemMouseCursors.contextMenu,
                 onTap: menuController.open,
                 onSecondaryTapDown: (details) => menuController.open(position: details.localPosition),
                 overlayColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.pressed)) return theme.colors.surfacePressed;
+                  if (states.contains(WidgetState.pressed)) return theme.colors.pressed;
                   if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                    return theme.colors.surfaceHover;
+                    return theme.colors.hover;
                   }
                   return Colors.transparent;
                 }),

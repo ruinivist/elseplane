@@ -218,7 +218,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Divider(
                   height: 25,
-                  color: theme.colors.borderSubtle.withValues(alpha: 0.55),
+                  // ignore: theme_lints/faded_role, quieter than the panel edge
+                  color: theme.colors.divider.withValues(alpha: 0.55),
                 ),
               ),
               Padding(
@@ -295,20 +296,20 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final theme = BTheme.of(context);
     final colors = theme.colors;
     final selected = _section == section;
-    final foreground = selected ? colors.accent : colors.textPrimary;
+    final foreground = selected ? colors.accent : colors.text;
 
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       child: Material(
-        color: selected ? colors.accentSoft : Colors.transparent,
-        borderRadius: theme.geo.radiusSmall,
+        color: selected ? colors.current : Colors.transparent,
+        borderRadius: BGeo.radiusSmall,
         child: InkWell(
-          borderRadius: theme.geo.radiusSmall,
-          hoverColor: colors.surfaceHover,
-          focusColor: colors.surfaceHover,
-          splashColor: colors.surfacePressed,
+          borderRadius: BGeo.radiusSmall,
+          hoverColor: colors.hover,
+          focusColor: colors.hover,
+          splashColor: colors.pressed,
           onTap: () => setState(() => _section = section),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -341,7 +342,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
             width: 1,
             height: constraints.maxHeight * 0.75,
             child: ColoredBox(
-              color: theme.colors.borderSubtle.withValues(alpha: 0.55),
+              // ignore: theme_lints/faded_role, quieter than the panel edge
+              color: theme.colors.divider.withValues(alpha: 0.55),
             ),
           ),
         ),
@@ -383,7 +385,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         if (gitSha.isEmpty)
           Text(
             'Development build',
-            style: theme.typo.body.copyWith(color: theme.colors.textSecondary),
+            style: theme.typo.body.copyWith(color: theme.colors.secondary),
           )
         else
           _aboutLink(
@@ -405,7 +407,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           style: TextButton.styleFrom(
             minimumSize: const Size(0, 36),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            foregroundColor: muted ? theme.colors.textSecondary : null,
+            foregroundColor: muted ? theme.colors.secondary : null,
           ),
           onPressed: () => _openAboutLink(url),
           child: Row(
@@ -413,7 +415,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
             children: [
               Text(label, style: const TextStyle(decoration: TextDecoration.underline)),
               const SizedBox(width: 8),
-              const Icon(Icons.north_east, size: BSizes.defaultIconSize),
+              const Icon(Icons.north_east, size: BSizes.iconMedium),
             ],
           ),
         ),
@@ -577,7 +579,7 @@ class _InlineStatus extends StatelessWidget {
         liveRegion: true,
         child: Text(
           message,
-          style: theme.typo.body.copyWith(color: error ? theme.colors.destructive : theme.colors.textSecondary),
+          style: theme.typo.body.copyWith(color: error ? theme.colors.danger : theme.colors.secondary),
         ),
       ),
     );

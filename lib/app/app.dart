@@ -13,6 +13,7 @@ import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -91,10 +92,6 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
     super.dispose();
   }
 
-  ThemeData _styledTheme(ThemeData theme) => theme.copyWith(
-    extensions: [theme.extension<BTheme>()!.copyWith(surfaceStyle: _appearance.surfaceStyle)],
-  );
-
   // ---------- Rendering ----------
 
   @override
@@ -128,25 +125,22 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
       value: route == null ? _appearance : null,
       child: ListenableBuilder(
         listenable: _appearance,
-        builder: (context, _) => MaterialApp(
-          key: ValueKey(route != null),
-          title: 'elseplane',
-          debugShowCheckedModeBanner: false,
-          theme: _styledTheme(starlessLightThemeData),
-          darkTheme: _styledTheme(starlessDarkThemeData),
-          themeMode: _appearance.themeMode,
-          // Colors the browser bar and the installed app's title bar.
-          color: (_appearance.themeMode == ThemeMode.light ? starlessLightThemeData : starlessDarkThemeData)
-              .scaffoldBackgroundColor,
-          builder: (context, child) => Theme(
-            data: _styledTheme(Theme.of(context)),
-            child: child!,
-          ),
-          // An unnamed initial route lets the browser retain the share URL on refresh.
-          onGenerateInitialRoutes: sharedHome == null ? null : (_) => [MaterialPageRoute<void>(builder: sharedHome)],
-          routes: sharedHome == null ? const {} : {'/': sharedHome},
-          home: home,
-        ),
+        builder: (context, _) {
+          final theme = _appearance.themeMode == ThemeMode.light ? starlessLight : starlessDark;
+          return MaterialApp(
+            key: ValueKey(route != null),
+            title: 'elseplane',
+            debugShowCheckedModeBanner: false,
+            theme: buildThemeData(theme, _appearance.surfaceStyle),
+            themeAnimationStyle: AnimationStyle.noAnimation,
+            // Colors the browser bar and the installed app's title bar.
+            color: theme.canvas,
+            // An unnamed initial route lets the browser retain the share URL on refresh.
+            onGenerateInitialRoutes: sharedHome == null ? null : (_) => [MaterialPageRoute<void>(builder: sharedHome)],
+            routes: sharedHome == null ? const {} : {'/': sharedHome},
+            home: home,
+          );
+        },
       ),
     );
   }

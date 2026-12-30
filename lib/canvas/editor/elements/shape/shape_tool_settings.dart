@@ -96,14 +96,14 @@ class ShapeToolSettings extends StatelessWidget {
               child: IconButton(
                 key: const ValueKey('shape-fill-none'),
                 tooltip: 'No fill',
-                constraints: BoxConstraints.tight(BSizes.colorButtonSize),
-                iconSize: BSizes.defaultIconSize,
+                constraints: BoxConstraints.tight(const Size.square(BSizes.controlSmall)),
+                iconSize: BSizes.iconMedium,
                 style: IconButton.styleFrom(
                   padding: const EdgeInsets.all(6),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: const CircleBorder(),
                   side: BorderSide(
-                    color: fillColor == null ? theme.colors.focusRing : Colors.transparent,
+                    color: fillColor == null ? theme.colors.indicator : Colors.transparent,
                     width: 2,
                   ),
                 ),

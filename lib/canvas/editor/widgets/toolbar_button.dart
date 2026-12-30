@@ -53,23 +53,23 @@ class ToolbarButton extends StatelessWidget {
         style: ButtonStyle(
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.disabled)
-                ? theme.colors.textMuted
+                ? theme.colors.disabled
                 : selected
                 ? theme.colors.accent
-                : theme.colors.textSecondary,
+                : theme.colors.secondary,
           ),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.isEmpty && selected) return theme.colors.surfacePressed;
+            if (states.isEmpty && selected) return theme.colors.pressed;
             return null;
           }),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
           minimumSize: WidgetStatePropertyAll(
             compact ? Size.zero : _regularMinimumSize,
           ),
-          fixedSize: compact ? const WidgetStatePropertyAll(BSizes.defaultIconButtonSize) : null,
+          fixedSize: compact ? const WidgetStatePropertyAll(Size.square(BSizes.controlLarge)) : null,
         ),
         child: IconTheme.merge(
-          data: const IconThemeData(size: BSizes.defaultIconSize),
+          data: const IconThemeData(size: BSizes.iconMedium),
           child: child,
         ),
       ),

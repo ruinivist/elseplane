@@ -183,7 +183,7 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(header: true, child: Text('Find in canvas', style: theme.typo.title)),
+              Semantics(header: true, child: Text('Find in canvas', style: theme.typo.label)),
               const SizedBox(height: 8),
               TextField(
                 autofocus: true,
@@ -218,7 +218,7 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
                                 key: ObjectKey(row.lifetime),
                                 style: TextButton.styleFrom(
                                   alignment: Alignment.centerLeft,
-                                  backgroundColor: selected ? theme.colors.accentSubtle : null,
+                                  backgroundColor: selected ? theme.colors.currentHover : null,
                                 ),
                                 onPressed: hits == null ? null : () => _choose(row, hits),
                                 child: Column(

@@ -29,6 +29,7 @@ import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -136,10 +137,7 @@ Future<void> pumpCanvas(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: starlessLightThemeData.copyWith(
-        platform: platform,
-        extensions: [starlessLightThemeData.extension<BTheme>()!.copyWith(surfaceStyle: surfaceStyle)],
-      ),
+      theme: buildThemeData(starlessLight, surfaceStyle).copyWith(platform: platform),
       home: Workspace(
         libraryStore: libraryStore,
         attachmentStore: attachmentStore ?? TestAttachmentStore(),
@@ -359,7 +357,7 @@ Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) asy
   canvasSession(tester).endLifetime();
   await tester.pumpWidget(
     MaterialApp(
-      theme: starlessLightThemeData,
+      theme: buildThemeData(starlessLight, SurfaceStyle.solid),
       home: provideEditor(
         session: testSession(document),
         attachmentStore: canvasProvided<AttachmentStore>(tester),

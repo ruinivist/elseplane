@@ -25,15 +25,15 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
-    final radius = borderRadius ?? theme.geo.radiusLarge;
+    final radius = borderRadius ?? BGeo.radiusLarge;
     final surface = BackdropFilter(
       enabled: blurEnabled,
-      filter: ui.ImageFilter.blur(sigmaX: theme.geo.glassBlurSigma, sigmaY: theme.geo.glassBlurSigma),
+      filter: ui.ImageFilter.blur(sigmaX: BGeo.glassBlurSigma, sigmaY: BGeo.glassBlurSigma),
       child: Material(
         color: theme.colors.glassFill(blurEnabled: blurEnabled),
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(color: theme.colors.glassBorder),
+          side: BorderSide(color: theme.colors.glassEdge),
         ),
         clipBehavior: Clip.antiAlias,
         child: child,
@@ -42,7 +42,7 @@ class GlassSurface extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [theme.geo.glassShadow],
+        boxShadow: const [BGeo.glassShadow],
       ),
       child: ClipRRect(
         borderRadius: radius,

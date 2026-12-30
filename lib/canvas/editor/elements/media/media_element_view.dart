@@ -302,7 +302,7 @@ class _MediaElementViewState extends State<MediaElementView> {
                   )
                 : SelectionRing(
                     outline: widget.selected
-                        ? (size) => Path()..addRRect(BTheme.of(context).geo.radiusLarge.toRRect(Offset.zero & size))
+                        ? (size) => Path()..addRRect(BGeo.radiusLarge.toRRect(Offset.zero & size))
                         : null,
                     child: _MediaUrlPanel(
                       resources: model,
@@ -381,11 +381,11 @@ class _MediaBodyState extends State<_MediaBody> {
     final placeholder = ColoredBox(
       key: const ValueKey('media-image-placeholder'),
       color: colors.surface,
-      child: model.imageFailed ? Center(child: Icon(Icons.broken_image_outlined, color: colors.textMuted)) : null,
+      child: model.imageFailed ? Center(child: Icon(Icons.broken_image_outlined, color: colors.disabled)) : null,
     );
     final content = pdf != null
         ? ClipRRect(
-            borderRadius: theme.geo.radiusMedium,
+            borderRadius: BGeo.radiusMedium,
             child: PdfReader(
               key: ObjectKey(model.pdfDocument),
               resources: model,
@@ -396,7 +396,7 @@ class _MediaBodyState extends State<_MediaBody> {
         : model.hasImage
         ? Positioned.fill(
             child: ClipRRect(
-              borderRadius: theme.geo.radiusSmall,
+              borderRadius: BGeo.radiusSmall,
               clipBehavior: Clip.antiAliasWithSaveLayer,
               child: switch (model.image) {
                 final image? => Image(
@@ -458,8 +458,8 @@ class _MediaBodyState extends State<_MediaBody> {
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      borderRadius: theme.geo.radiusMedium,
-                      border: Border.all(color: colors.borderSubtle),
+                      borderRadius: BGeo.radiusMedium,
+                      border: Border.all(color: colors.divider),
                     ),
                   ),
                 ),
@@ -495,7 +495,7 @@ class _MediaBodyState extends State<_MediaBody> {
     if (pdf != null) {
       final editing = model.openField == EditorField.title;
       final showTitle = widget.showControls || pdf.title.trim().isNotEmpty;
-      final border = BorderSide(color: colors.borderSubtle);
+      final border = BorderSide(color: colors.divider);
       final title = BlockTitleTab(
         kind: 'pdf',
         field: EditorField.title,
@@ -538,7 +538,7 @@ class _MediaBodyState extends State<_MediaBody> {
         ),
       );
     }
-    final radius = model.hasImage ? theme.geo.radiusSmall : theme.geo.radiusLarge;
+    final radius = model.hasImage ? BGeo.radiusSmall : BGeo.radiusLarge;
     return SelectionRing(
       outline: widget.selected ? (size) => Path()..addRRect(radius.toRRect(Offset.zero & size)) : null,
       child: body,
@@ -614,7 +614,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                 if (!compact)
                   Padding(
                     padding: const EdgeInsets.only(left: 12),
-                    child: Text('Media', style: theme.typo.body.copyWith(color: colors.textHeading)),
+                    child: Text('Media', style: theme.typo.body.copyWith(color: colors.strong)),
                   ),
                 // The buttons keep the draft too, so a press on one does not apply it and swap the panel away.
                 Expanded(
@@ -642,7 +642,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                               keyboardType: TextInputType.url,
                               textInputAction: TextInputAction.done,
                               cursorColor: colors.accent,
-                              style: theme.typo.body.copyWith(color: colors.textPrimary),
+                              style: theme.typo.body.copyWith(color: colors.text),
                               decoration: const InputDecoration(
                                 hintText: _MediaUrlPanel.hint,
                                 border: InputBorder.none,

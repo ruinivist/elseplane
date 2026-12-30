@@ -17,6 +17,7 @@ import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../test_helpers.dart';
 
 const _background = Color(0xff101214);
-final Color _accent = starlessDarkThemeData.extension<BTheme>()!.colors.accent;
+final Color _accent = BTheme(starlessDark, SurfaceStyle.solid).colors.accent;
 
 Future<({Uint8List bytes, int width, int height})> _capture(
   WidgetTester tester,
@@ -38,7 +39,7 @@ Future<({Uint8List bytes, int width, int height})> _capture(
   final key = GlobalKey();
   await tester.pumpWidget(
     MaterialApp(
-      theme: starlessDarkThemeData,
+      theme: buildThemeData(starlessDark, SurfaceStyle.solid),
       home: ColoredBox(
         color: _background,
         child: Center(

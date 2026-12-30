@@ -428,10 +428,10 @@ class _NotificationCard extends StatelessWidget {
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: theme.colors.textMuted,
+                                  color: theme.colors.disabled,
                                 ),
                               )
-                            : Icon(_icon(item.severity), size: 18, color: theme.colors.textMuted),
+                            : Icon(_icon(item.severity), size: 18, color: theme.colors.disabled),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -445,7 +445,7 @@ class _NotificationCard extends StatelessWidget {
                               liveRegion: true,
                               child: Text(
                                 item.message,
-                                style: theme.typo.body.copyWith(color: theme.colors.textPrimary),
+                                style: theme.typo.body.copyWith(color: theme.colors.text),
                               ),
                             ),
                           ),

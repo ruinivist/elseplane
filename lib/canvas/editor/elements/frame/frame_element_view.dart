@@ -26,7 +26,7 @@ FrameGeometry frameLayout(BuildContext context, FrameElementData frame, FrameEdi
     lockWidth: titleLockWidth,
     borderWidth: _frameTabBorder.width,
   );
-  return FrameGeometry(frame, width, BTheme.of(context).geo.radiusMedium.topLeft.x);
+  return FrameGeometry(frame, width, BGeo.radiusMedium.topLeft.x);
 }
 
 class FrameElementView extends StatefulWidget {

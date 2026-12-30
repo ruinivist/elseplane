@@ -22,11 +22,13 @@ Future<void> main() async {
     debugPrint('Could not open the local library: $error');
     runApp(
       const ColoredBox(
+        // ignore: theme_lints/raw_color, no theme exists when startup fails
         color: Color(0xff202020),
         child: Center(
           child: Text(
             'Could not open the local library. Close any other Elseplane window and check storage access.',
             textDirection: TextDirection.ltr,
+            // ignore: theme_lints/raw_color, no theme exists when startup fails
             style: TextStyle(color: Color(0xffffffff)),
           ),
         ),

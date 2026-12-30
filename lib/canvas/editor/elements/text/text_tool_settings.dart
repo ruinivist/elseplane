@@ -62,7 +62,7 @@ class TextToolSettings extends StatelessWidget {
         Text('Color', style: theme.typo.label),
         const SizedBox(height: 6),
         ColorControl(
-          color: style.color ?? theme.colors.textPrimary,
+          color: style.color ?? theme.colors.text,
           expanded: colorPickerExpanded,
           onExpandedChanged: onColorPickerExpandedChanged,
           onChanged: onColorChanged,

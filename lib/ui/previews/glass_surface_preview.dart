@@ -89,35 +89,31 @@ Widget glassPanelPreview() => _background(
 
 Widget _background(Widget child) => Builder(
   builder: (context) {
-    final data = Theme.of(context);
     final theme = BTheme.of(context);
-    return Theme(
-      data: data.copyWith(extensions: [theme.copyWith(surfaceStyle: SurfaceStyle.glass)]),
-      child: Material(
-        color: theme.colors.canvasBackground,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final color in [
-                  theme.colors.accent,
-                  theme.colors.canvasGrid,
-                  theme.colors.destructive,
-                  theme.colors.accentSoft,
-                ])
-                  Expanded(
-                    child: ColoredBox(
-                      color: color,
-                      child: const Center(child: Text('Canvas content behind glass')),
-                    ),
+    return Material(
+      color: theme.colors.canvas,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final color in [
+                theme.colors.accent,
+                theme.colors.grid,
+                theme.colors.danger,
+                theme.colors.current,
+              ])
+                Expanded(
+                  child: ColoredBox(
+                    color: color,
+                    child: const Center(child: Text('Canvas content behind glass')),
                   ),
-              ],
-            ),
-            child,
-          ],
-        ),
+                ),
+            ],
+          ),
+          child,
+        ],
       ),
     );
   },

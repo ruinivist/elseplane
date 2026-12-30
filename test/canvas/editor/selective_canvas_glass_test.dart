@@ -11,6 +11,7 @@ import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts_lite.dart';
 import 'package:http/http.dart' as http;
@@ -243,32 +244,6 @@ void main() {
     await tester.pump();
     expect(_filters(tester, text), [false]);
   });
-
-  testWidgets('changing the theme shadow updates which cards can skip blur', (tester) async {
-    final session = _session([
-      _text('lower', const Offset(40, 90)),
-      _text('upper', const Offset(350, 90)),
-    ]);
-    final geo = starlessLightThemeData.extension<BTheme>()!.geo;
-    final longerHalo = BGeo(
-      radiusSmall: geo.radiusSmall,
-      radiusMedium: geo.radiusMedium,
-      radiusLarge: geo.radiusLarge,
-      elevationLow: geo.elevationLow,
-      elevationMedium: geo.elevationMedium,
-      glassBlurSigma: geo.glassBlurSigma,
-      glassShadow: const BoxShadow(blurRadius: 65, blurStyle: BlurStyle.outer),
-    );
-    final upper = _note('upper');
-    await _pumpCanvas(tester, session);
-    expect(_filters(tester, upper), [false]);
-
-    await _pumpCanvas(tester, session, geometry: longerHalo);
-    expect(_filters(tester, upper), [true]);
-
-    await _pumpCanvas(tester, session);
-    expect(_filters(tester, upper), [false]);
-  });
 }
 
 EditorSession _session(List<CanvasElementData> elements) =>
@@ -294,7 +269,6 @@ Future<void> _pumpCanvas(
   WidgetTester tester,
   EditorSession session, {
   TestAttachmentStore? attachments,
-  BGeo? geometry,
   SurfaceStyle surfaceStyle = SurfaceStyle.glass,
   TextScaler textScaler = TextScaler.noScaling,
   TextStyle? hintStyle,
@@ -304,11 +278,8 @@ Future<void> _pumpCanvas(
       session: session,
       attachmentStore: attachments,
       child: MaterialApp(
-        theme: starlessLightThemeData.copyWith(
-          inputDecorationTheme: starlessLightThemeData.inputDecorationTheme.copyWith(hintStyle: hintStyle),
-          extensions: [
-            starlessLightThemeData.extension<BTheme>()!.copyWith(geo: geometry, surfaceStyle: surfaceStyle),
-          ],
+        theme: buildThemeData(starlessLight, surfaceStyle).copyWith(
+          inputDecorationTheme: InputDecorationTheme(hintStyle: hintStyle),
         ),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),

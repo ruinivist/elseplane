@@ -7,6 +7,7 @@ import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -285,7 +286,7 @@ void main() {
     var exports = 0;
     await _openCanvasSettings(
       tester,
-      theme: starlessDarkThemeData,
+      theme: buildThemeData(starlessDark, SurfaceStyle.solid),
       onExport: () async {
         exports++;
         return true;
@@ -351,7 +352,7 @@ Future<void> _openCanvasSettings(
   AppearanceController? appearance,
 }) async {
   final app = MaterialApp(
-    theme: theme ?? starlessLightThemeData,
+    theme: theme ?? buildThemeData(starlessLight, SurfaceStyle.solid),
     home: Builder(
       builder: (context) => Scaffold(
         body: TextButton(

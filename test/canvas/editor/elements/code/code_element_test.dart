@@ -7,6 +7,8 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/theme/starless.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -276,7 +278,7 @@ Widget _codeView(
 }) => provideEditor(
   session: model.session,
   child: MaterialApp(
-    theme: starlessLightThemeData,
+    theme: buildThemeData(starlessLight, SurfaceStyle.solid),
     home: Scaffold(
       body: Align(
         alignment: Alignment.topLeft,

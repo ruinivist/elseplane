@@ -60,7 +60,7 @@ class CanvasTitle extends StatefulWidget {
 
   static TextStyle _textStyleOf(BuildContext context) {
     final theme = BTheme.of(context);
-    return theme.typo.body.copyWith(color: theme.colors.textPrimary);
+    return theme.typo.body.copyWith(color: theme.colors.text);
   }
 
   @override
@@ -92,7 +92,7 @@ class _CanvasTitleState extends State<CanvasTitle> {
       button: widget.onPressed != null,
       child: InkWell(
         onTap: widget.onPressed,
-        borderRadius: theme.geo.radiusSmall,
+        borderRadius: BGeo.radiusSmall,
         child: MouseRegion(
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
@@ -186,7 +186,7 @@ class _CanvasTitleState extends State<CanvasTitle> {
       button: widget.onPressed != null,
       child: InkWell(
         onTap: widget.onPressed,
-        borderRadius: theme.geo.radiusSmall,
+        borderRadius: BGeo.radiusSmall,
         child: SizedBox(
           height: _height,
           child: Padding(

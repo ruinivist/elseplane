@@ -68,6 +68,10 @@ import 'package:uuid/uuid.dart';
 /// How far from its visible line an element can be pressed, in screen pixels.
 const _clickMargin = 8.0;
 
+/// How far the glass halo reaches past its surface, so neighbors under it keep their blur.
+final double _glassHaloOutset =
+    BGeo.glassShadow.offset.distance + BGeo.glassShadow.spreadRadius.abs() + 3 * BGeo.glassShadow.blurSigma;
+
 typedef _ElementRenderState = ({
   CanvasElementData data,
   bool selected,
@@ -188,7 +192,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   ArrowSnap? _arrowEndpointSnap;
   final _backdropFootprints = <String, GlassBackdropFootprint>{};
   Set<String> _clearGlassBackdrops = const {};
-  late double _glassHaloOutset;
   late bool _mediaUsesGlass;
   late double _inlineUrlPanelMaxHeight;
   String? _backdropForegroundId;
@@ -378,8 +381,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     super.didChangeDependencies();
     if (ModalRoute.of(context)?.isCurrent == false) _dropHovering.value = false;
     final theme = BTheme.of(context);
-    final shadow = theme.geo.glassShadow;
-    _glassHaloOutset = shadow.offset.distance + shadow.spreadRadius.abs() + 3 * shadow.blurSigma;
     _mediaUsesGlass = theme.surfaceStyle == SurfaceStyle.glass;
     _inlineUrlPanelMaxHeight = MediaElementView.inlineUrlPanelMaxHeight(context);
     if (_projectedDocument == null) {
@@ -2334,6 +2335,7 @@ class _DropHighlight extends StatelessWidget {
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
+          // ignore: theme_lints/faded_role, a faint wash keeps the canvas readable below
           color: colors.accent.withValues(alpha: 0.08),
           border: Border.all(color: colors.accent, width: 2),
         ),
@@ -2341,7 +2343,7 @@ class _DropHighlight extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(24)),
-            child: Text('Drop media to add', style: TextStyle(color: colors.textPrimary)),
+            child: Text('Drop media to add', style: TextStyle(color: colors.text)),
           ),
         ),
       ),

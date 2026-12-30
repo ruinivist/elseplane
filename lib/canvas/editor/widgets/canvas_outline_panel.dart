@@ -134,7 +134,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
             : _activationButton(
                 SurfaceIconButton(
                   tooltip: 'Open outline',
-                  icon: Icon(LucideIcons.listTree, color: BTheme.of(context).colors.textMuted),
+                  icon: Icon(LucideIcons.listTree, color: BTheme.of(context).colors.disabled),
                   focusNode: _triggerFocus,
                   onPressed: blocked ? null : () => _setOpen(true),
                 ),
@@ -266,7 +266,7 @@ class _OutlineRow extends StatelessWidget {
               child: Semantics(
                 button: true,
                 child: InkWell(
-                  borderRadius: BTheme.of(context).geo.radiusSmall,
+                  borderRadius: BGeo.radiusSmall,
                   onTap: enabled ? () => actions.jumpToOutlineItem(id) : null,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: _CanvasOutlinePanelState._labelPadding),

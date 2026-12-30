@@ -20,6 +20,7 @@ Future<T?> showScaleDialog<T>({
           barrierColor ??
           DialogTheme.of(context).barrierColor ??
           Theme.of(context).dialogTheme.barrierColor ??
+          // ignore: theme_lints/raw_color, dialogs that do not pass a backdrop use Flutter's
           Colors.black54,
       barrierDismissible: barrierDismissible,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
@@ -100,7 +101,7 @@ class SurfaceConfirmationDialog extends StatelessWidget {
                     children: [
                       Semantics(
                         namesRoute: true,
-                        child: DefaultTextStyle(style: theme.typo.title, child: title),
+                        child: DefaultTextStyle(style: theme.typo.label, child: title),
                       ),
                       const SizedBox(height: 16),
                       DefaultTextStyle(style: theme.typo.body, child: content),
