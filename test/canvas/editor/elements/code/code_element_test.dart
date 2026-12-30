@@ -9,6 +9,7 @@ import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
+import 'package:elseplane/theme/theme_definition.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -146,6 +147,23 @@ void main() {
     expect(interactions, 1);
   });
 
+  testWidgets('uncolored code repaints in a new theme', (tester) async {
+    final model = _codeModel(source: 'plain words', language: CodeLanguage.plainText);
+    addTearDown(model.dispose);
+    final block = find.byKey(const ValueKey('code-block-surface'));
+    await tester.pumpWidget(_codeView(model, theme: starlessDark));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_codeView(model));
+    await tester.pumpAndSettle();
+    final switched = (await tester.runAsync(() => captureImage(tester.element(block))))!;
+    addTearDown(switched.dispose);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_codeView(model));
+    await tester.pumpAndSettle();
+    await expectLater(block, matchesReferenceImage(switched));
+  });
+
   testWidgets('backgrounds and interaction states keep code in place, with borders when needed', (tester) async {
     final model = _codeModel(source: 'void main() {}')..setTitle('main.dart');
     model.session.editOption<CodeElementData>('code', (code) => code.copyWith(showLineNumbers: true));
@@ -275,10 +293,11 @@ Widget _codeView(
   VoidCallback? onEdit,
   VoidCallback? onInteract,
   ValueChanged<Offset>? onMove,
+  ThemeDefinition theme = starlessLight,
 }) => provideEditor(
   session: model.session,
   child: MaterialApp(
-    theme: buildThemeData(starlessLight, SurfaceStyle.solid),
+    theme: buildThemeData(theme, SurfaceStyle.solid),
     home: Scaffold(
       body: Align(
         alignment: Alignment.topLeft,
@@ -301,12 +320,12 @@ Widget _codeView(
   ),
 );
 
-CodeEditorResources _codeModel({String source = ''}) {
+CodeEditorResources _codeModel({String source = '', CodeLanguage language = CodeLanguage.dart}) {
   final data = CodeElementData(
     id: 'code',
     position: Offset.zero,
     size: const Size(280, 240),
-    language: CodeLanguage.dart,
+    language: language,
     source: source,
     title: '',
     showLineNumbers: false,

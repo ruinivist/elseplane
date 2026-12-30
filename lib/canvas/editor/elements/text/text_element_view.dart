@@ -63,6 +63,8 @@ class _TextElementViewState extends State<TextElementView> {
     final theme = BTheme.of(context);
     final colors = theme.colors;
     return Material(
+      // Material would fade its edge and shadow into a new theme.
+      animationDuration: Duration.zero,
       type: MaterialType.transparency,
       child: ListenableBuilder(
         listenable: model,
@@ -130,6 +132,7 @@ class _TextElementViewState extends State<TextElementView> {
             ),
           );
           final surface = Material(
+            animationDuration: Duration.zero,
             key: const ValueKey('text-block-surface'),
             type: transparent ? MaterialType.transparency : MaterialType.canvas,
             color: transparent ? null : colors.surface,

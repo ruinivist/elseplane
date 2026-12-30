@@ -37,6 +37,12 @@ void main() {
     final barrier = tester.widget<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier));
     expect(barrier.color.value, colorsAt(SettingsDialog).backdrop);
     expect(SystemChrome.latestStyle?.statusBarColor, starlessLight.canvas, reason: 'the browser bar');
+
+    final app = find.byType(MaterialApp);
+    final firstFrame = (await tester.runAsync(() => captureImage(tester.element(app))))!;
+    addTearDown(firstFrame.dispose);
+    await tester.pumpAndSettle();
+    await expectLater(app, matchesReferenceImage(firstFrame), reason: 'no edge, shadow or label fades');
   });
 
   testWidgets('Glass Settings scales without fading and dims the canvas separately', (tester) async {

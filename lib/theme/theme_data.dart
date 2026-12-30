@@ -62,6 +62,13 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
       ),
     ),
     dividerColor: colors.divider,
+    // Material draws the thumb much fainter in light themes than in dark ones.
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        final active = states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged);
+        return colors.text.withValues(alpha: active ? 0.65 : 0.3);
+      }),
+    ),
     dividerTheme: DividerThemeData(color: colors.divider, thickness: 1),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: colors.accent,

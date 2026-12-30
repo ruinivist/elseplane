@@ -116,7 +116,7 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                           ),
                           // Wide code brings its own scrollbar, which must leave drags to the shape.
                           child: ScrollbarTheme(
-                            data: const ScrollbarThemeData(interactive: false),
+                            data: ScrollbarTheme.of(context).copyWith(interactive: false),
                             child: Align(
                               child: SingleChildScrollView(
                                 child: TextMarkdownPreview(

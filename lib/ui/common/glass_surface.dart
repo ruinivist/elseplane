@@ -30,6 +30,8 @@ class GlassSurface extends StatelessWidget {
       enabled: blurEnabled,
       filter: ui.ImageFilter.blur(sigmaX: BGeo.glassBlurSigma, sigmaY: BGeo.glassBlurSigma),
       child: Material(
+        // Material would fade its edge and shadow into a new theme.
+        animationDuration: Duration.zero,
         color: theme.colors.glassFill(blurEnabled: blurEnabled),
         shape: RoundedRectangleBorder(
           borderRadius: radius,

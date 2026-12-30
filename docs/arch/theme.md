@@ -237,7 +237,8 @@ People see one flat list of named themes. A light and a dark version are two the
    `brightness`, the eight main colors and `syntax`. The `id` is saved on people's devices, so it
    never changes. The `name` is what Settings shows, and it can.
 2. Add it to `themes` in `lib/theme/themes.dart`. Settings, the previews and the contrast test read
-   that list.
+   that list. Name it under Appearance in the
+   [interaction model](../specs/interaction-model.md#appearance) too.
 3. Add its brightness, `canvas` and `secondary` to the styles at the top of `web/index.html`, in a
    rule like the one for `starless-light`. The page needs them before Dart loads.
 4. Run `flutter test test/theme`. It names each color pair that is hard to read, and fails if step 3
@@ -250,4 +251,5 @@ People see one flat list of named themes. A light and a dark version are two the
 If a widget looks wrong, fix its role or the shared widget, never the widget for one theme. To make
 another theme the default, change `defaultTheme`, the plain `:root` rule in `web/index.html`, both
 colors in `web/manifest.json` and the window color in `linux/runner/my_application.cc`. The same
-tests check them.
+tests check them. Give the old default its own rule in `web/index.html`, and update the tests that
+name the default.

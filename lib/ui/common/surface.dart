@@ -36,6 +36,8 @@ class Surface extends StatelessWidget {
       return GlassSurface(borderRadius: radius, blurEnabled: blurEnabled, child: child);
     }
     return Material(
+      // Material would fade its edge and shadow into a new theme.
+      animationDuration: Duration.zero,
       color: raised ? colors.raised : colors.surface,
       elevation: kind == SurfaceKind.panel ? BGeo.elevationLow : BGeo.elevationMedium,
       shadowColor: colors.shadow,

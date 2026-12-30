@@ -205,6 +205,8 @@ class _CodeElementViewState extends State<CodeElementView> {
                   field: EditorField.source,
                   onClick: widget.onEdit,
                   CodeEditor(
+                    // re_editor 0.10.0 keeps drawn lines when only their color changes, so a new theme needs a new editor.
+                    key: ValueKey(colors.text),
                     controller: model.controller,
                     scrollController: model.scrollController,
                     focusNode: model.focusNode,
@@ -353,6 +355,8 @@ class _CodeElementViewState extends State<CodeElementView> {
                                   child: codeBody,
                                 )
                               : Material(
+                                  // Material would fade its edge and shadow into a new theme.
+                                  animationDuration: Duration.zero,
                                   key: const ValueKey('code-block-surface'),
                                   type: transparent ? MaterialType.transparency : MaterialType.canvas,
                                   color: transparent ? null : background,
