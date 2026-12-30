@@ -11,7 +11,7 @@
   palettes, fonts, and syntax themes in `theme/`.
 - Expose behavior parameters required by current callers, not speculative
   visual overrides. Ordinary icon/text actions inherit app-theme button states;
-  use `SurfaceIconButton` when an action needs its own raised surface.
+  use `SurfaceIconButton` when an action needs its own surface.
 - Retain shared primitives only with production consumers. Give reusable UI
   widgets annotated previews in `previews/`; shared primitive and preview tests
   belong under `test/ui/`. Canvas-specific controls and tests belong to the

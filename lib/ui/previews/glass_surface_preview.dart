@@ -76,7 +76,7 @@ Widget surfaceConfirmationDialogPreview() => _background(
   ),
 );
 
-@Preview(name: 'Surface glass', size: Size(420, 300), theme: previewTheme, brightness: Brightness.dark)
+@Preview(name: 'Surface', size: Size(420, 300), theme: previewTheme, brightness: Brightness.dark)
 Widget glassPanelPreview() => _background(
   const Center(
     child: Surface(

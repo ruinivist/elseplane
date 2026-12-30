@@ -129,9 +129,8 @@ Workspace owns the open editor session and connects its snapshots to the
 library. It also owns the shared local/GitHub import coordinator, transfer
 interlock, settings transfer callbacks, active canvas-directory context, and
 editor replacement after durable overwrite. Settings preferences are
-independent of document history; resolve defaults when creating elements, and
-do not rewrite existing content when appearance settings change. Library
-durability details are in [persistence](persistence.md).
+independent of document history, and changing the theme never rewrites saved
+content. Library durability details are in [persistence](persistence.md).
 
 `app/app_platform.dart` selects web or native composition at compile time.
 Platform-specific workspace events own pointer and visibility subscriptions.

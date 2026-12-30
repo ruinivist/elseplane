@@ -156,7 +156,8 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 - A size that belongs to one component stays there as a named constant. Two equal numbers do
   not have to share a name.
 - Themes switch instantly. Skip other motion when `MediaQuery.disableAnimationsOf(context)` is
-  true. [Surface animations](../specs/surface-animations.md) says how dialogs move.
+  true. [Surface animations](../specs/surface-animations.md) says how dialogs and the
+  floating media URL editor move.
 
 ## Icons
 

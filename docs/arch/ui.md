@@ -18,7 +18,7 @@ widget to use.
 - Buttons, menu rows and list rows draw their states through
   `lib/theme/control_style.dart`, and inherit them from the app theme where they
   can. The switch track, slider thumb and fields draw their own. Use
-  `SurfaceIconButton` when an action needs its own raised surface; keep feature
+  `SurfaceIconButton` when an action needs its own surface; keep feature
   layout and selection local. Retain shared primitives only with production
   consumers.
 
