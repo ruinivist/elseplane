@@ -19,7 +19,9 @@ the single grouping concept in v1.
 ### Visual style and header
 
 - A frame is a flat, non-rotating rectangle (`FrameElementData`) with a plain
-  border in a plain color and **no fill**, matching a shape with no fill.
+  border in a preset or custom color and **no fill**, matching a shape with no fill.
+  New frames, and the preview while drawing one, use the Default preset. The
+  color follows the canvas [Appearance](interaction-model.md#appearance) rules.
 - Its title header is a rounded tab flush with the top-left corner, sharing the
   [block title tab](../../lib/canvas/editor/widgets/block_title_tab.dart)
   (`34px` tall, `minWidth: 76`, `maxWidth: frame.width`, `Untitled` placeholder
@@ -249,7 +251,7 @@ Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E,
 - Accept only the current document version, with strict JSON validation. Apply
   defaults for missing frame fields.
 - Add `FrameElementData` (`type: 'frame'`): `id`, `type`, `position`, `size`,
-  `name`, plain border `color`, `locked` (default `false`, omitted when
+  `name`, border `color` (a preset name or an exact color), `locked` (default `false`, omitted when
   `false`), and `autoArrange` (default `false`).
 - Add to non-frame `CanvasElementData` variants:
   - `frameId: String?` (omitted when `null`; forbidden on `FrameElementData`).
