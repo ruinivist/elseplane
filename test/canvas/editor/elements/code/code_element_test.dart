@@ -173,10 +173,15 @@ void main() {
     final bounds = tester.getRect(surface);
 
     BorderSide border() {
-      final body = model.background == BlockBackgroundKind.glass
-          ? find.descendant(of: surface, matching: find.byType(Material)).first
-          : surface;
-      return (tester.widget<Material>(body).shape! as RoundedRectangleBorder).side;
+      if (model.background != BlockBackgroundKind.glass) {
+        return (tester.widget<Material>(surface).shape! as RoundedRectangleBorder).side;
+      }
+      final edge = find.descendant(
+        of: surface,
+        matching: find.byWidgetPredicate((w) => w is DecoratedBox && w.position == DecorationPosition.foreground),
+      );
+      final decoration = tester.widget<DecoratedBox>(edge.first).decoration as BoxDecoration;
+      return (decoration.border! as Border).top;
     }
 
     for (final background in BlockBackgroundKind.values) {

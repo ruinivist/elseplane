@@ -372,8 +372,8 @@ class _CodeElementViewState extends State<CodeElementView> {
                                     borderRadius: BGeo.radiusMedium,
                                     side: border,
                                   ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: codeBody,
+                                  // Clips the content only, because clipping the edge too fades its corners.
+                                  child: ClipRRect(borderRadius: BGeo.radiusMedium, child: codeBody),
                                 ),
                         ),
                         if (!editing)

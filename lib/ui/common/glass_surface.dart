@@ -26,19 +26,25 @@ class GlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final radius = borderRadius ?? BGeo.radiusLarge;
-    final surface = BackdropFilter(
-      enabled: blurEnabled && theme.colors.glassTint.a < 1,
-      filter: ui.ImageFilter.blur(sigmaX: BGeo.glassBlurSigma, sigmaY: BGeo.glassBlurSigma),
-      child: Material(
-        // Material would fade its edge and shadow into a new theme.
-        animationDuration: Duration.zero,
-        color: theme.colors.glassFill(blurEnabled: blurEnabled),
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(color: theme.colors.glassEdge),
+    // One clip cuts the blur and fill, and the edge is painted over it. Clipping a curve twice fades its corners.
+    final surface = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: theme.colors.glassEdge),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          enabled: blurEnabled && theme.colors.glassTint.a < 1,
+          filter: ui.ImageFilter.blur(sigmaX: BGeo.glassBlurSigma, sigmaY: BGeo.glassBlurSigma),
+          child: Material(
+            // Material would fade its fill into a new theme.
+            animationDuration: Duration.zero,
+            color: theme.colors.glassFill(blurEnabled: blurEnabled),
+            child: child,
+          ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: child,
       ),
     );
     return DecoratedBox(
@@ -46,10 +52,7 @@ class GlassSurface extends StatelessWidget {
         borderRadius: radius,
         boxShadow: const [BGeo.glassShadow],
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: clipper == null ? surface : ClipPath(clipper: clipper, child: surface),
-      ),
+      child: clipper == null ? surface : ClipPath(clipper: clipper, child: surface),
     );
   }
 }
