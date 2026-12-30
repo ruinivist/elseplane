@@ -68,8 +68,8 @@ void main() {
     final search = CanvasSearchClient(session, worker: worker)..start();
     addTearDown(search.dispose);
     CanvasFindChoice? choice;
-    final rows = [
-      for (var i = 0; i < 14; i++)
+    var rows = [
+      for (var i = 0; i < 200; i++)
         (element: _shape('$i', Offset.zero), lifetime: Object(), type: 'Shape', title: '', excerpt: 'Label $i'),
     ];
     await tester.pumpWidget(
@@ -108,14 +108,23 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'label');
-    await tester.pump();
-    worker.pending.complete({
-      'shape': ['shapeLabel', '', 'Label 0'],
-    });
+    // Narrowing a long list must not leave the arrows working with its old length.
+    for (final query in ['l', 'label']) {
+      await tester.enterText(find.byType(TextField), query);
+      await tester.pump();
+      if (query == 'label') rows = rows.sublist(0, 14);
+      worker.pending.complete({
+        'shape': ['shapeLabel', '', 'Label 0'],
+      });
+      await tester.pumpAndSettle();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
+    expect(find.text('Label 1').hitTestable(), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    expect(find.text('Label 0'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    expect(find.text('Label 0').hitTestable(), findsOneWidget);
     for (var i = 0; i < 15; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();

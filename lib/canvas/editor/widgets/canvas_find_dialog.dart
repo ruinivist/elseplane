@@ -4,6 +4,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/reveal_row.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -137,18 +138,8 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
   }
 
   void _revealHighlight() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scroll.hasClients) return;
-      final index = _rows.indexWhere((row) => identical(row.lifetime, _highlight));
-      if (index < 0) return;
-      final position = _scroll.position;
-      final extent = (position.maxScrollExtent + position.viewportDimension) / _rows.length;
-      final top = index * extent;
-      final bottom = top + extent - position.viewportDimension;
-      final offset = position.pixels;
-      final target = top < offset ? top : (bottom > offset ? bottom : offset);
-      if (target != offset) _scroll.jumpTo(target.clamp(0.0, position.maxScrollExtent));
-    });
+    final index = _rows.indexWhere((row) => identical(row.lifetime, _highlight));
+    if (index >= 0) revealRow(_scroll, index, _rows.length);
   }
 
   @override
@@ -212,6 +203,7 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
                     : Semantics(
                         label: hits == null ? 'Searching…' : '${_rows.length} matches',
                         child: ListView.builder(
+                          key: ValueKey(_rows.length),
                           controller: _scroll,
                           prototypeItem: _row(theme, title: ' ', excerpt: ' '),
                           itemCount: _rows.length,

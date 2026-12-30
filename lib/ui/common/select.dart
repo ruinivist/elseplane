@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
+import 'package:elseplane/ui/common/reveal_row.dart';
+import 'package:elseplane/ui/common/text_width.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,9 +27,6 @@ class SelectOption<T> {
   final String label;
 }
 
-// ---------- Geometry ----------
-
-const _selectMinimumWidth = 160.0;
 // ---------- Shared rendering ----------
 
 SelectOption<T>? _findOption<T>(List<SelectOption<T>> options, T value) {
@@ -37,28 +36,9 @@ SelectOption<T>? _findOption<T>(List<SelectOption<T>> options, T value) {
   return null;
 }
 
-double _selectPreferredWidth<T>(
-  BuildContext context,
-  List<SelectOption<T>> options,
-  TextStyle textStyle,
-) {
-  var widestLabel = 0.0;
-  for (final option in options) {
-    widestLabel = math.max(
-      widestLabel,
-      TextPainter.computeWidth(
-        text: TextSpan(text: option.label, style: textStyle),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        locale: Localizations.maybeLocaleOf(context),
-      ),
-    );
-  }
-  return math.max(
-    _selectMinimumWidth,
-    // The padding, check, gap and menu edges around the widest option.
-    widestLabel + 56,
-  );
+double? _widthOf(GlobalKey key) {
+  final box = key.currentContext?.findRenderObject();
+  return box is RenderBox && box.hasSize ? box.size.width : null;
 }
 
 Widget _buildSelectTrigger({
@@ -109,7 +89,7 @@ Widget _buildSelectTrigger({
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down, size: BSizes.iconSmall),
+            const Icon(LucideIcons.chevronDown, size: BSizes.iconSmall),
           ],
         ),
       ),
@@ -138,7 +118,7 @@ Widget _buildSelectOption<T>({
       key: ValueKey('$keyPrefix-option-$index'),
       focusNode: focusNode,
       requestFocusOnHover: requestFocusOnHover,
-      onPressed: () => onChanged?.call(option.value),
+      onPressed: onChanged == null ? null : () => onChanged(option.value),
       semanticsLabel: option.label,
       style: rowStyle(theme, current: isSelected, focused: isHighlighted),
       trailingIcon: isSelected ? Icon(LucideIcons.check, size: BSizes.iconSmall, color: theme.colors.indicator) : null,
@@ -181,13 +161,14 @@ class _SelectState<T> extends State<Select<T>> {
 
   bool get _enabled => widget.onChanged != null;
   BTheme get _theme => BTheme.of(context);
-  TextStyle get _textStyle => _theme.typo.body;
-  double get _preferredWidth => _selectPreferredWidth(context, widget.options, _textStyle);
 
-  double get _triggerWidth {
-    final renderBox = _triggerKey.currentContext?.findRenderObject();
-    return renderBox is RenderBox && renderBox.hasSize ? renderBox.size.width : _preferredWidth;
-  }
+  // The padding, check, gap and menu edges around the widest option.
+  double get _preferredWidth => widget.options.fold(
+    160,
+    (width, option) => math.max(width, textWidth(context, option.label, _theme.typo.body) + 60),
+  );
+
+  double get _triggerWidth => _widthOf(_triggerKey) ?? _preferredWidth;
 
   // ---------- Lifecycle ----------
 
@@ -211,12 +192,8 @@ class _SelectState<T> extends State<Select<T>> {
     }
   }
 
-  List<FocusNode> _newOptionFocusNodes(int count) {
-    return List.generate(
-      count,
-      (i) => FocusNode(debugLabel: 'Select option $i'),
-    );
-  }
+  List<FocusNode> _newOptionFocusNodes(int count) =>
+      List.generate(count, (i) => FocusNode(debugLabel: 'Select option $i'));
 
   @override
   void dispose() {
@@ -229,16 +206,12 @@ class _SelectState<T> extends State<Select<T>> {
 
   // ---------- Selection ----------
 
-  SelectOption<T>? get _selectedOption => _findOption(widget.options, widget.value);
-
   void _focusSelectedOption() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_menuController.isOpen) return;
-      var index = widget.options.indexWhere(
-        (option) => option.value == widget.value,
-      );
-      if (index < 0 && widget.options.isNotEmpty) index = 0;
-      if (index >= 0) _optionFocusNodes[index].requestFocus();
+      if (_optionFocusNodes.isEmpty) return;
+      _optionFocusNodes[math.max(0, widget.options.indexWhere((option) => option.value == widget.value))]
+          .requestFocus();
     });
   }
 
@@ -246,7 +219,6 @@ class _SelectState<T> extends State<Select<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = _selectedOption;
     return MenuAnchor(
       key: const ValueKey('select-menu'),
       controller: _menuController,
@@ -257,7 +229,18 @@ class _SelectState<T> extends State<Select<T>> {
       style: menuShellStyle(width: () => _triggerWidth, alignment: AlignmentDirectional.bottomStart),
       menuChildren: [
         MenuSurface(
-          children: [for (var i = 0; i < widget.options.length; i++) _buildOption(widget.options[i], i)],
+          children: [
+            for (final (index, option) in widget.options.indexed)
+              _buildSelectOption(
+                option: option,
+                index: index,
+                value: widget.value,
+                focusNode: _optionFocusNodes[index],
+                onChanged: widget.onChanged,
+                theme: _theme,
+                keyPrefix: 'select',
+              ),
+          ],
         ),
       ],
       builder: (context, controller, child) => _buildSelectTrigger(
@@ -265,25 +248,13 @@ class _SelectState<T> extends State<Select<T>> {
         focusNode: _triggerFocusNode,
         controller: controller,
         enabled: _enabled,
-        label: selected?.label ?? '',
+        label: _findOption(widget.options, widget.value)?.label ?? '',
         keyPrefix: 'select',
         theme: _theme,
         showBorder: widget.showBorder,
         width: _preferredWidth,
         compact: false,
       ),
-    );
-  }
-
-  Widget _buildOption(SelectOption<T> option, int index) {
-    return _buildSelectOption(
-      option: option,
-      index: index,
-      value: widget.value,
-      focusNode: _optionFocusNodes[index],
-      onChanged: widget.onChanged,
-      theme: _theme,
-      keyPrefix: 'select',
     );
   }
 }
@@ -337,20 +308,9 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
   TextStyle get _textStyle => _theme.typo.body;
   double get _preferredWidth => 280;
 
-  double get _compactTriggerWidth {
-    return TextPainter.computeWidth(
-          text: TextSpan(text: _triggerLabel, style: _textStyle),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          locale: Localizations.maybeLocaleOf(context),
-        ) +
-        32;
-  }
+  double get _compactTriggerWidth => textWidth(context, _triggerLabel, _textStyle) + 32;
 
-  double get _triggerWidth {
-    final renderBox = _triggerKey.currentContext?.findRenderObject();
-    return renderBox is RenderBox && renderBox.hasSize ? renderBox.size.width : _preferredWidth;
-  }
+  double get _triggerWidth => _widthOf(_triggerKey) ?? _preferredWidth;
 
   // ---------- Lifecycle ----------
 
@@ -385,23 +345,17 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
     if (_query == _searchController.text) return;
     _query = _searchController.text;
     setState(() => _highlightedIndex = null);
-    if (_resultsScrollController.hasClients) _resultsScrollController.jumpTo(0);
   }
 
   void _moveHighlight(int direction) {
     final options = _visibleOptions;
     if (options.isEmpty) return;
-    final index = _highlightedIndex == null
-        ? (direction > 0 ? 0 : options.length - 1)
-        : (_highlightedIndex! + direction).clamp(0, options.length - 1);
+    // Before any arrow, Enter already chooses the first result, so Down goes to the second.
+    final index = _highlightedIndex == null && direction < 0
+        ? options.length - 1
+        : ((_highlightedIndex ?? 0) + direction).clamp(0, options.length - 1);
     setState(() => _highlightedIndex = index);
-    if (!_resultsScrollController.hasClients) return;
-    final position = _resultsScrollController.position;
-    final extent = (position.maxScrollExtent + position.viewportDimension) / options.length;
-    final top = index * extent;
-    final bottom = top + extent;
-    final offset = top < position.pixels ? top : math.max(position.pixels, bottom - position.viewportDimension);
-    _resultsScrollController.jumpTo(offset.clamp(0, position.maxScrollExtent));
+    revealRow(_resultsScrollController, index, options.length);
   }
 
   void _confirmHighlight() {
@@ -526,6 +480,7 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                     height: 280,
                     width: menuWidth,
                     child: ListView.builder(
+                      key: ValueKey(_query),
                       controller: _resultsScrollController,
                       prototypeItem: _buildSelectOption(
                         option: SelectOption(value: widget.value, label: ' '),
@@ -539,7 +494,17 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                       padding: EdgeInsets.zero,
                       primary: false,
                       itemCount: visibleOptions.length,
-                      itemBuilder: (_, index) => _buildSearchableOption(visibleOptions[index], index),
+                      itemBuilder: (_, index) => _buildSelectOption(
+                        option: visibleOptions[index],
+                        index: index,
+                        value: widget.value,
+                        focusNode: null,
+                        isHighlighted: index == (_highlightedIndex ?? 0),
+                        requestFocusOnHover: false,
+                        onChanged: _chooseOption,
+                        theme: _theme,
+                        keyPrefix: 'searchable-select',
+                      ),
                     ),
                   ),
                 ),
@@ -559,20 +524,6 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
         width: compact ? _compactTriggerWidth : _preferredWidth,
         compact: compact,
       ),
-    );
-  }
-
-  Widget _buildSearchableOption(SelectOption<T> option, int index) {
-    return _buildSelectOption(
-      option: option,
-      index: index,
-      value: widget.value,
-      focusNode: null,
-      isHighlighted: index == (_highlightedIndex ?? 0),
-      requestFocusOnHover: false,
-      onChanged: _chooseOption,
-      theme: _theme,
-      keyPrefix: 'searchable-select',
     );
   }
 }

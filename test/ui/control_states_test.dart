@@ -61,7 +61,7 @@ void main() {
   });
 
   testWidgets('the chosen option still reacts to hover and press', (tester) async {
-    await tester.pumpWidget(_app(_select(count: 3)));
+    await tester.pumpWidget(_app(_select(count: 3), surfaces: SurfaceStyle.glass));
     await tester.tap(find.byType(Select<int>));
     await tester.pumpAndSettle();
     final option = find.byKey(const ValueKey('select-option-0'));
@@ -78,6 +78,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(hovered, isNot(rest));
     expect(fill(), isNot(rest));
+    expect(fill(), isNot(hovered));
     await mouse.up();
   });
 
@@ -107,6 +108,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
+    expect(
+      find.ancestor(
+        of: find.byElementPredicate((element) => element == FocusManager.instance.primaryFocus!.context),
+        matching: find.byType(SurfaceConfirmationDialog),
+      ),
+      findsOneWidget,
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('Delete?'), findsOneWidget);
@@ -123,7 +131,7 @@ void main() {
     await tester.pumpWidget(
       _app(
         SearchableSelect<int>(value: 0, options: _options(40), searchHint: 'Search', onChanged: (_) {}),
-        textScale: 2,
+        textScale: 3,
       ),
     );
     await tester.tap(find.byType(SearchableSelect<int>));
@@ -132,17 +140,57 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
     }
-    final option = tester.getRect(find.byKey(const ValueKey('searchable-select-option-24')));
+    await tester.pumpAndSettle();
+    final option = tester.getRect(find.byKey(const ValueKey('searchable-select-option-25')));
     final list = tester.getRect(find.byType(ListView));
     expect(option.top, greaterThanOrEqualTo(list.top - 0.01));
     expect(option.bottom, lessThanOrEqualTo(list.bottom + 0.01));
+  });
+
+  testWidgets('the first arrow after narrowing a long list keeps its option in view', (tester) async {
+    await tester.pumpWidget(
+      _app(SearchableSelect<int>(value: 0, options: _options(1000), searchHint: 'Search', onChanged: (_) {})),
+    );
+    await tester.tap(find.byType(SearchableSelect<int>));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Option 9');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(find.text('Option 90').hitTestable(), findsOneWidget);
+    expect(_outlined(tester), ['Option 900']);
+  });
+
+  testWidgets('Tab stays safe and the first Down chooses the second result', (tester) async {
+    int? selected;
+    await tester.pumpWidget(
+      _app(
+        SearchableSelect<int>(value: 0, options: _options(40), searchHint: 'Search', onChanged: (v) => selected = v),
+      ),
+    );
+    await tester.tap(find.byType(SearchableSelect<int>));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(tester.takeException(), isNull);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(SearchableSelect<int>));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(selected, 1);
   });
 }
 
 // ---------- Helpers ----------
 
-Widget _app(Widget child, {double textScale = 1}) => MaterialApp(
-  theme: buildThemeData(starlessDark, SurfaceStyle.solid),
+Widget _app(Widget child, {double textScale = 1, SurfaceStyle surfaces = SurfaceStyle.solid}) => MaterialApp(
+  theme: buildThemeData(starlessDark, surfaces),
   builder: (context, app) => MediaQuery.withClampedTextScaling(
     minScaleFactor: textScale,
     maxScaleFactor: textScale,

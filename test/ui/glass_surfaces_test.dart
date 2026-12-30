@@ -155,7 +155,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      if (!searchable) await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(selected, 0);
@@ -200,7 +200,6 @@ void main() {
     await tester.enterText(search, 'Option 2');
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(selected, 21);
@@ -215,7 +214,7 @@ void main() {
     final trigger = find.byKey(const ValueKey('searchable-select-trigger'));
     await tester.tap(trigger);
     await tester.pumpAndSettle();
-    for (var i = 0; i < 7; i++) {
+    for (var i = 1; i < 7; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('searchable-select-option-$i')).hitTestable(), findsOneWidget);
@@ -290,7 +289,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(search, 'Option 1');
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
