@@ -1,4 +1,5 @@
 // Reports a theme color faded with a fixed opacity to get a new shade.
+// Misses the Opacity widget, and a role that arrives through a parameter.
 // Registered by the theme_lints plugin.
 
 import 'package:analyzer/analysis_rule/rule_context.dart';

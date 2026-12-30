@@ -41,7 +41,7 @@ class RawRadius extends ArgumentRule {
     'raw_radius',
     'Fixed corner radius in a widget.',
     correctionMessage:
-        'Use a corner from BTheme.of(context).geo. A corner that belongs to this component alone can be a named '
+        'Use a corner from BGeo. A corner that belongs to this component alone can be a named '
         'constant in this file.',
   );
 
