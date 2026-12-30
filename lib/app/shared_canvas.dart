@@ -12,6 +12,7 @@ import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:elseplane/theme/preset_colors.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:http/http.dart' as http;
@@ -125,12 +126,14 @@ class _SharedCanvasState extends State<SharedCanvas> {
   Future<void> _showExplorer() async {
     final openLibrary = await showScaleDialog<bool>(
       context: context,
-      barrierColor: Colors.transparent,
+      dimmed: false,
       builder: (context) => SurfaceConfirmationDialog(
         title: const Text('Explorer'),
         content: ListTile(
-          contentPadding: EdgeInsets.zero,
+          contentPadding: const EdgeInsets.symmetric(horizontal: BSpacing.panel),
           selected: true,
+          selectedColor: BTheme.of(context).colors.strong,
+          selectedTileColor: BTheme.of(context).colors.current,
           title: Text(_link.canvasName),
         ),
         actions: [

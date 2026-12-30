@@ -7,6 +7,11 @@ import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:material_ui/material_ui.dart';
 
+// A card shrinks with its block, so its smallest text and its placeholder icon have their own sizes.
+const _tinyTitleSize = 10.0;
+const _tinyHostSize = 8.0;
+const _thumbnailIconSize = 28.0;
+
 class MediaLinkCard extends StatelessWidget {
   const MediaLinkCard({
     required this.url,
@@ -38,6 +43,7 @@ class MediaLinkCard extends StatelessWidget {
     final inset = width * 8 / 480;
     final thumbnailHeight = rich ? ((width - inset * 2) * 9 / 16 + inset * 2).clamp(0.0, size.height - 32) : 0.0;
     final location = _location(url);
+    final titleStyle = theme.typo.label.copyWith(color: colors.text, fontSize: tiny ? _tinyTitleSize : null);
     return SizedBox.fromSize(
       size: size,
       child: Surface(
@@ -59,9 +65,9 @@ class MediaLinkCard extends StatelessWidget {
                               ? Image(
                                   image: thumbnail!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => _thumbnailFallback(colors.disabled),
+                                  errorBuilder: (_, _, _) => _thumbnailFallback(colors.secondary),
                                 )
-                              : _thumbnailFallback(colors.disabled),
+                              : _thumbnailFallback(colors.secondary),
                         ),
                       ),
                     ),
@@ -77,13 +83,7 @@ class MediaLinkCard extends StatelessWidget {
                             metadata?.title ?? (compact ? location.replaceFirst('\n', ' · ') : location),
                             maxLines: tiny || compact ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
-                            style:
-                                (tiny
-                                        ? theme.typo.label.copyWith(fontSize: 10)
-                                        : compact
-                                        ? theme.typo.label.copyWith(fontSize: 14)
-                                        : theme.typo.label)
-                                    .copyWith(color: colors.text),
+                            style: titleStyle,
                           ),
                           SizedBox(height: tiny || compact ? 0 : 4),
                           Text(
@@ -91,8 +91,8 @@ class MediaLinkCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.typo.label.copyWith(
-                              color: colors.disabled,
-                              fontSize: tiny ? 8 : null,
+                              color: colors.secondary,
+                              fontSize: tiny ? _tinyHostSize : null,
                             ),
                           ),
                         ],
@@ -129,15 +129,7 @@ class MediaLinkCard extends StatelessWidget {
                             compact ? location.replaceFirst('\n', ' · ') : location.split('\n').first,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style:
-                                (tiny
-                                        ? theme.typo.label.copyWith(fontSize: 10)
-                                        : compact
-                                        ? theme.typo.label
-                                        : theme.typo.label)
-                                    .copyWith(
-                                      color: colors.text,
-                                    ),
+                            style: titleStyle,
                           ),
                           if (!compact && location.contains('\n'))
                             Text(
@@ -157,7 +149,9 @@ class MediaLinkCard extends StatelessWidget {
   }
 }
 
-Widget _thumbnailFallback(Color color) => Center(child: Icon(Icons.link, color: color, size: 28));
+Widget _thumbnailFallback(Color color) => Center(
+  child: Icon(Icons.link, color: color, size: _thumbnailIconSize),
+);
 
 String _hostname(String source) => resolveMediaUri(source)?.host ?? '';
 

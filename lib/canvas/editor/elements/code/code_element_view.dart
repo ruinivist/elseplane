@@ -249,8 +249,8 @@ class _CodeElementViewState extends State<CodeElementView> {
                                 controller: controller,
                                 notifier: notifier,
                                 minNumberCount: 1,
-                                textStyle: codeStyle.copyWith(color: colors.disabled),
-                                focusedTextStyle: codeStyle.copyWith(color: colors.secondary),
+                                textStyle: codeStyle.copyWith(color: colors.secondary),
+                                focusedTextStyle: codeStyle.copyWith(color: colors.strong),
                               ),
                             ),
                           )
@@ -265,7 +265,7 @@ class _CodeElementViewState extends State<CodeElementView> {
               child: IgnorePointer(
                 ignoring: !widget.showControls,
                 child: AnimatedSwitcher(
-                  duration: _codeControlAnimationDuration,
+                  duration: BMotion.quick,
                   switchInCurve: Curves.easeOutCubic,
                   switchOutCurve: Curves.easeOutCubic,
                   transitionBuilder: _codeControlTransition,
@@ -323,7 +323,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                       child: BlockTitleBlur(
                         enabled: widget.blurEnabled,
                         child: AnimatedSwitcher(
-                          duration: widget.data.title.trim().isEmpty ? _codeControlAnimationDuration : Duration.zero,
+                          duration: widget.data.title.trim().isEmpty ? BMotion.quick : Duration.zero,
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeOutCubic,
                           transitionBuilder: _codeControlTransition,
@@ -395,7 +395,6 @@ class _CodeElementViewState extends State<CodeElementView> {
 
 const _codeControlInset = 8.0;
 const _codeEditorPadding = 10.0;
-const _codeControlAnimationDuration = Duration(milliseconds: 220);
 
 Widget _codeControlTransition(Widget child, Animation<double> animation) {
   return FadeTransition(

@@ -27,7 +27,6 @@ abstract final class BSizes {
   static const compactIconButtonStyle = ButtonStyle(
     fixedSize: WidgetStatePropertyAll(Size.square(controlSmall)),
     minimumSize: WidgetStatePropertyAll(Size.zero),
-    visualDensity: VisualDensity.standard,
   );
 }
 

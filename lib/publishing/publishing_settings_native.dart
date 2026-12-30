@@ -2,6 +2,7 @@
 import 'package:elseplane/publishing/git_repository_native.dart';
 import 'package:elseplane/publishing/mirror_native.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:file_selector/file_selector.dart';
@@ -58,18 +59,20 @@ class PublishingSettings extends StatelessWidget {
             ),
             SelectableText(output),
             if (publisher.destination case final destination?) Text(destination),
-            if (publisher.problem case final problem?) Text(problem),
+            if (publisher.problem case final problem?)
+              Text(problem, style: BTheme.of(context).typo.body.copyWith(color: BTheme.of(context).colors.danger)),
             if (publisher.conflict case final conflict?) ...[
               Text(conflict.summary),
               Wrap(
                 spacing: 8,
                 children: [
+                  TextButton(onPressed: publisher.dismissConflict, child: const Text('Not now')),
                   TextButton(onPressed: () => _open(context, output), child: const Text('Open folder')),
                   TextButton(
                     onPressed: enabled ? () => _overwrite(context, conflict) : null,
+                    style: controlStyle(BTheme.of(context), danger: true),
                     child: const Text('Overwrite mirror'),
                   ),
-                  TextButton(onPressed: publisher.dismissConflict, child: const Text('Not now')),
                 ],
               ),
             ],
@@ -83,13 +86,13 @@ class PublishingSettings extends StatelessWidget {
                 Wrap(
                   spacing: 8,
                   children: [
-                    FilledButton(
-                      onPressed: enabled && !publisher.paused ? publisher.retryPush : null,
-                      child: const Text('Retry push'),
-                    ),
                     TextButton(
                       onPressed: enabled ? () => _forget(context, oid) : null,
                       child: const Text('Clear retry'),
+                    ),
+                    FilledButton(
+                      onPressed: enabled && !publisher.paused ? publisher.retryPush : null,
+                      child: const Text('Retry push'),
                     ),
                   ],
                 ),
@@ -151,6 +154,7 @@ class PublishingSettings extends StatelessWidget {
       'Overwrite mirror?',
       'External changes will be lost. Restore the saved library at ${publisher.output}:\n\n${conflict.summary}',
       'Overwrite mirror',
+      danger: true,
     );
     if (confirmed && context.mounted) await publisher.retry(overwrite: conflict);
   }
@@ -167,7 +171,13 @@ class PublishingSettings extends StatelessWidget {
     }
   }
 
-  Future<bool> _confirm(BuildContext context, String title, String body, String action) async =>
+  Future<bool> _confirm(
+    BuildContext context,
+    String title,
+    String body,
+    String action, {
+    bool danger = false,
+  }) async =>
       await showScaleDialog<bool>(
         context: context,
         builder: (context) => SurfaceConfirmationDialog(
@@ -175,7 +185,11 @@ class PublishingSettings extends StatelessWidget {
           content: Text(body),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
+            FilledButton(
+              style: danger ? filledStyle(BTheme.of(context), danger: true) : null,
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action),
+            ),
           ],
         ),
       ) ??
@@ -189,6 +203,7 @@ class PublishingSettings extends StatelessWidget {
     return await showScaleDialog<String>(
       context: context,
       builder: (context) => SurfaceConfirmationDialog(
+        focusesContent: commit,
         title: Text(commit ? 'Commit & Push' : 'Push existing commits'),
         content: Form(
           key: key,
@@ -201,12 +216,17 @@ class PublishingSettings extends StatelessWidget {
               if (commit) ...[
                 const SizedBox(height: 12),
                 Text(preview.summary),
-                TextFormField(
-                  autofocus: true,
-                  initialValue: message,
-                  decoration: const InputDecoration(labelText: 'Commit message'),
-                  onChanged: (value) => message = value.trim(),
-                  validator: (value) => (value ?? '').trim().isEmpty ? 'Enter a commit message.' : null,
+                const SizedBox(height: BSpacing.panel),
+                ExcludeSemantics(child: Text('Commit message', style: BTheme.of(context).typo.label)),
+                const SizedBox(height: BSpacing.tight),
+                Semantics(
+                  label: 'Commit message',
+                  child: TextFormField(
+                    autofocus: true,
+                    initialValue: message,
+                    onChanged: (value) => message = value.trim(),
+                    validator: (value) => (value ?? '').trim().isEmpty ? 'Enter a commit message.' : null,
+                  ),
                 ),
               ],
             ],

@@ -219,6 +219,8 @@ class _PagesState extends State<_Pages> {
                             decoration: const InputDecoration(
                               isCollapsed: true,
                               border: InputBorder.none,
+                              filled: false,
+                              contentPadding: EdgeInsets.zero,
                               hintText: 'Page',
                             ),
                             onTap: () => _pageNumber.selection = TextSelection(

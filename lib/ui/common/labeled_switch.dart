@@ -1,14 +1,16 @@
 // Provides elseplane's compact labeled switch button.
 // Used by app-wide settings, preference surfaces, and menu toggles.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/menu_surface.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Geometry ----------
 
 const _switchSize = Size(34, 20);
 const _thumbSize = 16.0;
+const _highlightInset = 8.0;
 
 // ---------- Widgets ----------
 
@@ -50,41 +52,33 @@ class LabeledSwitch extends StatelessWidget {
     final colors = theme.colors;
     final toggle = onChanged == null ? null : () => onChanged!(!value);
 
-    final menuStyle = menuItemStyle(theme, destructive: false);
-    final style = ButtonStyle(
-      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-      padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
-      minimumSize: menuStyle.minimumSize,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      alignment: Alignment.centerLeft,
-      side: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.focused) ? BorderSide(color: colors.indicator, width: 1.5) : BorderSide.none,
-      ),
-      shape: menuStyle.shape,
-    );
+    final on = value && toggle != null;
+    final edge = Border.all(color: toggle == null ? colors.divider : colors.controlBorder);
     final content = Row(
       children: [
-        Expanded(child: Text(label, style: theme.typo.label)),
-        const SizedBox(width: 8),
+        Expanded(
+          child: Text(label, style: _menuItem || toggle == null ? null : TextStyle(color: colors.strong)),
+        ),
+        const SizedBox(width: BSpacing.related),
         SizedBox.fromSize(
           size: _switchSize,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: value ? colors.accent : colors.pressed,
-              border: value ? null : Border.all(color: colors.divider),
+              color: on ? colors.accent : colors.inset,
+              border: on ? null : edge,
               borderRadius: BorderRadius.circular(_switchSize.height / 2),
             ),
             child: Padding(
               padding: const EdgeInsets.all(2),
               child: AnimatedAlign(
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-                duration: const Duration(milliseconds: 160),
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : BMotion.quick,
                 curve: Curves.easeOutCubic,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: colors.raised,
+                    color: toggle == null ? colors.disabled : colors.raised,
                     shape: BoxShape.circle,
+                    border: on ? null : edge,
                     boxShadow: [
                       BoxShadow(
                         color: colors.shadow,
@@ -108,10 +102,23 @@ class LabeledSwitch extends StatelessWidget {
               focusNode: focusNode,
               onPressed: toggle,
               closeOnActivate: closeOnActivate,
-              style: menuStyle,
               child: content,
             )
-          : TextButton(focusNode: focusNode, onPressed: toggle, style: style, child: content),
+          // The highlight reaches past the label, which stays in line with the labels around it.
+          : LayoutBuilder(
+              builder: (context, constraints) => OverflowBox(
+                fit: OverflowBoxFit.deferToChild,
+                maxWidth: constraints.maxWidth + 2 * _highlightInset,
+                child: TextButton(
+                  focusNode: focusNode,
+                  onPressed: toggle,
+                  style: rowStyle(theme, padding: const EdgeInsets.symmetric(horizontal: _highlightInset)).copyWith(
+                    textStyle: WidgetStatePropertyAll(theme.typo.label),
+                  ),
+                  child: content,
+                ),
+              ),
+            ),
     );
   }
 }

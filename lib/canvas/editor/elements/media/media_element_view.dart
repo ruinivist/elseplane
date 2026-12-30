@@ -97,7 +97,6 @@ class MediaElementView extends StatefulWidget {
       ),
     );
     // RenderEditable caps its height at this line height times maxLines.
-    final density = theme.inputDecorationTheme.visualDensity ?? theme.visualDensity;
     final editableHeight = text.preferredLineHeight * _MediaUrlPanel.maxLines;
     // The hint wraps independently of maxLines; measure its narrowest layout.
     text
@@ -107,8 +106,7 @@ class MediaElementView extends StatefulWidget {
         style: inputStyle.merge(theme.inputDecorationTheme.hintStyle).copyWith(fontWeight: bold, height: lineHeight),
       )
       ..layout(maxWidth: 0);
-    final height =
-        math.max(editableHeight, text.height) + _MediaUrlPanel.padding.vertical + density.baseSizeAdjustment.dy;
+    final height = math.max(editableHeight, text.height) + _MediaUrlPanel.padding.vertical;
     text.dispose();
     return math.max(mediaUrlPanelCanvasHeight, height.ceilToDouble());
   }
@@ -260,8 +258,8 @@ class _MediaElementViewState extends State<MediaElementView> {
                       child: IgnorePointer(
                         ignoring: !widget.showControls || !showUrlPanel,
                         child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 260),
-                          reverseDuration: const Duration(milliseconds: 180),
+                          duration: BMotion.reveal,
+                          reverseDuration: BMotion.dismiss,
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeOutCubic,
                           transitionBuilder: _mediaScaleTransition,
@@ -381,7 +379,7 @@ class _MediaBodyState extends State<_MediaBody> {
     final placeholder = ColoredBox(
       key: const ValueKey('media-image-placeholder'),
       color: colors.surface,
-      child: model.imageFailed ? Center(child: Icon(Icons.broken_image_outlined, color: colors.disabled)) : null,
+      child: model.imageFailed ? Center(child: Icon(Icons.broken_image_outlined, color: colors.secondary)) : null,
     );
     final content = pdf != null
         ? ClipRRect(
@@ -646,6 +644,8 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                               decoration: const InputDecoration(
                                 hintText: _MediaUrlPanel.hint,
                                 border: InputBorder.none,
+                                filled: false,
+                                isDense: false,
                                 contentPadding: _MediaUrlPanel.padding,
                               ),
                             ),
@@ -656,7 +656,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                             key: const ValueKey('media-open-link'),
                             tooltip: 'Open link',
                             onPressed: widget.onOpenLink,
-                            icon: const Icon(Icons.open_in_new, size: 20),
+                            icon: const Icon(Icons.open_in_new),
                           ),
                         Tooltip(
                           message: 'Choose file or drop here',
@@ -664,12 +664,12 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                               ? IconButton(
                                   key: const ValueKey('media-device-picker'),
                                   onPressed: widget.onPickFile,
-                                  icon: const Icon(LucideIcons.upload, size: 18),
+                                  icon: const Icon(LucideIcons.upload),
                                 )
                               : TextButton.icon(
                                   key: const ValueKey('media-device-picker'),
                                   onPressed: widget.onPickFile,
-                                  icon: const Icon(LucideIcons.upload, size: 18),
+                                  icon: const Icon(LucideIcons.upload),
                                   label: const Text('Choose file'),
                                 ),
                         ),

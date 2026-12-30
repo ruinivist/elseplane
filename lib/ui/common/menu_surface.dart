@@ -26,35 +26,6 @@ MenuStyle menuShellStyle({double Function()? width, AlignmentGeometry? alignment
   alignment: alignment,
 );
 
-// ---------- Menu items ----------
-
-ButtonStyle menuItemStyle(BTheme theme, {required bool destructive}) {
-  final colors = theme.colors;
-  final foreground = destructive ? colors.danger : colors.text;
-  return MenuItemButton.styleFrom(
-    foregroundColor: colors.disabled,
-    disabledForegroundColor: colors.disabled,
-    iconColor: foreground,
-    disabledIconColor: colors.disabled,
-    backgroundColor: Colors.transparent,
-    disabledBackgroundColor: Colors.transparent,
-    textStyle: theme.typo.body,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    minimumSize: const Size(0, 34),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    alignment: Alignment.centerLeft,
-    shape: const RoundedRectangleBorder(borderRadius: BGeo.radiusSmall),
-  ).copyWith(
-    overlayColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.pressed)) return colors.pressed;
-      if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-        return colors.hover;
-      }
-      return Colors.transparent;
-    }),
-  );
-}
-
 // ---------- Menu content ----------
 
 class MenuSurface extends StatelessWidget {
@@ -82,11 +53,11 @@ class MenuSurface extends StatelessWidget {
               ? AnimatedPrimaryScrollController(
                   child: SingleChildScrollView(
                     primary: true,
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(BSpacing.tight),
                     child: content,
                   ),
                 )
-              : Padding(padding: const EdgeInsets.all(4), child: content),
+              : Padding(padding: const EdgeInsets.all(BSpacing.tight), child: content),
         ),
       ),
     );

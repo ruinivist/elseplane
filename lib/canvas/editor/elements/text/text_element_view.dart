@@ -102,7 +102,7 @@ class _TextElementViewState extends State<TextElementView> {
                               'Click to edit',
                               style: textFontStyle(
                                 data.style.fontFamily,
-                                TextStyle(fontSize: fontSize, color: colors.disabled),
+                                TextStyle(fontSize: fontSize, color: colors.secondary),
                               ),
                             ),
                           )

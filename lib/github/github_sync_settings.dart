@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:elseplane/github/github_import_dialog.dart';
 import 'package:elseplane/github/github_sync.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:elseplane/ui/common/select.dart';
@@ -143,6 +144,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               key: const ValueKey('github-refresh-repositories'),
               tooltip: 'Refresh repositories',
               onPressed: disabled ? null : _sync.refreshRepositories,
+              style: BSizes.compactIconButtonStyle,
               icon: const Icon(Icons.refresh),
             ),
           ],
@@ -160,13 +162,6 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       children: [
-        FilledButton(
-          key: const ValueKey('github-import'),
-          onPressed: (disabled && !_sync.commitInProgress) || !_sync.canImport
-              ? null
-              : () => unawaited(_openImportDialog()),
-          child: const Text('Import from GitHub'),
-        ),
         if (_sync.session.installations.isEmpty)
           TextButton(
             key: const ValueKey('github-manage-access'),
@@ -175,6 +170,13 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
           )
         else
           _manageAccessMenu(context),
+        FilledButton(
+          key: const ValueKey('github-import'),
+          onPressed: (disabled && !_sync.commitInProgress) || !_sync.canImport
+              ? null
+              : () => unawaited(_openImportDialog()),
+          child: const Text('Import from GitHub'),
+        ),
       ],
     );
   }
@@ -182,12 +184,6 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
   Widget _manageAccessMenu(BuildContext context) {
     final disabled = _sync.busy;
     final installations = _sync.session.installations;
-    final theme = BTheme.of(context);
-    final itemStyle = menuItemStyle(theme, destructive: false).copyWith(
-      foregroundColor: WidgetStatePropertyAll(
-        disabled ? theme.colors.disabled : theme.colors.text,
-      ),
-    );
     return MenuAnchor(
       childFocusNode: _manageAccessFocus,
       alignmentOffset: const Offset(0, 4),
@@ -204,15 +200,13 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
                 key: ValueKey('github-manage-installation-${installation.id}'),
                 autofocus: index == 0,
                 onPressed: disabled ? null : () => _sync.manageAccess(installation.managementUri),
-                style: itemStyle,
-                trailingIcon: const Icon(Icons.open_in_new, size: 16),
+                trailingIcon: const Icon(Icons.open_in_new, size: BSizes.iconSmall),
                 child: Text('Manage ${installation.accountLogin}'),
               ),
             const Divider(height: 8),
             MenuItemButton(
               onPressed: disabled ? null : () => _sync.manageAccess(_sync.installUri),
-              style: itemStyle,
-              trailingIcon: const Icon(Icons.open_in_new, size: 16),
+              trailingIcon: const Icon(Icons.open_in_new, size: BSizes.iconSmall),
               child: const Text('Install on another account'),
             ),
           ],
@@ -234,11 +228,9 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               key: const ValueKey('github-manage-access'),
               focusNode: _manageAccessFocus,
               onPressed: disabled ? null : () => controller.isOpen ? controller.close() : controller.open(),
-              style: controller.isOpen && !disabled
-                  ? TextButton.styleFrom(backgroundColor: theme.colors.pressed)
-                  : null,
+              style: controlStyle(BTheme.of(context), current: controller.isOpen),
               iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.keyboard_arrow_down, size: 16),
+              icon: const Icon(Icons.keyboard_arrow_down, size: BSizes.iconSmall),
               label: const Text('Manage GitHub access'),
             ),
           ),
@@ -263,7 +255,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
     padding: const EdgeInsets.only(top: 4),
     child: Semantics(
       liveRegion: true,
-      child: Text(message, style: Theme.of(context).textTheme.bodySmall),
+      child: Text(message, style: BTheme.of(context).typo.body.copyWith(color: BTheme.of(context).colors.secondary)),
     ),
   );
 

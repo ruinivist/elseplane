@@ -2,6 +2,7 @@
 // Used by the editor as a viewport-anchored secondary control.
 
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
@@ -24,7 +25,6 @@ class ZoomControl extends StatefulWidget {
 class _ZoomControlState extends State<ZoomControl> {
   // ---------- Constants ----------
 
-  static const _animationDuration = Duration(milliseconds: 150);
   static const _collapsedWidth = 48.0;
   static const double _expandedWidth = _collapsedWidth + 2 * BSizes.controlLarge;
   static const double _height = BSizes.controlLarge;
@@ -50,7 +50,7 @@ class _ZoomControlState extends State<ZoomControl> {
         onExit: (_) => setState(() => _hovered = false),
         child: AnimatedContainer(
           key: const ValueKey('zoom-control'),
-          duration: _animationDuration,
+          duration: BMotion.quick,
           curve: Curves.easeOutCubic,
           width: _expanded ? _expandedWidth : _collapsedWidth,
           height: _height,
@@ -60,7 +60,7 @@ class _ZoomControlState extends State<ZoomControl> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: AnimatedOpacity(
-                    duration: _animationDuration,
+                    duration: BMotion.quick,
                     opacity: _expanded ? 1 : 0,
                     child: const Surface(child: SizedBox.expand()),
                   ),
@@ -76,7 +76,7 @@ class _ZoomControlState extends State<ZoomControl> {
                 ),
               ),
               AnimatedAlign(
-                duration: _animationDuration,
+                duration: BMotion.quick,
                 curve: Curves.easeOutCubic,
                 alignment: _expanded ? Alignment.center : Alignment.centerRight,
                 child: const _ZoomPercentage(),
@@ -104,7 +104,7 @@ class _ZoomControlState extends State<ZoomControl> {
     required VoidCallback onPressed,
   }) {
     return AnimatedOpacity(
-      duration: _animationDuration,
+      duration: BMotion.quick,
       opacity: _expanded ? 1 : 0,
       child: IgnorePointer(
         ignoring: !_expanded,
@@ -124,7 +124,7 @@ class _ZoomControlState extends State<ZoomControl> {
                   key: key,
                   selected: false,
                   onPressed: onPressed,
-                  child: Icon(icon, size: 15),
+                  child: Icon(icon, size: BSizes.iconSmall),
                 ),
               ),
             ),
@@ -155,7 +155,6 @@ class _ZoomPercentage extends StatelessWidget {
       if (delta != 0) controller.updateScalebyDelta(delta);
     }
 
-    final theme = BTheme.of(context);
     return Semantics(
       label: 'Reset zoom to 100%',
       button: true,
@@ -164,13 +163,9 @@ class _ZoomPercentage extends StatelessWidget {
       child: TextButton(
         key: const ValueKey('zoom-reset'),
         onPressed: resetZoom,
-        style: ButtonStyle(
-          foregroundColor: WidgetStatePropertyAll(theme.colors.disabled),
-          minimumSize: const WidgetStatePropertyAll(Size.zero),
+        style: controlStyle(BTheme.of(context), quiet: true).copyWith(
           fixedSize: const WidgetStatePropertyAll(Size(_ZoomControlState._collapsedWidth, _ZoomControlState._height)),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
         ),
         child: Text('$percentage%'),
       ),

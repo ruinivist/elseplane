@@ -1,6 +1,7 @@
 // Turns a theme and a surface style into Flutter's ThemeData.
-// Used by the app shell and previews. Shared control styles live here.
+// Used by the app shell and previews. control_style.dart draws the states of controls.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_definition.dart';
@@ -11,11 +12,12 @@ import 'package:material_ui/material_ui.dart';
 ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) {
   final theme = BTheme(definition, surfaceStyle);
   final BTheme(:colors, :typo) = theme;
-  final actionStyle = _actionButtonStyle(theme);
-  final textActionStyle = actionStyle.copyWith(
+  ButtonStyle button(ButtonStyle style) => style.copyWith(
+    textStyle: WidgetStatePropertyAll(typo.label),
+    minimumSize: const WidgetStatePropertyAll(Size(0, BSizes.controlMedium)),
     padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 16, vertical: 6)),
+    elevation: const WidgetStatePropertyAll(0),
   );
-  const emphasizedMinimumSize = WidgetStatePropertyAll(Size(0, BSizes.controlMedium));
 
   return ThemeData(
     fontFamily: defaultFontFamily,
@@ -29,10 +31,10 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
       headlineLarge: typo.heading,
       headlineMedium: typo.heading,
       headlineSmall: typo.heading,
-      titleLarge: typo.label.copyWith(fontSize: 14),
+      titleLarge: typo.label,
       titleMedium: typo.label,
       titleSmall: typo.label,
-      bodyLarge: typo.body.copyWith(fontSize: 14),
+      bodyLarge: typo.body,
       bodyMedium: typo.body,
       bodySmall: typo.caption,
       labelLarge: typo.label,
@@ -40,37 +42,26 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
       labelSmall: typo.label,
     ),
     iconTheme: IconThemeData(color: colors.secondary, size: BSizes.iconMedium),
-    textButtonTheme: TextButtonThemeData(style: textActionStyle),
+    // Desktop would otherwise shrink every control.
+    visualDensity: VisualDensity.standard,
+    textButtonTheme: TextButtonThemeData(style: button(controlStyle(theme))),
+    menuButtonTheme: MenuButtonThemeData(style: rowStyle(theme)),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: textActionStyle.copyWith(
-        minimumSize: emphasizedMinimumSize,
-        side: WidgetStatePropertyAll(BorderSide(color: colors.controlBorder)),
+      style: button(controlStyle(theme)).copyWith(
+        side: WidgetStateProperty.resolveWith(
+          (states) => BorderSide(color: states.contains(WidgetState.disabled) ? colors.divider : colors.controlBorder),
+        ),
       ),
     ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: textActionStyle.copyWith(
-        minimumSize: emphasizedMinimumSize,
-        elevation: const WidgetStatePropertyAll(0),
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled) ? colors.disabled : colors.onAction,
-        ),
-        backgroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled) ? colors.inset : colors.action,
-        ),
-        overlayColor: FilledButton.styleFrom(foregroundColor: colors.onAction).overlayColor,
-      ),
-    ),
+    filledButtonTheme: FilledButtonThemeData(style: button(filledStyle(theme))),
     iconButtonTheme: IconButtonThemeData(
-      style: actionStyle.copyWith(
-        foregroundColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.disabled) ? colors.secondary.withValues(alpha: 0.38) : colors.secondary,
-        ),
+      style: controlStyle(theme).copyWith(
         iconSize: const WidgetStatePropertyAll(BSizes.iconMedium),
         minimumSize: const WidgetStatePropertyAll(Size.square(BSizes.controlLarge)),
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
       ),
     ),
+    dividerColor: colors.divider,
     dividerTheme: DividerThemeData(color: colors.divider, thickness: 1),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: colors.accent,
@@ -78,9 +69,35 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
       selectionHandleColor: colors.accent,
     ),
     inputDecorationTheme: InputDecorationTheme(
-      hintStyle: TextStyle(color: colors.disabled),
+      isDense: true,
+      filled: true,
+      fillColor: colors.surface,
+      hoverColor: Colors.transparent,
+      contentPadding: const EdgeInsets.symmetric(horizontal: BSpacing.panel, vertical: 9),
+      hintStyle: WidgetStateTextStyle.resolveWith(
+        (states) =>
+            typo.body.copyWith(color: states.contains(WidgetState.disabled) ? colors.disabled : colors.secondary),
+      ),
+      errorStyle: typo.body.copyWith(color: colors.danger),
+      border: WidgetStateInputBorder.resolveWith((states) {
+        final focused = states.contains(WidgetState.focused);
+        final color = states.contains(WidgetState.error)
+            ? colors.danger
+            : focused
+            ? colors.indicator
+            : states.contains(WidgetState.disabled)
+            ? colors.divider
+            : states.contains(WidgetState.hovered)
+            ? colors.secondary
+            : colors.controlBorder;
+        return OutlineInputBorder(
+          borderRadius: BGeo.radiusMedium,
+          gapPadding: 0, // Otherwise it widens the padding.
+          borderSide: BorderSide(color: color, width: focused ? 2 : 1),
+        );
+      }),
     ),
-    focusColor: colors.indicator,
+    focusColor: Colors.transparent,
     hoverColor: colors.hover,
     splashColor: colors.pressed,
     splashFactory: NoSplash.splashFactory,
@@ -93,7 +110,7 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
 
 // ---------- Material colors ----------
 
-// Covers Material widgets that no component theme styles. Markdown quotes use the highest container.
+// Covers Material widgets that no component theme styles.
 ColorScheme _colorScheme(BColors colors, Brightness brightness) => ColorScheme(
   brightness: brightness,
   primary: colors.accent,
@@ -104,13 +121,13 @@ ColorScheme _colorScheme(BColors colors, Brightness brightness) => ColorScheme(
   onSecondaryContainer: colors.text,
   error: colors.danger,
   onError: readableOn(colors.danger),
-  errorContainer: colors.dangerFill,
-  onErrorContainer: colors.onDanger,
+  errorContainer: colors.surface,
+  onErrorContainer: colors.danger,
   surface: colors.surface,
   onSurface: colors.text,
   surfaceContainer: colors.inset,
   surfaceContainerHigh: colors.raised,
-  surfaceContainerHighest: colors.pressed,
+  surfaceContainerHighest: colors.inset,
   onSurfaceVariant: colors.secondary,
   outline: colors.controlBorder,
   outlineVariant: colors.divider,
@@ -120,25 +137,4 @@ ColorScheme _colorScheme(BColors colors, Brightness brightness) => ColorScheme(
   onInverseSurface: colors.surface,
   inversePrimary: colors.indicator,
   surfaceTint: Colors.transparent,
-);
-
-// ---------- Buttons ----------
-
-// Shared action states; feature widgets only add their own layout or selection.
-ButtonStyle _actionButtonStyle(BTheme theme) => ButtonStyle(
-  foregroundColor: WidgetStateProperty.resolveWith(
-    (states) => states.contains(WidgetState.disabled) ? theme.colors.disabled : theme.colors.text,
-  ),
-  backgroundColor: WidgetStateProperty.resolveWith((states) {
-    if (states.contains(WidgetState.disabled)) return Colors.transparent;
-    if (states.contains(WidgetState.pressed)) return theme.colors.pressed;
-    if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-      return theme.colors.hover;
-    }
-    return Colors.transparent;
-  }),
-  overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-  shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BGeo.radiusMedium)),
-  textStyle: WidgetStatePropertyAll(theme.typo.body),
-  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );

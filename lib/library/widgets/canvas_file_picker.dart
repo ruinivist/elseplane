@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/file_tree_popup.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -219,7 +220,11 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
         content: Text(file.isFolder ? 'This deletes the folder and all its canvases.' : 'This canvas will be deleted.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          FilledButton(
+            style: filledStyle(BTheme.of(context), danger: true),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -289,7 +294,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
                       style: BTheme.of(context).typo.body,
                       decoration: const InputDecoration(
                         hintText: 'Name',
-                        isDense: true,
+                        filled: false,
                         contentPadding: EdgeInsets.symmetric(vertical: 5),
                         border: InputBorder.none,
                       ),

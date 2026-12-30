@@ -3,6 +3,7 @@
 
 import 'dart:math' as math;
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,10 +59,7 @@ class CanvasTitle extends StatefulWidget {
     locale: Localizations.maybeLocaleOf(context),
   );
 
-  static TextStyle _textStyleOf(BuildContext context) {
-    final theme = BTheme.of(context);
-    return theme.typo.body.copyWith(color: theme.colors.text);
-  }
+  static TextStyle _textStyleOf(BuildContext context) => BTheme.of(context).typo.body;
 
   @override
   State<CanvasTitle> createState() => _CanvasTitleState();
@@ -70,8 +68,7 @@ class CanvasTitle extends StatefulWidget {
 class _CanvasTitleState extends State<CanvasTitle> {
   // ---------- Constants ----------
 
-  static const _animationDuration = Duration(milliseconds: 150);
-  static const _height = 40.0;
+  static const double _height = BSizes.controlLarge;
 
   // ---------- State ----------
 
@@ -83,34 +80,28 @@ class _CanvasTitleState extends State<CanvasTitle> {
   @override
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
-    final textStyle = CanvasTitle._textStyleOf(context);
 
-    if (widget.indicator != null) return _titleWithAction(theme, textStyle);
+    if (widget.indicator != null) return _titleWithAction(theme);
 
-    return Semantics(
-      label: widget.path.join(' / '),
-      button: widget.onPressed != null,
-      child: InkWell(
-        onTap: widget.onPressed,
-        borderRadius: BGeo.radiusSmall,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: Container(
-            height: _height,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: CanvasTitle._horizontalPadding),
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: TextButton(
+        onPressed: widget.onPressed,
+        style: _titleStyle(theme),
+        child: Semantics(
+          label: widget.path.join(' / '),
+          child: ExcludeSemantics(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (widget.path.length > 1)
                   TweenAnimationBuilder<double>(
-                    duration: _animationDuration,
+                    duration: BMotion.quick,
                     curve: Curves.easeOutCubic,
                     tween: Tween(begin: 0, end: _hovered ? 1 : 0),
                     child: Text(
                       '${widget.path.take(widget.path.length - 1).join(' / ')} / ',
-                      style: textStyle,
                     ),
                     builder: (context, value, child) => ClipRect(
                       child: Align(
@@ -120,7 +111,7 @@ class _CanvasTitleState extends State<CanvasTitle> {
                       ),
                     ),
                   ),
-                Text(widget.path.last, style: textStyle),
+                Text(widget.path.last),
               ],
             ),
           ),
@@ -129,7 +120,7 @@ class _CanvasTitleState extends State<CanvasTitle> {
     );
   }
 
-  Widget _titleWithAction(BTheme theme, TextStyle textStyle) {
+  Widget _titleWithAction(BTheme theme) {
     final showAction = _hovered || _focused || (widget.showActionWithoutHover && widget.onAction != null);
     return Focus(
       canRequestFocus: false,
@@ -142,7 +133,7 @@ class _CanvasTitleState extends State<CanvasTitle> {
           builder: (context, constraints) {
             final controls = Wrap(
               children: [
-                _markedTitle(theme, textStyle, constraints.maxWidth),
+                _markedTitle(theme, constraints.maxWidth),
                 if (showAction && widget.actionLabel != null)
                   ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: _height),
@@ -176,43 +167,35 @@ class _CanvasTitleState extends State<CanvasTitle> {
     );
   }
 
-  Widget _markedTitle(BTheme theme, TextStyle textStyle, double maxWidth) {
+  Widget _markedTitle(BTheme theme, double maxWidth) {
     final path = widget.path.join(' / ');
     final indicatorLabel = widget.indicatorLabel;
-    const padding = EdgeInsets.symmetric(horizontal: CanvasTitle._horizontalPadding);
-
-    return Semantics(
-      label: indicatorLabel == null ? path : '$path, $indicatorLabel',
-      button: widget.onPressed != null,
-      child: InkWell(
-        onTap: widget.onPressed,
-        borderRadius: BGeo.radiusSmall,
-        child: SizedBox(
-          height: _height,
-          child: Padding(
-            padding: padding,
-            child: ExcludeSemantics(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      widget.path.last,
-                      style: textStyle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  LimitedBox(
-                    maxWidth: math.max(0, maxWidth - padding.horizontal),
-                    child: Text(widget.indicator!, style: textStyle),
-                  ),
-                ],
+    return TextButton(
+      onPressed: widget.onPressed,
+      style: _titleStyle(theme),
+      child: Semantics(
+        label: indicatorLabel == null ? path : '$path, $indicatorLabel',
+        child: ExcludeSemantics(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  widget.path.last,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
+              LimitedBox(
+                maxWidth: math.max(0, maxWidth - CanvasTitle._horizontalPadding * 2),
+                child: Text(widget.indicator!),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  ButtonStyle _titleStyle(BTheme theme) => rowStyle(theme, radius: BGeo.radiusMedium, height: _height);
 }

@@ -1,6 +1,7 @@
 // Verifies that text, markers and focus outlines stay readable in every built-in theme.
 // Checks each color against what is painted behind it, including state colors.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +13,8 @@ void main() {
   for (final (name, definition) in [('Starless Dark', starlessDark), ('Starless Light', starlessLight)]) {
     for (final style in SurfaceStyle.values) {
       test('$name keeps text, markers and focus readable with ${style.name} surfaces', () {
-        final colors = BTheme(definition, style).colors;
+        final theme = BTheme(definition, style);
+        final colors = theme.colors;
         final panel = style == SurfaceStyle.glass ? colors.simulatedGlass : colors.raised;
         final backgrounds = {'canvas': colors.canvas, 'card': colors.surface, 'panel': panel};
         final states = {
@@ -36,23 +38,36 @@ void main() {
           check('text on $place', colors.text, background, 4.5);
           check('strong on $place', colors.strong, background, 4.5);
           check('secondary on $place', colors.secondary, background, 4.5);
-          check('link on $place', colors.accent, background, 4.5);
+          check('link on $place', colors.indicator, background, 4.5);
           check('accent marker on $place', colors.accent, background, 3);
           check('indicator on $place', colors.indicator, background, 3);
+          check('control edge on $place', colors.controlBorder, background, 3);
           check('selected text on $place', colors.text, Color.alphaBlend(colors.selection, background), 4.5);
         }
         for (final MapEntry(key: place, value: background) in rows.entries) {
           check('text on $place row', colors.text, background, 4.5);
           check('strong on $place row', colors.strong, background, 4.5);
           check('icon on $place row', colors.secondary, background, 3);
+          check('danger on $place row', colors.danger, background, 4.5);
           check('accent marker on $place row', colors.accent, background, 3);
           check('indicator on $place row', colors.indicator, background, 3);
         }
-        check('error on a panel', colors.danger, panel, 4.5);
+        check('error on a card', colors.danger, colors.surface, 4.5);
         check('quote and code on inset', colors.text, colors.inset, 4.5);
+        check('link in a quote', colors.indicator, colors.inset, 4.5);
+        check('line number on inset', colors.secondary, colors.inset, 4.5);
         check('tooltip', colors.surface, colors.text, 4.5);
-        check('filled button', colors.onAction, colors.action, 4.5);
-        check('filled danger button', colors.onDanger, colors.dangerFill, 4.5);
+        for (final danger in [false, true]) {
+          final button = filledStyle(theme, danger: danger);
+          for (final states in [
+            <WidgetState>{},
+            {WidgetState.hovered},
+            {WidgetState.pressed},
+          ]) {
+            final label = button.foregroundColor!.resolve(states)!;
+            check('filled button, danger $danger, $states', label, button.backgroundColor!.resolve(states)!, 4.5);
+          }
+        }
         expect(failures, isEmpty);
       });
     }

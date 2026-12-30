@@ -299,7 +299,7 @@ void main() {
 // ---------- Helpers ----------
 
 FocusNode _rowFocus(WidgetTester tester, String id) =>
-    tester.widget<InkWell>(find.byKey(ValueKey('file-tree-node-$id'))).focusNode!;
+    tester.widget<TextButton>(find.byKey(ValueKey('file-tree-node-$id'))).focusNode!;
 
 Future<void> _key(WidgetTester tester, LogicalKeyboardKey key) async {
   await tester.sendKeyEvent(key);

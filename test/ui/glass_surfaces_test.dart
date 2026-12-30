@@ -135,7 +135,7 @@ void main() {
         ),
       );
       final trigger = find.byKey(ValueKey(searchable ? 'searchable-select-trigger' : 'select-trigger'));
-      final focus = tester.widget<TextButton>(trigger).focusNode!..requestFocus();
+      final focus = tester.widget<OutlinedButton>(trigger).focusNode!..requestFocus();
       await tester.pump();
       for (final key in [
         LogicalKeyboardKey.arrowDown,

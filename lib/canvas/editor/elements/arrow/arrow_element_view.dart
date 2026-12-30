@@ -121,8 +121,7 @@ class ArrowEditor extends StatelessWidget {
               key: const ValueKey('arrow-bezier-guides'),
               painter: _ArrowGuidePainter(
                 points: points,
-                // ignore: theme_lints/faded_role, guides stay quieter than their handles
-                color: colors.accent.withValues(alpha: 0.55),
+                color: colors.accent,
                 snapPoint: snapPoint == null ? null : _toScreen(snapPoint!),
                 snapColor: colors.accent,
               ),
@@ -389,8 +388,7 @@ class ArrowPreviewPainter extends CustomPainter {
     if (preview.showControls) {
       _ArrowGuidePainter(
         points: [screenGeometry.start, ...screenGeometry.controls, screenGeometry.end],
-        // ignore: theme_lints/faded_role, guides stay quieter than their handles
-        color: guideColor.withValues(alpha: 0.55),
+        color: guideColor,
       ).paint(canvas, size);
       final paint = Paint()..color = guideColor;
       for (final control in screenGeometry.controls) {

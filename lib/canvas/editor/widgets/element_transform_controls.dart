@@ -46,8 +46,6 @@ class ElementTransformControls extends StatelessWidget {
       key: ValueKey('$elementName-block-$action-control'),
       tooltip: tooltip,
       onPressed: onPressed,
-      iconSize: 20,
-      padding: EdgeInsets.zero,
       icon: Icon(icon),
     ),
   );
@@ -68,7 +66,7 @@ class ElementTransformControls extends StatelessWidget {
                 key: ValueKey('$elementName-block-handle'),
                 semanticLabel: 'Move $elementName block',
                 onDragStart: (_) => CallbackDrag(onMove, onEnd: onTransformEnd),
-                icon: const Icon(Icons.drag_indicator, size: 20),
+                icon: const Icon(Icons.drag_indicator),
               ),
             if (onRotate case final onRotate? when !locked)
               IconDrag(
@@ -82,7 +80,7 @@ class ElementTransformControls extends StatelessWidget {
                   onRotate: onRotate,
                   onEnd: onTransformEnd,
                 ),
-                icon: const Icon(Icons.rotate_right, size: 20),
+                icon: const Icon(Icons.rotate_right),
               ),
             Builder(
               builder: (context) => _button(

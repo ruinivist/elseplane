@@ -1,6 +1,7 @@
 // Provides the themed discrete slider used for bounded numeric choices.
 // Used by canvas tool settings that edit stepped values.
 
+import 'package:elseplane/theme/keyboard_focus.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,50 +47,43 @@ class DiscreteSlider extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final colors = theme.colors;
-    final labelStyle = theme.typo.label.copyWith(
-      fontSize: 11,
-      fontWeight: FontWeight.w600,
-      height: 1,
-    );
 
     return SizedBox(
       height: 56,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            activeTrackColor: colors.accent,
-            inactiveTrackColor: colors.pressed,
-            // ignore: theme_lints/faded_role, a disabled track still shows its value
-            disabledActiveTrackColor: colors.accent.withValues(alpha: 0.38),
-            disabledInactiveTrackColor: colors.inset,
-            trackHeight: _trackHeight,
-            trackShape: const RoundedRectSliderTrackShape(),
-            thumbColor: colors.raised,
-            disabledThumbColor: colors.inset,
-            thumbShape: _DiscreteSliderThumbShape(colors),
-            overlayShape: SliderComponentShape.noOverlay,
-            overlayColor: Colors.transparent,
-            tickMarkShape: SliderTickMarkShape.noTickMark,
-            valueIndicatorShape: _DiscreteSliderValueIndicatorShape(
-              accentColor: colors.accent,
-              backgroundColor: colors.raised,
-              borderColor: colors.divider,
-              textStyle: labelStyle,
+        child: Focus(
+          canRequestFocus: false,
+          child: ListenableBuilder(
+            listenable: keyboardFocus,
+            builder: (context, _) => SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: colors.accent,
+                inactiveTrackColor: colors.divider,
+                disabledActiveTrackColor: colors.disabled,
+                disabledInactiveTrackColor: colors.divider,
+                trackHeight: _trackHeight,
+                trackShape: const RoundedRectSliderTrackShape(),
+                thumbShape: _DiscreteSliderThumbShape(
+                  colors,
+                  focused: keyboardFocus.value && Focus.of(context).hasFocus,
+                ),
+                overlayShape: SliderComponentShape.noOverlay,
+                tickMarkShape: SliderTickMarkShape.noTickMark,
+                valueIndicatorShape: _DiscreteSliderValueIndicatorShape(theme),
+                showValueIndicator: ShowValueIndicator.onDrag,
+              ),
+              child: Slider(
+                key: const ValueKey('discrete-slider'),
+                value: value,
+                min: min,
+                max: max,
+                divisions: divisions,
+                label: _label(value),
+                semanticFormatterCallback: _label,
+                onChanged: onChanged == null ? null : (next) => onChanged!(next.clamp(min, max)),
+              ),
             ),
-            valueIndicatorColor: colors.raised,
-            valueIndicatorTextStyle: labelStyle,
-            showValueIndicator: ShowValueIndicator.onDrag,
-          ),
-          child: Slider(
-            key: const ValueKey('discrete-slider'),
-            value: value,
-            min: min,
-            max: max,
-            divisions: divisions,
-            label: _label(value),
-            semanticFormatterCallback: _label,
-            onChanged: onChanged == null ? null : (next) => onChanged!(next.clamp(min, max)),
           ),
         ),
       ),
@@ -100,9 +94,10 @@ class DiscreteSlider extends StatelessWidget {
 // ---------- Slider shapes ----------
 
 class _DiscreteSliderThumbShape extends SliderComponentShape {
-  const _DiscreteSliderThumbShape(this.colors);
+  const _DiscreteSliderThumbShape(this.colors, {required this.focused});
 
   final BColors colors;
+  final bool focused;
 
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) {
@@ -153,25 +148,27 @@ class _DiscreteSliderThumbShape extends SliderComponentShape {
         center,
         _thumbDiameter / 2 - 0.5,
         Paint()
-          ..color = colors.divider
+          ..color = Color.lerp(colors.divider, colors.controlBorder, enableAnimation.value)!
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1,
       );
+    if (focused) {
+      canvas.drawCircle(
+        center,
+        _thumbDiameter / 2 + 3, // Leaves a 2 px gap.
+        Paint()
+          ..color = colors.indicator
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
   }
 }
 
 class _DiscreteSliderValueIndicatorShape extends SliderComponentShape {
-  const _DiscreteSliderValueIndicatorShape({
-    required this.accentColor,
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.textStyle,
-  });
+  const _DiscreteSliderValueIndicatorShape(this.theme);
 
-  final Color accentColor;
-  final Color backgroundColor;
-  final Color borderColor;
-  final TextStyle textStyle;
+  final BTheme theme;
 
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) {
@@ -198,7 +195,7 @@ class _DiscreteSliderValueIndicatorShape extends SliderComponentShape {
     final label = labelPainter.text?.toPlainText() ?? '';
     final numberPainter = _textPainter(
       label,
-      accentColor,
+      theme.colors.accent,
       textDirection,
       textScaleFactor,
       progress,
@@ -218,7 +215,7 @@ class _DiscreteSliderValueIndicatorShape extends SliderComponentShape {
       pillWidth,
       pillHeight,
     );
-    final path = Path()..addRRect(RRect.fromRectAndRadius(pillRect, const Radius.circular(7)));
+    final path = Path()..addRRect(BGeo.radiusMedium.toRRect(pillRect));
     final canvas = context.canvas;
     final drawPath = canvas.drawPath;
     canvas
@@ -228,12 +225,12 @@ class _DiscreteSliderValueIndicatorShape extends SliderComponentShape {
       ..translate(-center.dx, -center.dy);
     drawPath(
       path,
-      Paint()..color = backgroundColor.withValues(alpha: progress),
+      Paint()..color = theme.colors.raised.withValues(alpha: progress),
     );
     drawPath(
       path,
       Paint()
-        ..color = borderColor.withValues(alpha: progress)
+        ..color = theme.colors.divider.withValues(alpha: progress)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1,
     );
@@ -256,7 +253,7 @@ class _DiscreteSliderValueIndicatorShape extends SliderComponentShape {
     return TextPainter(
       text: TextSpan(
         text: text,
-        style: textStyle.copyWith(color: color.withValues(alpha: opacity)),
+        style: theme.typo.caption.copyWith(color: color.withValues(alpha: opacity)),
       ),
       textDirection: textDirection,
       textScaler: TextScaler.linear(textScaleFactor),

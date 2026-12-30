@@ -37,8 +37,6 @@ class SelectionPopup extends StatelessWidget {
     child: IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      iconSize: 20,
-      padding: EdgeInsets.zero,
       icon: Icon(icon),
     ),
   );

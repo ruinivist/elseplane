@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -96,16 +97,8 @@ class ShapeToolSettings extends StatelessWidget {
               child: IconButton(
                 key: const ValueKey('shape-fill-none'),
                 tooltip: 'No fill',
-                constraints: BoxConstraints.tight(const Size.square(BSizes.controlSmall)),
-                iconSize: BSizes.iconMedium,
-                style: IconButton.styleFrom(
-                  padding: const EdgeInsets.all(6),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: const CircleBorder(),
-                  side: BorderSide(
-                    color: fillColor == null ? theme.colors.indicator : Colors.transparent,
-                    width: 2,
-                  ),
+                style: controlStyle(theme, current: fillColor == null, marker: ControlMarker.ring).merge(
+                  BSizes.compactIconButtonStyle,
                 ),
                 onPressed: () => onFillColorChanged(null),
                 icon: const Icon(LucideIcons.ban),

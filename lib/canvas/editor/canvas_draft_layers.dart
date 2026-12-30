@@ -154,6 +154,8 @@ class _PenLayer extends StatelessWidget {
 
 // ---------- Cursor and drag selection ----------
 
+const _eraserSize = 20.0;
+
 /// The pointer position for a tool that draws its own cursor, or null while Space pans instead.
 ValueListenable<Offset?>? _selectToolPointer(BuildContext context) =>
     context.select<CanvasInput, ValueListenable<Offset?>?>(
@@ -178,7 +180,7 @@ class _EraserCursor extends StatelessWidget {
               top: pointer.dy - 9,
               child: child!,
             ),
-      child: Icon(LucideIcons.eraser, color: BTheme.of(context).colors.accent, size: 20),
+      child: Icon(LucideIcons.eraser, color: BTheme.of(context).colors.accent, size: _eraserSize),
     );
   }
 }
@@ -203,8 +205,7 @@ class _Marquee extends StatelessWidget {
       },
       child: DecoratedBox(
         decoration: BoxDecoration(
-          // ignore: theme_lints/faded_role, the marquee stays lighter than a drop target
-          color: colors.selection.withValues(alpha: 0.45),
+          color: colors.dropTarget,
           border: Border.all(color: colors.accent),
         ),
       ),

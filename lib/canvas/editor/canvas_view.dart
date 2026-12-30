@@ -1971,8 +1971,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                   offset: bodyOffset - Offset(ElementTransformControls.size.width + 10, 0),
                   child: AnimatedSwitcher(
                     layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
-                    duration: const Duration(milliseconds: 260),
-                    reverseDuration: const Duration(milliseconds: 180),
+                    duration: BMotion.reveal,
+                    reverseDuration: BMotion.dismiss,
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeOutCubic,
                     transitionBuilder: _textEditingChromeTransition,
@@ -2023,8 +2023,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                           alignment: Alignment.bottomRight,
                           children: [...previous, ?current],
                         ),
-                        duration: const Duration(milliseconds: 260),
-                        reverseDuration: const Duration(milliseconds: 180),
+                        duration: BMotion.reveal,
+                        reverseDuration: BMotion.dismiss,
                         switchInCurve: Curves.easeOutCubic,
                         switchOutCurve: Curves.easeOutCubic,
                         transitionBuilder: (child, animation) =>
@@ -2335,15 +2335,14 @@ class _DropHighlight extends StatelessWidget {
     return IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          // ignore: theme_lints/faded_role, a faint wash keeps the canvas readable below
-          color: colors.accent.withValues(alpha: 0.08),
+          color: colors.dropTarget,
           border: Border.all(color: colors.accent, width: 2),
         ),
         child: Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(24)),
-            child: Text('Drop media to add', style: TextStyle(color: colors.text)),
+            decoration: BoxDecoration(color: colors.surface, borderRadius: BGeo.radiusMedium),
+            child: const Text('Drop media to add'),
           ),
         ),
       ),

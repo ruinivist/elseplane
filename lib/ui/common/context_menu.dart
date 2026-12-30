@@ -1,10 +1,12 @@
 // Provides elseplane's themed context menu and action model.
 // Used by interactive surfaces that expose grouped pointer actions.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 // ---------- Models ----------
 
@@ -95,7 +97,7 @@ class _ContextMenuState extends State<ContextMenu> {
     });
   }
 
-  static const _menuWidth = 224.0;
+  static const _menuWidth = 232.0;
 
   // ---------- Composition ----------
 
@@ -114,24 +116,23 @@ class _ContextMenuState extends State<ContextMenu> {
       );
     }
     final theme = BTheme.of(context);
-    final style = menuItemStyle(theme, destructive: action.destructive);
-    final enabled = action.groups.isNotEmpty || action.onPressed != null;
-    final label = Text(
-      action.label,
-      style: TextStyle(
-        color: !enabled
-            ? theme.colors.disabled
-            : action.destructive
-            ? theme.colors.danger
-            : theme.colors.text,
-      ),
+    final style = rowStyle(theme, danger: action.destructive);
+    // Flutter draws the shortcut in the row's own color, so that color is quiet and the label gets the usual one.
+    final itemStyle = style.copyWith(
+      foregroundColor: controlStyle(theme, quiet: true).foregroundColor,
+      foregroundBuilder: (_, states, child) =>
+          Provider<Color?>.value(value: style.foregroundColor?.resolve(states), child: child),
+    );
+    final icon = Icon(action.icon, size: BSizes.iconSmall);
+    final label = Builder(
+      builder: (context) => Text(action.label, style: TextStyle(color: context.watch<Color?>())),
     );
     final item = action.groups.isNotEmpty
         ? SubmenuButton(
             focusNode: focusNode,
-            style: style,
+            style: itemStyle,
             menuStyle: menuShellStyle(),
-            leadingIcon: Icon(action.icon, size: 16),
+            leadingIcon: icon,
             menuChildren: [MenuSurface(children: _items(context, action.groups))],
             child: label,
           )
@@ -140,8 +141,8 @@ class _ContextMenuState extends State<ContextMenu> {
             onPressed: action.onPressed,
             closeOnActivate: action.closeOnActivate,
             shortcut: action.shortcut,
-            style: style,
-            leadingIcon: Icon(action.icon, size: 16),
+            style: itemStyle,
+            leadingIcon: icon,
             child: label,
           );
     return SizedBox(
@@ -153,9 +154,9 @@ class _ContextMenuState extends State<ContextMenu> {
   List<Widget> _items(BuildContext context, List<List<ContextMenuAction>> groups) => [
     for (var index = 0; index < groups.length; index++) ...[
       if (index > 0)
-        SizedBox(
+        const SizedBox(
           width: _menuWidth,
-          child: Divider(height: 8, color: BTheme.of(context).colors.divider),
+          child: Divider(height: 8),
         ),
       for (final action in groups[index]) _item(context, action),
     ],
@@ -177,8 +178,8 @@ class _ContextMenuState extends State<ContextMenu> {
           children: [
             if (widget.title case final title?)
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-                child: Text(title, style: theme.typo.label.copyWith(color: theme.colors.disabled)),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                child: Text(title, style: theme.typo.label.copyWith(color: theme.colors.secondary)),
               ),
             ..._items(context, widget.groups),
           ],
@@ -190,18 +191,21 @@ class _ContextMenuState extends State<ContextMenu> {
               label: widget.semanticLabel,
               button: true,
               child: InkWell(
-                borderRadius: BGeo.radiusSmall,
                 mouseCursor: SystemMouseCursors.contextMenu,
                 onTap: menuController.open,
                 onSecondaryTapDown: (details) => menuController.open(position: details.localPosition),
-                overlayColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.pressed)) return theme.colors.pressed;
-                  if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                    return theme.colors.hover;
-                  }
-                  return Colors.transparent;
-                }),
-                child: child,
+                // The child draws its own states, so only the keyboard outline is drawn here.
+                overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+                child: Builder(
+                  builder: (context) => CustomPaint(
+                    foregroundPainter: ControlPainter(
+                      theme.colors.indicator,
+                      BGeo.radiusSmall,
+                      focused: Focus.of(context).hasPrimaryFocus,
+                    ),
+                    child: child,
+                  ),
+                ),
               ),
             ),
       // MenuAnchor's traversal shortcuts must yield to editing inside its content.

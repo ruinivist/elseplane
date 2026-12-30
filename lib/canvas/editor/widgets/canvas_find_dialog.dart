@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_search_client.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
@@ -27,7 +28,7 @@ class CanvasFindDialog extends StatefulWidget {
 }
 
 class _CanvasFindDialogState extends State<CanvasFindDialog> {
-  static const _rowHeight = 56.0;
+  static const _rowHeight = 56.0; // Two lines.
   final _query = TextEditingController();
   late final _focus = FocusNode(
     onKeyEvent: (_, event) =>
@@ -141,8 +142,9 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
       final index = _rows.indexWhere((row) => identical(row.lifetime, _highlight));
       if (index < 0) return;
       final position = _scroll.position;
-      final top = index * _rowHeight;
-      final bottom = top + _rowHeight - position.viewportDimension;
+      final extent = (position.maxScrollExtent + position.viewportDimension) / _rows.length;
+      final top = index * extent;
+      final bottom = top + extent - position.viewportDimension;
       final offset = position.pixels;
       final target = top < offset ? top : (bottom > offset ? bottom : offset);
       if (target != offset) _scroll.jumpTo(target.clamp(0.0, position.maxScrollExtent));
@@ -185,16 +187,20 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
             children: [
               Semantics(header: true, child: Text('Find in canvas', style: theme.typo.label)),
               const SizedBox(height: 8),
-              TextField(
-                autofocus: true,
-                controller: _query,
-                focusNode: _focus,
-                onChanged: _changed,
-                onEditingComplete: () {},
-                autofillHints: null,
-                autocorrect: false,
-                readOnly: widget.search.retired,
-                decoration: const InputDecoration(labelText: 'Search this canvas'),
+              Semantics(
+                // The hint names the field only while it is empty.
+                label: _query.text.isEmpty ? null : 'Search this canvas',
+                child: TextField(
+                  autofocus: true,
+                  controller: _query,
+                  focusNode: _focus,
+                  onChanged: _changed,
+                  onEditingComplete: () {},
+                  autofillHints: null,
+                  autocorrect: false,
+                  readOnly: widget.search.retired,
+                  decoration: const InputDecoration(hintText: 'Search this canvas'),
+                ),
               ),
               const SizedBox(height: 8),
               Expanded(
@@ -207,34 +213,17 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
                         label: hits == null ? 'Searching…' : '${_rows.length} matches',
                         child: ListView.builder(
                           controller: _scroll,
-                          itemExtent: _rowHeight,
+                          prototypeItem: _row(theme, title: ' ', excerpt: ' '),
                           itemCount: _rows.length,
                           itemBuilder: (_, index) {
                             final row = _rows[index];
-                            final selected = identical(row.lifetime, _highlight);
-                            return Semantics(
-                              selected: selected,
-                              child: TextButton(
-                                key: ObjectKey(row.lifetime),
-                                style: TextButton.styleFrom(
-                                  alignment: Alignment.centerLeft,
-                                  backgroundColor: selected ? theme.colors.currentHover : null,
-                                ),
-                                onPressed: hits == null ? null : () => _choose(row, hits),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      row.title.isEmpty ? row.type : '${row.type} · ${row.title}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    if (row.excerpt.isNotEmpty)
-                                      Text(row.excerpt, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  ],
-                                ),
-                              ),
+                            return _row(
+                              theme,
+                              key: ObjectKey(row.lifetime),
+                              title: row.title.isEmpty ? row.type : '${row.type} · ${row.title}',
+                              excerpt: row.excerpt,
+                              current: identical(row.lifetime, _highlight),
+                              onPressed: hits == null ? null : () => _choose(row, hits),
                             );
                           },
                         ),
@@ -246,4 +235,35 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
       ),
     );
   }
+
+  Widget _row(
+    BTheme theme, {
+    required String title,
+    required String excerpt,
+    Key? key,
+    bool current = false,
+    VoidCallback? onPressed,
+  }) => TextButton(
+    key: key,
+    style: rowStyle(
+      theme,
+      current: current,
+      marker: ControlMarker.bar,
+      radius: BGeo.radiusMedium,
+      height: _rowHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    ),
+    onPressed: onPressed,
+    child: Semantics(
+      selected: current,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (excerpt.isNotEmpty) Text(excerpt, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ],
+      ),
+    ),
+  );
 }

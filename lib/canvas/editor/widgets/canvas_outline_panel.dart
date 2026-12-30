@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_actions.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/pointer_scroll_boundary.dart';
 import 'package:elseplane/ui/common/surface.dart';
@@ -134,7 +135,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
             : _activationButton(
                 SurfaceIconButton(
                   tooltip: 'Open outline',
-                  icon: Icon(LucideIcons.listTree, color: BTheme.of(context).colors.disabled),
+                  icon: const Icon(LucideIcons.listTree),
                   focusNode: _triggerFocus,
                   onPressed: blocked ? null : () => _setOpen(true),
                 ),
@@ -163,13 +164,14 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
                 child: Row(
                   children: [
                     const SizedBox(width: _leftInset),
-                    Expanded(child: Text('Outline', style: BTheme.of(context).typo.body)),
+                    Expanded(child: Text('Outline', style: BTheme.of(context).typo.label)),
                     _activationButton(
                       IconButton(
                         tooltip: 'Close outline',
                         focusNode: _closeFocus,
                         onPressed: blocked ? null : () => _setOpen(false),
-                        icon: const Icon(LucideIcons.x, size: 16),
+                        style: BSizes.compactIconButtonStyle,
+                        icon: const Icon(LucideIcons.x),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -258,45 +260,34 @@ class _OutlineRow extends StatelessWidget {
         final moved = context.read<EditorSession>().moveOutlineNode(source, id, _outlinePosition(position));
         if (moved && position == TreeDropPosition.inside) onExpandedChanged(true);
       },
-      child: SizedBox(
-        height: 30,
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                button: true,
-                child: InkWell(
-                  borderRadius: BGeo.radiusSmall,
-                  onTap: enabled ? () => actions.jumpToOutlineItem(id) : null,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: _CanvasOutlinePanelState._labelPadding),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
-                ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextButton(
+              onPressed: enabled ? () => actions.jumpToOutlineItem(id) : null,
+              style: rowStyle(
+                BTheme.of(context),
+                height: BSizes.controlSmall,
+                padding: const EdgeInsets.symmetric(horizontal: _CanvasOutlinePanelState._labelPadding),
+              ),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+          if (hasChildren)
+            Semantics(
+              expanded: expanded,
+              child: IconButton(
+                tooltip: expanded ? 'Collapse $label' : 'Expand $label',
+                style: BSizes.compactIconButtonStyle,
+                onPressed: enabled
+                    ? () {
+                        if (!actions.outlineBlocked) onExpandedChanged(!expanded);
+                      }
+                    : null,
+                icon: Icon(expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: BSizes.iconSmall),
               ),
             ),
-            if (hasChildren)
-              SizedBox.square(
-                dimension: 30,
-                child: Semantics(
-                  expanded: expanded,
-                  child: IconButton(
-                    tooltip: expanded ? 'Collapse $label' : 'Expand $label',
-                    padding: EdgeInsets.zero,
-                    onPressed: enabled
-                        ? () {
-                            if (!actions.outlineBlocked) onExpandedChanged(!expanded);
-                          }
-                        : null,
-                    icon: Icon(expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: 14),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }

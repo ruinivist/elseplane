@@ -29,10 +29,11 @@ class CanvasToolbar extends StatelessWidget {
       final regularButtons = buttonsBuilder(compact: false);
       if (regularButtons.isEmpty) return const SizedBox.shrink();
 
-      final regularSize = ToolbarButton.regularSizeOf(context);
-      final compact = constraints.maxWidth < regularSize.width * regularButtons.length;
+      final compact = constraints.maxWidth < ToolbarButton.regularSize.width * regularButtons.length;
       final buttons = compact ? buttonsBuilder(compact: true) : regularButtons;
-      final buttonWidth = compact ? BSizes.controlLarge + _compactHorizontalPadding * 2 : regularSize.width;
+      final buttonWidth = compact
+          ? BSizes.controlLarge + _compactHorizontalPadding * 2
+          : ToolbarButton.regularSize.width;
       final columns = math.max(1, (constraints.maxWidth / buttonWidth).floor());
       final rowCount = (buttons.length / columns).ceil();
       final perRow = buttons.length ~/ rowCount;

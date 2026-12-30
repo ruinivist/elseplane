@@ -1,6 +1,7 @@
 // Provides the animated surface that hosts tool options.
 // Used by the canvas toolbar when switching editing tools.
 
+import 'package:elseplane/theme/sizes.dart';
 import 'package:elseplane/ui/common/pointer_scroll_boundary.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:flutter/widgets.dart';
@@ -17,17 +18,16 @@ class ToolOptions extends StatelessWidget {
 
   // ---------- Geometry ----------
 
-  static const _padding = 12.0;
   static const contentWidth = 160.0;
-  static const double outerWidth = contentWidth + _padding * 2;
+  static const double outerWidth = contentWidth + BSpacing.panel * 2;
 
   // ---------- Rendering ----------
 
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
-      reverseDuration: const Duration(milliseconds: 180),
+      duration: BMotion.reveal,
+      reverseDuration: BMotion.dismiss,
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeOutCubic,
       layoutBuilder: (currentChild, previousChildren) => Stack(
@@ -48,7 +48,7 @@ class ToolOptions extends StatelessWidget {
                 child: AnimatedPrimaryScrollController(
                   child: SingleChildScrollView(
                     primary: true,
-                    padding: const EdgeInsets.all(_padding),
+                    padding: const EdgeInsets.all(BSpacing.panel),
                     child: SizedBox(width: contentWidth, child: child),
                   ),
                 ),

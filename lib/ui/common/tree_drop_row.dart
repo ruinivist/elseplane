@@ -85,7 +85,7 @@ class _TreeDropRowState extends State<TreeDropRow> {
             feedback: Material(
               color: theme.colors.raised,
               borderRadius: BGeo.radiusSmall,
-              elevation: 4,
+              elevation: BGeo.elevationLow,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: feedbackMaxWidth ?? double.infinity),
                 child: Padding(

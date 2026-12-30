@@ -1,6 +1,7 @@
 // Provides the canvas toolbar's button styles and sizing.
 // Used by toolbar actions and tool option buttons.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,22 +25,7 @@ class ToolbarButton extends StatelessWidget {
 
   // ---------- Geometry ----------
 
-  static const _regularMinimumSize = Size(88, 48);
-
-  /// Returns the regular icon button size after Flutter's density adjustment.
-  /// Used by the toolbar to choose spacing before its buttons are laid out.
-  static Size regularSizeOf(BuildContext context) {
-    final theme = Theme.of(context);
-    final density = theme.textButtonTheme.style?.visualDensity ?? theme.visualDensity;
-    return density
-        .effectiveConstraints(
-          BoxConstraints(
-            minWidth: _regularMinimumSize.width,
-            minHeight: _regularMinimumSize.height,
-          ),
-        )
-        .smallest;
-  }
+  static const regularSize = Size(80, BSizes.controlLarge);
 
   // ---------- Rendering ----------
 
@@ -50,28 +36,13 @@ class ToolbarButton extends StatelessWidget {
       selected: selected,
       child: TextButton(
         onPressed: onPressed,
-        style: ButtonStyle(
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.disabled)
-                ? theme.colors.disabled
-                : selected
-                ? theme.colors.accent
-                : theme.colors.secondary,
-          ),
-          backgroundColor: WidgetStateProperty.resolveWith((states) {
-            if (states.isEmpty && selected) return theme.colors.pressed;
-            return null;
-          }),
+        style: controlStyle(theme, current: selected, marker: ControlMarker.line).copyWith(
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-          minimumSize: WidgetStatePropertyAll(
-            compact ? Size.zero : _regularMinimumSize,
-          ),
-          fixedSize: compact ? const WidgetStatePropertyAll(Size.square(BSizes.controlLarge)) : null,
+          fixedSize: WidgetStatePropertyAll(compact ? const Size.square(BSizes.controlLarge) : regularSize),
+          iconColor: selected ? WidgetStatePropertyAll(theme.colors.indicator) : null,
+          iconSize: const WidgetStatePropertyAll(BSizes.iconMedium),
         ),
-        child: IconTheme.merge(
-          data: const IconThemeData(size: BSizes.iconMedium),
-          child: child,
-        ),
+        child: child,
       ),
     );
   }

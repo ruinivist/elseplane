@@ -17,7 +17,6 @@ import 'package:elseplane/canvas/editor/widgets/canvas_tool_button.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
@@ -127,7 +126,6 @@ class _CanvasPageState extends State<CanvasPage> {
     try {
       await showScaleDialog<void>(
         context: context,
-        barrierColor: BTheme.of(context).colors.backdrop,
         builder: (_) => SettingsDialog(
           canvasBackgroundKind: _canvasBackgroundKind,
           onCanvasBackgroundChanged: _setCanvasBackground,
@@ -152,7 +150,7 @@ class _CanvasPageState extends State<CanvasPage> {
     try {
       return await showScaleDialog<CanvasFindChoice>(
         context: context,
-        barrierColor: Colors.transparent,
+        dimmed: false,
         builder: (_) => CanvasFindDialog(search: search, rank: rank),
       );
     } finally {

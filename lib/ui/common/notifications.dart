@@ -396,7 +396,7 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
-    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160);
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : BMotion.quick;
     return Focus(
       key: ValueKey('notification-focus-${item.id}'),
       canRequestFocus: false,
@@ -428,10 +428,10 @@ class _NotificationCard extends StatelessWidget {
                                 height: 16,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: theme.colors.disabled,
+                                  color: theme.colors.secondary,
                                 ),
                               )
-                            : Icon(_icon(item.severity), size: 18, color: theme.colors.disabled),
+                            : Icon(_icon(item.severity), size: BSizes.iconMedium),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -445,7 +445,7 @@ class _NotificationCard extends StatelessWidget {
                               liveRegion: true,
                               child: Text(
                                 item.message,
-                                style: theme.typo.body.copyWith(color: theme.colors.text),
+                                style: theme.typo.body,
                               ),
                             ),
                           ),
@@ -460,8 +460,8 @@ class _NotificationCard extends StatelessWidget {
                     IconButton(
                       tooltip: 'Dismiss notification',
                       onPressed: () => controller._dismiss(item.id),
-                      icon: const Icon(Icons.close, size: 18),
-                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close),
+                      style: BSizes.compactIconButtonStyle,
                     ),
                   ],
                 ),

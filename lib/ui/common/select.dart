@@ -3,9 +3,11 @@
 
 import 'dart:math' as math;
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Models ----------
@@ -26,11 +28,6 @@ class SelectOption<T> {
 // ---------- Geometry ----------
 
 const _selectMinimumWidth = 160.0;
-const _selectTriggerHeight = 36.0;
-const _selectTriggerHorizontalPadding = 16.0;
-const _selectTriggerIconSize = 16.0;
-const _selectOptionVerticalPadding = 10.0;
-
 // ---------- Shared rendering ----------
 
 SelectOption<T>? _findOption<T>(List<SelectOption<T>> options, T value) {
@@ -59,89 +56,8 @@ double _selectPreferredWidth<T>(
   }
   return math.max(
     _selectMinimumWidth,
-    widestLabel + _selectTriggerHorizontalPadding * 2 + _selectTriggerIconSize,
-  );
-}
-
-WidgetStateProperty<Color?> _selectForegroundColor(BColors colors) {
-  return WidgetStateProperty.resolveWith((states) {
-    // ignore: theme_lints/faded_role, a disabled dropdown fades its label and edge together
-    return states.contains(WidgetState.disabled) ? colors.text.withValues(alpha: 0.38) : colors.text;
-  });
-}
-
-ButtonStyle _selectTriggerStyle({
-  required BTheme theme,
-  required bool showBorder,
-  required double width,
-  required bool compact,
-}) {
-  final colors = theme.colors;
-  return ButtonStyle(
-    foregroundColor: _selectForegroundColor(colors),
-    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-    backgroundColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.disabled)) return colors.surface;
-      // State colors can be see-through, so keep the fill below them.
-      if (states.contains(WidgetState.pressed)) return Color.alphaBlend(colors.pressed, colors.surface);
-      if (states.contains(WidgetState.hovered)) return Color.alphaBlend(colors.hover, colors.surface);
-      return colors.surface;
-    }),
-    side: WidgetStateProperty.resolveWith((states) {
-      if (!showBorder) return const BorderSide(color: Colors.transparent);
-      if (states.contains(WidgetState.disabled)) {
-        // ignore: theme_lints/faded_role, matches the faded label
-        return BorderSide(color: colors.controlBorder.withValues(alpha: 0.38));
-      }
-      return BorderSide(color: colors.controlBorder);
-    }),
-    shape: const WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BGeo.radiusMedium),
-    ),
-    textStyle: WidgetStatePropertyAll(theme.typo.body),
-    padding: WidgetStatePropertyAll(
-      EdgeInsets.symmetric(
-        horizontal: compact ? 8 : _selectTriggerHorizontalPadding,
-        vertical: 6,
-      ),
-    ),
-    fixedSize: WidgetStatePropertyAll(
-      Size(width, compact ? 32 : _selectTriggerHeight),
-    ),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    alignment: Alignment.centerLeft,
-  );
-}
-
-ButtonStyle _selectOptionStyle({
-  required BTheme theme,
-  required bool isSelected,
-  required bool isHighlighted,
-}) {
-  final colors = theme.colors;
-  return ButtonStyle(
-    foregroundColor: _selectForegroundColor(colors),
-    backgroundColor: WidgetStateProperty.resolveWith((states) {
-      if (states.contains(WidgetState.disabled)) return Colors.transparent;
-      if (isHighlighted) return colors.hover;
-      if (isSelected || states.contains(WidgetState.pressed)) return colors.pressed;
-      if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-        return colors.hover;
-      }
-      return Colors.transparent;
-    }),
-    // The background already shows every state.
-    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-    textStyle: WidgetStatePropertyAll(theme.typo.body),
-    padding: const WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: 12, vertical: _selectOptionVerticalPadding),
-    ),
-    minimumSize: const WidgetStatePropertyAll(Size(0, 32)),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    alignment: Alignment.centerLeft,
-    shape: const WidgetStatePropertyAll(
-      RoundedRectangleBorder(borderRadius: BGeo.radiusSmall),
-    ),
+    // The padding, check, gap and menu edges around the widest option.
+    widestLabel + 56,
   );
 }
 
@@ -172,16 +88,17 @@ Widget _buildSelectTrigger({
           if (enabled && !controller.isOpen) controller.open();
         },
       },
-      child: TextButton(
+      child: OutlinedButton(
         key: ValueKey('$keyPrefix-trigger'),
         clipBehavior: Clip.antiAlias,
         onPressed: enabled ? () => controller.isOpen ? controller.close() : controller.open() : null,
         focusNode: focusNode,
-        style: _selectTriggerStyle(
-          theme: theme,
-          showBorder: showBorder,
-          width: width,
-          compact: compact,
+        style: controlStyle(theme, fill: theme.colors.surface).copyWith(
+          side: showBorder ? null : const WidgetStatePropertyAll(BorderSide.none),
+          textStyle: WidgetStatePropertyAll(theme.typo.body),
+          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 6)),
+          minimumSize: WidgetStatePropertyAll(Size(0, compact ? BSizes.controlSmall : BSizes.controlMedium)),
+          fixedSize: WidgetStatePropertyAll(Size.fromWidth(width)),
         ),
         child: Row(
           children: [
@@ -192,11 +109,7 @@ Widget _buildSelectTrigger({
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            Icon(
-              Icons.keyboard_arrow_down,
-              size: _selectTriggerIconSize,
-              color: theme.colors.text,
-            ),
+            const Icon(Icons.keyboard_arrow_down, size: BSizes.iconSmall),
           ],
         ),
       ),
@@ -227,7 +140,8 @@ Widget _buildSelectOption<T>({
       requestFocusOnHover: requestFocusOnHover,
       onPressed: () => onChanged?.call(option.value),
       semanticsLabel: option.label,
-      style: _selectOptionStyle(theme: theme, isSelected: isSelected, isHighlighted: isHighlighted),
+      style: rowStyle(theme, current: isSelected, focused: isHighlighted),
+      trailingIcon: isSelected ? Icon(LucideIcons.check, size: BSizes.iconSmall, color: theme.colors.indicator) : null,
       child: Text(option.label, maxLines: 1, overflow: TextOverflow.ellipsis),
     ),
   );
@@ -418,21 +332,8 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
   int? _highlightedIndex;
   String _query = '';
 
-  double get _optionExtent {
-    final painter = TextPainter(
-      text: TextSpan(text: ' ', style: _textStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-    )..layout();
-    final height = math.max<double>(32, painter.height + _selectOptionVerticalPadding * 2);
-    painter.dispose();
-    return height;
-  }
-
   bool get _enabled => widget.onChanged != null;
   BTheme get _theme => BTheme.of(context);
-  BColors get _colors => _theme.colors;
   TextStyle get _textStyle => _theme.typo.body;
   double get _preferredWidth => 280;
 
@@ -496,8 +397,9 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
     setState(() => _highlightedIndex = index);
     if (!_resultsScrollController.hasClients) return;
     final position = _resultsScrollController.position;
-    final top = index * _optionExtent;
-    final bottom = top + _optionExtent;
+    final extent = (position.maxScrollExtent + position.viewportDimension) / options.length;
+    final top = index * extent;
+    final bottom = top + extent;
     final offset = top < position.pixels ? top : math.max(position.pixels, bottom - position.viewportDimension);
     _resultsScrollController.jumpTo(offset.clamp(0, position.maxScrollExtent));
   }
@@ -592,27 +494,15 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                       const SingleActivator(LogicalKeyboardKey.numpadEnter): _confirmHighlight,
                       const SingleActivator(LogicalKeyboardKey.escape): _menuController.close,
                     },
-                    child: TextField(
-                      key: const ValueKey('searchable-select-search'),
-                      controller: _searchController,
-                      focusNode: _searchFocusNode,
-                      style: _textStyle,
-                      decoration: InputDecoration(
-                        hintText: widget.searchHint,
-                        hintStyle: _textStyle.copyWith(color: _colors.disabled),
-                        isDense: true,
-                        filled: true,
-                        fillColor: _colors.surface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: _colors.controlBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: _colors.indicator, width: 2),
-                        ),
+                    child: Semantics(
+                      // The hint names the field only while it is empty.
+                      label: _searchController.text.isEmpty ? null : widget.searchHint,
+                      child: TextField(
+                        key: const ValueKey('searchable-select-search'),
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        style: _textStyle,
+                        decoration: InputDecoration(hintText: widget.searchHint),
                       ),
                     ),
                   ),
@@ -626,7 +516,7 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     child: Text(
                       'No results',
-                      style: _textStyle.copyWith(color: _colors.secondary),
+                      style: _textStyle.copyWith(color: _theme.colors.secondary),
                     ),
                   ),
                 )
@@ -637,7 +527,15 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
                     width: menuWidth,
                     child: ListView.builder(
                       controller: _resultsScrollController,
-                      itemExtent: _optionExtent,
+                      prototypeItem: _buildSelectOption(
+                        option: SelectOption(value: widget.value, label: ' '),
+                        index: 0,
+                        value: widget.value,
+                        focusNode: null,
+                        onChanged: null,
+                        theme: _theme,
+                        keyPrefix: 'searchable-select-prototype',
+                      ),
                       padding: EdgeInsets.zero,
                       primary: false,
                       itemCount: visibleOptions.length,
@@ -670,7 +568,7 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
       index: index,
       value: widget.value,
       focusNode: null,
-      isHighlighted: index == _highlightedIndex,
+      isHighlighted: index == (_highlightedIndex ?? 0),
       requestFocusOnHover: false,
       onChanged: _chooseOption,
       theme: _theme,

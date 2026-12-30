@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -200,7 +201,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   Widget _compactBody(BuildContext context) {
-    final theme = BTheme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final horizontalNavigation = constraints.maxWidth >= 480 && widget.syncContent == null;
@@ -214,13 +214,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               navigation,
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Divider(
-                  height: 25,
-                  // ignore: theme_lints/faded_role, quieter than the panel edge
-                  color: theme.colors.divider.withValues(alpha: 0.55),
-                ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Divider(height: 25),
               ),
               Padding(
                 padding: _contentPadding,
@@ -293,39 +289,24 @@ class _SettingsDialogState extends State<SettingsDialog> {
     required IconData icon,
     required String label,
   }) {
-    final theme = BTheme.of(context);
-    final colors = theme.colors;
     final selected = _section == section;
-    final foreground = selected ? colors.accent : colors.text;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: Material(
-        color: selected ? colors.current : Colors.transparent,
-        borderRadius: BGeo.radiusSmall,
-        child: InkWell(
-          borderRadius: BGeo.radiusSmall,
-          hoverColor: colors.hover,
-          focusColor: colors.hover,
-          splashColor: colors.pressed,
-          onTap: () => setState(() => _section = section),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: foreground),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: theme.typo.body.copyWith(color: foreground),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    return TextButton(
+      onPressed: () => setState(() => _section = section),
+      style: rowStyle(
+        BTheme.of(context),
+        current: selected,
+        marker: ControlMarker.bar,
+        radius: BGeo.radiusMedium,
+        padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+      ),
+      child: Semantics(
+        selected: selected,
+        child: Row(
+          children: [
+            Icon(icon, size: BSizes.iconMedium),
+            const SizedBox(width: 10),
+            Expanded(child: Text(label)),
+          ],
         ),
       ),
     );
@@ -341,10 +322,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           child: SizedBox(
             width: 1,
             height: constraints.maxHeight * 0.75,
-            child: ColoredBox(
-              // ignore: theme_lints/faded_role, quieter than the panel edge
-              color: theme.colors.divider.withValues(alpha: 0.55),
-            ),
+            child: ColoredBox(color: theme.colors.divider),
           ),
         ),
       ),
@@ -392,28 +370,30 @@ class _SettingsDialogState extends State<SettingsDialog> {
             context,
             label: 'Build ${gitSha.substring(0, math.min(7, gitSha.length))}',
             url: '$_repositoryUrl/commit/$gitSha',
-            muted: true,
           ),
       ],
     );
   }
 
-  Widget _aboutLink(BuildContext context, {required String label, required String url, bool muted = false}) {
+  Widget _aboutLink(BuildContext context, {required String label, required String url}) {
     final theme = BTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 36),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            foregroundColor: muted ? theme.colors.secondary : null,
-          ),
+          style: const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 4, vertical: 6))),
           onPressed: () => _openAboutLink(url),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label, style: const TextStyle(decoration: TextDecoration.underline)),
+              Text(
+                label,
+                style: theme.typo.body.copyWith(
+                  color: theme.colors.indicator,
+                  decoration: TextDecoration.underline,
+                  decorationColor: theme.colors.indicator,
+                ),
+              ),
               const SizedBox(width: 8),
               const Icon(Icons.north_east, size: BSizes.iconMedium),
             ],
@@ -444,7 +424,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
           'Background',
           style: theme.typo.label,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: BSpacing.related),
         Select<CanvasBackgroundKind>(
           key: const ValueKey('canvas-background-select'),
           value: _canvasBackgroundKind,
@@ -460,7 +440,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
             widget.onCanvasBackgroundChanged?.call(kind);
           },
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: BSpacing.group),
         Text(
           'Data',
           style: theme.typo.label,
@@ -528,24 +508,9 @@ class _AppearanceSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (appearance.offersSurfaceStyle) ...[
-          Text('Surface style', style: theme.typo.label),
-          const SizedBox(height: 10),
-          Select<SurfaceStyle>(
-            key: const ValueKey('surface-style-select'),
-            value: appearance.surfaceStyle,
-            options: const [
-              SelectOption(value: SurfaceStyle.solid, label: 'Solid'),
-              SelectOption(value: SurfaceStyle.glass, label: 'Glass'),
-            ],
-            onChanged: onSurfaceStyleChanged,
-          ),
-          if (surfaceSaveFailed) const _InlineStatus('Could not save surface style preference.'),
-        ],
-        if (appearance.offersSurfaceStyle && appearance.offersThemeMode) const SizedBox(height: 20),
         if (appearance.offersThemeMode) ...[
           Text('Theme', style: theme.typo.label),
-          const SizedBox(height: 10),
+          const SizedBox(height: BSpacing.related),
           Select<ThemeMode>(
             key: const ValueKey('theme-select'),
             value: appearance.themeMode,
@@ -556,6 +521,21 @@ class _AppearanceSettings extends StatelessWidget {
             onChanged: onThemeModeChanged,
           ),
           if (themeSaveFailed) const _InlineStatus('Could not save theme preference.'),
+        ],
+        if (appearance.offersSurfaceStyle && appearance.offersThemeMode) const SizedBox(height: BSpacing.group),
+        if (appearance.offersSurfaceStyle) ...[
+          Text('Surface style', style: theme.typo.label),
+          const SizedBox(height: BSpacing.related),
+          Select<SurfaceStyle>(
+            key: const ValueKey('surface-style-select'),
+            value: appearance.surfaceStyle,
+            options: const [
+              SelectOption(value: SurfaceStyle.solid, label: 'Solid'),
+              SelectOption(value: SurfaceStyle.glass, label: 'Glass'),
+            ],
+            onChanged: onSurfaceStyleChanged,
+          ),
+          if (surfaceSaveFailed) const _InlineStatus('Could not save surface style preference.'),
         ],
       ],
     );

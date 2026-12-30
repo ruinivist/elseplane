@@ -24,10 +24,10 @@ plugins:
     diagnostics:
       raw_color: true
       faded_role: true
-      raw_text_size: false
-      raw_radius: false
-      raw_icon_size: false
-      raw_duration: false
+      raw_text_size: true
+      raw_radius: true
+      raw_icon_size: true
+      raw_duration: true
       unapproved_icon: false
 
 linter:

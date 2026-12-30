@@ -1,6 +1,7 @@
 // Provides the canvas file-tree popup and its controlled node model.
 // Used by the canvas file picker and isolated previews.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/surface.dart';
@@ -88,9 +89,7 @@ class _FileTreePopupState extends State<FileTreePopup> {
   static const _width = 380.0;
   static const _minHeight = 360.0;
   static const _maxHeight = 420.0;
-  static const _rowHeight = 30.0;
   static const _indent = 18.0;
-  static const _iconSize = 16.0;
 
   // ---------- Keyboard focus ----------
 
@@ -311,7 +310,6 @@ class _FileTreePopupState extends State<FileTreePopup> {
     final isFolder = node.type == FileTreeNodeType.folder;
     final isExpanded = isFolder && widget.expandedIds.contains(node.id);
     final isSelected = !isFolder && widget.selectedId == node.id;
-    const radius = BGeo.radiusSmall;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -325,94 +323,64 @@ class _FileTreePopupState extends State<FileTreePopup> {
             acceptsChildren: isFolder,
             canMove: (sourceId, position) => widget.canMove(sourceId, node.id, FileTreeDropPosition._fromRow(position)),
             onMove: (sourceId, position) => widget.onMove(sourceId, node.id, FileTreeDropPosition._fromRow(position)),
-            child: Semantics(
-              button: true,
-              selected: isSelected,
-              expanded: isFolder ? isExpanded : null,
-              child: ContextMenu(
-                groups: [widget.actionsFor(node)],
-                onClose: _restoreFocus,
-                child: Focus(
-                  canRequestFocus: false,
-                  onKeyEvent: _onKeyEvent,
-                  child: InkWell(
-                    key: ValueKey('file-tree-node-${node.id}'),
-                    focusNode: _focusNode(node.id),
-                    onFocusChange: (focused) {
-                      if (focused) {
-                        _focusedId = node.id;
-                        _revealFocusedRow();
-                      }
-                    },
-                    borderRadius: radius,
-                    mouseCursor: SystemMouseCursors.click,
-                    onTap: () {
-                      if (!widget.enabled) return;
-                      _focusNode(node.id).requestFocus();
-                      if (isFolder) {
-                        widget.onToggle(node);
-                      } else {
-                        widget.onSelect(node);
-                      }
-                    },
-                    overlayColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.pressed)) return theme.colors.pressed;
-                      if (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)) {
-                        return theme.colors.hover;
-                      }
-                      return Colors.transparent;
-                    }),
-                    child: Container(
-                      height: _rowHeight,
-                      padding: const EdgeInsets.only(right: 6),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? theme.colors.current
-                            : widget.editingId == node.id
-                            ? theme.colors.inset
-                            : Colors.transparent,
-                        borderRadius: radius,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 3,
-                            height: _rowHeight,
-                            decoration: BoxDecoration(
-                              color: isSelected ? theme.colors.accent : null,
-                              borderRadius: radius,
-                            ),
-                          ),
-                          const SizedBox(width: 3),
-                          SizedBox(
-                            width: _iconSize,
-                            child: isFolder
-                                ? Icon(
-                                    isExpanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
-                                    size: 14,
-                                    color: theme.colors.disabled,
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(width: 5),
-                          Icon(
-                            isFolder ? LucideIcons.folder : LucideIcons.file,
-                            size: _iconSize,
-                            color: theme.colors.secondary,
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: widget.editingId == node.id
-                                ? widget.editor!
-                                : Text(
-                                    node.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typo.body,
-                                  ),
-                          ),
-                        ],
-                      ),
+            child: ContextMenu(
+              groups: [widget.actionsFor(node)],
+              onClose: _restoreFocus,
+              child: Focus(
+                canRequestFocus: false,
+                onKeyEvent: _onKeyEvent,
+                child: TextButton(
+                  key: ValueKey('file-tree-node-${node.id}'),
+                  focusNode: _focusNode(node.id),
+                  onFocusChange: (focused) {
+                    if (focused) {
+                      _focusedId = node.id;
+                      _revealFocusedRow();
+                    }
+                  },
+                  onPressed: () {
+                    if (!widget.enabled) return;
+                    _focusNode(node.id).requestFocus();
+                    if (isFolder) {
+                      widget.onToggle(node);
+                    } else {
+                      widget.onSelect(node);
+                    }
+                  },
+                  style: rowStyle(
+                    theme,
+                    current: isSelected,
+                    marker: ControlMarker.bar,
+                    height: BSizes.controlSmall,
+                    padding: const EdgeInsets.only(left: 6, right: 6),
+                  ),
+                  child: Semantics(
+                    selected: isSelected,
+                    expanded: isFolder ? isExpanded : null,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: BSizes.iconSmall,
+                          child: isFolder
+                              ? Icon(
+                                  isExpanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
+                                  size: BSizes.iconSmall,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 5),
+                        Icon(isFolder ? LucideIcons.folder : LucideIcons.file, size: BSizes.iconSmall),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: widget.editingId == node.id
+                              ? widget.editor!
+                              : Text(
+                                  node.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

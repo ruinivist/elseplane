@@ -89,23 +89,19 @@ Color _mix(Color base, Color added, double strength) => Color(Color.lerp(base, a
 @immutable
 class BTypo {
   BTypo(BColors colors)
-    : caption = TextStyle(fontFamily: defaultFontFamily, fontSize: 12, fontWeight: FontWeight.w400, color: colors.text),
-      body = TextStyle(fontFamily: defaultFontFamily, fontSize: 13, fontWeight: FontWeight.w400, color: colors.text),
-      label = TextStyle(fontFamily: defaultFontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: colors.strong),
-      heading = TextStyle(
-        fontFamily: defaultFontFamily,
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        height: 1.3,
-        color: colors.strong,
-      ),
-      code = TextStyle(
-        fontFamily: defaultFontFamily,
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        height: 1.4,
-        color: colors.text,
-      );
+    : caption = _style(12, 16, FontWeight.w400, colors.text),
+      body = _style(13, 18, FontWeight.w400, colors.text),
+      label = _style(13, 18, FontWeight.w600, colors.strong),
+      heading = _style(20, 26, FontWeight.w600, colors.strong),
+      code = _style(14, 19.6, FontWeight.w400, colors.text);
+
+  static TextStyle _style(double size, double line, FontWeight weight, Color color) => TextStyle(
+    fontFamily: defaultFontFamily,
+    fontSize: size,
+    height: line / size,
+    fontWeight: weight,
+    color: color,
+  );
 
   final TextStyle caption;
   final TextStyle body;

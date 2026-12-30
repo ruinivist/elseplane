@@ -1465,6 +1465,7 @@ void main() {
   });
 
   testWidgets('rotated object menu stays in screen coordinates under zoom near edges', (tester) async {
+    setViewSize(tester, const Size(800, 700));
     var document = _editorDocument('code');
     document = document.withElements(
       (elements) => elements[0] = (elements.first as CodeElementData).copyWith(
@@ -1479,13 +1480,13 @@ void main() {
     final rect = tester.getRect(find.widgetWithText(SubmenuButton, 'Arrange'));
     expect(rect.width, greaterThan(rect.height));
     expect(rect.right, lessThanOrEqualTo(800));
-    expect(rect.bottom, lessThanOrEqualTo(600));
+    expect(rect.bottom, lessThanOrEqualTo(700));
     await _openArrange(tester);
     for (final label in ['Bring Forward', 'Send Backward', 'Bring to Front', 'Send to Back']) {
       final bounds = tester.getRect(find.text(label));
       expect(bounds.left, greaterThanOrEqualTo(0));
       expect(bounds.right, lessThanOrEqualTo(800));
-      expect(bounds.bottom, lessThanOrEqualTo(600));
+      expect(bounds.bottom, lessThanOrEqualTo(700));
     }
   });
 

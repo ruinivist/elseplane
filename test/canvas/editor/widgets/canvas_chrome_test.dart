@@ -223,7 +223,7 @@ void main() {
   });
 
   testWidgets('a longer name or larger text moves the title below the toolbar', (tester) async {
-    setViewSize(tester, const Size(1000, 700));
+    setViewSize(tester, const Size(900, 700));
     final chrome = _Chrome();
 
     Future<bool> titleBelow({MediaQueryData media = const MediaQueryData()}) async {

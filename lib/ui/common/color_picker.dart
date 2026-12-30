@@ -1,6 +1,7 @@
 // Provides the app's compact HSV color picker.
 // Used by editor surfaces that need direct color selection.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/services.dart';
@@ -9,12 +10,9 @@ import 'package:material_ui/material_ui.dart';
 // ---------- Geometry ----------
 
 const _popoverWidth = 232.0;
-const _pickerRadius = BorderRadius.all(Radius.circular(8));
-const _trackRadius = BorderRadius.all(Radius.circular(5));
 const _trackHeight = 10.0;
 const _handleRadius = 7.0;
 const _swatchSize = 20.0;
-const _swatchRingInset = 2.0;
 
 // ---------- Color control ----------
 
@@ -35,7 +33,8 @@ class ColorControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = BTheme.of(context).colors;
+    final theme = BTheme.of(context);
+    final colors = theme.colors;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,31 +50,17 @@ class ColorControl extends StatelessWidget {
                   label: 'Use ${swatch.label}',
                   child: IconButton(
                     key: ValueKey('color-preset-${swatch.label}'),
-                    constraints: BoxConstraints.tight(const Size.square(BSizes.controlSmall)),
-                    onPressed: () => onChanged(swatch.color),
-                    style: IconButton.styleFrom(
-                      padding: const EdgeInsets.all(_swatchRingInset),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: const CircleBorder(),
+                    style: controlStyle(theme, current: color == swatch.color, marker: ControlMarker.ring).merge(
+                      BSizes.compactIconButtonStyle,
                     ),
+                    onPressed: () => onChanged(swatch.color),
                     icon: DecoratedBox(
                       decoration: BoxDecoration(
+                        color: swatch.color,
                         shape: BoxShape.circle,
-                        border: color == swatch.color ? Border.all(color: colors.indicator, width: 2) : null,
+                        border: Border.all(color: colors.divider),
                       ),
-                      child: SizedBox.square(
-                        dimension: BSizes.controlSmall - 2 * _swatchRingInset,
-                        child: Center(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: swatch.color,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: colors.divider),
-                            ),
-                            child: const SizedBox.square(dimension: _swatchSize),
-                          ),
-                        ),
-                      ),
+                      child: const SizedBox.square(dimension: _swatchSize),
                     ),
                   ),
                 ),
@@ -83,13 +68,7 @@ class ColorControl extends StatelessWidget {
             IconButton(
               key: const ValueKey('color-picker-toggle'),
               tooltip: expanded ? 'Hide custom color picker' : 'Show custom color picker',
-              constraints: BoxConstraints.tight(const Size.square(BSizes.controlSmall)),
-              iconSize: BSizes.iconMedium,
-              style: IconButton.styleFrom(
-                padding: const EdgeInsets.all(6),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: const CircleBorder(),
-              ),
+              style: BSizes.compactIconButtonStyle,
               onPressed: () => onExpandedChanged(!expanded),
               icon: DecoratedBox(
                 decoration: BoxDecoration(
@@ -106,8 +85,8 @@ class ColorControl extends StatelessWidget {
           ],
         ),
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 260),
-          reverseDuration: const Duration(milliseconds: 180),
+          duration: BMotion.reveal,
+          reverseDuration: BMotion.dismiss,
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeOutCubic,
           layoutBuilder: (currentChild, previousChildren) => Stack(
@@ -255,8 +234,11 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
                   textAlign: TextAlign.center,
                   textCapitalization: TextCapitalization.characters,
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[#0-9a-fA-F]'))],
-                  style: theme.typo.body.copyWith(fontSize: 11),
-                  decoration: _inputDecoration(theme),
+                  style: theme.typo.caption,
+                  decoration: const InputDecoration(
+                    counterText: '',
+                    contentPadding: EdgeInsets.all(BSpacing.related),
+                  ),
                   onChanged: _setHex,
                   onSubmitted: (_) => _normalizeHex(),
                 ),
@@ -264,25 +246,6 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration(BTheme theme) {
-    final colors = theme.colors;
-    return InputDecoration(
-      counterText: '',
-      isDense: true,
-      filled: true,
-      fillColor: colors.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BGeo.radiusMedium,
-        borderSide: BorderSide(color: colors.controlBorder),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BGeo.radiusMedium,
-        borderSide: BorderSide(color: colors.indicator, width: 2),
       ),
     );
   }
@@ -502,7 +465,7 @@ class _SaturationValuePainter extends CustomPainter {
     final rect = Offset.zero & size;
     canvas
       ..save()
-      ..clipRRect(_pickerRadius.toRRect(rect))
+      ..clipRRect(BGeo.radiusMedium.toRRect(rect))
       ..drawRect(rect, Paint()..color = HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor())
       ..drawRect(
         rect,
@@ -551,7 +514,7 @@ class _HuePainter extends CustomPainter {
     final track = Rect.fromLTWH(0, (size.height - _trackHeight) / 2, size.width, _trackHeight);
     canvas
       ..save()
-      ..clipRRect(_trackRadius.toRRect(track))
+      ..clipRRect(RRect.fromRectAndRadius(track, Radius.circular(track.height / 2)))
       ..drawRect(track, Paint()..shader = LinearGradient(colors: _colors).createShader(track))
       ..restore();
     _paintHandle(
@@ -584,7 +547,7 @@ class _AlphaPainter extends CustomPainter {
     final track = Rect.fromLTWH(0, (size.height - _trackHeight) / 2, size.width, _trackHeight);
     canvas
       ..save()
-      ..clipRRect(_trackRadius.toRRect(track))
+      ..clipRRect(RRect.fromRectAndRadius(track, Radius.circular(track.height / 2)))
       ..drawRect(track, Paint()..color = _white);
     _paintCheckerboard(canvas, track, checker, 5);
     canvas

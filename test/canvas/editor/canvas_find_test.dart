@@ -40,7 +40,7 @@ void main() {
                   unawaited(
                     showScaleDialog<CanvasFindChoice>(
                       context: context,
-                      barrierColor: Colors.transparent,
+                      dimmed: false,
                       builder: (_) => CanvasFindDialog(search: search, rank: (_) => []),
                     ),
                   );
@@ -80,7 +80,7 @@ void main() {
             onPressed: () async {
               choice = await showScaleDialog<CanvasFindChoice>(
                 context: context,
-                barrierColor: Colors.transparent,
+                dimmed: false,
                 builder: (_) => CanvasFindDialog(search: search, rank: (result) => result.hits.isEmpty ? [] : rows),
               );
             },

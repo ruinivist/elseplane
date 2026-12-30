@@ -192,10 +192,14 @@ class BlockTitleTab extends StatelessWidget {
                   ignoring: !editing,
                   child: Row(
                     children: [
-                      if (locked) const SizedBox(width: titleLockWidth, child: Icon(Icons.lock_outline, size: 16)),
+                      if (locked)
+                        const SizedBox(
+                          width: titleLockWidth,
+                          child: Icon(Icons.lock_outline, size: BSizes.iconSmall),
+                        ),
                       Expanded(
                         child: !editing && controller.text.trim().isEmpty
-                            ? Text(titleHint, maxLines: 1, style: style.copyWith(color: colors.disabled))
+                            ? Text(titleHint, maxLines: 1, style: style.copyWith(color: colors.secondary))
                             : TextFormField(
                                 key: fieldKey ?? ValueKey(editing ? '$kind-title-input' : '$kind-title-text'),
                                 contextMenuBuilder: null,
@@ -213,8 +217,10 @@ class BlockTitleTab extends StatelessWidget {
                                 enableInteractiveSelection: editing,
                                 decoration: InputDecoration(
                                   hintText: titleHint,
-                                  hintStyle: style.copyWith(color: colors.disabled),
+                                  hintStyle: style.copyWith(color: colors.secondary),
                                   border: InputBorder.none,
+                                  filled: false,
+                                  contentPadding: EdgeInsets.zero,
                                   isCollapsed: true,
                                 ),
                               ),

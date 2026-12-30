@@ -1,6 +1,7 @@
 // Presents the cancellable and saving phases of a GitHub repository import.
 
 import 'package:elseplane/github/github_sync.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
@@ -126,7 +127,7 @@ class _GitHubImportDialog extends StatelessWidget {
     children: [
       ExcludeSemantics(
         child: SizedBox.square(
-          dimension: 18,
+          dimension: BSizes.iconMedium,
           child: CircularProgressIndicator(strokeWidth: 2, color: theme.colors.text),
         ),
       ),
@@ -171,6 +172,7 @@ class _GitHubImportDialog extends StatelessWidget {
       ),
       if (phase == GitHubImportPhase.confirm)
         FilledButton(
+          style: attempt.overwritePaths.isEmpty ? null : filledStyle(BTheme.of(context), danger: true),
           onPressed: () {
             if (attempt.phase == GitHubImportPhase.confirm) sync.confirmImport(attempt);
           },

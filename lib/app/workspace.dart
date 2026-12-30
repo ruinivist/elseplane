@@ -20,7 +20,9 @@ import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/publishing/publisher.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/preset_colors.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
@@ -291,7 +293,7 @@ class _WorkspaceState extends State<Workspace> {
       final github = _github;
       final selectedId = await showScaleDialog<String>(
         context: context,
-        barrierColor: Colors.transparent,
+        dimmed: false,
         builder: (_) {
           if (github == null) return CanvasFilePicker(controller: _library);
           return ListenableBuilder(
@@ -472,7 +474,11 @@ class _WorkspaceState extends State<Workspace> {
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-              TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Overwrite and import')),
+              FilledButton(
+                style: filledStyle(BTheme.of(context), danger: true),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Overwrite and import'),
+              ),
             ],
           ),
         ) ??
