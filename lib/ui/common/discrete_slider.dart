@@ -119,38 +119,13 @@ class _DiscreteSliderThumbShape extends SliderComponentShape {
     required double textScaleFactor,
     required Size sizeWithOverflow,
   }) {
-    final canvas = context.canvas;
-    final thumbPath = Path()
-      ..addOval(
-        Rect.fromCircle(
-          center: center,
-          radius: _thumbDiameter / 2,
-        ),
-      );
-    canvas.drawShadow(thumbPath, colors.shadow, 2, true);
-
-    final thumbColor = Color.lerp(
-      colors.inset,
-      Color.lerp(
-        colors.raised,
-        colors.surface,
-        activationAnimation.value,
-      ),
-      enableAnimation.value,
-    );
-    canvas
+    // The disabled color is see-through, so it needs a base that hides the track.
+    final disabled = Color.alphaBlend(colors.disabled, colors.raised);
+    final canvas = context.canvas
       ..drawCircle(
         center,
         _thumbDiameter / 2,
-        Paint()..color = thumbColor!,
-      )
-      ..drawCircle(
-        center,
-        _thumbDiameter / 2 - 0.5,
-        Paint()
-          ..color = Color.lerp(colors.divider, colors.controlBorder, enableAnimation.value)!
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
+        Paint()..color = Color.lerp(disabled, colors.accent, enableAnimation.value)!,
       );
     if (focused) {
       canvas.drawCircle(

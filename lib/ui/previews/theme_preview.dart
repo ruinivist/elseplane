@@ -115,7 +115,10 @@ class _Colors extends StatelessWidget {
           ('secondary', colors.secondary),
           ('disabled', colors.disabled),
           ('divider', colors.divider),
-          ('controlBorder', colors.controlBorder),
+          ('control', colors.control),
+          ('controlHover', colors.controlHover),
+          ('controlPressed', colors.controlPressed),
+          ('field', colors.field),
           ('accent', colors.accent),
           ('indicator', colors.indicator),
           ('action', colors.action),
@@ -302,7 +305,7 @@ class _Sizes extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: corners,
-        border: Border.all(color: colors.controlBorder),
+        border: Border.all(color: colors.divider),
       ),
     );
     return Wrap(

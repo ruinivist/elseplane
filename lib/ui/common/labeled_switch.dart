@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 // ---------- Geometry ----------
 
 const _switchSize = Size(34, 20);
-const _thumbSize = 16.0;
+const _thumbSize = 14.0;
 const _highlightInset = 8.0;
 
 // ---------- Widgets ----------
@@ -56,7 +56,6 @@ class LabeledSwitch extends StatelessWidget {
     final toggle = onChanged == null ? null : () => onChanged!(!value);
 
     final on = value && toggle != null;
-    final edge = Border.all(color: toggle == null ? colors.divider : colors.controlBorder);
     final content = Row(
       children: [
         Expanded(
@@ -67,28 +66,19 @@ class LabeledSwitch extends StatelessWidget {
           size: _switchSize,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: on ? colors.accent : colors.inset,
-              border: on ? null : edge,
+              color: on ? colors.accent : colors.controlHover,
               borderRadius: BorderRadius.circular(_switchSize.height / 2),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(2),
+              padding: const EdgeInsets.all(3),
               child: AnimatedAlign(
                 alignment: value ? Alignment.centerRight : Alignment.centerLeft,
                 duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : BMotion.quick,
                 curve: Curves.easeOutCubic,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: toggle == null ? colors.disabled : colors.raised,
+                    color: on ? colors.raised : (toggle == null ? colors.disabled : colors.secondary),
                     shape: BoxShape.circle,
-                    border: on ? null : edge,
-                    boxShadow: [
-                      BoxShadow(
-                        color: colors.shadow,
-                        blurRadius: 2,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
                   ),
                   child: const SizedBox.square(dimension: _thumbSize),
                 ),

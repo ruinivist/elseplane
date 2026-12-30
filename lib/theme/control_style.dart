@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 /// What a current item shows besides its color.
 enum ControlMarker { bar, line, ring }
 
-/// A control without its own look. [fill] is its background, which stays below the state colors.
+/// A control without its own look. [filled] gives it a background at rest, like an outlined button.
 /// [quiet] text is supporting text until the control is used.
 /// [focused] shows the keyboard outline on an item that keys reach while focus stays elsewhere.
 ButtonStyle controlStyle(
@@ -20,10 +20,15 @@ ButtonStyle controlStyle(
   bool focused = false,
   bool danger = false,
   bool quiet = false,
-  Color fill = Colors.transparent,
+  bool filled = false,
   BorderRadius radius = BGeo.radiusMedium,
 }) {
   final colors = theme.colors;
+  final (rest, hover, pressed) = filled
+      ? (colors.control, colors.controlHover, colors.controlPressed)
+      : current
+      ? (colors.current, colors.currentHover, colors.pressed)
+      : (Colors.transparent, colors.hover, colors.pressed);
   Color? foreground(Set<WidgetState> states, Color rest) => states.contains(WidgetState.disabled)
       ? colors.disabled
       : danger
@@ -43,15 +48,9 @@ ButtonStyle controlStyle(
     }),
     iconColor: WidgetStateProperty.resolveWith((states) => foreground(states, colors.secondary)),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
-      final hovered = states.contains(WidgetState.hovered);
-      final state = states.contains(WidgetState.disabled)
-          ? Colors.transparent
-          : states.contains(WidgetState.pressed)
-          ? colors.pressed
-          : current
-          ? (hovered ? colors.currentHover : colors.current)
-          : (hovered ? colors.hover : Colors.transparent);
-      return Color.alphaBlend(state, fill);
+      if (states.contains(WidgetState.disabled)) return filled ? rest : Colors.transparent;
+      if (states.contains(WidgetState.pressed)) return pressed;
+      return states.contains(WidgetState.hovered) ? hover : rest;
     }),
   );
 }

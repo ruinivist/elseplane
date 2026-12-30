@@ -37,7 +37,6 @@ class BColors {
   late final Color secondary = _theme.secondary;
   late final Color disabled = _theme.disabled ?? text.withValues(alpha: 0.6);
   late final Color divider = _theme.divider ?? _mix(surface, text, 0.16);
-  late final Color controlBorder = _theme.controlBorder;
 
   // ---------- Canvas drawings ----------
 
@@ -47,11 +46,19 @@ class BColors {
 
   late final Color accent = _theme.accent;
   late final Color indicator = _theme.indicator ?? accent;
-  late final Color action = _theme.action;
+  late final Color action = _theme.action ?? accent;
   late final Color onAction = _theme.onAction ?? readableOn(action);
   late final Color danger = _theme.danger;
   late final Color dangerFill = _theme.dangerFill ?? danger;
   late final Color onDanger = _theme.onDanger ?? readableOn(dangerFill);
+
+  // ---------- Controls ----------
+
+  // See-through, so a button stands out from whatever it sits on.
+  late final Color control = text.withValues(alpha: _dark ? 0.10 : 0.06);
+  late final Color controlHover = text.withValues(alpha: _dark ? 0.18 : 0.115);
+  late final Color controlPressed = text.withValues(alpha: _dark ? 0.26 : 0.17);
+  late final Color field = _mix(canvas, surface, 0.2);
 
   // ---------- States ----------
 

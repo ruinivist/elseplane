@@ -26,38 +26,41 @@ This guide says which color, text style, size, icon and shared widget to use.
 ## Colors
 
 Read them from `BTheme.of(context).colors`. Their values live only in `lib/theme`. A theme sets
-eight main colors, and `BColors` calculates every other role that the theme does not set itself.
+six main colors, and `BColors` calculates every other role that the theme does not set itself.
 Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 
 | Role | Use it for |
 | --- | --- |
 | `canvas` | The canvas |
 | `grid` | Canvas dots and lines |
-| `surface` | Blocks, fields and dropdown buttons |
-| `raised` | Slider and switch thumbs, and drag previews. For panels use `Surface` |
-| `inset` | Quotes, code fences, line number columns, and switches that are off |
+| `surface` | Blocks on the canvas |
+| `raised` | The thumb of a switch that is on, color picker handles and drag previews. For panels use `Surface` |
+| `inset` | Quotes, code fences, line number columns, and disabled filled buttons |
 | `backdrop` | The dimming behind a dialog |
 | `text` | Body text and menu rows |
 | `strong` | Headings, titles and labels |
 | `secondary` | Ordinary icons, hints, shortcuts and supporting text |
-| `disabled` | Text, icons and arrows of a disabled control |
-| `divider` | Quiet lines, panel edges and the empty part of a slider. Never the only edge of a control in use |
-| `controlBorder` | Edges of fields, dropdowns and outlined buttons |
+| `disabled` | Text, icons, arrows and thumbs of a disabled control |
+| `divider` | Quiet lines, the edges of panels and fields, and the empty part of a slider |
+| `control` | The see-through fill of outlined buttons and dropdowns |
+| `controlHover` | That same fill while hovered, and the track of a switch that is off |
+| `controlPressed` | That same fill while pressed |
+| `field` | The inside of a text field |
 | `accent` | Switches, sliders, the text cursor and the ring around selected canvas objects |
 | `indicator` | Current-item markers, the keyboard outline, the edge of a field being edited, and links |
 | `action`, `onAction` | The filled main button and its label |
 | `danger` | Errors, Delete in menus, and buttons that lead to a loss |
 | `dangerFill`, `onDanger` | The filled button that confirms a loss, and its label |
-| `hover` | The control under the mouse |
-| `pressed` | The control being pressed |
+| `hover` | The control under the mouse, unless it has a fill of its own |
+| `pressed` | The control being pressed, unless it has a fill of its own |
 | `current` | The open file, active tool, open section or chosen option |
 | `currentHover` | That same item while hovered |
 | `selection` | Selected text |
 | `dropTarget` | Where a dragged item will land, and the selection box you drag |
 
 - Use the four state colors for states only, even if another part happens to match.
-- State colors can be see-through. Paint one once, straight over the background. If it replaces a
-  fill, put that fill below it.
+- State colors and control fills can be see-through. Paint one once, straight over the background.
+- The three `control` fills and `field` are always calculated. A theme cannot set them.
 - There are no success, warning or info colors. Say it in words, with a `secondary` icon.
 - `Surface` handles Glass, panel edges and shadows. Do not read those colors yourself.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
@@ -87,27 +90,28 @@ already use it through the app theme, so most code needs nothing. Never paint a 
 
 | Function | Use it for |
 | --- | --- |
-| `controlStyle` | Anything with its own size. It takes `current` with a `marker`, `focused`, `danger`, `quiet` for supporting text, and a `fill` for a control with its own background |
-| `rowStyle` | A `TextButton` that is a row in a list, with the same options except `quiet` and `fill` |
+| `controlStyle` | Anything with its own size. It takes `current` with a `marker`, `focused`, `danger`, `quiet` for supporting text, and `filled` for a control with a background at rest |
+| `rowStyle` | A `TextButton` that is a row in a list, with the same options except `quiet` and `filled` |
 | `filledStyle` with `danger: true` | The `FilledButton` that confirms a loss |
 
 Change its sizes with `copyWith`. Never set a color there that a state should decide. The few exceptions
-remove an edge, use the text color of another shared style, or mark the active tool's icon.
+use the text color of another shared style, or mark the active tool's icon.
 
 | State | Look |
 | --- | --- |
-| Rest | No background, unless the control has its own, such as a field or filled button |
+| Rest | Outlined buttons and dropdowns have a `control` fill and no edge. Rows, icon buttons and text buttons have no background |
 | Hover | `hover` background and `strong` text |
 | Press | `pressed` background and `strong` text. No ripple, flash or change in size |
 | Current | `current` background, `strong` text and a marker |
 | Current and hovered | `currentHover`. The marker stays |
 | Current and pressed | `pressed`. The marker stays |
 | Keyboard focus | A 2 px `indicator` outline inside the edge. The background does not change |
-| Disabled | `disabled` for text, icons and arrows. No hover or press |
+| Disabled | `disabled` for text, icons and arrows. Outlined buttons and dropdowns keep their fill. No hover or press |
 
-- **Exceptions.** `danger` text stays `danger` in every state. Icons keep their color. Filled
-  buttons mix in 6% of their label color on hover and 12% on press, and use the label color
-  for the keyboard outline. An active tool's icon uses `indicator`. Shortcuts rest at `secondary`.
+- **Exceptions.** `danger` text stays `danger` in every state. Icons keep their color. Outlined
+  buttons and dropdowns use `controlHover` and `controlPressed`. Filled buttons mix in 6% of their
+  label color on hover and 12% on press, and use the label color for the keyboard outline. An active
+  tool's icon uses `indicator`. Shortcuts rest at `secondary`.
 - **The marker** is a 3 px bar at the front for lists you move through, a check at the end
   for lists you choose from, an 8 × 2 px line under a tool, and a ring around a color.
 - **Hover, current and keyboard focus are separate.** They can be on three rows at once, so
@@ -207,8 +211,8 @@ button, because undo brings the object back.
 `dimmed: false`. A confirmation opens with focus on the dialog itself, so Enter does nothing
 until the user picks a button. A form opens in its first field, so pass `focusesContent: true`.
 
-**Fields.** Form and search fields get their box from the app theme: `surface` inside, a 1 px
-`controlBorder` edge that becomes 2 px `indicator` while editing, `radiusMedium` corners and 12
+**Fields.** Form and search fields get their box from the app theme: `field` inside, a 1 px
+`divider` edge that becomes 2 px `indicator` while editing, `radiusMedium` corners and 12
 px at the sides. A form field has its label 4 px above. A search field has a hint, which names
 it for screen readers only while it is empty, so add a `Semantics` label for when it has text.
 Fields typed directly on the canvas, including titles, and renames in a list have no box: set
@@ -218,7 +222,9 @@ Fields typed directly on the canvas, including titles, and renames in a list hav
 
 ## Contrast
 
-Aim for at least 4.5 for text, and 3 for icons, markers, field edges and the keyboard outline.
+Aim for at least 4.5 for text, and 3 for icons, markers, switch thumbs, sliders, the edge
+of a field being edited and the keyboard outline. The fill of a button and the edge of a field at
+rest are faint on purpose, so the label or hint must be easy to read.
 Measure against what is really behind them, including a state color. This applies to the
 canvas, cards, and Glass over the plain canvas. Glass over a bright or dark image can fall below
 it, which the owner accepts.
@@ -235,7 +241,7 @@ colors, so existing themes keep working. Then show it in the theme preview and a
 People see one flat list of named themes. A light and a dark version are two themes.
 
 1. Define a `ThemeDefinition` in `lib/theme`, in the file of its family or a new one. Set the
-   `brightness`, the eight main colors and `syntax`. The `id` is saved on people's devices, so it
+   `brightness`, the six main colors and `syntax`. The `id` is saved on people's devices, so it
    never changes. The `name` is what Settings shows, and it can.
 2. Add it to `themes` in `lib/theme/themes.dart`. Settings, the previews and the contrast test read
    that list. Name it under Appearance in the
@@ -245,7 +251,8 @@ People see one flat list of named themes. A light and a dark version are two the
 4. Run `flutter test test/theme`. It names each color pair that is hard to read, and fails if step 3
    is missing or differs.
 5. Run `make preview` and look at **Theme** and **Controls** in your theme, with Glass and Solid. Add
-   an override only where a calculated color looks wrong.
+   an override only where a calculated color looks wrong. `action` defaults to `accent`. Override it
+   only if the accent does not work as a button, and keep it easy to tell apart from `dangerFill`.
 6. Choose it in the app and look at a canvas with text, code, shapes and an image, an open dialog and
    a menu. Reload to see the loading page.
 

@@ -49,9 +49,8 @@ Widget _buildSelectTrigger({
   required String label,
   required String keyPrefix,
   required BTheme theme,
-  required bool showBorder,
+  required bool filled,
   required double width,
-  required bool compact,
 }) {
   return Semantics(
     key: triggerKey,
@@ -73,11 +72,10 @@ Widget _buildSelectTrigger({
         clipBehavior: Clip.antiAlias,
         onPressed: enabled ? () => controller.isOpen ? controller.close() : controller.open() : null,
         focusNode: focusNode,
-        style: controlStyle(theme, fill: theme.colors.surface).copyWith(
-          side: showBorder ? null : const WidgetStatePropertyAll(BorderSide.none),
+        style: controlStyle(theme, filled: filled).copyWith(
           textStyle: WidgetStatePropertyAll(theme.typo.body),
-          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: compact ? 8 : 12, vertical: 6)),
-          minimumSize: WidgetStatePropertyAll(Size(0, compact ? BSizes.controlSmall : BSizes.controlMedium)),
+          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: filled ? 12 : 8, vertical: 6)),
+          minimumSize: WidgetStatePropertyAll(Size(0, filled ? BSizes.controlMedium : BSizes.controlSmall)),
           fixedSize: WidgetStatePropertyAll(Size.fromWidth(width)),
         ),
         child: Row(
@@ -138,14 +136,12 @@ class Select<T> extends StatefulWidget {
     required this.value,
     required this.options,
     required this.onChanged,
-    this.showBorder = true,
     super.key,
   });
 
   final T value;
   final List<SelectOption<T>> options;
   final ValueChanged<T>? onChanged;
-  final bool showBorder;
 
   @override
   State<Select<T>> createState() => _SelectState<T>();
@@ -251,9 +247,8 @@ class _SelectState<T> extends State<Select<T>> {
         label: _findOption(widget.options, widget.value)?.label ?? '',
         keyPrefix: 'select',
         theme: _theme,
-        showBorder: widget.showBorder,
+        filled: true,
         width: _preferredWidth,
-        compact: false,
       ),
     );
   }
@@ -274,7 +269,7 @@ class SearchableSelect<T> extends StatefulWidget {
     this.placeholder = '',
     this.onMenuPointerDown,
     this.preferredValues = const [],
-    this.showBorder = true,
+    this.filled = true,
     super.key,
   });
 
@@ -285,7 +280,9 @@ class SearchableSelect<T> extends StatefulWidget {
   final String placeholder;
   final ValueChanged<T>? onChanged;
   final ValueChanged<PointerDownEvent>? onMenuPointerDown;
-  final bool showBorder;
+
+  /// False blends the closed control into its background and makes it smaller.
+  final bool filled;
 
   @override
   State<SearchableSelect<T>> createState() => _SearchableSelectState<T>();
@@ -416,7 +413,7 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final compact = !widget.showBorder;
+    final compact = !widget.filled;
     final menuWidth = (compact ? _preferredWidth : _triggerWidth) - 8;
     final visibleOptions = _visibleOptions;
     return MenuAnchor(
@@ -520,9 +517,8 @@ class _SearchableSelectState<T> extends State<SearchableSelect<T>> {
         label: _triggerLabel,
         keyPrefix: 'searchable-select',
         theme: _theme,
-        showBorder: widget.showBorder,
+        filled: widget.filled,
         width: compact ? _compactTriggerWidth : _preferredWidth,
-        compact: compact,
       ),
     );
   }

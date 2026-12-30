@@ -43,7 +43,6 @@ void main() {
           check('link on $place', colors.indicator, background, 4.5);
           check('accent marker on $place', colors.accent, background, 3);
           check('indicator on $place', colors.indicator, background, 3);
-          check('control edge on $place', colors.controlBorder, background, 3);
           check('selected text on $place', colors.text, Color.alphaBlend(colors.selection, background), 4.5);
         }
         for (final MapEntry(key: place, value: background) in rows.entries) {
@@ -59,17 +58,25 @@ void main() {
         check('link in a quote', colors.indicator, colors.inset, 4.5);
         check('line number on inset', colors.secondary, colors.inset, 4.5);
         check('tooltip', colors.surface, colors.text, 4.5);
-        for (final danger in [false, true]) {
-          final button = filledStyle(theme, danger: danger);
+        final buttons = {
+          'outlined button': controlStyle(theme, filled: true),
+          'main button': filledStyle(theme),
+          'danger button': filledStyle(theme, danger: true),
+        };
+        for (final MapEntry(key: name, value: button) in buttons.entries) {
           for (final states in [
             <WidgetState>{},
             {WidgetState.hovered},
             {WidgetState.pressed},
           ]) {
-            final label = button.foregroundColor!.resolve(states)!;
-            check('filled button, danger $danger, $states', label, button.backgroundColor!.resolve(states)!, 4.5);
+            final fill = Color.alphaBlend(button.backgroundColor!.resolve(states)!, panel);
+            check('$name, $states', button.foregroundColor!.resolve(states)!, fill, 4.5);
           }
         }
+        check('typed text in a field', colors.text, colors.field, 4.5);
+        check('hint in a field', colors.secondary, colors.field, 4.5);
+        check('switch thumb when on', colors.raised, colors.accent, 3);
+        check('switch thumb when off', colors.secondary, Color.alphaBlend(colors.controlHover, panel), 3);
 
         for (final preset in CanvasPreset.values) {
           check('${preset.id} preset on canvas', preset.resolve(colors), colors.canvas, 4.5);

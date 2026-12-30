@@ -47,11 +47,7 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
     textButtonTheme: TextButtonThemeData(style: button(controlStyle(theme))),
     menuButtonTheme: MenuButtonThemeData(style: rowStyle(theme)),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: button(controlStyle(theme)).copyWith(
-        side: WidgetStateProperty.resolveWith(
-          (states) => BorderSide(color: states.contains(WidgetState.disabled) ? colors.divider : colors.controlBorder),
-        ),
-      ),
+      style: button(controlStyle(theme, filled: true)).copyWith(side: const WidgetStatePropertyAll(BorderSide.none)),
     ),
     filledButtonTheme: FilledButtonThemeData(style: button(filledStyle(theme))),
     iconButtonTheme: IconButtonThemeData(
@@ -78,7 +74,7 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
-      fillColor: colors.surface,
+      fillColor: colors.field,
       hoverColor: Colors.transparent,
       contentPadding: const EdgeInsets.symmetric(horizontal: BSpacing.panel, vertical: 9),
       hintStyle: WidgetStateTextStyle.resolveWith(
@@ -92,11 +88,9 @@ ThemeData buildThemeData(ThemeDefinition definition, SurfaceStyle surfaceStyle) 
             ? colors.danger
             : focused
             ? colors.indicator
-            : states.contains(WidgetState.disabled)
-            ? colors.divider
             : states.contains(WidgetState.hovered)
             ? colors.secondary
-            : colors.controlBorder;
+            : colors.divider;
         return OutlineInputBorder(
           borderRadius: BGeo.radiusMedium,
           gapPadding: 0, // Otherwise it widens the padding.
@@ -136,7 +130,7 @@ ColorScheme _colorScheme(BColors colors, Brightness brightness) => ColorScheme(
   surfaceContainerHigh: colors.raised,
   surfaceContainerHighest: colors.inset,
   onSurfaceVariant: colors.secondary,
-  outline: colors.controlBorder,
+  outline: colors.divider,
   outlineVariant: colors.divider,
   shadow: colors.shadow,
   scrim: colors.backdrop,

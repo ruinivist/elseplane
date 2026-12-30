@@ -16,9 +16,7 @@ class ThemeDefinition {
     required this.surface,
     required this.text,
     required this.secondary,
-    required this.controlBorder,
     required this.accent,
-    required this.action,
     required this.danger,
     required this.syntax,
     this.canvasPalette,
@@ -30,6 +28,7 @@ class ThemeDefinition {
     this.disabled,
     this.divider,
     this.indicator,
+    this.action,
     this.onAction,
     this.dangerFill,
     this.onDanger,
@@ -59,9 +58,7 @@ class ThemeDefinition {
   final Color surface;
   final Color text;
   final Color secondary;
-  final Color controlBorder;
   final Color accent;
-  final Color action;
   final Color danger;
   final SyntaxColors syntax;
 
@@ -78,6 +75,7 @@ class ThemeDefinition {
   final Color? disabled;
   final Color? divider;
   final Color? indicator;
+  final Color? action;
   final Color? onAction;
   final Color? dangerFill;
   final Color? onDanger;

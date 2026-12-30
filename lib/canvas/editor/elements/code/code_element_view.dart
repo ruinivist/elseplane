@@ -290,7 +290,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                               for (final language in CodeLanguage.values)
                                 SelectOption(value: language, label: language.label),
                             ],
-                            showBorder: false,
+                            filled: false,
                             onChanged: (language) {
                               model.session.editOption<CodeElementData>(
                                 model.data.id,
