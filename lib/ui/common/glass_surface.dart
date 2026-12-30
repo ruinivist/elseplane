@@ -27,7 +27,7 @@ class GlassSurface extends StatelessWidget {
     final theme = BTheme.of(context);
     final radius = borderRadius ?? BGeo.radiusLarge;
     final surface = BackdropFilter(
-      enabled: blurEnabled,
+      enabled: blurEnabled && theme.colors.glassTint.a < 1,
       filter: ui.ImageFilter.blur(sigmaX: BGeo.glassBlurSigma, sigmaY: BGeo.glassBlurSigma),
       child: Material(
         // Material would fade its edge and shadow into a new theme.

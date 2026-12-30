@@ -4,6 +4,7 @@
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
+import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
@@ -46,6 +47,29 @@ void main() {
       expect(fills[true]!.a, lessThan(1));
       expect(fills[false], Color.alphaBlend(fills[true]!, background));
     }
+  });
+
+  testWidgets('a theme with solid glass skips the blur', (tester) async {
+    final solid = ThemeDefinition(
+      id: 'solid',
+      name: 'Solid',
+      brightness: starlessDark.brightness,
+      canvas: starlessDark.canvas,
+      surface: starlessDark.surface,
+      text: starlessDark.text,
+      secondary: starlessDark.secondary,
+      accent: starlessDark.accent,
+      danger: starlessDark.danger,
+      glassOpacity: 1,
+      syntax: starlessDark.syntax,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildThemeData(solid),
+        home: const GlassSurface(child: SizedBox()),
+      ),
+    );
+    expect(tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled, isFalse);
   });
 
   for (final kind in ['dropdown', 'searchable', 'context']) {

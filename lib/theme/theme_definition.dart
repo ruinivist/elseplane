@@ -18,6 +18,7 @@ class ThemeDefinition {
     required this.secondary,
     required this.accent,
     required this.danger,
+    required this.glassOpacity,
     required this.syntax,
     this.canvasPalette,
     this.grid,
@@ -34,7 +35,6 @@ class ThemeDefinition {
     this.onDanger,
     this.selection,
     this.dropTarget,
-    this.glassTint,
     this.glassEdge,
     this.shadow,
     this.hover,
@@ -60,6 +60,10 @@ class ThemeDefinition {
   final Color secondary;
   final Color accent;
   final Color danger;
+
+  /// How solid Glass is, from 0 to 1. At 1 nothing behind it shows, and it skips the blur.
+  final double glassOpacity;
+
   final SyntaxColors syntax;
 
   /// Null picks the shared palette for [brightness].
@@ -81,7 +85,6 @@ class ThemeDefinition {
   final Color? onDanger;
   final Color? selection;
   final Color? dropTarget;
-  final Color? glassTint;
   final Color? glassEdge;
   final Color? shadow;
   final Color? hover;

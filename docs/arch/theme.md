@@ -63,6 +63,7 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 - The three `control` fills and `field` are always calculated. A theme cannot set them.
 - There are no success, warning or info colors. Say it in words, with a `secondary` icon.
 - `Surface` draws the Glass fill, blur, edge and shadow of panels. Do not read those colors yourself.
+  The fill is `surface`, made see-through by the `glassOpacity` that every theme sets.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
   pictures of color itself, such as the hue bar. Rule 3 says how to mark one.
 
@@ -242,8 +243,10 @@ preview and add it here.
 People see one flat list of named themes. A light and a dark version are two themes.
 
 1. Define a `ThemeDefinition` in `lib/theme`, in the file of its family or a new one. Set the
-   `brightness`, the six main colors and `syntax`. The `id` is saved on people's devices, so it
-   never changes. The `name` is what Settings shows, and it can.
+   `brightness`, the six main colors, `glassOpacity` and `syntax`. `glassOpacity` goes from 0 to 1.
+   Lower lets more show through, but makes icons harder to see over pictures. At 1 panels are solid
+   and skip the blur. The `id` is saved on people's devices, so it never changes. The `name` is what
+   Settings shows, and it can.
 2. Add it to `themes` in `lib/theme/themes.dart`. Settings, the previews and the contrast test read
    that list. Name it under Appearance in the
    [interaction model](../specs/interaction-model.md#appearance) too.

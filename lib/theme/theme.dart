@@ -25,7 +25,7 @@ class BColors {
   late final Color surface = _theme.surface;
   late final Color raised = _theme.raised ?? _mix(surface, text, 0.04);
   late final Color inset = _theme.inset ?? _mix(surface, canvas, 0.5);
-  late final Color backdrop = _theme.backdrop ?? (_dark ? Colors.black.withAlpha(128) : text.withAlpha(82));
+  late final Color backdrop = _theme.backdrop ?? (_dark ? Colors.black.withAlpha(64) : text.withAlpha(41));
 
   // ---------- Text and lines ----------
 
@@ -71,7 +71,7 @@ class BColors {
 
   // ---------- Surface ----------
 
-  late final Color glassTint = _theme.glassTint ?? surface.withAlpha(_dark ? 153 : 122);
+  late final Color glassTint = surface.withValues(alpha: _theme.glassOpacity);
   late final Color glassEdge = _theme.glassEdge ?? (_dark ? strong.withAlpha(41) : Colors.white.withAlpha(184));
   late final Color shadow = _theme.shadow ?? Colors.black.withAlpha(_dark ? 128 : 31);
 
