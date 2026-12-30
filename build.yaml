@@ -1,5 +1,9 @@
 targets:
   $default:
+    sources:
+      exclude:
+        # A package of its own, with its own dependencies.
+        - tool/theme_lints/**
     builders:
       source_gen|combining_builder:
         options:
