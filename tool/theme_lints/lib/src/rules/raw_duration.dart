@@ -35,7 +35,27 @@ class RawDuration extends ArgumentRule {
 
   void _check(Expression value, RuleContext context) {
     // Two fixed values behind one name are reported once.
-    tracedBranchesOf(value, context).where(_isWrittenOut).map((branch) => branch.site).toSet().forEach(reportAtNode);
+    tracedBranchesOf(
+      value,
+      context,
+    ).where((branch) => _isWrittenOut(branch, context)).map((branch) => branch.site).toSet().forEach(reportAtNode);
+  }
+
+  /// Whether [branch] is a fixed time that does not come from the theme alone.
+  /// `Duration.zero` skips the animation, so it does not count.
+  bool _isWrittenOut(Branch branch, RuleContext context) => switch (branch.value) {
+    InstanceCreationExpression(:final argumentList) || DotShorthandConstructorInvocation(:final argumentList) =>
+      branch.isConst || argumentList.arguments.every((argument) => isFixed(argument.argumentExpression)),
+    BinaryExpression(:final leftOperand, :final rightOperand) => _isFixedSum([leftOperand, rightOperand], context),
+    _ => false,
+  };
+
+  /// Whether calculating with [operands] always gives the same time, and one of them is written out.
+  bool _isFixedSum(List<Expression> operands, RuleContext context) {
+    final values = operands.expand((operand) => tracedBranchesOf(operand, context)).toList();
+    bool isWrittenOut(Branch value) => _isWrittenOut(value, context);
+    return values.any(isWrittenOut) &&
+        values.every((value) => value.isConst || isWrittenOut(value) || isFixed(value.value));
   }
 }
 
@@ -48,25 +68,16 @@ class _GetterVisitor extends SimpleAstVisitor<void> {
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
-    final body = node.body;
-    if (!node.isGetter || body is! ExpressionFunctionBody) return;
-    final type = node.returnType?.type;
-    if (type != null && _isDuration(type) && _isMotionName(node.name.lexeme)) rule._check(body.expression, context);
+    // An override may leave its type out, so ask for the inferred one.
+    final type = node.declaredFragment?.element.returnType;
+    if (!node.isGetter || type == null || !_isDuration(type) || !_isMotionName(node.name.lexeme)) return;
+    for (final value in returnsOf(node.body)) {
+      rule._check(value, context);
+    }
   }
 }
 
 bool _isDuration(DartType type) => type.element?.name == 'Duration' && (type.element?.library?.isDartCore ?? false);
-
-/// `Duration.zero` skips the animation, so only a written-out duration counts.
-bool _isWrittenOut(Branch branch) {
-  final arguments = switch (branch.value) {
-    InstanceCreationExpression(:final argumentList) => argumentList,
-    DotShorthandConstructorInvocation(:final argumentList) => argumentList,
-    _ => null,
-  };
-  return arguments != null &&
-      (branch.isConst || arguments.arguments.every((argument) => isFixed(argument.argumentExpression)));
-}
 
 /// Names that always time motion, such as `reverseDuration` and `transitionDuration`.
 /// Tooltip delays and the time a message stays up are not motion.
@@ -81,12 +92,12 @@ bool _isAnimation(FormalParameterElement parameter) {
   final name = parameter.name ?? '';
   if (_isMotionName(name)) return true;
   if (name != 'duration') return false;
-  final callee = parameter.enclosingElement;
-  if (callee is ConstructorElement) {
-    final type = callee.enclosingElement;
-    return (type.name ?? '').contains('Animat') ||
-        type.allSupertypes.any((each) => each.element.name == 'ImplicitlyAnimatedWidget');
+  final type = classOf(parameter);
+  if (type != null &&
+      ((type.name ?? '').contains('Animat') ||
+          type.allSupertypes.any((each) => each.element.name == 'ImplicitlyAnimatedWidget'))) {
+    return true;
   }
-  final method = callee?.name ?? '';
+  final method = parameter.enclosingElement?.name ?? '';
   return method.startsWith('animate') || const {'ensureVisible', 'nextPage', 'previousPage'}.contains(method);
 }

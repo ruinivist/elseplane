@@ -53,9 +53,8 @@ class RawRadius extends ArgumentRule {
     final type = classOf(parameter);
     if (parameter.enclosingElement is! ConstructorElement || !isFromFlutter(type)) return;
     final isRadius = switch (type!.name) {
-      'Radius' || 'BorderRadius' || 'BorderRadiusDirectional' => true,
       'RRect' || 'RSuperellipse' => const {'radiusX', 'radiusY'}.contains(parameter.name),
-      _ => false,
+      final name => _cornerTypes.contains(name),
     };
     if (!isRadius || _isNamedCorner(value)) return;
     // Zero means a square corner, not a size.
@@ -67,13 +66,11 @@ class RawRadius extends ArgumentRule {
     final declaration = value.thisOrAncestorOfType<VariableDeclaration>();
     final initializer = declaration?.initializer;
     if (initializer == null || !declaration!.isConst) return false;
-    return const {
-      'Radius',
-      'BorderRadius',
-      'BorderRadiusDirectional',
-    }.contains(initializer.staticType?.element?.name);
+    return _cornerTypes.contains(initializer.staticType?.element?.name);
   }
 }
+
+const _cornerTypes = {'Radius', 'BorderRadius', 'BorderRadiusDirectional', 'BorderRadiusGeometry'};
 
 // ---------- Icons ----------
 
@@ -94,9 +91,7 @@ class RawIconSize extends ArgumentRule {
   @override
   void checkArgument(Expression value, FormalParameterElement parameter, RuleContext context) {
     if (!_isIconSize(parameter)) return;
-    for (final branch in branchesOf(value)) {
-      if (literalNumber(_unwrapState(branch)) != null) reportAtNode(branch);
-    }
+    _sizesIn(value).where((size) => literalNumber(size) != null).forEach(reportAtNode);
   }
 
   bool _isIconSize(FormalParameterElement parameter) {
@@ -107,13 +102,21 @@ class RawIconSize extends ArgumentRule {
         isFromFlutter(type);
   }
 
-  /// A button style wraps its icon size in `WidgetStatePropertyAll`.
-  Expression _unwrapState(Expression value) => switch (value) {
-    InstanceCreationExpression(
-      staticType: InterfaceType(element: InterfaceElement(name: 'WidgetStatePropertyAll')),
-      argumentList: ArgumentList(arguments: [final argument]),
-    ) =>
-      argument.argumentExpression,
-    _ => value,
-  };
+  /// Every size [value] can have, looking inside the `WidgetStateProperty` a button style wraps it in.
+  Iterable<Expression> _sizesIn(Expression value) => branchesOf(value).expand(
+    (branch) => switch (branch) {
+      InstanceCreationExpression(
+        staticType: InterfaceType(element: InterfaceElement(name: 'WidgetStatePropertyAll')),
+        argumentList: ArgumentList(arguments: [final size]),
+      ) =>
+        _sizesIn(size.argumentExpression),
+      InvocationExpression(argumentList: ArgumentList(arguments: [final argument]))
+          when elementOf(branch)?.enclosingElement?.name == 'WidgetStateProperty' =>
+        switch (argument.argumentExpression) {
+          FunctionExpression(:final body) => returnsOf(body).expand(_sizesIn),
+          final size => _sizesIn(size),
+        },
+      _ => [branch],
+    },
+  );
 }

@@ -10,6 +10,7 @@ abstract class ThemeRuleTest extends AnalysisRuleTest {
   @override
   void setUp() {
     newPackage('material_ui').addFile('lib/material_ui.dart', _materialStub);
+    newPackage('cupertino_ui').addFile('lib/corners.dart', _cornersStub);
     newPackage('lucide_icons_flutter').addFile('lib/lucide_icons.dart', _lucideStub);
     super.setUp();
     newFile('$testPackageLibPath/theme/theme.dart', _themeStub);
@@ -74,12 +75,38 @@ class CustomPaint extends Widget {
   const CustomPaint();
 }
 
+/// The test SDK's Duration has no operators.
+extension DurationOperators on Duration {
+  Duration operator *(num factor) => throw 0;
+  Duration operator +(Duration other) => throw 0;
+}
+
+enum WidgetState { hovered }
+
+abstract class WidgetStateProperty<T> {
+  static WidgetStateProperty<T> all<T>(T value) => throw 0;
+  static WidgetStateProperty<T> resolveWith<T>(T Function(Set<WidgetState>) callback) => throw 0;
+}
+
+class WidgetStatePropertyAll<T> implements WidgetStateProperty<T> {
+  const WidgetStatePropertyAll(T value);
+}
+
+class ButtonStyle {
+  const ButtonStyle({WidgetStateProperty<double?>? iconSize});
+}
+
 class IconButton {
   const IconButton({double? iconSize, Widget? icon});
 }
 
 class AnimatedOpacity {
   const AnimatedOpacity({required double opacity, required Duration duration, Duration? reverseDuration});
+}
+
+class AnimatedListState {
+  void insertItem(int index, {Duration duration = Duration.zero}) {}
+  void removeItem(int index, {Duration duration = Duration.zero}) {}
 }
 
 class SnackBar {
@@ -92,6 +119,20 @@ class ScrollController {
 
 abstract class PageRoute {
   Duration get transitionDuration;
+}
+''';
+
+/// The corner type that shorthands resolve to, which the test support's own Flutter leaves out.
+const _cornersStub = '''
+import 'dart:ui';
+
+abstract class BorderRadiusGeometry {
+  factory BorderRadiusGeometry.circular(double radius) => throw 0;
+  const factory BorderRadiusGeometry.all(Radius radius) = _Corners;
+}
+
+class _Corners implements BorderRadiusGeometry {
+  const _Corners(Radius radius);
 }
 ''';
 

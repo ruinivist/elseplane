@@ -69,7 +69,29 @@ Iterable<Expression> branchesOf(Expression expression) => switch (expression) {
   _ => [expression],
 };
 
-/// Like [branchesOf], and also follows constants and local `final` variables to their value.
+/// Every expression [body] can return.
+List<Expression> returnsOf(FunctionBody body) {
+  if (body is ExpressionFunctionBody) return [body.expression];
+  final finder = _ReturnFinder();
+  body.visitChildren(finder);
+  return finder.values;
+}
+
+class _ReturnFinder extends RecursiveAstVisitor<void> {
+  final values = <Expression>[];
+
+  @override
+  void visitReturnStatement(ReturnStatement node) {
+    if (node.expression case final value?) values.add(value);
+  }
+
+  /// A nested function returns to its own caller.
+  @override
+  void visitFunctionExpression(FunctionExpression node) {}
+}
+
+/// Like [branchesOf], and also follows names to their value: constants, local `final` variables,
+/// and `final` fields and one-line getters of the same class.
 /// Stops at names from the theme and from Dart itself, such as `Duration.zero`.
 List<Branch> tracedBranchesOf(Expression expression, RuleContext context) {
   final branches = <Branch>[];
@@ -103,6 +125,7 @@ Element? elementOf(Expression expression) {
     PropertyAccess(:final propertyName) => propertyName.element,
     DotShorthandPropertyAccess(:final propertyName) => propertyName.element,
     MethodInvocation(:final methodName) => methodName.element,
+    DotShorthandInvocation(:final memberName) => memberName.element,
     _ => null,
   };
   return switch (element) {
@@ -114,22 +137,35 @@ Element? elementOf(Expression expression) {
 Expression? _initializerOf(Element element, AstNode usage) {
   if (element is! VariableElement || (element.library?.isInSdk ?? false)) return null;
   if (element.isConst) return element.constantInitializer;
-  if (element is! LocalVariableElement || !element.isFinal) return null;
+  final isLocal = element is LocalVariableElement;
+  // A local is declared in the same member or function, and a field in the same class.
+  final scope = usage.thisOrAncestorMatching(
+    (node) => node.parent is CompilationUnit || (isLocal && node is ClassMember),
+  );
   final finder = _DeclarationFinder(element);
-  usage.root.accept(finder);
+  scope?.accept(finder);
   return finder.initializer;
 }
 
 class _DeclarationFinder extends RecursiveAstVisitor<void> {
   _DeclarationFinder(this.element);
 
-  final LocalVariableElement element;
+  final VariableElement element;
   Expression? initializer;
 
   @override
   void visitVariableDeclaration(VariableDeclaration node) {
-    if (node.declaredFragment?.element == element) initializer = node.initializer;
+    if (node.isFinal && node.declaredFragment?.element == element) initializer = node.initializer;
     super.visitVariableDeclaration(node);
+  }
+
+  @override
+  void visitMethodDeclaration(MethodDeclaration node) {
+    final getter = node.declaredFragment?.element;
+    if (getter is GetterElement && getter.variable == element) {
+      if (node.body case ExpressionFunctionBody(:final expression)) initializer = expression;
+    }
+    super.visitMethodDeclaration(node);
   }
 }
 
@@ -143,25 +179,9 @@ bool isFixed(Expression expression) => switch (expression) {
   _ => expression.computeConstantValue()?.value != null,
 };
 
-/// The number [expression] spells out, or null if it uses any name.
+/// The number written at [expression], or null if it is anything else.
 num? literalNumber(Expression expression) => switch (expression) {
   IntegerLiteral(:final value) => value,
   DoubleLiteral(:final value) => value,
-  ParenthesizedExpression(:final expression) => literalNumber(expression),
-  PrefixExpression(:final operand, operator: Token(type: TokenType.MINUS)) => switch (literalNumber(operand)) {
-    final value? => -value,
-    null => null,
-  },
-  BinaryExpression(:final leftOperand, :final rightOperand, :final operator) => switch ((
-    literalNumber(leftOperand),
-    literalNumber(rightOperand),
-    operator.type,
-  )) {
-    (final left?, final right?, TokenType.PLUS) => left + right,
-    (final left?, final right?, TokenType.MINUS) => left - right,
-    (final left?, final right?, TokenType.STAR) => left * right,
-    (final left?, final right?, TokenType.SLASH) => left / right,
-    _ => null,
-  },
   _ => null,
 };

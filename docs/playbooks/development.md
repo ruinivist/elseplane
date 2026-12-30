@@ -100,6 +100,9 @@ listed in `tool/theme_lints/lib/src/scope.dart`. For a real exception, write
 `analysis_server_plugin` in `tool/theme_lints/pubspec.yaml` to the release that matches, then run
 `make test-lints`: `flutter analyze` reports no issues when the plugin fails to load.
 
+The plugin adds a while to each run. For a quick local check, use `flutter analyze --no-plugins`, which
+skips these rules. The full `flutter analyze` is the real check, and it is what CI runs.
+
 ## Feature flags
 
 Edit the `static const` values in `lib/app/feature_flags.dart` and rebuild.

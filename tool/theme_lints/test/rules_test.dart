@@ -152,6 +152,11 @@ const b = BoxDecoration(borderRadius: BorderRadius.all(Radius.circular([!7!])));
 const c = <Radius>[.elliptical([!3!], [!4!])];
 ''');
 
+  Future<void> test_reports_a_shorthand_corner() => check(
+    'final a = <g.BorderRadiusGeometry>[.circular([!3!]), .all(.circular([!4!]))];',
+    imports: "import 'package:cupertino_ui/corners.dart' as g;\n",
+  );
+
   Future<void> test_allows_named_calculated_and_square_corners() => check('''
 const _trackCorner = BorderRadius.all(Radius.circular(5));
 const _size = Size(34, 20);
@@ -171,6 +176,13 @@ class RawIconSizeTest extends ThemeRuleTest {
   Future<void> test_reports_a_typed_number() => check('''
 const a = Icon(LucideIcons.x, size: [!16!]);
 const b = IconButton(iconSize: [!20!]);
+const c = ButtonStyle(iconSize: WidgetStatePropertyAll([!20!]));
+final d = ButtonStyle(iconSize: WidgetStateProperty.all([!20!]));
+final e = ButtonStyle(iconSize: .all([!20!]));
+final f = ButtonStyle(iconSize: .resolveWith((states) {
+  if (states.isEmpty) return [!16!];
+  return defaultIconSize;
+}));
 ''');
 
   Future<void> test_allows_named_sizes_and_other_sizes() => check('''
@@ -178,6 +190,7 @@ const _arrowSize = 14.0;
 const a = Icon(LucideIcons.x, size: _arrowSize);
 const b = Icon(LucideIcons.x, size: defaultIconSize);
 const c = SizedBox(width: 16);
+final d = ButtonStyle(iconSize: WidgetStateProperty.all(_arrowSize));
 ''');
 }
 
@@ -210,6 +223,25 @@ abstract class Route extends PageRoute {
 }
 ''');
 
+  Future<void> test_reports_routes_lists_sums_and_members() => check('''
+class Route extends PageRoute {
+  @override
+  get transitionDuration {
+    return [!const Duration(milliseconds: 200)!];
+  }
+}
+class Panel {
+  final _time = const Duration(milliseconds: 150);
+  Duration get _slow => _time * 2;
+  void build(AnimatedListState list) {
+    list.insertItem(0, duration: [!const Duration(milliseconds: 200)!]);
+    list.removeItem(0, duration: [!const Duration(milliseconds: 100) * 2!]);
+    AnimatedOpacity(opacity: 1, duration: [!BMotion.quick + const Duration(milliseconds: 50)!]);
+    AnimatedOpacity(opacity: 1, duration: [!_time!], reverseDuration: [!_slow!]);
+  }
+}
+''');
+
   Future<void> test_allows_shared_motion_and_other_waits() => check('''
 const _local = BMotion.quick;
 void build(ScrollController scroll, bool still, Duration given) {
@@ -218,6 +250,8 @@ void build(ScrollController scroll, bool still, Duration given) {
   Timer(const Duration(milliseconds: 300), () {});
   Future<void>.delayed(const Duration(seconds: 5));
   const SnackBar(duration: Duration(seconds: 4));
+  AnimatedOpacity(opacity: 1, duration: BMotion.quick * 2);
+  AnimatedOpacity(opacity: 1, duration: const Duration(milliseconds: 30) * scroll.hashCode);
 }
 ''');
 }
