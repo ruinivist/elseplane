@@ -42,6 +42,9 @@ Settled by the owner after reviewing before and after examples:
   Contrast targets apply to the canvas, cards and Glass over the plain canvas.
 - Delete uses the Material trash icon that blocks have today
   (`Icons.delete_outline`), in every place. All other icons use Lucide.
+- No legacy support anywhere. When something is replaced, delete the old version in the same
+  stage: no aliases for old color names, no reading of old theme settings, and no old format
+  code. An old saved theme setting simply falls back to the default.
 - Older canvases get no support: no conversion and no fallback in the app. The example
   files in the repository are converted once, ad hoc, and the script is never committed.
 - The theme picker goes in Settings, in the Appearance section.
