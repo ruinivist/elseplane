@@ -145,7 +145,6 @@ _Panel? _panelOf(EditorSession session) {
 // ---------- Tool options ----------
 
 /// Shows the options for the selected or edited element, or for the drawing tool in use.
-/// Keeps color pickers expanded while the user switches between panels.
 class CanvasToolOptions extends StatefulWidget {
   const CanvasToolOptions({required this.enabled, this.loadFont = loadTextFont, super.key});
 
@@ -158,14 +157,6 @@ class CanvasToolOptions extends StatefulWidget {
 }
 
 class _CanvasToolOptionsState extends State<CanvasToolOptions> {
-  bool _penColorPickerExpanded = false;
-  bool _shapeOutlineColorPickerExpanded = false;
-  bool _shapeFillColorPickerExpanded = false;
-  bool _shapeLabelColorPickerExpanded = false;
-  bool _arrowColorPickerExpanded = false;
-  bool _textColorPickerExpanded = false;
-  bool _frameColorPickerExpanded = false;
-
   EditorSession get _session => context.read<EditorSession>();
   CanvasInput get _input => context.read<CanvasInput>();
 
@@ -226,9 +217,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       key: ValueKey(target.id),
       color: options.color,
       inOutline: options.inOutline,
-      colorPickerExpanded: _frameColorPickerExpanded,
       onColorChanged: (color) => _edit<FrameElementData>(target, (frame) => frame.copyWith(color: color)),
-      onColorPickerExpandedChanged: (expanded) => setState(() => _frameColorPickerExpanded = expanded),
       onOutline: (included) => _setInOutline(target, included: included),
       onFit: options.canFit ? () => _act(target, () => context.read<CanvasActions>().fitFrame(target.id)) : null,
     ),
@@ -248,7 +237,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
           (text) => text.copyWith(style: text.style.copyWith(fontFamily: family)),
         ),
       ),
-      colorPickerExpanded: _textColorPickerExpanded,
       onFontSizeChanged: (size) => _editText(
         target,
         (style) => (style.fontSize ?? defaultTextFontSize) == size ? style : style.copyWith(fontSize: size),
@@ -256,7 +244,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       onColorChanged: (color) => _editText(target, (style) => style.copyWith(color: color)),
       onBackgroundChanged: (background) => _editText(target, (style) => style.copyWith(background: background)),
       onOutline: (included) => _setInOutline(target, included: included),
-      onColorPickerExpandedChanged: (expanded) => setState(() => _textColorPickerExpanded = expanded),
     ),
     _CodePanel(:final target, :final options) => CodeToolSettings(
       key: ValueKey('code-settings-${target.id}'),
@@ -273,11 +260,9 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       color: options.color,
       width: options.width,
       streamline: options.streamline,
-      colorPickerExpanded: _penColorPickerExpanded,
       onColorChanged: (color) => target == null
           ? _setDefaults((defaults) => defaults.copyWith(color: color))
           : _edit<PenElementData>(target, (pen) => pen.copyWith(color: color)),
-      onColorPickerExpandedChanged: (expanded) => setState(() => _penColorPickerExpanded = expanded),
       onWidthChanged: (width) => target == null
           ? _setDefaults((defaults) => defaults.copyWith(width: width))
           : _edit<PenElementData>(target, (pen) => pen.copyWith(width: width)),
@@ -303,7 +288,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       onLoaded: (family) =>
           _session.applyLoaded<ShapeElementData>(target.id, (shape) => shape.copyWith(labelFontFamily: family)),
     ),
-    colorPickerExpanded: _shapeLabelColorPickerExpanded,
     onFontSizeChanged: (size) => _editLabel(
       target,
       (shape) =>
@@ -313,7 +297,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     onUseOutlineColor: label.color == null
         ? null
         : () => _editLabel(target, (shape) => shape.copyWith(clearLabelColor: true)),
-    onColorPickerExpandedChanged: (expanded) => setState(() => _shapeLabelColorPickerExpanded = expanded),
   );
 
   Widget _shapeSettings(_Target? target, _ShapeOptions options) {
@@ -323,8 +306,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       strokeColor: options.strokeColor,
       fillColor: options.fillColor,
       strokeWidth: options.strokeWidth,
-      outlineColorPickerExpanded: _shapeOutlineColorPickerExpanded,
-      fillColorPickerExpanded: _shapeFillColorPickerExpanded,
       labelOptions: switch ((target, options.label)) {
         (final target?, final label?) => _labelSettings(target, options, label),
         _ => null,
@@ -344,8 +325,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       onStrokeWidthChanged: (width) => target == null
           ? _setDefaults((defaults) => defaults.copyWith(shapeWidth: width))
           : _edit<ShapeElementData>(target, (shape) => shape.copyWith(strokeWidth: width)),
-      onOutlineColorPickerExpandedChanged: (expanded) => setState(() => _shapeOutlineColorPickerExpanded = expanded),
-      onFillColorPickerExpandedChanged: (expanded) => setState(() => _shapeFillColorPickerExpanded = expanded),
     );
     return target == null ? settings : KeyedSubtree(key: ObjectKey(target.lifetime), child: settings);
   }
@@ -356,7 +335,6 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     color: options.color,
     strokeStyle: options.strokeStyle,
     strokeWidth: options.strokeWidth,
-    colorPickerExpanded: _arrowColorPickerExpanded,
     onColorChanged: (color) => target == null
         ? _setDefaults((defaults) => defaults.copyWith(arrowColor: color))
         : _edit<ArrowElementData>(target, (arrow) => arrow.copyWith(color: color)),
@@ -366,6 +344,5 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     onStrokeWidthChanged: (width) => target == null
         ? _setDefaults((defaults) => defaults.copyWith(arrowWidth: width))
         : _edit<ArrowElementData>(target, (arrow) => arrow.copyWith(strokeWidth: width)),
-    onColorPickerExpandedChanged: (expanded) => setState(() => _arrowColorPickerExpanded = expanded),
   );
 }

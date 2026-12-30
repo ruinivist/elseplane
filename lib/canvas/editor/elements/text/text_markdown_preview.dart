@@ -13,6 +13,7 @@ import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:re_editor/re_editor.dart';
@@ -239,7 +240,7 @@ Widget _buildCheckbox(bool checked, MarkdownStyleSheet styleSheet) => Padding(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: Icon(
-            checked ? Icons.check_box : Icons.check_box_outline_blank,
+            checked ? LucideIcons.squareCheck : LucideIcons.square,
             size: styleSheet.checkbox!.fontSize,
             color: styleSheet.checkbox!.color,
           ),
@@ -280,6 +281,6 @@ class _TextImageError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: alt,
-    child: const Icon(Icons.broken_image_outlined),
+    child: const Icon(LucideIcons.imageOff),
   );
 }

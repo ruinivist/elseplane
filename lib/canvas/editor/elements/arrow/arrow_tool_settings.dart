@@ -2,7 +2,9 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_stroke_style_icon.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
+import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,56 +14,52 @@ class ArrowToolSettings extends StatelessWidget {
     required this.color,
     required this.strokeStyle,
     required this.strokeWidth,
-    required this.colorPickerExpanded,
     required this.onColorChanged,
     required this.onStrokeStyleChanged,
     required this.onStrokeWidthChanged,
-    required this.onColorPickerExpandedChanged,
     super.key,
   });
 
   final CanvasColor color;
   final ArrowStrokeStyle strokeStyle;
   final double strokeWidth;
-  final bool colorPickerExpanded;
   final ValueChanged<CanvasColor> onColorChanged;
   final ValueChanged<ArrowStrokeStyle> onStrokeStyleChanged;
   final ValueChanged<double> onStrokeWidthChanged;
-  final ValueChanged<bool> onColorPickerExpandedChanged;
 
   @override
   Widget build(BuildContext context) {
-    final theme = BTheme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: BSpacing.panel,
       children: [
-        Text('Style', style: theme.typo.label),
-        const SizedBox(height: 6),
-        Wrap(
-          children: [
-            for (final option in ArrowStrokeStyle.values)
-              Tooltip(
-                message: option == ArrowStrokeStyle.solid ? 'Solid' : 'Dashed',
-                child: ToolbarButton(
-                  key: ValueKey('arrow-style-${option.name}'),
-                  selected: option == strokeStyle,
-                  onPressed: () => onStrokeStyleChanged(option),
-                  child: ArrowStrokeStyleIcon(style: option),
+        ToolSetting(
+          'Style',
+          child: Wrap(
+            children: [
+              for (final option in ArrowStrokeStyle.values)
+                Tooltip(
+                  message: option == ArrowStrokeStyle.solid ? 'Solid' : 'Dashed',
+                  child: ToolbarButton(
+                    key: ValueKey('arrow-style-${option.name}'),
+                    selected: option == strokeStyle,
+                    onPressed: () => onStrokeStyleChanged(option),
+                    child: ArrowStrokeStyleIcon(style: option),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        StrokeSettings(
-          color: color,
-          width: strokeWidth,
-          normalWidth: normalStrokeWidth,
-          colorPickerExpanded: colorPickerExpanded,
-          onColorChanged: onColorChanged,
-          onColorPickerExpandedChanged: onColorPickerExpandedChanged,
-          onWidthChanged: onStrokeWidthChanged,
+        ToolSetting(
+          'Color',
+          child: CanvasColorControl(
+            key: const ValueKey('arrow-color'),
+            color: color,
+            onChanged: onColorChanged,
+          ),
         ),
+        StrokeWidthControl(width: strokeWidth, normalWidth: normalStrokeWidth, onChanged: onStrokeWidthChanged),
       ],
     );
   }

@@ -14,6 +14,7 @@ import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
+import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -26,6 +27,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts_lite.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -688,7 +690,7 @@ x+y
     await tester.pump();
 
     expect(find.text('Heading', findRichText: true), findsOneWidget);
-    expect(find.byIcon(Icons.check_box), findsOneWidget);
+    expect(find.byIcon(LucideIcons.squareCheck), findsOneWidget);
     final equations = tester.widgetList<Math>(find.byType(Math)).toList();
     expect(equations.map((equation) => equation.mathStyle), [
       MathStyle.text,
@@ -785,7 +787,7 @@ x+y
     const checked = 'Checked task';
     const unchecked = 'Unchecked task with enough words to wrap onto several lines';
     await _pumpPreview(tester, '- [x] $checked\n- [ ] $unchecked', width: 220);
-    for (final (icon, task) in [(Icons.check_box, checked), (Icons.check_box_outline_blank, unchecked)]) {
+    for (final (icon, task) in [(LucideIcons.squareCheck, checked), (LucideIcons.square, unchecked)]) {
       final text = find.byWidgetPredicate((widget) => widget is RichText && widget.text.toPlainText() == task);
       final firstLetter = tester
           .renderObject<RenderParagraph>(text)
@@ -1207,7 +1209,7 @@ x+y
     expect(first.data.style.fontFamily, defaultFontFamily);
     expect(second.data.style.fontFamily, defaultFontFamily);
     expect(
-      tester.widget<Select<BlockBackgroundKind>>(find.byKey(const ValueKey('text-background-select'))).value,
+      tester.widget<BackgroundSetting>(find.byKey(const ValueKey('text-background-select'))).value,
       BlockBackgroundKind.glass,
     );
     await _chooseBackground(tester, BlockBackgroundKind.transparent);

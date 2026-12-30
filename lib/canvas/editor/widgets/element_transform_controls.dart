@@ -40,16 +40,6 @@ class ElementTransformControls extends StatelessWidget {
 
   static const Size size = Size.square(BSizes.controlLarge);
 
-  Widget _button(String action, String tooltip, IconData icon, VoidCallback? onPressed) => SizedBox.fromSize(
-    size: size,
-    child: IconButton(
-      key: ValueKey('$elementName-block-$action-control'),
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     // Keeps Tab from jumping between these buttons and the options panel.
@@ -66,7 +56,7 @@ class ElementTransformControls extends StatelessWidget {
                 key: ValueKey('$elementName-block-handle'),
                 semanticLabel: 'Move $elementName block',
                 onDragStart: (_) => CallbackDrag(onMove, onEnd: onTransformEnd),
-                icon: const Icon(Icons.drag_indicator),
+                icon: const Icon(LucideIcons.gripVertical),
               ),
             if (onRotate case final onRotate? when !locked)
               IconDrag(
@@ -80,40 +70,59 @@ class ElementTransformControls extends StatelessWidget {
                   onRotate: onRotate,
                   onEnd: onTransformEnd,
                 ),
-                icon: const Icon(Icons.rotate_right),
+                icon: const Icon(LucideIcons.rotateCw),
               ),
-            Builder(
-              builder: (context) => _button(
-                'arrange',
-                'Arrange',
-                LucideIcons.layers,
-                () {
-                  final box = context.findRenderObject()! as RenderBox;
-                  onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
-                },
-              ),
-            ),
-            _button(
-              'lock',
-              onLock == null
-                  ? 'Locked by frame'
-                  : locked
-                  ? 'Unlock'
-                  : 'Lock',
-              locked && onLock != null ? Icons.lock_open : Icons.lock_outline,
-              onLock,
-            ),
-            _button(
-              'delete',
-              'Delete',
-              Icons.delete_outline,
-              onDelete,
+            ArrangeButton(key: ValueKey('$elementName-block-arrange-control'), onArrange: onArrange),
+            LockButton(key: ValueKey('$elementName-block-lock-control'), lock: !locked, onPressed: onLock),
+            IconButton(
+              key: ValueKey('$elementName-block-delete-control'),
+              tooltip: 'Delete',
+              onPressed: onDelete,
+              icon: const Icon(BIcons.delete),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+// ---------- Shared buttons ----------
+
+/// Opens the Arrange menu beside itself.
+class ArrangeButton extends StatelessWidget {
+  const ArrangeButton({required this.onArrange, super.key});
+
+  final ValueChanged<Rect> onArrange;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Arrange',
+    onPressed: () {
+      final box = context.findRenderObject()! as RenderBox;
+      onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
+    },
+    icon: const Icon(LucideIcons.layers),
+  );
+}
+
+/// Shows what a press will do. Without [onPressed], the frame keeps the objects locked.
+class LockButton extends StatelessWidget {
+  const LockButton({required this.lock, required this.onPressed, super.key});
+
+  final bool lock;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: onPressed == null
+        ? 'Locked by frame'
+        : lock
+        ? 'Lock'
+        : 'Unlock',
+    onPressed: onPressed,
+    icon: Icon(lock || onPressed == null ? LucideIcons.lock : LucideIcons.lockOpen),
+  );
 }
 
 // ---------- Gestures ----------

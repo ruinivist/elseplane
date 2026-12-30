@@ -13,6 +13,7 @@ import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../test_helpers.dart';
@@ -144,7 +145,7 @@ void main() {
     session.toggleLock({'f'});
     await tester.pumpAndSettle();
     final locked = currentGeometry();
-    expect(find.descendant(of: tab, matching: find.byIcon(Icons.lock_outline)), findsOneWidget);
+    expect(find.descendant(of: tab, matching: find.byIcon(LucideIcons.lock)), findsOneWidget);
     expect(locked.tab.width, greaterThan(unlocked.tab.width));
     expect(tester.getSize(tab), locked.tab.size);
     expect(tester.state<EditableTextState>(field).renderEditable.maxScrollExtent, 0);
@@ -652,7 +653,12 @@ void main() {
     final session = await mount(tester, [frame.copyWith(locked: true), member, member2])
       ..setSelection(['s']);
     await tester.pumpAndSettle();
-    IconButton lockButton() => tester.widget(find.byKey(const ValueKey('shape-block-lock-control')));
+    IconButton lockButton() => tester.widget(
+      find.descendant(
+        of: find.byKey(const ValueKey('shape-block-lock-control')),
+        matching: find.byType(IconButton),
+      ),
+    );
     MenuItemButton item(String label) => tester.widget(find.widgetWithText(MenuItemButton, label));
     Finder popupButton(String tooltip) => find.descendant(
       of: find.byType(SelectionPopup),
@@ -665,7 +671,7 @@ void main() {
 
     expect(lockButton().onPressed, isNull);
     expect(lockButton().tooltip, 'Locked by frame');
-    expect(buttonIcon(), Icons.lock_outline);
+    expect(buttonIcon(), LucideIcons.lock);
     await tester.tapAt(const Offset(340, 290), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(item('Lock').onPressed, isNull);
@@ -681,7 +687,7 @@ void main() {
     session.setSelection(['s', 's2']);
     await tester.pumpAndSettle();
     expect(popupIconButton('Locked by frame').onPressed, isNull);
-    expect(popupIcon('Locked by frame'), Icons.lock_outline);
+    expect(popupIcon('Locked by frame'), LucideIcons.lock);
     expect(popupIconButton('Frame selection').onPressed, isNull);
 
     session
@@ -692,7 +698,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(lockButton().onPressed, isNotNull);
     expect(lockButton().tooltip, 'Unlock');
-    expect(buttonIcon(), Icons.lock_open);
+    expect(buttonIcon(), LucideIcons.lockOpen);
     await tester.tapAt(const Offset(340, 290), kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(item('Unlock').onPressed, isNotNull);
@@ -709,7 +715,7 @@ void main() {
       ..setSelection(['s']);
     await tester.pumpAndSettle();
     expect(lockButton().tooltip, 'Lock');
-    expect(buttonIcon(), Icons.lock_outline);
+    expect(buttonIcon(), LucideIcons.lock);
 
     // S27 through the popup: one member has its own lock.
     session
@@ -718,7 +724,7 @@ void main() {
       ..setSelection(['s', 's2']);
     await tester.pumpAndSettle();
     expect(popupIconButton('Unlock').onPressed, isNotNull);
-    expect(popupIcon('Unlock'), Icons.lock_open);
+    expect(popupIcon('Unlock'), LucideIcons.lockOpen);
     expect(popupIconButton('Frame selection').onPressed, isNull);
     await tester.tap(popupButton('Unlock'));
     await tester.pumpAndSettle();
@@ -731,7 +737,7 @@ void main() {
       ..toggleLock({'f'})
       ..toggleLock({'s'});
     await tester.pumpAndSettle();
-    expect(popupIcon('Lock'), Icons.lock_outline);
+    expect(popupIcon('Lock'), LucideIcons.lock);
     await tester.tap(popupButton('Lock'));
     await tester.pumpAndSettle();
     expect(session.element('s')!.locked, isTrue);

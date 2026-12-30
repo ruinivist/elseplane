@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -460,7 +461,7 @@ class _NotificationCard extends StatelessWidget {
                     IconButton(
                       tooltip: 'Dismiss notification',
                       onPressed: () => controller._dismiss(item.id),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(LucideIcons.x),
                       style: BSizes.compactIconButtonStyle,
                     ),
                   ],
@@ -474,9 +475,9 @@ class _NotificationCard extends StatelessWidget {
   }
 
   IconData _icon(NotificationSeverity severity) => switch (severity) {
-    NotificationSeverity.info => Icons.info_outline,
-    NotificationSeverity.success => Icons.check_circle_outline,
-    NotificationSeverity.warning => Icons.warning_amber_outlined,
-    NotificationSeverity.error => Icons.error_outline,
+    NotificationSeverity.info => LucideIcons.info,
+    NotificationSeverity.success => LucideIcons.circleCheck,
+    NotificationSeverity.warning => LucideIcons.triangleAlert,
+    NotificationSeverity.error => LucideIcons.circleAlert,
   };
 }

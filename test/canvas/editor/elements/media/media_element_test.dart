@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
@@ -145,7 +146,7 @@ void main() {
     expect(model.imageFailed, isTrue);
     expect(model.canvasSize, size);
     expect(model.canRotate, isTrue);
-    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(find.byIcon(LucideIcons.imageOff), findsOneWidget);
     expect(find.bySemanticsLabel('Image could not load'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -165,7 +166,7 @@ void main() {
     expect(model.canvasSize, const Size(400, 400));
     expect(model.canRotate, isTrue);
     expect(model.data.aspectRatio, 1);
-    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+    expect(find.byIcon(LucideIcons.imageOff), findsOneWidget);
     expect(find.bySemanticsLabel('Image could not load'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('media-image-placeholder')), kind: PointerDeviceKind.mouse);
@@ -180,7 +181,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.imageFailed, isFalse);
     expect(find.byKey(const ValueKey('media-image')), findsOneWidget);
-    expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+    expect(find.byIcon(LucideIcons.imageOff), findsNothing);
     model.session.undo();
     await tester.pumpAndSettle();
     expect(model.data.url, path);

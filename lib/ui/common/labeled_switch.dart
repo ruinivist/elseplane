@@ -44,6 +44,9 @@ class LabeledSwitch extends StatelessWidget {
   final bool _menuItem;
   final bool closeOnActivate;
 
+  /// The switch and the gap before it.
+  static final double switchSpace = BSpacing.related + _switchSize.width;
+
   // ---------- Rendering ----------
 
   @override

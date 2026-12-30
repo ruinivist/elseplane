@@ -379,7 +379,7 @@ class _MediaBodyState extends State<_MediaBody> {
     final placeholder = ColoredBox(
       key: const ValueKey('media-image-placeholder'),
       color: colors.surface,
-      child: model.imageFailed ? Center(child: Icon(Icons.broken_image_outlined, color: colors.secondary)) : null,
+      child: model.imageFailed ? Center(child: Icon(LucideIcons.imageOff, color: colors.secondary)) : null,
     );
     final content = pdf != null
         ? ClipRRect(
@@ -656,7 +656,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                             key: const ValueKey('media-open-link'),
                             tooltip: 'Open link',
                             onPressed: widget.onOpenLink,
-                            icon: const Icon(Icons.open_in_new),
+                            icon: const Icon(LucideIcons.externalLink),
                           ),
                         Tooltip(
                           message: 'Choose file or drop here',

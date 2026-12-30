@@ -11,21 +11,18 @@ class CanvasColorControl extends StatelessWidget {
   const CanvasColorControl({
     required this.color,
     required this.onChanged,
-    required this.expanded,
-    required this.onExpandedChanged,
-    super.key,
+    required Key super.key,
   });
 
   /// Null marks no preset, and starts a custom color from the default one.
   final CanvasColor? color;
   final ValueChanged<CanvasColor> onChanged;
-  final bool expanded;
-  final ValueChanged<bool> onExpandedChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = BTheme.of(context).colors;
     return ColorControl<CanvasPreset>(
+      id: key!,
       presets: [
         for (final preset in CanvasPreset.values) (value: preset, label: preset.label, color: preset.resolve(colors)),
       ],
@@ -36,8 +33,6 @@ class CanvasColorControl extends StatelessWidget {
       color: (color ?? defaultCanvasColor).resolve(colors),
       onPresetChanged: (preset) => onChanged(PresetColor(preset)),
       onCustomChanged: (color) => onChanged(ExactColor.of(color)),
-      expanded: expanded,
-      onExpandedChanged: onExpandedChanged,
     );
   }
 }

@@ -4,9 +4,9 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
+import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
-import 'package:elseplane/ui/common/select.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Settings ----------
@@ -18,12 +18,10 @@ class TextToolSettings extends StatelessWidget {
     required this.style,
     required this.inOutline,
     required this.fontSelect,
-    required this.colorPickerExpanded,
     required this.onFontSizeChanged,
     required this.onColorChanged,
     required this.onBackgroundChanged,
     required this.onOutline,
-    required this.onColorPickerExpandedChanged,
     super.key,
   });
 
@@ -32,55 +30,41 @@ class TextToolSettings extends StatelessWidget {
 
   /// The [CanvasFontSelect] of the element, which applies a font only after loading it.
   final Widget fontSelect;
-  final bool colorPickerExpanded;
   final ValueChanged<double> onFontSizeChanged;
   final ValueChanged<CanvasColor> onColorChanged;
   final ValueChanged<BlockBackgroundKind> onBackgroundChanged;
   final ValueChanged<bool> onOutline;
-  final ValueChanged<bool> onColorPickerExpandedChanged;
 
   @override
   Widget build(BuildContext context) {
-    final theme = BTheme.of(context);
     return Column(
       key: const ValueKey('text-settings-panel'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: BSpacing.panel,
       children: [
-        Text('Font', style: theme.typo.label),
-        const SizedBox(height: 6),
-        fontSelect,
-        const SizedBox(height: 10),
-        Text('Font size', style: theme.typo.label),
-        const SizedBox(height: 6),
-        CanvasFontSizeSelect(
-          key: const ValueKey('text-font-size-select'),
-          value: style.fontSize ?? defaultTextFontSize,
-          onChanged: onFontSizeChanged,
+        ToolSetting('Font', child: fontSelect),
+        ToolSetting(
+          'Font size',
+          child: CanvasFontSizeSelect(
+            key: const ValueKey('text-font-size-select'),
+            value: style.fontSize ?? defaultTextFontSize,
+            onChanged: onFontSizeChanged,
+          ),
         ),
-        const SizedBox(height: 10),
-        Text('Color', style: theme.typo.label),
-        const SizedBox(height: 6),
-        CanvasColorControl(
-          color: style.color,
-          expanded: colorPickerExpanded,
-          onExpandedChanged: onColorPickerExpandedChanged,
-          onChanged: onColorChanged,
+        ToolSetting(
+          'Color',
+          child: CanvasColorControl(
+            key: const ValueKey('text-color'),
+            color: style.color,
+            onChanged: onColorChanged,
+          ),
         ),
-        const SizedBox(height: 10),
-        Text('Background', style: theme.typo.label),
-        const SizedBox(height: 6),
-        Select<BlockBackgroundKind>(
+        BackgroundSetting(
           key: const ValueKey('text-background-select'),
           value: style.background,
-          options: const [
-            SelectOption(value: BlockBackgroundKind.transparent, label: 'Transparent'),
-            SelectOption(value: BlockBackgroundKind.card, label: 'Card'),
-            SelectOption(value: BlockBackgroundKind.glass, label: 'Glass'),
-          ],
           onChanged: onBackgroundChanged,
         ),
-        const SizedBox(height: 10),
         LabeledSwitch(label: 'Outline item', value: inOutline, onChanged: onOutline),
       ],
     );

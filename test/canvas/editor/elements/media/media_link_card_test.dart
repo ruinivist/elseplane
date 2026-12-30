@@ -6,6 +6,7 @@ import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../test_helpers.dart';
@@ -44,7 +45,7 @@ void main() {
       final card = tester.getRect(find.byType(MediaLinkCard));
       expect(card.width, width);
       expect(card.height, closeTo(width / 6, 0.001));
-      for (final content in [find.byIcon(Icons.language), find.text('example.com · /docs')]) {
+      for (final content in [find.byIcon(LucideIcons.globe), find.text('example.com · /docs')]) {
         expect(card.expandToInclude(tester.getRect(content)), card);
       }
     });

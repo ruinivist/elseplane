@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
+import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -17,14 +18,10 @@ class ShapeToolSettings extends StatelessWidget {
     required this.strokeColor,
     required this.fillColor,
     required this.strokeWidth,
-    required this.outlineColorPickerExpanded,
-    required this.fillColorPickerExpanded,
     required this.onKindChanged,
     required this.onStrokeColorChanged,
     required this.onFillColorChanged,
     required this.onStrokeWidthChanged,
-    required this.onOutlineColorPickerExpandedChanged,
-    required this.onFillColorPickerExpandedChanged,
     this.labelOptions,
     super.key,
   });
@@ -33,89 +30,78 @@ class ShapeToolSettings extends StatelessWidget {
   final CanvasColor strokeColor;
   final CanvasColor? fillColor;
   final double strokeWidth;
-  final bool outlineColorPickerExpanded;
-  final bool fillColorPickerExpanded;
   final ValueChanged<ShapeKind> onKindChanged;
   final ValueChanged<CanvasColor> onStrokeColorChanged;
   final ValueChanged<CanvasColor?> onFillColorChanged;
   final ValueChanged<double> onStrokeWidthChanged;
-  final ValueChanged<bool> onOutlineColorPickerExpandedChanged;
-  final ValueChanged<bool> onFillColorPickerExpandedChanged;
   final Widget? labelOptions;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      _drawingOptions(context),
-      ?labelOptions,
-    ],
-  );
-
-  Widget _drawingOptions(BuildContext context) {
+  Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
+      spacing: BSpacing.panel,
       children: [
-        Text('Shape', style: theme.typo.label),
-        const SizedBox(height: 6),
-        Wrap(
-          children: [
-            for (final option in ShapeKind.values)
-              Tooltip(
-                message: option.label,
-                child: ToolbarButton(
-                  key: ValueKey('shape-option-${option.name}'),
-                  selected: option == kind,
-                  onPressed: () => onKindChanged(option),
-                  child: Icon(
-                    option.icon,
-                    semanticLabel: option.label,
+        ToolSetting(
+          'Shape',
+          child: Wrap(
+            children: [
+              for (final option in ShapeKind.values)
+                Tooltip(
+                  message: option.label,
+                  child: ToolbarButton(
+                    key: ValueKey('shape-option-${option.name}'),
+                    selected: option == kind,
+                    onPressed: () => onKindChanged(option),
+                    child: Icon(
+                      option.icon,
+                      semanticLabel: option.label,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        Text('Outline', style: theme.typo.label),
-        const SizedBox(height: 6),
-        CanvasColorControl(
-          key: const ValueKey('shape-outline-color'),
-          color: strokeColor,
-          expanded: outlineColorPickerExpanded,
-          onChanged: onStrokeColorChanged,
-          onExpandedChanged: onOutlineColorPickerExpandedChanged,
+        ToolSetting(
+          'Outline',
+          child: CanvasColorControl(
+            key: const ValueKey('shape-outline-color'),
+            color: strokeColor,
+            onChanged: onStrokeColorChanged,
+          ),
         ),
-        const SizedBox(height: 10),
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: BSpacing.tight,
           children: [
-            Expanded(child: Text('Fill', style: theme.typo.label)),
-            Semantics(
-              selected: fillColor == null,
-              child: IconButton(
-                key: const ValueKey('shape-fill-none'),
-                tooltip: 'No fill',
-                style: controlStyle(theme, current: fillColor == null, marker: ControlMarker.ring).merge(
-                  BSizes.compactIconButtonStyle,
+            Row(
+              children: [
+                Expanded(child: Text('Fill', style: theme.typo.label)),
+                Semantics(
+                  selected: fillColor == null,
+                  child: IconButton(
+                    key: const ValueKey('shape-fill-none'),
+                    tooltip: 'No fill',
+                    style: controlStyle(theme, current: fillColor == null, marker: ControlMarker.ring).merge(
+                      BSizes.compactIconButtonStyle,
+                    ),
+                    onPressed: () => onFillColorChanged(null),
+                    icon: const Icon(LucideIcons.ban),
+                  ),
                 ),
-                onPressed: () => onFillColorChanged(null),
-                icon: const Icon(LucideIcons.ban),
-              ),
+              ],
+            ),
+            CanvasColorControl(
+              key: const ValueKey('shape-fill-color'),
+              color: fillColor,
+              onChanged: onFillColorChanged,
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        CanvasColorControl(
-          key: const ValueKey('shape-fill-color'),
-          color: fillColor,
-          expanded: fillColorPickerExpanded,
-          onChanged: onFillColorChanged,
-          onExpandedChanged: onFillColorPickerExpandedChanged,
-        ),
-        const SizedBox(height: 10),
         StrokeWidthControl(width: strokeWidth, normalWidth: normalStrokeWidth, onChanged: onStrokeWidthChanged),
+        ?labelOptions,
       ],
     );
   }
@@ -127,11 +113,9 @@ class ShapeLabelSettings extends StatelessWidget {
     required this.fontSize,
     required this.color,
     required this.fontSelect,
-    required this.colorPickerExpanded,
     required this.onFontSizeChanged,
     required this.onColorChanged,
     required this.onUseOutlineColor,
-    required this.onColorPickerExpandedChanged,
     super.key,
   });
 
@@ -140,42 +124,35 @@ class ShapeLabelSettings extends StatelessWidget {
 
   /// The [CanvasFontSelect] of the label, which applies a font only after loading it.
   final Widget fontSelect;
-  final bool colorPickerExpanded;
   final ValueChanged<double> onFontSizeChanged;
   final ValueChanged<CanvasColor> onColorChanged;
 
   /// Null while the label already follows the outline color.
   final VoidCallback? onUseOutlineColor;
-  final ValueChanged<bool> onColorPickerExpandedChanged;
 
   @override
   Widget build(BuildContext context) {
-    final label = BTheme.of(context).typo.label;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: BSpacing.panel,
       children: [
-        const SizedBox(height: 10),
-        Text('Font', style: label),
-        const SizedBox(height: 6),
-        fontSelect,
-        const SizedBox(height: 10),
-        Text('Font size', style: label),
-        const SizedBox(height: 6),
-        CanvasFontSizeSelect(
-          key: const ValueKey('shape-label-size-select'),
-          value: fontSize,
-          onChanged: onFontSizeChanged,
+        ToolSetting('Font', child: fontSelect),
+        ToolSetting(
+          'Font size',
+          child: CanvasFontSizeSelect(
+            key: const ValueKey('shape-label-size-select'),
+            value: fontSize,
+            onChanged: onFontSizeChanged,
+          ),
         ),
-        const SizedBox(height: 10),
-        Text('Text color', style: label),
-        const SizedBox(height: 6),
-        CanvasColorControl(
-          key: const ValueKey('shape-label-color'),
-          color: color,
-          expanded: colorPickerExpanded,
-          onExpandedChanged: onColorPickerExpandedChanged,
-          onChanged: onColorChanged,
+        ToolSetting(
+          'Text color',
+          child: CanvasColorControl(
+            key: const ValueKey('shape-label-color'),
+            color: color,
+            onChanged: onColorChanged,
+          ),
         ),
         if (onUseOutlineColor != null) TextButton(onPressed: onUseOutlineColor, child: const Text('Use outline color')),
       ],

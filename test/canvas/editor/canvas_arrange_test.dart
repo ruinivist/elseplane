@@ -23,6 +23,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test_helpers.dart';
@@ -155,7 +156,7 @@ void main() {
           await tester.pumpAndSettle();
           final Offset point;
           if (image) {
-            point = tester.getCenter(find.byIcon(Icons.broken_image_outlined));
+            point = tester.getCenter(find.byIcon(LucideIcons.imageOff));
           } else {
             final link = find.byWidgetPredicate((widget) => widget is Text && widget.textSpan?.toPlainText() == 'link');
             final paragraph = tester.renderObject<RenderParagraph>(link);
@@ -1114,12 +1115,15 @@ void main() {
   });
 
   testWidgets('Arrange outside editor click clears selection and resumes editing', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_editorDocument('code')));
+    // Tall enough to reach out below the menu.
+    final document = _editorDocument('code');
+    final code = (document.elements.first as CodeElementData).copyWith(size: const Size(300, 360));
+    await pumpCanvas(tester, TestLibraryStore(document.copyWith(elements: [code, ...document.elements.skip(1)])));
     final point = _autoHitPoint(tester, 'code');
     await clickAt(tester, point);
     await _openArrangePopover(tester);
     final outside =
-        tester.getTopRight(find.byKey(const ValueKey('code-block-preview-surface'))) + const Offset(-10, 100);
+        tester.getRect(find.byKey(const ValueKey('code-block-preview-surface'))).bottomCenter - const Offset(0, 10);
     expect(tester.getRect(find.byType(MenuSurface)).contains(outside), isFalse);
     await clickAt(tester, outside);
     final model = codeBlock(tester);

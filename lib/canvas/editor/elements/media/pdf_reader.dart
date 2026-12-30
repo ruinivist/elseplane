@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -205,7 +206,7 @@ class _PagesState extends State<_Pages> {
                       children: [
                         IconButton(
                           tooltip: 'Previous page',
-                          icon: const Icon(Icons.chevron_left),
+                          icon: const Icon(LucideIcons.chevronLeft),
                           onPressed: _page == 1 ? null : () => _jump(_page - 1),
                         ),
                         SizedBox(
@@ -237,23 +238,23 @@ class _PagesState extends State<_Pages> {
                         Text('/ $_count'),
                         IconButton(
                           tooltip: 'Next page',
-                          icon: const Icon(Icons.chevron_right),
+                          icon: const Icon(LucideIcons.chevronRight),
                           onPressed: _page == _count ? null : () => _jump(_page + 1),
                         ),
                         IconButton(
                           tooltip: 'Zoom out',
-                          icon: const Icon(Icons.remove),
+                          icon: const Icon(LucideIcons.minus),
                           onPressed: zoom <= 0.5 ? null : () => _zoom(math.max(0.5, zoom - 0.25)),
                         ),
                         Text('${(zoom * 100).round()}%'),
                         IconButton(
                           tooltip: 'Zoom in',
-                          icon: const Icon(Icons.add),
+                          icon: const Icon(LucideIcons.plus),
                           onPressed: zoom >= 4 ? null : () => _zoom(math.min(4, zoom + 0.25)),
                         ),
                         IconButton(
                           tooltip: 'Fit to width',
-                          icon: const Icon(Icons.fit_screen),
+                          icon: const Icon(LucideIcons.scan),
                           onPressed: () => _zoom(1),
                         ),
                       ],

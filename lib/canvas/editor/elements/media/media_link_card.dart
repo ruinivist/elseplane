@@ -5,6 +5,7 @@ import 'package:elseplane/canvas/editor/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 // A card shrinks with its block, so its smallest text and its placeholder icon have their own sizes.
@@ -113,7 +114,7 @@ class MediaLinkCard extends StatelessWidget {
                       child: SizedBox.square(
                         dimension: (width / 6 - 4).clamp(16, 48),
                         child: Icon(
-                          Icons.language,
+                          LucideIcons.globe,
                           color: colors.secondary,
                           size: (width / 12 - 2).clamp(8, 24),
                         ),
@@ -150,7 +151,7 @@ class MediaLinkCard extends StatelessWidget {
 }
 
 Widget _thumbnailFallback(Color color) => Center(
-  child: Icon(Icons.link, color: color, size: _thumbnailIconSize),
+  child: Icon(LucideIcons.link, color: color, size: _thumbnailIconSize),
 );
 
 String _hostname(String source) => resolveMediaUri(source)?.host ?? '';

@@ -11,7 +11,6 @@ import 'package:elseplane/canvas/editor/elements/pen/pen_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
-import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -19,6 +18,7 @@ import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -40,10 +40,6 @@ Widget textToolSettingsPreview() => const _SettingsPreview(_SettingsKind.text);
 @Preview(name: 'FrameToolSettings', size: Size(320, 520), theme: previewTheme)
 Widget frameToolSettingsPreview() => const _SettingsPreview(_SettingsKind.frame);
 
-@Preview(name: 'StrokeSettings', size: Size(320, 520), theme: previewTheme)
-@Preview(name: 'ToolOptions', size: Size(320, 300), theme: previewTheme)
-Widget strokeSettingsPreview() => const _SettingsPreview(_SettingsKind.stroke);
-
 @Preview(name: 'ToolbarButton', size: Size(320, 160), theme: previewTheme)
 Widget toolbarButtonPreview() {
   var selected = false;
@@ -55,9 +51,9 @@ Widget toolbarButtonPreview() {
           ToolbarButton(
             selected: selected,
             onPressed: () => setState(() => selected = !selected),
-            child: const Icon(Icons.edit, semanticLabel: 'Draw'),
+            child: const Icon(LucideIcons.pencil, semanticLabel: 'Draw'),
           ),
-          const ToolbarButton(selected: false, onPressed: null, child: Icon(Icons.edit_off)),
+          const ToolbarButton(selected: false, onPressed: null, child: Icon(LucideIcons.pencilOff)),
         ],
       ),
     ),
@@ -76,7 +72,7 @@ Widget arrowStrokeStyleIconPreview() => const Center(
   ),
 );
 
-enum _SettingsKind { pen, arrow, shape, code, text, frame, stroke }
+enum _SettingsKind { pen, arrow, shape, code, text, frame }
 
 class _SettingsPreview extends StatefulWidget {
   const _SettingsPreview(this.kind);
@@ -127,17 +123,12 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
       ],
     ),
   );
-  bool _colorExpanded = false;
-  bool _fillExpanded = false;
-  bool _labelColorExpanded = false;
 
   @override
   void dispose() {
     _session.dispose();
     super.dispose();
   }
-
-  void _expandColor(bool expanded) => setState(() => _colorExpanded = expanded);
 
   @override
   Widget build(BuildContext context) => MultiProvider(
@@ -175,36 +166,28 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         color: defaults.color,
         width: defaults.width,
         streamline: defaults.streamline,
-        colorPickerExpanded: _colorExpanded,
         onColorChanged: (color) => _session.setDrawingDefaults(defaults.copyWith(color: color)),
         onWidthChanged: (width) => _session.setDrawingDefaults(defaults.copyWith(width: width)),
         onStreamlineChanged: (value) => _session.setDrawingDefaults(defaults.copyWith(streamline: value)),
-        onColorPickerExpandedChanged: _expandColor,
       ),
       _SettingsKind.arrow => ArrowToolSettings(
         color: defaults.arrowColor,
         strokeStyle: defaults.arrowStyle,
         strokeWidth: defaults.arrowWidth,
-        colorPickerExpanded: _colorExpanded,
         onColorChanged: (color) => _session.setDrawingDefaults(defaults.copyWith(arrowColor: color)),
         onStrokeStyleChanged: (style) => _session.setDrawingDefaults(defaults.copyWith(arrowStyle: style)),
         onStrokeWidthChanged: (width) => _session.setDrawingDefaults(defaults.copyWith(arrowWidth: width)),
-        onColorPickerExpandedChanged: _expandColor,
       ),
       _SettingsKind.shape => ShapeToolSettings(
         kind: defaults.shapeKind,
         strokeColor: defaults.shapeColor,
         fillColor: defaults.shapeFill,
         strokeWidth: defaults.shapeWidth,
-        outlineColorPickerExpanded: _colorExpanded,
-        fillColorPickerExpanded: _fillExpanded,
         onKindChanged: (kind) => _session.setDrawingDefaults(defaults.copyWith(shapeKind: kind)),
         onStrokeColorChanged: (color) => _session.setDrawingDefaults(defaults.copyWith(shapeColor: color)),
         onFillColorChanged: (color) =>
             _session.setDrawingDefaults(defaults.copyWith(shapeFill: color, clearShapeFill: color == null)),
         onStrokeWidthChanged: (width) => _session.setDrawingDefaults(defaults.copyWith(shapeWidth: width)),
-        onOutlineColorPickerExpandedChanged: _expandColor,
-        onFillColorPickerExpandedChanged: (expanded) => setState(() => _fillExpanded = expanded),
         labelOptions: ShapeLabelSettings(
           fontSize: shape.labelFontSize ?? defaultShapeLabelFontSize,
           color: shapeLabelColor(
@@ -219,7 +202,6 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
             onLoaded: (family) =>
                 _session.editOption<ShapeElementData>('shape', (shape) => shape.copyWith(labelFontFamily: family)),
           ),
-          colorPickerExpanded: _labelColorExpanded,
           onFontSizeChanged: (size) =>
               _session.editOption<ShapeElementData>('shape', (shape) => shape.copyWith(labelFontSize: size)),
           onColorChanged: (color) =>
@@ -227,7 +209,6 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
           onUseOutlineColor: shape.labelColor == null
               ? null
               : () => _session.editOption<ShapeElementData>('shape', (shape) => shape.copyWith(clearLabelColor: true)),
-          onColorPickerExpandedChanged: (expanded) => setState(() => _labelColorExpanded = expanded),
         ),
       ),
       _SettingsKind.code => CodeToolSettings(
@@ -246,31 +227,18 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
           readFamily: () => _element<TextElementData>().style.fontFamily,
           onLoaded: (family) => _editText((style) => style.copyWith(fontFamily: family)),
         ),
-        colorPickerExpanded: _colorExpanded,
         onFontSizeChanged: (size) => _editText((style) => style.copyWith(fontSize: size)),
         onColorChanged: (color) => _editText((style) => style.copyWith(color: color)),
         onBackgroundChanged: (background) => _editText((style) => style.copyWith(background: background)),
         onOutline: (included) => _session.setElementInOutline('text', included: included),
-        onColorPickerExpandedChanged: _expandColor,
       ),
       _SettingsKind.frame => FrameToolSettings(
         color: frame.color,
         inOutline: _session.isElementInOutline('frame'),
-        colorPickerExpanded: _colorExpanded,
         onColorChanged: (color) =>
             _session.editOption<FrameElementData>('frame', (frame) => frame.copyWith(color: color)),
-        onColorPickerExpandedChanged: _expandColor,
         onOutline: (included) => _session.setElementInOutline('frame', included: included),
         onFit: () {},
-      ),
-      _SettingsKind.stroke => StrokeSettings(
-        color: defaults.color,
-        width: defaults.width,
-        normalWidth: normalPenWidth,
-        colorPickerExpanded: _colorExpanded,
-        onColorChanged: (color) => _session.setDrawingDefaults(defaults.copyWith(color: color)),
-        onWidthChanged: (width) => _session.setDrawingDefaults(defaults.copyWith(width: width)),
-        onColorPickerExpandedChanged: _expandColor,
       ),
     };
   }

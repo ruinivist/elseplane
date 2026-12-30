@@ -1,7 +1,9 @@
 // Renders options for new and existing pen strokes.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
+import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/discrete_slider.dart';
 import 'package:flutter/widgets.dart';
@@ -11,9 +13,7 @@ class PenToolSettings extends StatelessWidget {
     required this.color,
     required this.width,
     required this.streamline,
-    required this.colorPickerExpanded,
     required this.onColorChanged,
-    required this.onColorPickerExpandedChanged,
     required this.onWidthChanged,
     required this.onStreamlineChanged,
     super.key,
@@ -24,38 +24,37 @@ class PenToolSettings extends StatelessWidget {
 
   /// Null for an existing stroke, which has no smoothing option.
   final double? streamline;
-  final bool colorPickerExpanded;
   final ValueChanged<CanvasColor> onColorChanged;
-  final ValueChanged<bool> onColorPickerExpandedChanged;
   final ValueChanged<double> onWidthChanged;
   final ValueChanged<double> onStreamlineChanged;
 
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
+    spacing: BSpacing.panel,
     children: [
-      StrokeSettings(
-        color: color,
-        width: width,
-        normalWidth: normalPenWidth,
-        colorPickerExpanded: colorPickerExpanded,
-        onColorChanged: onColorChanged,
-        onColorPickerExpandedChanged: onColorPickerExpandedChanged,
-        onWidthChanged: onWidthChanged,
-      ),
-      if (streamline case final streamline?) ...[
-        const SizedBox(height: 10),
-        Text('Smoothing', style: BTheme.of(context).typo.label),
-        DiscreteSlider(
-          key: const ValueKey('pen-smoothing-slider'),
-          value: streamline,
-          min: penStreamlineMinimum,
-          max: penStreamlineMaximum,
-          stepSize: 0.25,
-          onChanged: onStreamlineChanged,
+      ToolSetting(
+        'Color',
+        child: CanvasColorControl(
+          key: const ValueKey('pen-color'),
+          color: color,
+          onChanged: onColorChanged,
         ),
-      ],
+      ),
+      StrokeWidthControl(width: width, normalWidth: normalPenWidth, onChanged: onWidthChanged),
+      if (streamline case final streamline?)
+        ToolSetting(
+          'Smoothing',
+          child: DiscreteSlider(
+            key: const ValueKey('pen-smoothing-slider'),
+            value: streamline,
+            min: penStreamlineMinimum,
+            max: penStreamlineMaximum,
+            stepSize: 0.25,
+            onChanged: onStreamlineChanged,
+          ),
+        ),
     ],
   );
 }

@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 const titleHint = 'Untitled';
@@ -195,7 +196,7 @@ class BlockTitleTab extends StatelessWidget {
                       if (locked)
                         const SizedBox(
                           width: titleLockWidth,
-                          child: Icon(Icons.lock_outline, size: BSizes.iconSmall),
+                          child: Icon(LucideIcons.lock, size: BSizes.iconSmall),
                         ),
                       Expanded(
                         child: !editing && controller.text.trim().isEmpty

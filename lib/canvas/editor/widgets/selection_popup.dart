@@ -32,15 +32,6 @@ class SelectionPopup extends StatelessWidget {
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
 
-  Widget _button(String tooltip, IconData icon, VoidCallback? onPressed) => SizedBox.fromSize(
-    size: ElementTransformControls.size,
-    child: IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
@@ -61,28 +52,11 @@ class SelectionPopup extends StatelessWidget {
                 ),
               ),
             ),
-            Builder(
-              builder: (context) => _button(
-                'Arrange',
-                LucideIcons.layers,
-                () {
-                  final box = context.findRenderObject()! as RenderBox;
-                  onArrange(box.localToGlobal(Offset.zero) & box.size);
-                },
-              ),
-            ),
-            _button(
-              onLock == null
-                  ? 'Locked by frame'
-                  : lock
-                  ? 'Lock'
-                  : 'Unlock',
-              lock || onLock == null ? Icons.lock_outline : Icons.lock_open,
-              onLock,
-            ),
-            _button('Frame selection', LucideIcons.frame, onFrame),
-            _button('Duplicate', LucideIcons.copy, onDuplicate),
-            _button('Delete', Icons.delete_outline, onDelete),
+            ArrangeButton(onArrange: onArrange),
+            LockButton(lock: lock, onPressed: onLock),
+            IconButton(tooltip: 'Frame selection', onPressed: onFrame, icon: const Icon(LucideIcons.frame)),
+            IconButton(tooltip: 'Duplicate', onPressed: onDuplicate, icon: const Icon(LucideIcons.copy)),
+            IconButton(tooltip: 'Delete', onPressed: onDelete, icon: const Icon(BIcons.delete)),
           ],
         ),
       ),

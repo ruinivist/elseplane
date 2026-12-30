@@ -4,6 +4,7 @@
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Geometry ----------
@@ -17,18 +18,19 @@ const _swatchSize = 20.0;
 
 /// Presents preset colors and an expandable arbitrary color picker.
 /// Reports the two apart, because a preset can change with the theme and a custom color never does.
-class ColorControl<T extends Object> extends StatelessWidget {
+class ColorControl<T extends Object> extends StatefulWidget {
   const ColorControl({
+    required this.id,
     required this.presets,
     required this.selected,
     required this.color,
     required this.onPresetChanged,
     required this.onCustomChanged,
-    required this.expanded,
-    required this.onExpandedChanged,
     super.key,
   });
 
+  /// Names this control for the page, which keeps its picker open while the user switches between panels.
+  final Object id;
   final List<({T value, String label, Color color})> presets;
 
   /// The chosen preset, or null for a custom color or none.
@@ -38,8 +40,18 @@ class ColorControl<T extends Object> extends StatelessWidget {
   final Color color;
   final ValueChanged<T> onPresetChanged;
   final ValueChanged<Color> onCustomChanged;
-  final bool expanded;
-  final ValueChanged<bool> onExpandedChanged;
+
+  @override
+  State<ColorControl<T>> createState() => _ColorControlState<T>();
+}
+
+class _ColorControlState<T extends Object> extends State<ColorControl<T>> {
+  late bool _expanded = PageStorage.of(context).readState(context, identifier: widget.id) as bool? ?? false;
+
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+    PageStorage.of(context).writeState(context, _expanded, identifier: widget.id);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,19 +63,20 @@ class ColorControl<T extends Object> extends StatelessWidget {
       children: [
         Wrap(
           children: [
-            for (final swatch in presets)
+            for (final swatch in widget.presets)
               Tooltip(
                 message: swatch.label,
                 child: Semantics(
                   button: true,
-                  selected: selected == swatch.value,
+                  selected: widget.selected == swatch.value,
                   label: 'Use ${swatch.label}',
                   child: IconButton(
                     key: ValueKey('color-preset-${swatch.label}'),
-                    style: controlStyle(theme, current: selected == swatch.value, marker: ControlMarker.ring).merge(
-                      BSizes.compactIconButtonStyle,
-                    ),
-                    onPressed: () => onPresetChanged(swatch.value),
+                    style: controlStyle(theme, current: widget.selected == swatch.value, marker: ControlMarker.ring)
+                        .merge(
+                          BSizes.compactIconButtonStyle,
+                        ),
+                    onPressed: () => widget.onPresetChanged(swatch.value),
                     icon: DecoratedBox(
                       decoration: BoxDecoration(
                         color: swatch.color,
@@ -77,9 +90,9 @@ class ColorControl<T extends Object> extends StatelessWidget {
               ),
             IconButton(
               key: const ValueKey('color-picker-toggle'),
-              tooltip: expanded ? 'Hide custom color picker' : 'Show custom color picker',
+              tooltip: _expanded ? 'Hide custom widget.color picker' : 'Show custom widget.color picker',
               style: BSizes.compactIconButtonStyle,
-              onPressed: () => onExpandedChanged(!expanded),
+              onPressed: _toggle,
               icon: DecoratedBox(
                 decoration: BoxDecoration(
                   color: colors.raised,
@@ -88,7 +101,7 @@ class ColorControl<T extends Object> extends StatelessWidget {
                 ),
                 child: SizedBox.square(
                   dimension: _swatchSize,
-                  child: Center(child: Icon(expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down)),
+                  child: Center(child: Icon(_expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown)),
                 ),
               ),
             ),
@@ -111,11 +124,11 @@ class ColorControl<T extends Object> extends StatelessWidget {
               child: child,
             ),
           ),
-          child: expanded
+          child: _expanded
               ? _ArbitraryColorPicker(
                   key: const ValueKey('color-picker-custom'),
-                  color: color,
-                  onChanged: onCustomChanged,
+                  color: widget.color,
+                  onChanged: widget.onCustomChanged,
                 )
               : const SizedBox(
                   key: ValueKey('color-picker-hidden'),

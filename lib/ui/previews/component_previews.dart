@@ -7,9 +7,12 @@ import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/discrete_slider.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
+import 'package:elseplane/ui/common/inline_status.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
+import 'package:elseplane/ui/common/panel_header.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface.dart';
+import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/services.dart';
@@ -116,6 +119,55 @@ Widget _controls(BTheme theme, VoidCallback? onPressed) {
 
 // ---------- Components ----------
 
+@Preview(name: 'Confirmation', size: Size(480, 280), theme: previewTheme, brightness: Brightness.dark)
+Widget confirmationPreview() => Builder(
+  builder: (context) => SurfaceConfirmationDialog(
+    title: const Text('Delete “Notes”?'),
+    content: const Text('This cannot be undone.'),
+    actions: [
+      TextButton(onPressed: () {}, child: const Text('Cancel')),
+      FilledButton(
+        style: filledStyle(BTheme.of(context), danger: true),
+        onPressed: () {},
+        child: const Text('Delete'),
+      ),
+    ],
+  ),
+);
+
+@Preview(name: 'PanelHeader and InlineStatus', size: Size(400, 240), theme: previewTheme, brightness: Brightness.dark)
+Widget panelPreview() => _surface(
+  Surface(
+    child: SizedBox(
+      width: 320,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PanelHeader(
+            title: 'Panel',
+            actions: [
+              IconButton(
+                style: BSizes.compactIconButtonStyle,
+                tooltip: 'Close',
+                onPressed: () {},
+                icon: const Icon(LucideIcons.x),
+              ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [InlineStatus('Saved.', error: false), InlineStatus('Could not save.')],
+            ),
+          ),
+        ],
+      ),
+    ),
+  ),
+);
+
 @Preview(
   name: 'Surface',
   size: Size(400, 240),
@@ -138,10 +190,10 @@ Widget surfaceIconButtonPreview() => _surface(
   Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      SurfaceIconButton(icon: const Icon(Icons.add), tooltip: 'Add', onPressed: () {}),
+      SurfaceIconButton(icon: const Icon(LucideIcons.plus), tooltip: 'Add', onPressed: () {}),
       const SizedBox(width: 12),
       const SurfaceIconButton(
-        icon: Icon(Icons.check),
+        icon: Icon(LucideIcons.check),
         tooltip: 'Done',
         onPressed: null,
       ),
@@ -165,7 +217,7 @@ Widget labeledSwitchPreview() => const _LabeledSwitchPreview();
 )
 Widget iconDragPreview() => _surface(
   IconDrag(
-    icon: const Icon(Icons.open_with),
+    icon: const Icon(LucideIcons.move),
     semanticLabel: 'Drag',
     onDragStart: (_) => null,
   ),
@@ -197,19 +249,19 @@ Widget contextMenuPreview() => Builder(
           [
             ContextMenuAction(
               label: 'Cut',
-              icon: Icons.content_cut,
+              icon: LucideIcons.scissors,
               shortcut: shortcut(LogicalKeyboardKey.keyX),
               onPressed: () {},
             ),
             ContextMenuAction(
               label: 'Copy',
-              icon: Icons.content_copy,
+              icon: LucideIcons.copy,
               shortcut: shortcut(LogicalKeyboardKey.keyC),
               onPressed: () {},
             ),
             ContextMenuAction(
               label: 'Paste',
-              icon: Icons.content_paste,
+              icon: LucideIcons.clipboardPaste,
               shortcut: shortcut(LogicalKeyboardKey.keyV),
               onPressed: () {},
             ),
@@ -217,12 +269,12 @@ Widget contextMenuPreview() => Builder(
           [
             ContextMenuAction(
               label: 'Arrange',
-              icon: Icons.layers_outlined,
+              icon: LucideIcons.layers,
               groups: [
                 [
                   ContextMenuAction(
                     label: 'Bring Forward',
-                    icon: Icons.arrow_upward,
+                    icon: LucideIcons.arrowUp,
                     onPressed: () {},
                     closeOnActivate: false,
                   ),
@@ -230,7 +282,7 @@ Widget contextMenuPreview() => Builder(
                 [
                   ContextMenuAction(
                     label: 'Bring to Front',
-                    icon: Icons.flip_to_front,
+                    icon: LucideIcons.bringToFront,
                     onPressed: () {},
                     closeOnActivate: false,
                   ),
@@ -241,7 +293,7 @@ Widget contextMenuPreview() => Builder(
           [
             ContextMenuAction(
               label: 'Delete',
-              icon: Icons.delete_outline,
+              icon: BIcons.delete,
               destructive: true,
               onPressed: () {},
             ),
@@ -301,12 +353,12 @@ Widget titledContextMenuPreview() {
               ),
             ],
             [
-              arrange('Bring Forward', Icons.arrow_upward),
-              arrange('Send Backward', Icons.arrow_downward, backward: true),
+              arrange('Bring Forward', LucideIcons.arrowUp),
+              arrange('Send Backward', LucideIcons.arrowDown, backward: true),
             ],
             [
-              arrange('Bring to Front', Icons.flip_to_front, shift: true),
-              arrange('Send to Back', Icons.flip_to_back, backward: true, shift: true),
+              arrange('Bring to Front', LucideIcons.bringToFront, shift: true),
+              arrange('Send to Back', LucideIcons.sendToBack, backward: true, shift: true),
             ],
           ],
           child: const Padding(
@@ -369,7 +421,7 @@ class _LabeledSwitchPreviewState extends State<_LabeledSwitchPreview> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Icon(
-            Icons.settings_outlined,
+            LucideIcons.settings,
             color: theme.colors.secondary,
           ),
           const SizedBox(height: 8),
@@ -403,7 +455,6 @@ class _ColorPickerPreview extends StatefulWidget {
 class _ColorPickerPreviewState extends State<_ColorPickerPreview> {
   String? _preset = 'Text';
   Color _custom = const Color(0x803b82f6);
-  var _expanded = true;
 
   @override
   Widget build(BuildContext context) {
@@ -411,16 +462,15 @@ class _ColorPickerPreviewState extends State<_ColorPickerPreview> {
     final presets = {'Text': text, 'Accent': accent, 'Danger': danger};
     return _surface(
       ColorControl<String>(
+        id: 'preview',
         presets: [for (final MapEntry(:key, :value) in presets.entries) (value: key, label: key, color: value)],
         selected: _preset,
         color: presets[_preset] ?? _custom,
-        expanded: _expanded,
         onPresetChanged: (value) => setState(() => _preset = value),
         onCustomChanged: (value) => setState(() {
           _preset = null;
           _custom = value;
         }),
-        onExpandedChanged: (value) => setState(() => _expanded = value),
       ),
     );
   }

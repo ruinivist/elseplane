@@ -573,7 +573,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   // ---------- Object context menu and ordering ----------
 
   Offset _arrangeMenuPosition(Rect buttonBounds) {
-    final left = buttonBounds.left - ContextMenu.width - 4;
+    final left = buttonBounds.left - ContextMenu.widthOf(context, _arrangeContextMenuActions(standalone: true)) - 4;
     return Offset(
       left >= MediaQuery.paddingOf(context).left ? left : buttonBounds.right + 4,
       buttonBounds.top,
@@ -757,7 +757,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           if (frame != null)
             ContextMenuAction(
               label: 'Rename',
-              icon: Icons.edit,
+              icon: LucideIcons.pencil,
               focusNode: _contextMenuFocusNode,
               onPressed: run(() => _target(frame).activateWithoutPress(edit: EditorField.frameName)),
             ),
@@ -802,7 +802,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           if (frame != null)
             ContextMenuAction(
               label: 'Fit to contents',
-              icon: Icons.fit_screen,
+              icon: LucideIcons.scan,
               onPressed: frame.locked || !_session.hasMembers(frame.id) ? null : run(() => fitFrame(frame.id)),
             ),
           if (members.length == targets.length) ...[
@@ -825,12 +825,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                   if (members.any((m) => m.frameId != null))
                     ContextMenuAction(
                       label: 'Remove from frame',
-                      icon: Icons.remove_circle_outline,
+                      icon: LucideIcons.circleMinus,
                       onPressed: transfer ? run(() => _session.transfer(ids, null)) : null,
                     ),
                   ContextMenuAction(
                     label: 'Move to',
-                    icon: Icons.drive_file_move_outline,
+                    icon: LucideIcons.folderInput,
                     groups: frames.isEmpty
                         ? const []
                         : [
@@ -850,7 +850,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           ],
           ContextMenuAction(
             label: lock.lock ? 'Lock' : 'Unlock',
-            icon: lock.lock ? Icons.lock_outline : Icons.lock_open,
+            icon: lock.lock ? LucideIcons.lock : LucideIcons.lockOpen,
             shortcut: shortcut(LogicalKeyboardKey.keyL, shift: true),
             onPressed: lock.ids.isEmpty ? null : run(() => _session.toggleLock(ids)),
           ),
@@ -875,13 +875,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           if (targets.any((v) => v is FrameElementData))
             ContextMenuAction(
               label: 'Ungroup',
-              icon: Icons.tab_unselected,
+              icon: LucideIcons.ungroup,
               shortcut: shortcut(LogicalKeyboardKey.keyG, shift: true),
               onPressed: run(() => _session.ungroup(ids)),
             ),
           ContextMenuAction(
             label: 'Delete',
-            icon: LucideIcons.trash2,
+            icon: BIcons.delete,
             destructive: true,
             shortcut: SingleActivator(macOS ? LogicalKeyboardKey.backspace : LogicalKeyboardKey.delete),
             onPressed: () => _dispatchContextMenuAction(() => _removeElements(targets)),
