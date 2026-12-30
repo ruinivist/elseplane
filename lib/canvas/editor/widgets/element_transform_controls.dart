@@ -54,62 +54,65 @@ class ElementTransformControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size.width,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!locked)
-            IconDrag(
-              createGestures: canvasDragGestures,
-              key: ValueKey('$elementName-block-handle'),
-              semanticLabel: 'Move $elementName block',
-              onDragStart: (_) => CallbackDrag(onMove, onEnd: onTransformEnd),
-              icon: const Icon(Icons.drag_indicator, size: 20),
-            ),
-          if (onRotate case final onRotate? when !locked)
-            IconDrag(
-              createGestures: canvasDragGestures,
-              key: ValueKey('$elementName-block-rotate-control'),
-              semanticLabel: 'Rotate $elementName block',
-              onDragStart: (position) => _ElementRotateDrag(
-                position,
-                center: rotationCenter,
-                rotation: rotation,
-                onRotate: onRotate,
-                onEnd: onTransformEnd,
+    // Keeps Tab from jumping between these buttons and the options panel.
+    return FocusTraversalGroup(
+      child: SizedBox(
+        width: size.width,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!locked)
+              IconDrag(
+                createGestures: canvasDragGestures,
+                key: ValueKey('$elementName-block-handle'),
+                semanticLabel: 'Move $elementName block',
+                onDragStart: (_) => CallbackDrag(onMove, onEnd: onTransformEnd),
+                icon: const Icon(Icons.drag_indicator, size: 20),
               ),
-              icon: const Icon(Icons.rotate_right, size: 20),
+            if (onRotate case final onRotate? when !locked)
+              IconDrag(
+                createGestures: canvasDragGestures,
+                key: ValueKey('$elementName-block-rotate-control'),
+                semanticLabel: 'Rotate $elementName block',
+                onDragStart: (position) => _ElementRotateDrag(
+                  position,
+                  center: rotationCenter,
+                  rotation: rotation,
+                  onRotate: onRotate,
+                  onEnd: onTransformEnd,
+                ),
+                icon: const Icon(Icons.rotate_right, size: 20),
+              ),
+            Builder(
+              builder: (context) => _button(
+                'arrange',
+                'Arrange',
+                LucideIcons.layers,
+                () {
+                  final box = context.findRenderObject()! as RenderBox;
+                  onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
+                },
+              ),
             ),
-          Builder(
-            builder: (context) => _button(
-              'arrange',
-              'Arrange',
-              LucideIcons.layers,
-              () {
-                final box = context.findRenderObject()! as RenderBox;
-                onArrange(MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size));
-              },
+            _button(
+              'lock',
+              onLock == null
+                  ? 'Locked by frame'
+                  : locked
+                  ? 'Unlock'
+                  : 'Lock',
+              locked && onLock != null ? Icons.lock_open : Icons.lock_outline,
+              onLock,
             ),
-          ),
-          _button(
-            'lock',
-            onLock == null
-                ? 'Locked by frame'
-                : locked
-                ? 'Unlock'
-                : 'Lock',
-            locked && onLock != null ? Icons.lock_open : Icons.lock_outline,
-            onLock,
-          ),
-          _button(
-            'delete',
-            'Delete',
-            Icons.delete_outline,
-            onDelete,
-          ),
-        ],
+            _button(
+              'delete',
+              'Delete',
+              Icons.delete_outline,
+              onDelete,
+            ),
+          ],
+        ),
       ),
     );
   }
