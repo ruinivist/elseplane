@@ -43,6 +43,9 @@ confirmed behavior.
 - **Reproduced — frame titles and link cards show no keyboard outline:** Tab reaches both
   and Enter works, but nothing shows which one has focus. They use their own `Focus` in
   `frame_element_view.dart` and `media_element_view.dart` instead of `ControlPainter`.
+- **Reproduced — dragging a closed code block's scrollbar also moves the block:** It
+  scrolls the code and moves the block at once. While the block is open for typing, it
+  only scrolls.
 - **Reproduced — Escape in the Arrange submenu closes the whole menu:** The
   [interaction model](specs/interaction-model.md) says Escape closes one level.
 - **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
