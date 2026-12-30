@@ -90,7 +90,7 @@ class _ColorControlState<T extends Object> extends State<ColorControl<T>> {
               ),
             IconButton(
               key: const ValueKey('color-picker-toggle'),
-              tooltip: _expanded ? 'Hide custom widget.color picker' : 'Show custom widget.color picker',
+              tooltip: _expanded ? 'Hide custom color picker' : 'Show custom color picker',
               style: BSizes.compactIconButtonStyle,
               onPressed: _toggle,
               icon: DecoratedBox(

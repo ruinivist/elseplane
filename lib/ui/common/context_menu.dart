@@ -236,9 +236,12 @@ double _rowWidth(BuildContext context, List<List<ContextMenuAction>> groups) {
     final leading = action.icon == null ? 0 : BSizes.iconSmall + _itemGap;
     width = math.max(width, 2 * BSpacing.panel + leading + textWidth(context, action.label, style) + trailing);
   }
-  // Room for rounding. A long frame name wraps instead of widening the menu.
-  return math.min(width.ceilToDouble() + 1, 320);
+  // One more for rounding.
+  return math.min(width.ceilToDouble() + 1, MediaQuery.textScalerOf(context).scale(_maxRowWidth));
 }
+
+/// A longer row, such as a long frame name, wraps. Grows with the text size.
+const _maxRowWidth = 320.0;
 
 /// The space Flutter puts between the parts of a menu row.
 const _itemGap = 12.0;

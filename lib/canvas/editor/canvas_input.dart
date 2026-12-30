@@ -190,9 +190,7 @@ class CanvasInput extends ChangeNotifier {
     session.chooseTool(tool);
   }
 
-  void toggleTool(CanvasTool tool) {
-    if (enabled()) chooseTool(session.tool == tool ? CanvasTool.select : tool);
-  }
+  void toggleTool(CanvasTool tool) => chooseTool(session.tool == tool ? CanvasTool.select : tool);
 
   void finishOperation() => session.finishOperation();
 
