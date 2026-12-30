@@ -72,6 +72,16 @@ confirmed behavior.
   If a drag or typing starts elsewhere while the pasted image is still being saved,
   Escape or Undo for that edit also takes the image out of the text. It takes
   unlucky timing within a fraction of a second, and the image can be pasted again.
+- **Accepted, not planned — crash near an enormous frame:** Clicking near the border
+  of a frame about 1.2 million units wide overflows the stack in `pathLines` in
+  `lib/canvas/geometry/hit_test.dart`. Reproduced in a test. Nobody draws frames that
+  big, so don't add a guard for it.
+- **Accepted, not planned — lists stick out of the smallest shapes:** In a 48 by 48
+  diamond, a Markdown list is 6 px wider than its label area. Larger shapes fit it.
+- **Accepted, not planned — pen bounds are worked out on every edit:** Every document
+  change goes through the points of all pen strokes. With 1,000 strokes of 100 points,
+  typing a character took 4.1 ms in a VM test, less than before the change. Cache the
+  bounds only if canvases with much handwriting feel slow.
 
 - **Deferred — Unicode case folding in Find:** Searching for `SHIP` misses
   `ſhip` (with a long s). Find uses lowercasing, not full Unicode case folding.
