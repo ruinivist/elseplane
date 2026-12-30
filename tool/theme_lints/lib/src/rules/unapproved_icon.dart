@@ -60,9 +60,6 @@ class _Visitor extends SimpleAstVisitor<void> {
 
   bool _isIconType(Element? type) => const {'IconData', 'AnimatedIconData'}.contains(type?.name) && isFromFlutter(type);
 
-  bool _isApproved(PropertyInducingElement icon) {
-    final set = icon.enclosingElement;
-    if (set?.name == 'Icons' && isFromFlutter(set)) return icon.name == 'delete_outline';
-    return set?.name == 'LucideIcons' && icon.library.uri.pathSegments.first == 'lucide_icons_flutter';
-  }
+  bool _isApproved(PropertyInducingElement icon) =>
+      icon.enclosingElement?.name == 'LucideIcons' && icon.library.uri.pathSegments.first == 'lucide_icons_flutter';
 }

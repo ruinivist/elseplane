@@ -156,6 +156,10 @@ abstract final class BMotion {
   static const quick = Duration(milliseconds: 150);
 }
 
+abstract final class BIcons {
+  static const IconData delete = Icons.delete_outline;
+}
+
 const defaultIconSize = 18.0;
 ''';
 

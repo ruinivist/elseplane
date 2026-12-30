@@ -265,13 +265,12 @@ class UnapprovedIconTest extends ThemeRuleTest {
   }
 
   Future<void> test_reports_other_icons() => check('''
-const a = Icon([!Icons.close!]);
+const a = Icon([!Icons.delete_outline!]);
 const b = [!IconData(0xe000)!];
 ''');
 
-  Future<void> test_allows_lucide_delete_and_passed_icons() => check('''
-const deleteIcon = Icons.delete_outline;
-const all = [LucideIcons.x, Icons.delete_outline, deleteIcon];
+  Future<void> test_allows_lucide_own_and_passed_icons() => check('''
+const all = [LucideIcons.x, BIcons.delete];
 Widget show(IconData icon) => Icon(icon);
 Widget draw() => const CustomPaint();
 ''');
