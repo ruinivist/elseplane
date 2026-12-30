@@ -23,9 +23,8 @@ This guide says which color, text style, size, icon and shared widget to use.
    widget previews, because the app only offers Dark with Glass for now.
 8. Give a widget in `lib/ui/common` a preview.
 
-**While the plan is in progress**, some older controls still use another role than this guide
-says, to keep their look until stage 3. Follow the guide in new code. Do not copy the old choice
-or restyle old controls next to your change. Each stage updates this guide.
+Some icons and the layout of rows, headers and dialogs still change in stages 4 to 6 of the plan. Each
+stage updates this guide.
 
 ## Colors
 
@@ -38,13 +37,13 @@ eight main colors, and `BColors` calculates every other role that the theme does
 | `grid` | Canvas dots and lines |
 | `surface` | Blocks, fields and dropdown buttons |
 | `raised` | Slider and switch thumbs, and drag previews. For panels use `Surface` |
-| `inset` | Quotes, code fences and idle tracks |
+| `inset` | Quotes, code fences, line number columns, and switches that are off |
 | `backdrop` | The dimming behind a dialog |
 | `text` | Body text and menu rows |
 | `strong` | Headings, titles and labels |
 | `secondary` | Ordinary icons, hints, shortcuts and supporting text |
 | `disabled` | Text, icons and arrows of a disabled control |
-| `divider` | Quiet lines and panel edges. Never the only edge of a control |
+| `divider` | Quiet lines, panel edges and the empty part of a slider. Never the only edge of a control in use |
 | `controlBorder` | Edges of fields, dropdowns and outlined buttons |
 | `accent` | Switches, sliders, the text cursor and the ring around selected canvas objects |
 | `indicator` | Current-item markers, the keyboard outline, the edge of a field being edited, and links |
@@ -68,8 +67,16 @@ eight main colors, and `BColors` calculates every other role that the theme does
 
 ## States
 
-This is the target, and stage 3 builds it into the shared widgets. Until then, use those
-widgets as they are and do not build these states by hand.
+`lib/theme/control_style.dart` draws all of them. Material's buttons, icon buttons and menu rows
+already use it through the app theme, so most code needs nothing. Never paint a state by hand.
+
+| Function | Use it for |
+| --- | --- |
+| `controlStyle` | Anything with its own size. It takes `current` with a `marker`, `danger`, and a `fill` for a control with its own background |
+| `rowStyle` | A `TextButton` that is a row in a list, with the same options |
+| `filledStyle` with `danger: true` | The `FilledButton` that confirms a loss |
+
+Change its sizes with `copyWith`, never its colors.
 
 | State | Look |
 | --- | --- |
@@ -84,14 +91,16 @@ widgets as they are and do not build these states by hand.
 
 - **Exceptions.** `danger` text stays `danger` in every state. Icons keep their color. Filled
   buttons mix in 6% of their label color on hover and 12% on press, and use the label color
-  for the keyboard outline.
+  for the keyboard outline. An active tool's icon uses `indicator`. Shortcuts rest at `secondary`.
 - **The marker** is a 3 px bar at the front for lists you move through, a check at the end
   for lists you choose from, an 8 × 2 px line under a tool, and a ring around a color.
 - **Hover, current and keyboard focus are separate.** They can be on three rows at once, so
   never use one to show another.
 - **The keyboard outline is only for the keyboard and assistive tools.** A mouse click never
   shows it. It also marks the option that Enter will choose while you type in a searchable
-  dropdown. In Find, that result is the current item instead.
+  dropdown. In Find, that result is the current item instead. `lib/theme/keyboard_focus.dart`
+  decides when it shows, because Flutter reports the same focus after a click or a hover. A widget
+  that draws its own outline must ask it too.
 
 ## Text
 
@@ -105,8 +114,6 @@ Use a style from `BTheme.of(context).typo`. Change only its color, or underline 
 | `heading` | 20, line 26, semibold | A page-sized heading. Rare |
 | `code` | 14, line height 1.4 | Code |
 
-Line heights for `caption`, `body` and `label` arrive in stage 3.
-
 Text written on the canvas uses the font and size the user chose instead. Code colors come from
 `BTheme.of(context).syntaxTheme`. A theme names eight of them, and other code uses `text`.
 
@@ -118,7 +125,7 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 | --- | --- |
 | Spacing, `BSpacing` | `tight` 4 inside a group, `related` 8 between related items, `panel` 12 for panel padding, `group` 16 between groups |
 | Dialogs | `BSpacing.dialog` 24 at the top and sides, `BSpacing.group` 16 above and below the buttons |
-| Corners, `BGeo` | `radiusSmall` 4 for list highlights and tooltips, `radiusMedium` 8 for controls and menus, `radiusLarge` 10 for panels and dialogs |
+| Corners, `BGeo` | `radiusSmall` 4 for list rows and tooltips, `radiusMedium` 8 for controls and menus, `radiusLarge` 10 for panels and dialogs |
 | Heights, `BSizes` | `controlSmall` 32 for tree rows, small icon buttons, swatches and the color code field. `controlLarge` 40 for the main toolbar and buttons that float on the canvas. `controlMedium` 36 for everything else |
 | Icons, `BSizes` | `iconSmall` 16 in menus, fields, checks and arrows. `iconMedium` 18 for actions |
 | Lines | 1 for edges, 2 for focus and selection |
@@ -165,14 +172,16 @@ place needs it.
 after what it does: **Delete**, not **OK**. Delete beside a canvas object is an ordinary icon
 button, because undo brings the object back.
 
-**Dialogs.** Dim the canvas with `barrierColor: BTheme.of(context).colors.backdrop`. Explorer and
-Find do not dim it. A confirmation opens with focus on the dialog itself, so Enter does nothing
+**Dialogs.** `showScaleDialog` dims the canvas with `backdrop`. Explorer and Find pass
+`dimmed: false`. A confirmation opens with focus on the dialog itself, so Enter does nothing
 until the user picks a button. A form opens in its first field.
 
-**Fields.** Form and search fields have a box: `surface` inside, a 1 px `controlBorder` edge
-that becomes 2 px `indicator` while editing, `radiusMedium` corners and 12 px at the sides. A
-form field has its label 4 px above. A search field has a hint, and a name for screen readers.
-Fields typed directly on the canvas, including titles, and renames in a list have no box.
+**Fields.** Form and search fields get their box from the app theme: `surface` inside, a 1 px
+`controlBorder` edge that becomes 2 px `indicator` while editing, `radiusMedium` corners and 12
+px at the sides. A form field has its label 4 px above. A search field has a hint, which names
+it for screen readers only while it is empty, so add a `Semantics` label for when it has text.
+Fields typed directly on the canvas, including titles, and renames in a list have no box: set
+`border: InputBorder.none` and `filled: false`.
 
 **Errors.** Show an error in the panel it belongs to, as `body` text in `danger`, 8 px below what
 caused it. Use a notification for anything that happens on the canvas itself.

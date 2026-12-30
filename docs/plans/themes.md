@@ -298,19 +298,19 @@ raw color in a widget fails CI. The theme setting stays switched off.
 
 Items 5–11 in the approved design.
 
-- [ ] Switch to the new danger color, text selection, line heights and backdrop.
-- [ ] Apply the state rules, removing each local override in the same change.
-- [ ] Decide in one place when the keyboard outline shows. Flutter treats a mouse click as
+- [x] Switch to the new danger color, text selection, line heights and backdrop.
+- [x] Apply the state rules, removing each local override in the same change.
+- [x] Decide in one place when the keyboard outline shows. Flutter treats a mouse click as
   focus on desktop, and dropdown options take focus on hover, so its focused state alone is
   not enough.
-- [ ] Style buttons, menus, dropdowns, switches, sliders and swatches once.
-- [ ] Move sizes, corners, text and motion to the scales, then turn on those lint rules.
-- [ ] Update the state rules and shared controls in the guide to match the code.
-- [ ] Line up the switch label in tool panels with the other labels.
-- [ ] Use the drawn row height for keyboard scrolling in dropdowns and Find, so large text
+- [x] Style buttons, menus, dropdowns, switches, sliders and swatches once.
+- [x] Move sizes, corners, text and motion to the scales, then turn on those lint rules.
+- [x] Update the state rules and shared controls in the guide to match the code.
+- [x] Line up the switch label in tool panels with the other labels.
+- [x] Use the drawn row height for keyboard scrolling in dropdowns and Find, so large text
   and new sizes stay in step.
-- [ ] Box the form and search fields, and use one backdrop.
-- [ ] Update the backdrop rule in
+- [x] Box the form and search fields, and use one backdrop.
+- [x] Update the backdrop rule in
   [surface animations](../specs/surface-animations.md).
 
 Done when Dark and Light, each in Glass and Solid, pass a check of hover, press, current,

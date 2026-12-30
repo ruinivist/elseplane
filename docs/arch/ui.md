@@ -15,7 +15,8 @@ widget to use.
 - Components read semantic `BTheme` values internally. Do not expose visual
   overrides without a concrete product requirement. Expose behavior parameters
   required by current consumers, not speculative flexibility.
-- Ordinary icon and text actions inherit app-theme button states. Use
+- Every control draws its states through `lib/theme/control_style.dart`. Ordinary
+  buttons and menu rows inherit them from the app theme. Use
   `SurfaceIconButton` when an action needs its own raised surface; keep feature
   layout and selection local. Retain shared primitives only with production
   consumers.

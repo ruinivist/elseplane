@@ -17,7 +17,7 @@ About   |
         | [ yourname/canvases v ] [ refresh icon ]
         | Private / Default branch: main
         |
-        | [ Import from GitHub ]   Manage GitHub access ▾
+        | Manage GitHub access ▾   [ Import from GitHub ]
 ```
 
 - Use a searchable dropdown with **Choose repository** as its empty state. Selecting a repository explicitly confirms the choice. Save it after validation. Show its visibility and default branch as plain text below the dropdown.
