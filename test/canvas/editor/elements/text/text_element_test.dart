@@ -5,19 +5,19 @@ import 'dart:math' as math;
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/element_transform_controls.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
-import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -705,7 +705,7 @@ x+y
   });
 
   testWidgets('Markdown follows the theme until a custom color overrides every role', (tester) async {
-    const custom = Color(0x80ABCDEF);
+    const custom = ExactColor(0x80ABCDEF);
     for (final theme in [
       buildThemeData(starlessLight, SurfaceStyle.solid),
       buildThemeData(starlessDark, SurfaceStyle.solid),
@@ -713,7 +713,7 @@ x+y
       final colors = theme.extension<BTheme>()!.colors;
       for (final (color, heading, body) in [
         (null, colors.strong, colors.text),
-        (custom, custom, custom),
+        (custom, custom.color, custom.color),
       ]) {
         final style = TextNodeStyle(fontFamily: defaultFontFamily, color: color);
         await _pumpPreview(tester, '# Heading\nBody\n\n\$x^2\$', style: style, theme: theme);
@@ -968,10 +968,8 @@ x+y
       await tester.tap(orangeSwatch);
       await tester.pumpAndSettle();
 
-      final orange = presetColors.singleWhere(
-        (swatch) => swatch.label == 'Orange',
-      );
-      expect(model.data.style.color, orange.color);
+      const orange = PresetColor(CanvasPreset.orange);
+      expect(model.data.style.color, orange);
       expect(model.data.markdown, source);
 
       expect(model.data.style.background, BlockBackgroundKind.glass);
@@ -979,7 +977,7 @@ x+y
         await _chooseBackground(tester, background);
         expect(model.data.style.background, background);
         expect(model.data.style.fontFamily, defaultFontFamily);
-        expect(model.data.style.color, orange.color);
+        expect(model.data.style.color, orange);
         expect(model.data.markdown, source);
         expect(model.editing, isTrue);
       }
@@ -1000,27 +998,27 @@ x+y
     await tester.pumpAndSettle();
     expect(tester.getSize(panel).height, greaterThan(collapsedSize.height));
 
-    final controlFinder = find.byType(ColorControl);
+    final controlFinder = find.byType(CanvasColorControl);
     final pickerFinder = find.byKey(const ValueKey('color-picker-custom'));
-    final control = tester.widget<ColorControl>(controlFinder);
-    control.onChanged(const Color(0xff123456));
+    final control = tester.widget<CanvasColorControl>(controlFinder);
+    control.onChanged(const ExactColor(0xff123456));
     await tester.pump();
-    expect(first.data.style.color, const Color(0xff123456));
+    expect(first.data.style.color, const ExactColor(0xff123456));
 
     final opacity = find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Alpha');
     await tester.ensureVisible(opacity);
     await tester.pumpAndSettle();
     await tester.tap(opacity);
     await tester.pump();
-    expect(first.data.style.color, const Color(0x80123456));
+    expect(first.data.style.color, const ExactColor(0x80123456));
 
     final second = await _placeTextBlock(tester, const Offset(480, 360));
     await tester.pumpAndSettle();
-    expect(second.data.style.color, presetColors.first.color);
+    expect(second.data.style.color, defaultCanvasColor);
     expect(pickerFinder, findsOneWidget);
     expect(
-      tester.widget<ColorControl>(controlFinder).color,
-      presetColors.first.color,
+      tester.widget<CanvasColorControl>(controlFinder).color,
+      defaultCanvasColor,
     );
 
     await tester.tap(
@@ -1073,7 +1071,7 @@ x+y
       kind: ShapeKind.roundedRectangle,
       position: const Offset(185, 250),
       size: const Size(80, 80),
-      strokeColor: const Color(0xffffffff),
+      strokeColor: const ExactColor(0xffffffff),
       fillColor: null,
       strokeWidth: 2,
     );
@@ -1239,13 +1237,15 @@ Future<void> _pumpPreview(
         body: SingleChildScrollView(
           child: SizedBox(
             width: width,
-            child: TextMarkdownPreview(
-              source: source,
-              images: testMarkdownImages(source),
-              fontFamily: style.fontFamily,
-              fontSize: style.fontSize ?? defaultTextFontSize,
-              color: style.color,
-              onActivate: () {},
+            child: Builder(
+              builder: (context) => TextMarkdownPreview(
+                source: source,
+                images: testMarkdownImages(source),
+                fontFamily: style.fontFamily,
+                fontSize: style.fontSize ?? defaultTextFontSize,
+                color: style.color?.resolve(BTheme.of(context).colors),
+                onActivate: () {},
+              ),
             ),
           ),
         ),
@@ -1269,7 +1269,7 @@ Future<TextMarkdownField> _pumpField(
           kind: ShapeKind.rectangle,
           position: position,
           size: size,
-          strokeColor: const Color(0xff201C1A),
+          strokeColor: const ExactColor(0xff201C1A),
           fillColor: null,
           strokeWidth: 2,
           text: markdown,
@@ -1354,7 +1354,7 @@ CanvasDocument _rendererDocument({double rotation = 0}) => CanvasDocument(
       size: const Size(240, 80),
       rotation: rotation,
       markdown: 'rotated text',
-      style: const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
+      style: const TextNodeStyle(fontFamily: defaultFontFamily, color: ExactColor(0xff201C1A)),
     ),
   ],
 );

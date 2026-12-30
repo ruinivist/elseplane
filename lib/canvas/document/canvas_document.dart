@@ -7,7 +7,10 @@
 import 'dart:ui';
 
 import 'package:elseplane/attachments/attachment_reference.dart' show isPdfReference;
+import 'package:elseplane/canvas/document/canvas_color.dart';
 import 'package:json_annotation/json_annotation.dart';
+
+export 'package:elseplane/canvas/document/canvas_color.dart';
 
 part 'canvas_document.g.dart';
 part 'canvas_element.dart';
@@ -96,7 +99,7 @@ final class CanvasDocument {
 
   // ---------- Constants ----------
 
-  static const version = 14;
+  static const version = 15;
 
   static int _readVersion(Object? value) {
     if (_jsonInt(value) != version) {

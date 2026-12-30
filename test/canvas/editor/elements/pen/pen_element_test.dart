@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,7 +104,7 @@ void main() {
     expect(strokes.first.streamline, penStreamlineDefault);
     expect(
       strokes.last.color,
-      presetColors.firstWhere((swatch) => swatch.label == 'Red').color,
+      const PresetColor(CanvasPreset.red),
     );
     expect(strokes.last.width, 2.4);
     expect(strokes.last.streamline, 0.75);
@@ -213,7 +212,7 @@ void main() {
     final pen = PenElementData(
       id: 'pen',
       position: const Offset(200, 300),
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       width: 8,
       points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(100, 0), pressure: 0.5)],
     );

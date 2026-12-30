@@ -1,6 +1,7 @@
 // Interactive previews of element options and shared canvas controls.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_stroke_style_icon.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
@@ -14,7 +15,7 @@ import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/preset_colors.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';
@@ -125,7 +126,6 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         ),
       ],
     ),
-    initialColor: defaultCanvasColor,
   );
   bool _colorExpanded = false;
   bool _fillExpanded = false;
@@ -207,7 +207,12 @@ class _SettingsPreviewState extends State<_SettingsPreview> {
         onFillColorPickerExpandedChanged: (expanded) => setState(() => _fillExpanded = expanded),
         labelOptions: ShapeLabelSettings(
           fontSize: shape.labelFontSize ?? defaultShapeLabelFontSize,
-          color: shape.labelColor ?? shape.strokeColor,
+          color: shapeLabelColor(
+            BTheme.of(context).colors,
+            label: shape.labelColor,
+            outline: shape.strokeColor,
+            fill: shape.fillColor,
+          ),
           fontSelect: CanvasFontSelect(
             family: shape.labelFontFamily ?? defaultFontFamily,
             readFamily: () => _element<ShapeElementData>().labelFontFamily ?? defaultFontFamily,

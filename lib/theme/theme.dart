@@ -39,6 +39,10 @@ class BColors {
   late final Color divider = _theme.divider ?? _mix(surface, text, 0.16);
   late final Color controlBorder = _theme.controlBorder;
 
+  // ---------- Canvas drawings ----------
+
+  late final CanvasPalette canvasPalette = _theme.canvasPalette ?? (_dark ? CanvasPalette.dark : CanvasPalette.light);
+
   // ---------- Emphasis ----------
 
   late final Color accent = _theme.accent;
@@ -76,9 +80,14 @@ class BColors {
 }
 
 /// Black or white, whichever reads better on an opaque [fill].
-Color readableOn(Color fill) {
-  final luminance = fill.computeLuminance() + 0.05;
-  return luminance / 0.05 > 1.05 / luminance ? Colors.black : Colors.white;
+Color readableOn(Color fill) =>
+    contrastRatio(Colors.black, fill) > contrastRatio(Colors.white, fill) ? Colors.black : Colors.white;
+
+/// WCAG contrast of two opaque colors, from 1 to 21.
+double contrastRatio(Color a, Color b) {
+  final first = a.computeLuminance() + 0.05;
+  final second = b.computeLuminance() + 0.05;
+  return first > second ? first / second : second / first;
 }
 
 Color _mix(Color base, Color added, double strength) => Color(Color.lerp(base, added, strength)!.toARGB32());

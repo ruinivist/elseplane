@@ -1,6 +1,7 @@
 // Verifies that gestures and edits update only the canvas parts that show them.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
@@ -117,7 +118,8 @@ void main() {
     session.chooseTool(CanvasTool.pen);
     await tester.pumpAndSettle();
     final layer = find.byKey(const ValueKey('pen-preview'));
-    final ink = paints..path(color: session.defaults.color);
+    final color = session.defaults.color.resolve(BTheme.of(tester.element(layer)).colors);
+    final ink = paints..path(color: color);
     expect(layer, isNot(ink));
 
     final drag = await _press(tester, const Offset(600, 500));
@@ -130,7 +132,7 @@ void main() {
       expect(object.debugNeedsPaint, isTrue);
     }, (element) => rebuilt.add(element.widget.runtimeType));
     expect(rebuilt, isEmpty);
-    expect(layer, paints..path(color: session.defaults.color, includes: const [Offset(620, 515)]));
+    expect(layer, paints..path(color: color, includes: const [Offset(620, 515)]));
 
     await drag.up();
     await tester.pumpAndSettle();
@@ -457,7 +459,7 @@ final _arrow = ArrowElementData(
   start: const Offset(700, 200),
   controls: const [Offset(750, 180)],
   end: const Offset(800, 200),
-  color: Colors.red,
+  color: const ExactColor(0xfff44336),
   strokeStyle: ArrowStrokeStyle.solid,
   strokeWidth: 3,
 );
@@ -471,7 +473,7 @@ final _document = CanvasDocument(
         kind: ShapeKind.rectangle,
         position: position,
         size: const Size(100, 80),
-        strokeColor: Colors.black,
+        strokeColor: const ExactColor(0xff000000),
         fillColor: null,
         strokeWidth: 2,
       ),

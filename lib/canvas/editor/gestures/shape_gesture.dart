@@ -55,7 +55,7 @@ class ShapeGesture extends CanvasGesture with ChangeNotifier {
 typedef ShapePreview = ({
   ShapeKind kind,
   Rect rect,
-  Color strokeColor,
-  Color? fillColor,
+  CanvasColor strokeColor,
+  CanvasColor? fillColor,
   double strokeWidth,
 });

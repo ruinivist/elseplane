@@ -1,4 +1,5 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -19,7 +20,7 @@ TextEditorResources fontModel() {
       position: Offset.zero,
       size: const Size(420, 108),
       markdown: 'original',
-      style: const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
+      style: const TextNodeStyle(fontFamily: defaultFontFamily, color: ExactColor(0xff201C1A)),
     ),
   )..setSelected(value: true);
   addTearDown(() {
@@ -38,13 +39,15 @@ Future<void> pumpMarkdown(WidgetTester tester, String source, TextNodeStyle styl
       ),
     );
 
-Widget fontPreview(String source, TextNodeStyle style) => TextMarkdownPreview(
-  source: source,
-  images: testMarkdownImages(),
-  fontFamily: style.fontFamily,
-  fontSize: style.fontSize ?? defaultTextFontSize,
-  color: style.color,
-  onActivate: () {},
+Widget fontPreview(String source, TextNodeStyle style) => Builder(
+  builder: (context) => TextMarkdownPreview(
+    source: source,
+    images: testMarkdownImages(),
+    fontFamily: style.fontFamily,
+    fontSize: style.fontSize ?? defaultTextFontSize,
+    color: style.color?.resolve(BTheme.of(context).colors),
+    onActivate: () {},
+  ),
 );
 
 Future<void> pumpFontSettings(

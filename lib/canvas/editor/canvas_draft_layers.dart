@@ -58,7 +58,7 @@ class _ArrowDraft extends StatelessWidget {
     final gesture = _selectGesture<ArrowGesture>(context);
     if (gesture == null) return const SizedBox.shrink();
     final controller = context.read<LazyCanvasController>();
-    final guideColor = BTheme.of(context).colors.accent;
+    final colors = BTheme.of(context).colors;
     return Positioned.fill(
       // The preview's snap point also moves with its target, which updates the controller.
       child: ListenableBuilder(
@@ -67,7 +67,7 @@ class _ArrowDraft extends StatelessWidget {
           key: const ValueKey('arrow-preview'),
           painter: ArrowPreviewPainter(
             preview: gesture.preview,
-            guideColor: guideColor,
+            colors: colors,
             canvasOffset: controller.offset,
             canvasScale: controller.scale,
           ),
@@ -103,6 +103,7 @@ class _ShapeDraft extends StatelessWidget {
     final gesture = _selectGesture<ShapeGesture>(context);
     if (gesture == null) return const SizedBox.shrink();
     final controller = context.read<LazyCanvasController>();
+    final colors = BTheme.of(context).colors;
     return Positioned.fill(
       child: ListenableBuilder(
         listenable: Listenable.merge([gesture, controller]),
@@ -110,6 +111,7 @@ class _ShapeDraft extends StatelessWidget {
           key: const ValueKey('shape-preview'),
           painter: ShapePreviewPainter(
             preview: gesture.preview,
+            colors: colors,
             canvasOffset: controller.offset,
             canvasScale: controller.scale,
           ),
@@ -132,7 +134,7 @@ class _PenLayer extends StatelessWidget {
     final pointer = _selectToolPointer(context);
     if (width == null) return const SizedBox.shrink();
     final controller = context.read<LazyCanvasController>();
-    final pointerColor = BTheme.of(context).colors.accent;
+    final colors = BTheme.of(context).colors;
     return Positioned.fill(
       child: ListenableBuilder(
         listenable: controller,
@@ -142,7 +144,7 @@ class _PenLayer extends StatelessWidget {
             gesture: gesture,
             pointer: pointer,
             pointerWidth: width,
-            pointerColor: pointerColor,
+            colors: colors,
             canvasOffset: controller.offset,
             canvasScale: controller.scale,
           ),

@@ -1,9 +1,11 @@
 // Paints a shape while it is being drawn.
 // Used by the canvas preview overlay.
 
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/gestures/shape_gesture.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Painters ----------
@@ -13,11 +15,13 @@ import 'package:flutter/widgets.dart';
 class ShapePreviewPainter extends CustomPainter {
   const ShapePreviewPainter({
     required this.preview,
+    required this.colors,
     required this.canvasOffset,
     required this.canvasScale,
   });
 
   final ShapePreview preview;
+  final BColors colors;
   final Offset canvasOffset;
   final double canvasScale;
 
@@ -31,8 +35,8 @@ class ShapePreviewPainter extends CustomPainter {
     paintShape(
       canvas,
       path: path,
-      color: preview.strokeColor,
-      fillColor: preview.fillColor,
+      color: preview.strokeColor.resolve(colors),
+      fillColor: preview.fillColor?.resolve(colors),
       strokeWidth: preview.strokeWidth * canvasScale,
     );
   }
@@ -41,6 +45,7 @@ class ShapePreviewPainter extends CustomPainter {
   bool shouldRepaint(ShapePreviewPainter oldDelegate) =>
       oldDelegate.preview.kind != preview.kind ||
       oldDelegate.preview.rect != preview.rect ||
+      oldDelegate.colors != colors ||
       oldDelegate.canvasOffset != canvasOffset ||
       oldDelegate.canvasScale != canvasScale ||
       oldDelegate.preview.strokeColor != preview.strokeColor ||

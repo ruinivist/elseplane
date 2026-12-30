@@ -45,7 +45,7 @@ void main() {
   testWidgets('real downloads time out, release the queue, retry and render saved custom fonts', (tester) async {
     // Keep real service operations on one fake clock because the queue retains futures.
     {
-      const saved = TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201C1A));
+      const saved = TextNodeStyle(fontFamily: 'ABeeZee', color: ExactColor(0xff201C1A));
       await pumpMarkdown(tester, 'saved **bold** *italic* `code`', saved);
       await tester.pumpAndSettle();
       expect(tester.widget<TextMarkdownPreview>(find.byType(TextMarkdownPreview)).fontFamily, saved.fontFamily);
@@ -183,13 +183,13 @@ void main() {
     chooseFont(tester, 'Abel');
     previewModel.setStyle(
       previewModel.data.style.copyWith(
-        color: const Color(0xffABCDEF),
+        color: const ExactColor(0xffABCDEF),
         background: BlockBackgroundKind.glass,
       ),
     );
     await tester.pumpAndSettle();
     expect(previewModel.data.style.fontFamily, 'Abel');
-    expect(previewModel.data.style.color, const Color(0xffABCDEF));
+    expect(previewModel.data.style.color, const ExactColor(0xffABCDEF));
     expect(previewModel.data.style.background, BlockBackgroundKind.glass);
     for (final weight in [FontWeight.w400, FontWeight.w600]) {
       for (final style in FontStyle.values) {

@@ -52,7 +52,7 @@ void main() {
             position: Offset.zero,
             size: const Size(100, 100),
             kind: ShapeKind.rectangle,
-            strokeColor: const Color(0xff000000),
+            strokeColor: const ExactColor(0xff000000),
             strokeWidth: 2,
             fillColor: null,
           ),
@@ -61,13 +61,12 @@ void main() {
             position: const Offset(200, 0),
             size: const Size(100, 100),
             kind: ShapeKind.rectangle,
-            strokeColor: const Color(0xff000000),
+            strokeColor: const ExactColor(0xff000000),
             strokeWidth: 2,
             fillColor: null,
           ),
         ],
       ),
-      initialColor: const Color(0xff000000),
     );
     viewport = _Viewport();
     drops = [];
@@ -322,7 +321,7 @@ void main() {
         final initial = session.defaults;
         final pointer = TestPointer(1, PointerDeviceKind.stylus);
         input.pointerDown(pointer.down(start));
-        session.setDrawingDefaults(initial.copyWith(color: const Color(0xfff44336), width: 8, streamline: 1));
+        session.setDrawingDefaults(initial.copyWith(color: const ExactColor(0xfff44336), width: 8, streamline: 1));
         input
           ..pointerMove(pointer.move(last))
           ..pointerMove(pointer.move(middle));
@@ -339,7 +338,7 @@ void main() {
           ..pointerDown(pointer.down(start))
           ..pointerUp(pointer.up());
         expect(strokes, hasLength(canceled ? 1 : 2));
-        expect(strokes.last.color, const Color(0xfff44336));
+        expect(strokes.last.color, const ExactColor(0xfff44336));
         expect(strokes.last.width, 8);
         expect(strokes.last.streamline, 1);
       });
@@ -493,7 +492,7 @@ void main() {
       start: const Offset(100, 50),
       end: const Offset(200, 50),
       controls: const [Offset(150, 40)],
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
       startAttachment: const ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.right),
@@ -671,7 +670,7 @@ void main() {
             start: const Offset(20, 40),
             controls: const [Offset(60, 40)],
             end: const Offset(100, 40),
-            color: const Color(0xff000000),
+            color: const ExactColor(0xff000000),
             strokeStyle: ArrowStrokeStyle.solid,
             strokeWidth: 3,
           ),
@@ -679,7 +678,7 @@ void main() {
           PenElementData(
             id: 'stroke',
             position: Offset.zero,
-            color: const Color(0xff000000),
+            color: const ExactColor(0xff000000),
             width: 3,
             points: const [
               PenPointData(Offset(10, 50), pressure: 1),
@@ -691,7 +690,7 @@ void main() {
             position: const Offset(300, 0),
             size: const Size(100, 100),
             kind: ShapeKind.rectangle,
-            strokeColor: const Color(0xff000000),
+            strokeColor: const ExactColor(0xff000000),
             strokeWidth: 2,
             fillColor: null,
           ),
@@ -1406,7 +1405,7 @@ void main() {
         PenElementData(
           id: 'pen',
           position: const Offset(100, 250),
-          color: const Color(0xff000000),
+          color: const ExactColor(0xff000000),
           width: 3,
           points: const [PenPointData(Offset(0, 50), pressure: 0.5), PenPointData(Offset(100, 50), pressure: 0.5)],
         ),
@@ -1681,7 +1680,7 @@ void main() {
   ) async {
     const style = TextNodeStyle(
       fontFamily: 'Source Serif 4',
-      color: Color(0xff201C1A),
+      color: ExactColor(0xff201C1A),
     );
     await pumpCanvas(
       tester,

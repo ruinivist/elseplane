@@ -56,6 +56,7 @@ class _ThemePreview extends StatelessWidget {
             for (final (title, content) in [
               ('Colors', _Colors(theme)),
               ('States on a surface', _States(theme)),
+              ('Canvas presets', _CanvasPresets(theme)),
               ('Syntax', _Syntax(theme)),
               ('Text', _TextStyles(theme)),
               ('Sizes', _Sizes(theme)),
@@ -182,6 +183,34 @@ class _States extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CanvasPresets extends StatelessWidget {
+  const _CanvasPresets(this.theme);
+
+  final BTheme theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final BColors(:strong, canvasPalette: palette) = theme.colors;
+    return Wrap(
+      spacing: BSpacing.group,
+      children: [
+        for (final (label, color) in [
+          ('Default', strong),
+          ('Gray', palette.gray),
+          ('Red', palette.red),
+          ('Orange', palette.orange),
+          ('Yellow', palette.yellow),
+          ('Green', palette.green),
+          ('Blue', palette.blue),
+          ('Purple', palette.purple),
+          ('Pink', palette.pink),
+        ])
+          Text(label, style: theme.typo.body.copyWith(color: color)),
+      ],
     );
   }
 }

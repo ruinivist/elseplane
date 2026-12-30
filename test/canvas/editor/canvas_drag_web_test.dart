@@ -22,7 +22,7 @@ void main() {
               kind: ShapeKind.rectangle,
               position: const Offset(300, 250),
               size: const Size(100, 80),
-              strokeColor: const Color(0xff000000),
+              strokeColor: const ExactColor(0xff000000),
               fillColor: null,
               strokeWidth: 2,
             ),

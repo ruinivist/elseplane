@@ -89,7 +89,7 @@ void main() {
         position: position,
         size: size,
         kind: ShapeKind.rectangle,
-        strokeColor: const Color(0xff000000),
+        strokeColor: const ExactColor(0xff000000),
         strokeWidth: 4,
         fillColor: null,
       ),

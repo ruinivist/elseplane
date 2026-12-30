@@ -156,6 +156,30 @@ void main() {
     await _closeReport(tester);
   });
 
+  testWidgets('an older file keeps the local canvas while a good one beside it is imported', (tester) async {
+    final store = TestLibraryStore.withLibrary(_library(_document('Current')));
+    final attachments = TestAttachmentStore({_path0: onePixelPngBytes});
+    final files = _FakeProjectFiles()
+      ..opened = _rawTransferZip({
+        'Current.canvas.json': utf8.encode(
+          jsonEncode(_imageDocument('Old').toJson()..['version'] = CanvasDocument.version - 1),
+        ),
+        'New.canvas.json': utf8.encode(jsonEncode(_document('New').toJson())),
+        _path0: _newBytes,
+      });
+    await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
+    await _openCanvasSettings(tester);
+
+    await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
+    await _waitForReport(tester);
+
+    expect(find.textContaining('Current.canvas.json: Unsupported canvas schema'), findsOneWidget);
+    expect(store.library.current.document, _document('Current'));
+    expect(store.library.files.singleWhere((file) => file.name == 'New').document, _document('New'));
+    expect(attachments.writes, isEmpty);
+    await _closeReport(tester);
+  });
+
   testWidgets('sanitizes preparation failures before showing the import result', (tester) async {
     final store = TestLibraryStore.withLibrary(_library(_document('Current')));
     final attachments = TestAttachmentStore();
@@ -492,7 +516,7 @@ CanvasDocument _document(String markdown) => CanvasDocument(
       position: const Offset(10, 20),
       size: const Size(280, 120),
       markdown: markdown,
-      style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201C1A)),
+      style: const TextNodeStyle(fontFamily: 'ABeeZee', color: ExactColor(0xff201C1A)),
     ),
   ],
 );

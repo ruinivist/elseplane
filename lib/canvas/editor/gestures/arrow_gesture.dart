@@ -1,7 +1,5 @@
 // Draws a new arrow, with snapping ends and bends pinned by the secondary button.
 
-import 'dart:ui';
-
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/gestures/canvas_gesture.dart';
@@ -117,7 +115,7 @@ Offset arrowControlPoint({
 
 typedef ArrowPreview = ({
   ArrowGeometry geometry,
-  Color color,
+  CanvasColor color,
   ArrowStrokeStyle strokeStyle,
   double strokeWidth,
   bool showControls,

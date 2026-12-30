@@ -411,18 +411,29 @@ class _ColorPickerPreview extends StatefulWidget {
 }
 
 class _ColorPickerPreviewState extends State<_ColorPickerPreview> {
-  Color _color = const Color(0xff3b82f6);
+  String? _preset = 'Text';
+  Color _custom = const Color(0x803b82f6);
   var _expanded = true;
 
   @override
-  Widget build(BuildContext context) => _surface(
-    ColorControl(
-      color: _color,
-      expanded: _expanded,
-      onChanged: (value) => setState(() => _color = value),
-      onExpandedChanged: (value) => setState(() => _expanded = value),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final BColors(:text, :accent, :danger) = BTheme.of(context).colors;
+    final presets = {'Text': text, 'Accent': accent, 'Danger': danger};
+    return _surface(
+      ColorControl<String>(
+        presets: [for (final MapEntry(:key, :value) in presets.entries) (value: key, label: key, color: value)],
+        selected: _preset,
+        color: presets[_preset] ?? _custom,
+        expanded: _expanded,
+        onPresetChanged: (value) => setState(() => _preset = value),
+        onCustomChanged: (value) => setState(() {
+          _preset = null;
+          _custom = value;
+        }),
+        onExpandedChanged: (value) => setState(() => _expanded = value),
+      ),
+    );
+  }
 }
 
 class _DiscreteSliderPreview extends StatefulWidget {

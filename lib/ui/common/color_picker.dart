@@ -2,7 +2,6 @@
 // Used by editor surfaces that need direct color selection.
 
 import 'package:elseplane/theme/control_style.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,17 +16,28 @@ const _swatchSize = 20.0;
 // ---------- Color control ----------
 
 /// Presents preset colors and an expandable arbitrary color picker.
-class ColorControl extends StatelessWidget {
+/// Reports the two apart, because a preset can change with the theme and a custom color never does.
+class ColorControl<T extends Object> extends StatelessWidget {
   const ColorControl({
+    required this.presets,
+    required this.selected,
     required this.color,
-    required this.onChanged,
+    required this.onPresetChanged,
+    required this.onCustomChanged,
     required this.expanded,
     required this.onExpandedChanged,
     super.key,
   });
 
-  final Color? color;
-  final ValueChanged<Color> onChanged;
+  final List<({T value, String label, Color color})> presets;
+
+  /// The chosen preset, or null for a custom color or none.
+  final T? selected;
+
+  /// Where a custom color starts.
+  final Color color;
+  final ValueChanged<T> onPresetChanged;
+  final ValueChanged<Color> onCustomChanged;
   final bool expanded;
   final ValueChanged<bool> onExpandedChanged;
 
@@ -41,19 +51,19 @@ class ColorControl extends StatelessWidget {
       children: [
         Wrap(
           children: [
-            for (final swatch in presetColors)
+            for (final swatch in presets)
               Tooltip(
                 message: swatch.label,
                 child: Semantics(
                   button: true,
-                  selected: color == swatch.color,
+                  selected: selected == swatch.value,
                   label: 'Use ${swatch.label}',
                   child: IconButton(
                     key: ValueKey('color-preset-${swatch.label}'),
-                    style: controlStyle(theme, current: color == swatch.color, marker: ControlMarker.ring).merge(
+                    style: controlStyle(theme, current: selected == swatch.value, marker: ControlMarker.ring).merge(
                       BSizes.compactIconButtonStyle,
                     ),
-                    onPressed: () => onChanged(swatch.color),
+                    onPressed: () => onPresetChanged(swatch.value),
                     icon: DecoratedBox(
                       decoration: BoxDecoration(
                         color: swatch.color,
@@ -104,8 +114,8 @@ class ColorControl extends StatelessWidget {
           child: expanded
               ? _ArbitraryColorPicker(
                   key: const ValueKey('color-picker-custom'),
-                  color: color ?? presetColors.first.color,
-                  onChanged: onChanged,
+                  color: color,
+                  onChanged: onCustomChanged,
                 )
               : const SizedBox(
                   key: ValueKey('color-picker-hidden'),
@@ -217,7 +227,7 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
                 dimension: _swatchSize,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Color.alphaBlend(_color, _white),
+                    color: Color.alphaBlend(_color, colors.canvas),
                     shape: BoxShape.circle,
                     border: Border.all(color: colors.divider),
                   ),
@@ -434,7 +444,7 @@ class _AlphaPicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _AlphaPainter(alpha, color, colors.pressed, colors.raised, colors.text),
+                painter: _AlphaPainter(alpha, color, colors.canvas, colors.pressed, colors.raised, colors.text),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -448,9 +458,9 @@ class _AlphaPicker extends StatelessWidget {
 // ---------- Painting ----------
 
 // The picker draws color itself, so these never follow the theme.
-// ignore: theme_lints/raw_color, every color is shown over white and shaded with black
+// ignore: theme_lints/raw_color, the square mixes the hue with white and black
 const Color _white = Colors.white;
-// ignore: theme_lints/raw_color, every color is shown over white and shaded with black
+// ignore: theme_lints/raw_color, the square mixes the hue with white and black
 const Color _black = Colors.black;
 
 class _SaturationValuePainter extends CustomPainter {
@@ -534,10 +544,11 @@ class _HuePainter extends CustomPainter {
 }
 
 class _AlphaPainter extends CustomPainter {
-  const _AlphaPainter(this.alpha, this.color, this.checker, this.handle, this.handleBorder);
+  const _AlphaPainter(this.alpha, this.color, this.background, this.checker, this.handle, this.handleBorder);
 
   final double alpha;
   final Color color;
+  final Color background;
   final Color checker;
   final Color handle;
   final Color handleBorder;
@@ -548,7 +559,7 @@ class _AlphaPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRRect(RRect.fromRectAndRadius(track, Radius.circular(track.height / 2)))
-      ..drawRect(track, Paint()..color = _white);
+      ..drawRect(track, Paint()..color = background);
     _paintCheckerboard(canvas, track, checker, 5);
     canvas
       ..drawRect(
@@ -571,6 +582,7 @@ class _AlphaPainter extends CustomPainter {
   bool shouldRepaint(_AlphaPainter oldDelegate) =>
       oldDelegate.alpha != alpha ||
       oldDelegate.color != color ||
+      oldDelegate.background != background ||
       oldDelegate.checker != checker ||
       oldDelegate.handle != handle ||
       oldDelegate.handleBorder != handleBorder;

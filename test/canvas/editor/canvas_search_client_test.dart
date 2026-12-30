@@ -266,7 +266,7 @@ void main() {
       id: 'frame',
       position: Offset.zero,
       size: Size(400, 300),
-      color: Color(0xff000000),
+      color: ExactColor(0xff000000),
       name: 'Alpha',
     );
     final session = _session('label')..insert([image, frame]);
@@ -337,7 +337,7 @@ void main() {
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
 
 EditorSession _session(String text) {
-  const color = Color(0xff000000);
+  const color = ExactColor(0xff000000);
   final session = EditorSession(
     CanvasDocument(
       background: CanvasBackgroundKind.plain,
@@ -355,7 +355,6 @@ EditorSession _session(String text) {
         ),
       ],
     ),
-    initialColor: color,
   );
   addTearDown(session.dispose);
   return session;

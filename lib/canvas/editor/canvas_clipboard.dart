@@ -27,7 +27,7 @@ final _formatMarker = RegExp(
   r'"format"\s*:\s*"elseplane-canvas-clipboard"',
 );
 
-const canvasClipboardVersion = 6;
+const canvasClipboardVersion = 7;
 
 const canvasImageFormats = <FileFormat, String>{
   Formats.png: 'png',

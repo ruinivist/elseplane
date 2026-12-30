@@ -1,6 +1,8 @@
-// Verifies that text, markers and focus outlines stay readable in every built-in theme.
+// Verifies that text, code, canvas presets, markers and focus outlines stay readable in every built-in theme.
 // Checks each color against what is painted behind it, including state colors.
 
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -68,6 +70,22 @@ void main() {
             check('filled button, danger $danger, $states', label, button.backgroundColor!.resolve(states)!, 4.5);
           }
         }
+
+        for (final preset in CanvasPreset.values) {
+          check('${preset.id} preset on canvas', preset.resolve(colors), colors.canvas, 4.5);
+        }
+        // Code sits on a card, on the simulated glass of a block, on the canvas, or in a Markdown fence.
+        final codeBackgrounds = {
+          'surface': colors.surface,
+          'inset': colors.inset,
+          'glass block': colors.simulatedGlass,
+          'canvas': colors.canvas,
+        };
+        for (final MapEntry(key: place, value: background) in codeBackgrounds.entries) {
+          for (final MapEntry(key: scope, value: TextStyle(:color)) in theme.syntaxTheme.entries) {
+            if (color != null) check('$scope code on $place', color, background, 4.5);
+          }
+        }
         expect(failures, isEmpty);
       });
     }
@@ -76,9 +94,5 @@ void main() {
 
 // ---------- Contrast ----------
 
-/// WCAG contrast ratio, from 1 to 21.
-double _contrast(Color foreground, Color background) {
-  final a = Color.alphaBlend(foreground, background).computeLuminance() + 0.05;
-  final b = background.computeLuminance() + 0.05;
-  return a > b ? a / b : b / a;
-}
+double _contrast(Color foreground, Color background) =>
+    contrastRatio(Color.alphaBlend(foreground, background), background);

@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "background": "dotGrid",
   "elements": [
     {
@@ -29,7 +29,7 @@
       "markdown": "### Some technical details\n\nThe app itself is entirely in flutter.\n\nFor github oauth, I run a very [small token mediator](https://github.com/ruinivist/go-token-mediator) => so basically to exchange actual token with the app here. Post that all the heavy lifting of fetch and commit is via the app.\n\nPoint being, it won't cost me ( or would cost [you](https://github.com/ruinivist/elseplane/blob/main/docs/Self-hosting.md) ) much ( $5 vps ) resources to run this at any point.",
       "style": {
         "fontFamily": "JetBrains Mono",
-        "color": 4290295992,
+        "color": "default",
         "background": "glass"
       },
       "rotation": 0
@@ -50,7 +50,7 @@
       "style": {
         "fontFamily": "Karla",
         "fontSize": 16,
-        "color": 4290295992,
+        "color": "default",
         "background": "transparent"
       },
       "rotation": 0
@@ -165,7 +165,7 @@
           "y": 12.947889042037556
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 4.93252915887145,
       "streamline": 0.5
     },
@@ -259,7 +259,7 @@
           "y": 3.6993968691535875
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 4.93252915887145,
       "streamline": 0.5
     },
@@ -303,7 +303,7 @@
           "y": 0.0
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 4.93252915887145,
       "streamline": 0.5
     },
@@ -327,7 +327,7 @@
           "y": 0.0
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 4.93252915887145,
       "streamline": 0.5
     },
@@ -436,7 +436,7 @@
           "y": 0.0
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 4.93252915887145,
       "streamline": 0.5
     },
@@ -770,7 +770,7 @@
           "y": 4.932529158871449
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 4.93252915887145,
       "streamline": 0.5
     },
@@ -974,7 +974,7 @@
           "y": 52.92212619614651
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -1173,7 +1173,7 @@
           "y": 4.980905994931437
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -1327,7 +1327,7 @@
           "y": 11.829651737962163
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -1421,7 +1421,7 @@
           "y": 0.0
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -1470,7 +1470,7 @@
           "y": 11.829651737962163
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -1494,7 +1494,7 @@
           "y": 0.62261324936643
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -1628,7 +1628,7 @@
           "y": 13.697491486061448
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -2247,7 +2247,7 @@
           "y": 29.26282272022219
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -2421,7 +2421,7 @@
           "y": 54.16735269487937
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -2460,7 +2460,7 @@
           "y": 0.0
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -2584,7 +2584,7 @@
           "y": 0.0
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 4.980905994931436,
       "streamline": 0.5
     },
@@ -3183,7 +3183,7 @@
           "y": 79.32938213207356
         }
       ],
-      "color": 4292587329,
+      "color": "yellow",
       "width": 5.931168757538211,
       "streamline": 0.5
     },
@@ -3607,7 +3607,7 @@
           "y": 61.0
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 3.25,
       "streamline": 0.5
     },
@@ -3821,7 +3821,7 @@
           "y": 48.0
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 3.25,
       "streamline": 0.5
     },
@@ -3905,7 +3905,7 @@
           "y": 0.0
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 3.25,
       "streamline": 0.5
     },
@@ -4074,7 +4074,7 @@
           "y": 7.0
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 3.25,
       "streamline": 0.5
     },
@@ -4288,7 +4288,7 @@
           "y": 0.0
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 3.25,
       "streamline": 0.5
     },
@@ -4742,7 +4742,7 @@
           "y": 12.5
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 3.25,
       "streamline": 0.5
     },
@@ -4881,7 +4881,7 @@
           "y": 60.0
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 3.25,
       "streamline": 0.5
     },
@@ -4960,7 +4960,7 @@
           "y": 2.5985503796690335
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 5.6301924892829085,
       "streamline": 0.5
     },
@@ -4980,7 +4980,7 @@
       "style": {
         "fontFamily": "JetBrains Mono",
         "fontSize": 24,
-        "color": 4284253910,
+        "color": "blue",
         "background": "transparent"
       },
       "rotation": 0
@@ -5003,7 +5003,7 @@
         "x": 1150.707337471349,
         "y": -306.64576006231465
       },
-      "color": 4292587329,
+      "color": "yellow",
       "strokeStyle": "solid",
       "strokeWidth": 2
     },
@@ -5025,7 +5025,7 @@
         "x": 1492.933292113509,
         "y": 49.44689969719386
       },
-      "color": 4284253910,
+      "color": "blue",
       "strokeStyle": "solid",
       "strokeWidth": 2
     },
@@ -5141,7 +5141,7 @@
           "y": 0.0
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 5.541058684812396,
       "streamline": 0.5
     },
@@ -5270,7 +5270,7 @@
           "y": 19.393705396843387
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 5.541058684812396,
       "streamline": 0.5
     },
@@ -5509,7 +5509,7 @@
           "y": 7.618955691617045
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 5.541058684812396,
       "streamline": 0.5
     },
@@ -5693,7 +5693,7 @@
           "y": 54.71795451252241
         }
       ],
-      "color": 4290295992,
+      "color": "default",
       "width": 5.541058684812396,
       "streamline": 0.5
     },
@@ -5713,7 +5713,7 @@
       "style": {
         "fontFamily": "Playfair",
         "fontSize": 24,
-        "color": 4290295992,
+        "color": "default",
         "background": "transparent"
       },
       "rotation": 0
@@ -5736,7 +5736,7 @@
         "x": 2432.8237938861334,
         "y": 241.21704683707821
       },
-      "color": 4288050388,
+      "color": "purple",
       "strokeStyle": "solid",
       "strokeWidth": 2
     },
@@ -5770,7 +5770,7 @@
         "x": 2673.2104127917423,
         "y": -119.3190196200195
       },
-      "color": 4292369243,
+      "color": "red",
       "strokeStyle": "solid",
       "strokeWidth": 2
     },
@@ -6151,7 +6151,7 @@
           "y": 18.697427980231183
         }
       ],
-      "color": 4292837965,
+      "color": "orange",
       "width": 6.232475993410394,
       "streamline": 0.5
     },
@@ -6170,7 +6170,7 @@
       "markdown": "> If I ever have to write walls of text here, then the app isn't in a good shape.\n\n",
       "style": {
         "fontFamily": "JetBrains Mono",
-        "color": 4290295992,
+        "color": "default",
         "background": "transparent"
       },
       "rotation": 0
@@ -6212,7 +6212,7 @@
       "style": {
         "fontFamily": "Karla",
         "fontSize": 18,
-        "color": 4290295992,
+        "color": "default",
         "background": "transparent"
       },
       "rotation": 0
@@ -6233,7 +6233,7 @@
       "style": {
         "fontFamily": "JetBrains Mono",
         "fontSize": 16,
-        "color": 4290295992,
+        "color": "default",
         "background": "transparent"
       },
       "rotation": 0
@@ -6253,7 +6253,7 @@
       "markdown": "## What about X?\n\n- _Excalidraw_ : It's nice but it's focused more on the drawing aspect of things rather than catering to the STEM users\n  - no code / markdown support, if you want easy sync it's paid OR you use some third party wrapper\n\n- _Tldraw_ : Also has the same problems but it has a proper sdk that you can \"extend\" instead of forking and messing with the whole app as you would for excali. But their [license](https://github.com/tldraw/tldraw?tab=License-1-ov-file) is a bit too restrictive\n\n- XYZ has this but you don't : Well, hopefully someday, though I don't intend to make this into a bloated super app with everything under the sun. Anything paywalled or needing me to run a heavy server is **not planned**",
       "style": {
         "fontFamily": "JetBrains Mono",
-        "color": 4290295992,
+        "color": "default",
         "background": "transparent"
       },
       "rotation": 0
@@ -6273,7 +6273,7 @@
       "markdown": "## So what's next?\n\n- docker image to self host\n- performance improvements as much a I can\n- pen works but isn't quite there yet\n- some other improvements are planned too, naturally I use this app myself so fixes/improvements within the current feature set are very much intended\n- **more platforms?** yes! flutter was chosen specifically for that. Linux would atleast be there + more if interest.\n- will you add X?\n  - make an issue! if it's something that fits I will",
       "style": {
         "fontFamily": "JetBrains Mono",
-        "color": 4290295992,
+        "color": "default",
         "background": "transparent"
       },
       "rotation": 0
@@ -6305,7 +6305,7 @@
       "markdown": "_Features_\n\n- first class support for markdown and code highlighting\n- \"sync\" or save is just commits to github\n- a good minimal click UX ( hopefully )\n- most of what you would expect from a such an app",
       "style": {
         "fontFamily": "JetBrains Mono",
-        "color": 4290295992,
+        "color": "default",
         "background": "glass"
       },
       "rotation": 0
@@ -6344,7 +6344,7 @@
       "markdown": "## Keybinds and controls\n\nI've tried to keep the controls as intuitive as possible so you can most of the time \"guess\" and it should just work.\n\n### With the mouse\n\n- Double-click empty canvas to start writing a Markdown block\n- Right click drag and middle mouse buttons are always pan\n- For most tools, left click \"activates\" it and allows further left click actions.\n- Right click for context menu\n\n\n### Keyboard\nUse Cmd on Mac and Ctrl everywhere else. I’ll use Ctrl below.\n\n- T for text, C for code, M for media, S for shape, P for pen, E for eraser, A for arrow.\n- Ctrl+P opens the canvas picker. Ctrl+F searches the current canvas.\n- Ctrl+] brings a block forward and Ctrl+[ sends it back a layer. Hold Shift too to send it all the way.\n- The use copy, paste, select all, ctrl for multi select work ofc",
       "style": {
         "fontFamily": "JetBrains Mono",
-        "color": 4290295992,
+        "color": "default",
         "background": "glass"
       },
       "rotation": 0

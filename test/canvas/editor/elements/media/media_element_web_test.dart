@@ -38,7 +38,7 @@ void main() {
                 position: const Offset(120, 150),
                 size: const Size(280, 120),
                 markdown: 'original',
-                style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201C1A)),
+                style: const TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff201C1A)),
               ),
             ),
           );

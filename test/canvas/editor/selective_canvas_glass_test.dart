@@ -27,7 +27,12 @@ void main() {
 
   testWidgets('an unfilled frame never blurs its members or lifts on activation', (tester) async {
     final session = _session([
-      const FrameElementData(id: 'frame', position: Offset(20, 80), size: Size(600, 400), color: Color(0xff000000)),
+      const FrameElementData(
+        id: 'frame',
+        position: Offset(20, 80),
+        size: Size(600, 400),
+        color: ExactColor(0xff000000),
+      ),
       _text('member', const Offset(40, 90)).copyWith(frameId: 'frame'),
     ]);
     await _pumpCanvas(tester, session);

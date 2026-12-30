@@ -345,7 +345,7 @@ Future<({EditorSession session, LazyCanvasController controller})> _pumpNavigati
         id: 'frame',
         position: Offset(400, 280),
         size: Size(200, 150),
-        color: Color(0xFF336699),
+        color: ExactColor(0xFF336699),
       ),
     ],
   );

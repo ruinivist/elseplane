@@ -67,7 +67,7 @@ void main() {
   }
 
   testWidgets('pen, arrow and shape share one width scale for new and existing objects', (tester) async {
-    const color = Color(0xff000000);
+    const color = ExactColor(0xff000000);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
       elements: [

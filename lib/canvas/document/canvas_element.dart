@@ -205,8 +205,8 @@ final class FrameElementData extends CanvasElementData {
   final Offset position;
   @_SizeConverter()
   final Size size;
-  @_ArgbColorConverter()
-  final Color color;
+  @_ColorConverter()
+  final CanvasColor color;
   final String name;
   @JsonKey(includeFromJson: false, includeToJson: false)
   String get displayName => name.trim().isEmpty ? 'Untitled' : name;
@@ -219,7 +219,7 @@ final class FrameElementData extends CanvasElementData {
     bool? autoArrange,
     Offset? position,
     Size? size,
-    Color? color,
+    CanvasColor? color,
     String? name,
   }) {
     if (autoArrange == true) throw ArgumentError.value(autoArrange, 'autoArrange', 'Frames cannot auto-arrange');
@@ -296,17 +296,17 @@ final class ShapeElementData extends RotatingMemberData {
   final Offset position;
   @_SizeConverter()
   final Size size;
-  @_ArgbColorConverter()
-  final Color strokeColor;
-  @JsonKey(fromJson: _nullableArgbFromJson, toJson: _nullableArgbToJson)
-  final Color? fillColor;
+  @_ColorConverter()
+  final CanvasColor strokeColor;
+  @JsonKey(fromJson: _nullableColorFromJson, toJson: _nullableColorToJson)
+  final CanvasColor? fillColor;
   final double strokeWidth;
   @JsonKey(defaultValue: '')
   final String text;
   final double? labelFontSize;
   final String? labelFontFamily;
-  @JsonKey(fromJson: _nullableArgbFromJson, toJson: _nullableArgbToJson)
-  final Color? labelColor;
+  @JsonKey(fromJson: _nullableColorFromJson, toJson: _nullableColorToJson)
+  final CanvasColor? labelColor;
 
   // ---------- Serialization ----------
 
@@ -326,14 +326,14 @@ final class ShapeElementData extends RotatingMemberData {
     ShapeKind? kind,
     Offset? position,
     Size? size,
-    Color? strokeColor,
-    Color? fillColor,
+    CanvasColor? strokeColor,
+    CanvasColor? fillColor,
     bool clearFillColor = false,
     double? strokeWidth,
     String? text,
     double? labelFontSize,
     String? labelFontFamily,
-    Color? labelColor,
+    CanvasColor? labelColor,
     bool clearLabelColor = false,
     double? rotation,
   }) => ShapeElementData(
@@ -500,8 +500,8 @@ final class TextNodeStyle {
   final double? fontSize;
 
   /// Null uses the theme's heading and body colors.
-  @JsonKey(fromJson: _nullableArgbFromJson, toJson: _nullableArgbToJson)
-  final Color? color;
+  @JsonKey(fromJson: _nullableColorFromJson, toJson: _nullableColorToJson)
+  final CanvasColor? color;
   final BlockBackgroundKind background;
 
   // ---------- Copying ----------
@@ -510,7 +510,7 @@ final class TextNodeStyle {
     String? fontFamily,
     double? fontSize,
     bool clearFontSize = false,
-    Color? color,
+    CanvasColor? color,
     bool clearColor = false,
     BlockBackgroundKind? background,
   }) {
@@ -804,7 +804,7 @@ final class PenElementData extends FrameMemberData {
     bool? autoFrame,
     Offset? position,
     List<PenPointData>? points,
-    Color? color,
+    CanvasColor? color,
     double? width,
     double? streamline,
   }) : position = position ?? original.position,
@@ -831,8 +831,8 @@ final class PenElementData extends FrameMemberData {
   @_OffsetConverter()
   final Offset position;
   final List<PenPointData> points;
-  @_ArgbColorConverter()
-  final Color color;
+  @_ColorConverter()
+  final CanvasColor color;
 
   /// The thickness of a line drawn at normal pressure.
   final double width;
@@ -855,7 +855,7 @@ final class PenElementData extends FrameMemberData {
     bool? autoFrame,
     Offset? position,
     List<PenPointData>? points,
-    Color? color,
+    CanvasColor? color,
     double? width,
     double? streamline,
   }) => PenElementData._copy(
@@ -954,7 +954,7 @@ final class ArrowElementData extends FrameMemberData {
     Offset? start,
     List<Offset>? controls,
     Offset? end,
-    Color? color,
+    CanvasColor? color,
     ArrowStrokeStyle? strokeStyle,
     double? strokeWidth,
     ArrowAttachment? startAttachment,
@@ -988,8 +988,8 @@ final class ArrowElementData extends FrameMemberData {
   final List<Offset> controls;
   @_OffsetConverter()
   final Offset end;
-  @_ArgbColorConverter()
-  final Color color;
+  @_ColorConverter()
+  final CanvasColor color;
   final ArrowStrokeStyle strokeStyle;
   final double strokeWidth;
   @JsonKey(disallowNullValue: true)
@@ -1015,7 +1015,7 @@ final class ArrowElementData extends FrameMemberData {
     Offset? start,
     List<Offset>? controls,
     Offset? end,
-    Color? color,
+    CanvasColor? color,
     ArrowStrokeStyle? strokeStyle,
     double? strokeWidth,
     ArrowAttachment? startAttachment,

@@ -1,8 +1,10 @@
 // Paints the stroke being drawn and a dot that shows the pen's width at the pointer.
 // Used by the canvas overlay while the pen tool is enabled.
 
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/gestures/pen_gesture.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,7 +15,7 @@ class PenPreviewPainter extends CustomPainter {
     required this.gesture,
     required this.pointer,
     required this.pointerWidth,
-    required this.pointerColor,
+    required this.colors,
     required this.canvasOffset,
     required this.canvasScale,
   }) : super(repaint: Listenable.merge([gesture, pointer]));
@@ -21,7 +23,7 @@ class PenPreviewPainter extends CustomPainter {
   final PenGesture? gesture;
   final ValueListenable<Offset?>? pointer;
   final double pointerWidth;
-  final Color pointerColor;
+  final BColors colors;
   final Offset canvasOffset;
   final double canvasScale;
 
@@ -35,7 +37,7 @@ class PenPreviewPainter extends CustomPainter {
         ..drawPath(
           createPenPath(points, defaults.width, defaults.streamline),
           Paint()
-            ..color = defaults.color
+            ..color = defaults.color.resolve(colors)
             ..style = PaintingStyle.fill,
         )
         ..restore();
@@ -45,7 +47,7 @@ class PenPreviewPainter extends CustomPainter {
         position,
         pointerWidth * canvasScale / 2,
         Paint()
-          ..color = pointerColor
+          ..color = colors.accent
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1,
       );
@@ -57,7 +59,7 @@ class PenPreviewPainter extends CustomPainter {
       oldDelegate.gesture != gesture ||
       oldDelegate.pointer != pointer ||
       oldDelegate.pointerWidth != pointerWidth ||
-      oldDelegate.pointerColor != pointerColor ||
+      oldDelegate.colors != colors ||
       oldDelegate.canvasOffset != canvasOffset ||
       oldDelegate.canvasScale != canvasScale;
 }

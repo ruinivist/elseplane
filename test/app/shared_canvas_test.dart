@@ -186,7 +186,7 @@ http.Response _documentResponse() => http.Response(
           position: const Offset(10, 20),
           size: const Size(280, 120),
           markdown: '![image]($_image)',
-          style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201c1a)),
+          style: const TextNodeStyle(fontFamily: 'ABeeZee', color: ExactColor(0xff201c1a)),
         ),
       ],
     ).toJson(),

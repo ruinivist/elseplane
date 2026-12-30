@@ -11,7 +11,6 @@ import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -71,7 +70,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
         canvasAttachmentPaths(document.elements)
             .map((reference) => resolveAttachmentPath(link.canvasDirectory, reference)),
       );
-      setState(() => _editor = EditorSession(document, initialColor: defaultCanvasColor));
+      setState(() => _editor = EditorSession(document));
       unawaited(_loadImages());
     } on FormatException {
       if (mounted && identical(_client, client)) {

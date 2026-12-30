@@ -288,7 +288,7 @@ void main() {
       id: 'frame',
       position: Offset(600, 400),
       size: Size(500, 300),
-      color: Colors.black,
+      color: ExactColor(0xff000000),
       name: 'Needle',
     );
     final pdf = MediaElementData(
@@ -421,10 +421,7 @@ Future<LazyCanvasController> _pumpCanvas(
 }
 
 EditorSession _session(List<CanvasElementData> elements) {
-  final session = EditorSession(
-    CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements),
-    initialColor: Colors.black,
-  );
+  final session = EditorSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements));
   addTearDown(session.dispose);
   return session;
 }
@@ -434,7 +431,7 @@ ShapeElementData _shape(String id, Offset position) => ShapeElementData(
   position: position,
   size: const Size(100, 100),
   kind: ShapeKind.rectangle,
-  strokeColor: Colors.black,
+  strokeColor: const ExactColor(0xff000000),
   fillColor: null,
   strokeWidth: 2,
   text: 'Needle',

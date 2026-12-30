@@ -154,13 +154,18 @@ void main() {
 
   testWidgets('every kind shows a ring only while selected', (tester) async {
     final elements = <CanvasElementData>[
-      const FrameElementData(id: 'frame', position: Offset(400, 120), size: Size(200, 160), color: Color(0xffaa66ff)),
+      const FrameElementData(
+        id: 'frame',
+        position: Offset(400, 120),
+        size: Size(200, 160),
+        color: ExactColor(0xffaa66ff),
+      ),
       ShapeElementData(
         id: 'shape',
         kind: ShapeKind.rectangle,
         position: const Offset(60, 120),
         size: const Size(120, 80),
-        strokeColor: const Color(0xffff5500),
+        strokeColor: const ExactColor(0xffff5500),
         fillColor: null,
         strokeWidth: 2,
       ),
@@ -169,7 +174,7 @@ void main() {
         start: const Offset(60, 260),
         controls: const [Offset(140, 260)],
         end: const Offset(220, 260),
-        color: const Color(0xff00cc88),
+        color: const ExactColor(0xff00cc88),
         strokeStyle: ArrowStrokeStyle.solid,
         strokeWidth: 2,
       ),
@@ -177,7 +182,7 @@ void main() {
         id: 'pen',
         position: const Offset(60, 290),
         points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(80, 0), pressure: 0.5)],
-        color: const Color(0xff3399ff),
+        color: const ExactColor(0xff3399ff),
         width: 8,
       ),
       TextElementData(

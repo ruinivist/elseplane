@@ -16,7 +16,7 @@ ShapeElementData _shape(String id, {bool auto = false}) => ShapeElementData(
   position: Offset.zero,
   size: const Size(100, 100),
   kind: ShapeKind.rectangle,
-  strokeColor: const Color(0xff000000),
+  strokeColor: const ExactColor(0xff000000),
   fillColor: null,
   strokeWidth: 2,
   autoArrange: auto,
@@ -41,7 +41,7 @@ final _attachedArrow = ArrowElementData(
   start: const Offset(100, 50),
   controls: const [Offset(150, 75)],
   end: const Offset(200, 50),
-  color: const Color(0xff000000),
+  color: const ExactColor(0xff000000),
   strokeStyle: ArrowStrokeStyle.solid,
   strokeWidth: 2,
   startAttachment: _startAttachment,
@@ -49,7 +49,7 @@ final _attachedArrow = ArrowElementData(
 );
 
 EditorSession _session(List<CanvasElementData> elements) {
-  final session = EditorSession(_document(elements), initialColor: const Color(0xff000000));
+  final session = EditorSession(_document(elements));
   addTearDown(session.dispose);
   return session;
 }
@@ -57,7 +57,7 @@ EditorSession _session(List<CanvasElementData> elements) {
 // ---------- Operations and history ----------
 
 void main() {
-  const f = FrameElementData(id: 'f', position: Offset.zero, size: Size(300, 250), color: Color(0xff000000));
+  const f = FrameElementData(id: 'f', position: Offset.zero, size: Size(300, 250), color: ExactColor(0xff000000));
   Offset center(FrameMemberData v) => (v as ShapeElementData).position + const Offset(50, 50);
   ArrowGeometry resolve(ArrowElementData v) => v.geometry;
   test('frontmost unlocked frame wins placement, drop and enabling Auto', () {
@@ -389,7 +389,7 @@ void main() {
       [CanvasOutlineNode(elementId: 'missing')],
     ]) {
       expect(
-        () => EditorSession(document.copyWith(outline: outline), initialColor: const Color(0xff000000)),
+        () => EditorSession(document.copyWith(outline: outline)),
         throwsArgumentError,
       );
     }
@@ -647,7 +647,7 @@ void main() {
       PenElementData(
         id: 'pen',
         position: Offset.zero,
-        color: const Color(0xff000000),
+        color: const ExactColor(0xff000000),
         width: 3,
         points: const [PenPointData(Offset.zero, pressure: 0.5)],
       ),
@@ -656,7 +656,7 @@ void main() {
         start: Offset.zero,
         controls: const [Offset(50, 40)],
         end: const Offset(100, 0),
-        color: const Color(0xff000000),
+        color: const ExactColor(0xff000000),
         strokeStyle: ArrowStrokeStyle.solid,
         strokeWidth: 2,
       ),
@@ -927,7 +927,7 @@ void main() {
       PenElementData(
         id: 'pen',
         position: const Offset(10, 20),
-        color: const Color(0xff000000),
+        color: const ExactColor(0xff000000),
         width: 2.5,
         points: const [
           PenPointData(Offset(5.5, 5.5), pressure: 0.5),

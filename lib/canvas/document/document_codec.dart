@@ -138,23 +138,33 @@ void _validateArgb(int value, String field) {
 
 // ---------- Color conversion ----------
 
-final class _ArgbColorConverter extends JsonConverter<Color, Object?> {
-  const _ArgbColorConverter();
+/// Writes a preset as its name and an exact color as an ARGB integer.
+final class _ColorConverter extends JsonConverter<CanvasColor, Object?> {
+  const _ColorConverter();
 
   @override
-  Color fromJson(Object? value) {
+  CanvasColor fromJson(Object? value) {
+    if (value is String) {
+      for (final preset in CanvasPreset.values) {
+        if (preset.id == value) return PresetColor(preset);
+      }
+      throw const FormatException('color must be a known preset');
+    }
     final argb = _jsonInt(value);
     _validateArgb(argb, 'color');
-    return Color(argb);
+    return ExactColor(argb);
   }
 
   @override
-  int toJson(Color value) => value.toARGB32();
+  Object toJson(CanvasColor value) => switch (value) {
+    PresetColor(:final preset) => preset.id,
+    ExactColor(:final argb) => argb,
+  };
 }
 
-Color? _nullableArgbFromJson(Object? value) => value == null ? null : const _ArgbColorConverter().fromJson(value);
+CanvasColor? _nullableColorFromJson(Object? value) => value == null ? null : const _ColorConverter().fromJson(value);
 
-int? _nullableArgbToJson(Color? value) => value?.toARGB32();
+Object? _nullableColorToJson(CanvasColor? value) => value == null ? null : const _ColorConverter().toJson(value);
 
 bool? _writeTrue(bool value) => value ? true : null;
 bool? _writeFalse(bool value) => value ? null : false;

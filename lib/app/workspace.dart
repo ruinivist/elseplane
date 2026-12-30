@@ -21,7 +21,6 @@ import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/theme/control_style.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -252,7 +251,6 @@ class _WorkspaceState extends State<Workspace> {
     final token = _library.documentToken;
     final editor = _editor = EditorSession(
       _library.library.current.document!,
-      initialColor: defaultCanvasColor,
       defaults: previous?.defaults,
     );
     _documentListener = () {

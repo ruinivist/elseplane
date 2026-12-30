@@ -2,6 +2,7 @@
 // Used by the canvas element stack for saved shape models.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
@@ -11,6 +12,7 @@ import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Rendering ----------
@@ -51,7 +53,13 @@ class _ShapeElementViewState extends State<ShapeElementView> {
         final path = shapePath(data.kind, Offset.zero & data.size);
         final textBounds = shapeTextBounds(data.kind, data.size, data.strokeWidth);
         final labelSize = data.labelFontSize ?? defaultShapeLabelFontSize;
-        final labelColor = data.labelColor ?? data.strokeColor;
+        final colors = BTheme.of(context).colors;
+        final labelColor = shapeLabelColor(
+          colors,
+          label: data.labelColor,
+          outline: data.strokeColor,
+          fill: data.fillColor,
+        ).resolve(colors);
         return SizedBox.fromSize(
           size: data.size,
           child: Semantics(
@@ -81,8 +89,8 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                       child: CustomPaint(
                         painter: _ShapePainter(
                           path: path,
-                          color: data.strokeColor,
-                          fillColor: data.fillColor,
+                          color: data.strokeColor.resolve(colors),
+                          fillColor: data.fillColor?.resolve(colors),
                           strokeWidth: data.strokeWidth,
                         ),
                       ),

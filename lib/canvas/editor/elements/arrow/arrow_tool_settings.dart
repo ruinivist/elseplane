@@ -20,11 +20,11 @@ class ArrowToolSettings extends StatelessWidget {
     super.key,
   });
 
-  final Color color;
+  final CanvasColor color;
   final ArrowStrokeStyle strokeStyle;
   final double strokeWidth;
   final bool colorPickerExpanded;
-  final ValueChanged<Color> onColorChanged;
+  final ValueChanged<CanvasColor> onColorChanged;
   final ValueChanged<ArrowStrokeStyle> onStrokeStyleChanged;
   final ValueChanged<double> onStrokeWidthChanged;
   final ValueChanged<bool> onColorPickerExpandedChanged;

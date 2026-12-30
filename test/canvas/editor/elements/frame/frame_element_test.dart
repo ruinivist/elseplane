@@ -1,11 +1,12 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_popup.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
-import 'package:elseplane/theme/preset_colors.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
@@ -65,12 +66,15 @@ void main() {
     final session = await mount(tester, [frame])
       ..setSelection(['f']);
     await tester.pumpAndSettle();
-    Color saved() => (session.element('f')! as FrameElementData).color;
-    void expectBorder(Color color) => expect(
+    CanvasColor saved() => (session.element('f')! as FrameElementData).color;
+    void expectBorder(CanvasColor color) => expect(
       find.descendant(of: find.byType(FrameElementView), matching: find.byType(CustomPaint)).first,
       paints
         ..path(style: PaintingStyle.fill)
-        ..path(style: PaintingStyle.stroke, color: color),
+        ..path(
+          style: PaintingStyle.stroke,
+          color: color.resolve(BTheme.of(tester.element(find.byType(FrameElementView))).colors),
+        ),
     );
 
     await tester.tap(find.byKey(const ValueKey('color-picker-toggle')));
@@ -79,7 +83,7 @@ void main() {
       (widget) => widget is Semantics && widget.properties.label == 'Saturation and brightness',
     );
     final drag = await tester.startGesture(tester.getCenter(field), kind: PointerDeviceKind.mouse);
-    final seen = <Color>{frame.color};
+    final seen = <CanvasColor>{frame.color};
     for (var i = 0; i < 3; i++) {
       await drag.moveBy(const Offset(20, 20));
       await tester.pump();

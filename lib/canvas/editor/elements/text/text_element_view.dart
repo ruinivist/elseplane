@@ -2,6 +2,7 @@
 // Used by the canvas element stack for text display and editing.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_editor.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
@@ -111,7 +112,7 @@ class _TextElementViewState extends State<TextElementView> {
                             images: model.field.images,
                             fontFamily: data.style.fontFamily,
                             fontSize: fontSize,
-                            color: data.style.color,
+                            color: data.style.color?.resolve(colors),
                             onActivate: widget.onActivate,
                           ),
                   ),

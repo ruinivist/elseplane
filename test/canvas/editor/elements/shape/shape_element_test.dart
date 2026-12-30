@@ -8,14 +8,13 @@ import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_editor_resources.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
-import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/discrete_slider.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/gestures.dart';
@@ -46,7 +45,7 @@ void main() {
     expect(size, findsOneWidget);
     expect(find.byKey(const ValueKey('shape-label-font-select')), findsOneWidget);
     expect(tester.widget<TextField>(editor).style!.fontSize, 13);
-    expect(tester.widget<TextField>(editor).style!.color, original.strokeColor);
+    expect(tester.widget<TextField>(editor).style!.color, const Color(0xff655a53));
 
     final trigger = find.descendant(of: size, matching: find.byKey(const ValueKey('select-trigger')));
     await tester.ensureVisible(trigger);
@@ -59,32 +58,35 @@ void main() {
     expect(resources.field.controller.selection, const TextSelection.collapsed(offset: 2));
     expect(tester.widget<TextField>(editor).style!.fontSize, 14);
 
-    const custom = Color(0xff0000ff);
-    tester.widget<ColorControl>(color).onChanged(custom);
+    const custom = ExactColor(0xff0000ff);
+    tester.widget<CanvasColorControl>(color).onChanged(custom);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(editor).style!.color, custom);
+    expect(tester.widget<TextField>(editor).style!.color, custom.color);
     await tester.enterText(editor, '');
     await tester.pumpAndSettle();
     expect(color, findsNothing);
     await tester.enterText(editor, 'Retyped');
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(editor).style!.color, custom);
+    expect(tester.widget<TextField>(editor).style!.color, custom.color);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     TextStyle style() => tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!.p!;
     expect(style().fontSize, 14);
-    expect(style().color, custom);
-    resources.session.editOption<ShapeElementData>(original.id, (shape) => shape.copyWith(strokeColor: Colors.red));
+    expect(style().color, custom.color);
+    resources.session.editOption<ShapeElementData>(
+      original.id,
+      (shape) => shape.copyWith(strokeColor: const ExactColor(0xfff44336)),
+    );
     await tester.pumpAndSettle();
-    expect(style().color, custom);
+    expect(style().color, custom.color);
     final reset = find.widgetWithText(TextButton, 'Use outline color');
     await tester.ensureVisible(reset);
     await tester.tap(reset, kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     resources.session.setSelection([original.id]);
     await tester.pumpAndSettle();
-    expect(style().color, Colors.red);
+    expect(style().color, const Color(0xfff44336));
     expect(style().fontSize, 14);
     expect(resources.data.size, original.size);
     await pumpPastSave(tester);
@@ -658,12 +660,12 @@ void main() {
     final outline = find.byKey(const ValueKey('shape-outline-color'));
     Finder within(Finder control, String key) => find.descendant(of: control, matching: find.byKey(ValueKey(key)));
 
-    expect(tester.widget<ColorControl>(fill).color, isNull);
+    expect(tester.widget<CanvasColorControl>(fill).color, isNull);
     await tester.tap(within(fill, 'color-picker-toggle'));
     await tester.pumpAndSettle();
     expect(within(fill, 'color-picker-custom'), findsOneWidget);
     expect(within(outline, 'color-picker-custom'), findsNothing);
-    expect(tester.widget<ColorControl>(fill).color, isNull);
+    expect(tester.widget<CanvasColorControl>(fill).color, isNull);
 
     await tester.tap(within(outline, 'color-picker-toggle'));
     await tester.pumpAndSettle();
@@ -674,27 +676,27 @@ void main() {
 
     await tester.enterText(find.descendant(of: fill, matching: find.byType(TextField)), '#12345680');
     await tester.pump();
-    final custom = tester.widget<ColorControl>(fill).color!;
-    expect(custom.toARGB32(), 0x80123456);
+    final custom = tester.widget<CanvasColorControl>(fill).color!;
+    expect(custom, const ExactColor(0x80123456));
     await tester.tap(within(fill, 'color-picker-toggle'));
     await tester.pumpAndSettle();
     await tester.tap(within(fill, 'color-preset-Blue'));
     await tester.pump();
-    final blue = presetColors.firstWhere((swatch) => swatch.label == 'Blue').color;
-    expect(tester.widget<ColorControl>(fill).color, blue);
+    const blue = PresetColor(CanvasPreset.blue);
+    expect(tester.widget<CanvasColorControl>(fill).color, blue);
 
     await tester.dragFrom(const Offset(100, 180), const Offset(140, 100), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     ElementFixture<ShapeElementData> model() =>
         canvasElement(tester, tester.widget<ShapeElementView>(find.byType(ShapeElementView)).data);
     expect(model().data.fillColor, blue);
-    tester.widget<ColorControl>(fill).onChanged(custom);
+    tester.widget<CanvasColorControl>(fill).onChanged(custom);
     await tester.pump();
     expect(model().data.fillColor, custom);
     await tester.tap(find.byKey(const ValueKey('shape-fill-none')));
     await tester.pumpAndSettle();
     expect(model().data.fillColor, isNull);
-    expect(tester.widget<ColorControl>(fill).color, isNull);
+    expect(tester.widget<CanvasColorControl>(fill).color, isNull);
     await pumpPastSave(tester);
     expect((store.persisted!.elements.single as ShapeElementData).fillColor, isNull);
 
@@ -714,8 +716,8 @@ void main() {
     await tester.pump();
     expect(selected('toolbar-shape'), isTrue);
     expect(selected('shape-option-roundedRectangle'), isTrue);
-    final outline = tester.widget<ColorControl>(find.byKey(const ValueKey('shape-outline-color')));
-    final blue = presetColors.firstWhere((swatch) => swatch.label == 'Blue').color;
+    final outline = tester.widget<CanvasColorControl>(find.byKey(const ValueKey('shape-outline-color')));
+    const blue = PresetColor(CanvasPreset.blue);
     outline.onChanged(blue);
     await tester.pump();
 
@@ -783,9 +785,9 @@ void main() {
 
     tester.widget<ToolbarButton>(find.byKey(const ValueKey('shape-option-ellipse'))).onPressed?.call();
     await tester.pump();
-    final green = presetColors.firstWhere((swatch) => swatch.label == 'Green').color;
-    final red = presetColors.firstWhere((swatch) => swatch.label == 'Red').color;
-    tester.widget<ColorControl>(find.byKey(const ValueKey('shape-outline-color'))).onChanged(green);
+    const green = PresetColor(CanvasPreset.green);
+    const red = PresetColor(CanvasPreset.red);
+    tester.widget<CanvasColorControl>(find.byKey(const ValueKey('shape-outline-color'))).onChanged(green);
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
@@ -839,7 +841,7 @@ ShapeElementData _stylingShape() => ShapeElementData(
   kind: ShapeKind.rectangle,
   position: const Offset(140, 180),
   size: const Size(220, 120),
-  strokeColor: const Color(0xff655a53),
+  strokeColor: const ExactColor(0xff655a53),
   fillColor: null,
   strokeWidth: 2,
 );

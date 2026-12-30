@@ -1,5 +1,6 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/theme/preset_colors.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 class FramePreview extends StatelessWidget {
@@ -14,7 +15,7 @@ class FramePreview extends StatelessWidget {
     ),
     child: IgnorePointer(
       child: DecoratedBox(
-        decoration: BoxDecoration(border: Border.all(color: defaultCanvasColor)),
+        decoration: BoxDecoration(border: Border.all(color: defaultCanvasColor.resolve(BTheme.of(context).colors))),
       ),
     ),
   );

@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -146,6 +147,30 @@ void main() {
     db.execute("INSERT INTO metadata VALUES (1, 'not json')");
     await expectLater(store.load(), throwsFormatException);
     expect(db.select('SELECT json FROM metadata').single['json'], 'not json');
+  });
+
+  test('an older canvas or committed copy fails the load without changing any record', () async {
+    final store = open();
+    final initial = _library();
+    final file = initial.file('a');
+    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', file.document!, const {});
+    await store.save(initial.replace(file.copyWith(githubBaseline: baseline)), previous: null);
+    final db = inspect();
+    final current = jsonEncode(file.document!.toJson());
+    final old = jsonEncode(file.document!.toJson()..['version'] = CanvasDocument.version - 1);
+    List<List<List<Object?>>> records() => [
+      for (final table in ['metadata', 'documents', 'committed_documents'])
+        db.select('SELECT * FROM $table ORDER BY id').rows,
+    ];
+
+    for (final table in ['documents', 'committed_documents']) {
+      db.execute("UPDATE $table SET json = ? WHERE id = 'a'", [old]);
+      final before = records();
+      await expectLater(store.load(), throwsFormatException);
+      expect(records(), before);
+      db.execute("UPDATE $table SET json = ? WHERE id = 'a'", [current]);
+    }
+    expect((await store.load())!.file('a').document, file.document);
   });
 
   test('a version 1 library gains committed documents without losing canvases', () async {

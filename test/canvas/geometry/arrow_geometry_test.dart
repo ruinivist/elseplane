@@ -55,7 +55,7 @@ void main() {
       start: Offset.zero,
       controls: const [Offset(40, 20)],
       end: const Offset(80, 0),
-      color: const Color(0xffffffff),
+      color: const ExactColor(0xffffffff),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
       startAttachment: attachment,

@@ -19,8 +19,8 @@ void main() {
       testSample(down),
       defaults: testDrawingDefaults().copyWith(
         shapeKind: ShapeKind.hexagon,
-        shapeColor: const Color(0xffdc3f3f),
-        shapeFill: const Color(0xff2f6fde),
+        shapeColor: const ExactColor(0xffdc3f3f),
+        shapeFill: const ExactColor(0xff2f6fde),
         shapeWidth: 3,
       ),
       onShape: shapes.add,
@@ -36,8 +36,8 @@ void main() {
     expect(shapes.single.kind, ShapeKind.hexagon);
     expect(shapes.single.position, const Offset(40, 20));
     expect(shapes.single.size, const Size(140, 120));
-    expect(shapes.single.strokeColor, const Color(0xffdc3f3f));
-    expect(shapes.single.fillColor, const Color(0xff2f6fde));
+    expect(shapes.single.strokeColor, const ExactColor(0xffdc3f3f));
+    expect(shapes.single.fillColor, const ExactColor(0xff2f6fde));
     expect(shapes.single.strokeWidth, 3);
 
     final tiny = TestPointer(2, PointerDeviceKind.mouse);

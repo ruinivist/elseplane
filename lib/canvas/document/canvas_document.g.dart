@@ -86,7 +86,7 @@ FrameElementData _$FrameElementDataFromJson(Map<String, dynamic> json) =>
         ),
         color: $checkedConvert(
           'color',
-          (v) => const _ArgbColorConverter().fromJson(v),
+          (v) => const _ColorConverter().fromJson(v),
         ),
         name: $checkedConvert('name', (v) => v as String),
         locked: $checkedConvert('locked', (v) => v as bool? ?? false),
@@ -103,7 +103,7 @@ Map<String, dynamic> _$FrameElementDataToJson(FrameElementData instance) =>
       'locked': ?_writeTrue(instance.locked),
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
-      'color': ?const _ArgbColorConverter().toJson(instance.color),
+      'color': ?const _ColorConverter().toJson(instance.color),
       'name': instance.name,
     };
 
@@ -147,9 +147,9 @@ ShapeElementData _$ShapeElementDataFromJson(
     ),
     strokeColor: $checkedConvert(
       'strokeColor',
-      (v) => const _ArgbColorConverter().fromJson(v),
+      (v) => const _ColorConverter().fromJson(v),
     ),
-    fillColor: $checkedConvert('fillColor', (v) => _nullableArgbFromJson(v)),
+    fillColor: $checkedConvert('fillColor', (v) => _nullableColorFromJson(v)),
     strokeWidth: $checkedConvert('strokeWidth', (v) => (v as num).toDouble()),
     text: $checkedConvert('text', (v) => v as String? ?? ''),
     labelFontSize: $checkedConvert(
@@ -157,7 +157,7 @@ ShapeElementData _$ShapeElementDataFromJson(
       (v) => (v as num?)?.toDouble(),
     ),
     labelFontFamily: $checkedConvert('labelFontFamily', (v) => v as String?),
-    labelColor: $checkedConvert('labelColor', (v) => _nullableArgbFromJson(v)),
+    labelColor: $checkedConvert('labelColor', (v) => _nullableColorFromJson(v)),
     autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
     locked: $checkedConvert('locked', (v) => v as bool? ?? false),
     frameId: $checkedConvert('frameId', (v) => v as String?),
@@ -179,13 +179,13 @@ Map<String, dynamic> _$ShapeElementDataToJson(ShapeElementData instance) =>
       'kind': _$ShapeKindEnumMap[instance.kind]!,
       'position': const _OffsetConverter().toJson(instance.position),
       'size': const _SizeConverter().toJson(instance.size),
-      'strokeColor': ?const _ArgbColorConverter().toJson(instance.strokeColor),
-      'fillColor': ?_nullableArgbToJson(instance.fillColor),
+      'strokeColor': ?const _ColorConverter().toJson(instance.strokeColor),
+      'fillColor': ?_nullableColorToJson(instance.fillColor),
       'strokeWidth': instance.strokeWidth,
       'text': instance.text,
       'labelFontSize': ?instance.labelFontSize,
       'labelFontFamily': ?instance.labelFontFamily,
-      'labelColor': ?_nullableArgbToJson(instance.labelColor),
+      'labelColor': ?_nullableColorToJson(instance.labelColor),
     };
 
 const _$ShapeKindEnumMap = {
@@ -263,7 +263,7 @@ TextNodeStyle _$TextNodeStyleFromJson(Map<String, dynamic> json) =>
       final val = TextNodeStyle._json(
         fontFamily: $checkedConvert('fontFamily', (v) => v as String),
         fontSize: $checkedConvert('fontSize', (v) => (v as num?)?.toDouble()),
-        color: $checkedConvert('color', (v) => _nullableArgbFromJson(v)),
+        color: $checkedConvert('color', (v) => _nullableColorFromJson(v)),
         background: $checkedConvert(
           'background',
           (v) => $enumDecode(_$BlockBackgroundKindEnumMap, v),
@@ -276,7 +276,7 @@ Map<String, dynamic> _$TextNodeStyleToJson(TextNodeStyle instance) =>
     <String, dynamic>{
       'fontFamily': instance.fontFamily,
       'fontSize': ?instance.fontSize,
-      'color': ?_nullableArgbToJson(instance.color),
+      'color': ?_nullableColorToJson(instance.color),
       'background': _$BlockBackgroundKindEnumMap[instance.background]!,
     };
 
@@ -460,54 +460,47 @@ Map<String, dynamic> _$PenPointDataToJson(PenPointData instance) =>
       'y': instance.y,
     };
 
-PenElementData _$PenElementDataFromJson(Map<String, dynamic> json) =>
-    $checkedCreate('PenElementData', json, ($checkedConvert) {
-      $checkKeys(
-        json,
-        allowedKeys: const [
-          'id',
-          'type',
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-          'position',
-          'points',
-          'color',
-          'width',
-          'streamline',
-        ],
-        disallowNullValues: const [
-          'autoArrange',
-          'locked',
-          'frameId',
-          'autoFrame',
-        ],
-      );
-      final val = PenElementData._json(
-        id: $checkedConvert('id', (v) => v as String),
-        type: $checkedConvert('type', (v) => v as String),
-        position: $checkedConvert(
-          'position',
-          (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
-        ),
-        points: $checkedConvert(
-          'points',
-          (v) => (v as List<dynamic>).map(PenPointData.fromJson).toList(),
-        ),
-        color: $checkedConvert(
-          'color',
-          (v) => const _ArgbColorConverter().fromJson(v),
-        ),
-        width: $checkedConvert('width', (v) => (v as num).toDouble()),
-        streamline: $checkedConvert('streamline', (v) => (v as num).toDouble()),
-        autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
-        locked: $checkedConvert('locked', (v) => v as bool? ?? false),
-        frameId: $checkedConvert('frameId', (v) => v as String?),
-        autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
-      );
-      return val;
-    });
+PenElementData _$PenElementDataFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate('PenElementData', json, ($checkedConvert) {
+  $checkKeys(
+    json,
+    allowedKeys: const [
+      'id',
+      'type',
+      'autoArrange',
+      'locked',
+      'frameId',
+      'autoFrame',
+      'position',
+      'points',
+      'color',
+      'width',
+      'streamline',
+    ],
+    disallowNullValues: const ['autoArrange', 'locked', 'frameId', 'autoFrame'],
+  );
+  final val = PenElementData._json(
+    id: $checkedConvert('id', (v) => v as String),
+    type: $checkedConvert('type', (v) => v as String),
+    position: $checkedConvert(
+      'position',
+      (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
+    ),
+    points: $checkedConvert(
+      'points',
+      (v) => (v as List<dynamic>).map(PenPointData.fromJson).toList(),
+    ),
+    color: $checkedConvert('color', (v) => const _ColorConverter().fromJson(v)),
+    width: $checkedConvert('width', (v) => (v as num).toDouble()),
+    streamline: $checkedConvert('streamline', (v) => (v as num).toDouble()),
+    autoArrange: $checkedConvert('autoArrange', (v) => v as bool? ?? true),
+    locked: $checkedConvert('locked', (v) => v as bool? ?? false),
+    frameId: $checkedConvert('frameId', (v) => v as String?),
+    autoFrame: $checkedConvert('autoFrame', (v) => v as bool? ?? true),
+  );
+  return val;
+});
 
 Map<String, dynamic> _$PenElementDataToJson(PenElementData instance) =>
     <String, dynamic>{
@@ -519,7 +512,7 @@ Map<String, dynamic> _$PenElementDataToJson(PenElementData instance) =>
       'autoFrame': ?_writeFalse(instance.autoFrame),
       'position': const _OffsetConverter().toJson(instance.position),
       'points': instance.points.map((e) => e.toJson()).toList(),
-      'color': ?const _ArgbColorConverter().toJson(instance.color),
+      'color': ?const _ColorConverter().toJson(instance.color),
       'width': instance.width,
       'streamline': instance.streamline,
     };
@@ -599,10 +592,7 @@ ArrowElementData _$ArrowElementDataFromJson(
       'end',
       (v) => const _OffsetConverter().fromJson(v as Map<String, dynamic>),
     ),
-    color: $checkedConvert(
-      'color',
-      (v) => const _ArgbColorConverter().fromJson(v),
-    ),
+    color: $checkedConvert('color', (v) => const _ColorConverter().fromJson(v)),
     strokeStyle: $checkedConvert(
       'strokeStyle',
       (v) => $enumDecode(_$ArrowStrokeStyleEnumMap, v),
@@ -636,7 +626,7 @@ Map<String, dynamic> _$ArrowElementDataToJson(
   'start': const _OffsetConverter().toJson(instance.start),
   'controls': instance.controls.map(const _OffsetConverter().toJson).toList(),
   'end': const _OffsetConverter().toJson(instance.end),
-  'color': ?const _ArgbColorConverter().toJson(instance.color),
+  'color': ?const _ColorConverter().toJson(instance.color),
   'strokeStyle': _$ArrowStrokeStyleEnumMap[instance.strokeStyle]!,
   'strokeWidth': instance.strokeWidth,
   'startAttachment': ?instance.startAttachment?.toJson(),

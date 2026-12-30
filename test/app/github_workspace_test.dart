@@ -919,7 +919,7 @@ void main() {
             position: Offset.zero,
             size: const Size(280, 100),
             markdown: id,
-            style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201c1a)),
+            style: const TextNodeStyle(fontFamily: 'ABeeZee', color: ExactColor(0xff201c1a)),
           ),
       ],
     );
@@ -1626,7 +1626,7 @@ CanvasDocument _document(String markdown) => CanvasDocument(
       position: Offset.zero,
       size: const Size(280, 100),
       markdown: markdown,
-      style: const TextNodeStyle(fontFamily: 'ABeeZee', color: Color(0xff201c1a)),
+      style: const TextNodeStyle(fontFamily: 'ABeeZee', color: ExactColor(0xff201c1a)),
     ),
   ],
 );

@@ -11,7 +11,7 @@ final framedDocument = CanvasDocument(
       name: '地図',
       position: Offset.zero,
       size: Size(600, 500),
-      color: Color(0xffabcdef),
+      color: ExactColor(0xffabcdef),
       locked: true,
     ),
     TextElementData(
@@ -36,7 +36,7 @@ final framedDocument = CanvasDocument(
       start: const Offset(230, 80),
       end: const Offset(260, 80),
       controls: const [Offset(245, 100)],
-      color: const Color(0xffabcdef),
+      color: const ExactColor(0xffabcdef),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
       frameId: 'frame',

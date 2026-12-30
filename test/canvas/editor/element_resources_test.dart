@@ -490,7 +490,7 @@ Future<({EditorSession session, ShapeEditorResources shape, FrameEditorResources
     position: ui.Offset.zero,
     size: const ui.Size(200, 100),
     kind: ShapeKind.rectangle,
-    strokeColor: const ui.Color(0xff000000),
+    strokeColor: const ExactColor(0xff000000),
     strokeWidth: 2,
     fillColor: null,
     text: 'text',
@@ -500,7 +500,7 @@ Future<({EditorSession session, ShapeEditorResources shape, FrameEditorResources
     position: ui.Offset(300, 0),
     size: ui.Size(200, 150),
     name: 'name',
-    color: ui.Color(0xff000000),
+    color: ExactColor(0xff000000),
   );
   final session = testSession(
     CanvasDocument(background: CanvasBackgroundKind.plain, elements: [frameData, shapeData]),
@@ -538,7 +538,7 @@ ShapeElementData _shape(String text) => ShapeElementData(
   position: const ui.Offset(30, 80),
   size: const ui.Size(300, 200),
   kind: ShapeKind.rectangle,
-  strokeColor: const ui.Color(0xff000000),
+  strokeColor: const ExactColor(0xff000000),
   strokeWidth: 2,
   fillColor: null,
   text: text,

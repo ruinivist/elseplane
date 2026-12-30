@@ -42,16 +42,18 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('arrow-style-dashed')));
     panel()
-      ..onColorChanged(Colors.green)
+      ..onColorChanged(const ExactColor(0xff4caf50))
       ..onStrokeWidthChanged(2.5);
     await tester.pumpAndSettle();
-    expectShown(_arrow.copyWith(color: Colors.green, strokeStyle: ArrowStrokeStyle.dashed, strokeWidth: 2.5));
+    expectShown(
+      _arrow.copyWith(color: const ExactColor(0xff4caf50), strokeStyle: ArrowStrokeStyle.dashed, strokeWidth: 2.5),
+    );
 
     session
       ..undo()
       ..setSelection(['arrow']);
     await tester.pumpAndSettle();
-    expectShown(_arrow.copyWith(color: Colors.green, strokeStyle: ArrowStrokeStyle.dashed));
+    expectShown(_arrow.copyWith(color: const ExactColor(0xff4caf50), strokeStyle: ArrowStrokeStyle.dashed));
     session
       ..undo()
       ..undo()
@@ -141,13 +143,13 @@ void main() {
       ..onBackgroundChanged(BlockBackgroundKind.transparent);
     text
       ..onFontSizeChanged(48)
-      ..onColorChanged(Colors.green)
+      ..onColorChanged(const ExactColor(0xff4caf50))
       ..onBackgroundChanged(BlockBackgroundKind.transparent)
       ..onOutline(!text.inOutline);
     shape.onStrokeWidthChanged(3);
     label
       ..onFontSizeChanged(48)
-      ..onColorChanged(Colors.green);
+      ..onColorChanged(const ExactColor(0xff4caf50));
     expect(session.document, same(document));
 
     // The same choices apply while the element is active.
@@ -333,7 +335,7 @@ final _arrow = ArrowElementData(
   start: const Offset(700, 200),
   controls: const [Offset(750, 180)],
   end: const Offset(800, 200),
-  color: Colors.red,
+  color: const ExactColor(0xfff44336),
   strokeStyle: ArrowStrokeStyle.solid,
   strokeWidth: 3,
 );
@@ -342,7 +344,7 @@ final _otherArrow = ArrowElementData(
   start: const Offset(700, 260),
   controls: const [Offset(750, 240)],
   end: const Offset(800, 260),
-  color: Colors.blue,
+  color: const ExactColor(0xff2196f3),
   strokeStyle: ArrowStrokeStyle.dashed,
   strokeWidth: 2,
 );
@@ -354,15 +356,15 @@ CanvasDocument _document() => CanvasDocument(
       id: 'frame',
       position: Offset(900, 420),
       size: Size(240, 200),
-      color: Color(0xff000000),
+      color: ExactColor(0xff000000),
     ),
     ShapeElementData(
       id: 'shape',
       kind: ShapeKind.rectangle,
       position: const Offset(300, 250),
       size: const Size(120, 80),
-      strokeColor: Colors.black,
-      fillColor: Colors.white,
+      strokeColor: const ExactColor(0xff000000),
+      fillColor: const ExactColor(0xffffffff),
       strokeWidth: 2,
       text: 'Label',
     ),

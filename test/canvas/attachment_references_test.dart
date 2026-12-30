@@ -26,14 +26,14 @@ void main() {
 ![ignored]($_path1)
 ```
 ''',
-        style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201c1a)),
+        style: const TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff201c1a)),
       ),
       ShapeElementData(
         id: 'shape',
         kind: ShapeKind.rectangle,
         position: Offset.zero,
         size: const Size(200, 100),
-        strokeColor: const Color(0xff201c1a),
+        strokeColor: const ExactColor(0xff201c1a),
         fillColor: null,
         strokeWidth: 2,
         text: '![inline]($_path2) `![ignored]($_path1)`',

@@ -1,4 +1,4 @@
-// Defines what a theme file sets: its main colors, optional overrides and syntax colors.
+// Defines what a theme file sets: its main colors, optional overrides, syntax and canvas colors.
 // Used by concrete themes, and by BColors, which calculates everything left out.
 
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +19,7 @@ class ThemeDefinition {
     required this.action,
     required this.danger,
     required this.syntax,
+    this.canvasPalette,
     this.grid,
     this.raised,
     this.inset,
@@ -56,6 +57,9 @@ class ThemeDefinition {
   final Color danger;
   final SyntaxColors syntax;
 
+  /// Null picks the shared palette for [brightness].
+  final CanvasPalette? canvasPalette;
+
   // ---------- Overrides ----------
 
   final Color? grid;
@@ -80,6 +84,55 @@ class ThemeDefinition {
   final Color? pressed;
   final Color? current;
   final Color? currentHover;
+}
+
+// ---------- Canvas ----------
+
+/// Colors for the presets offered for drawings and text on the canvas.
+/// The Default preset is not here, because it always follows the theme's strong text.
+@immutable
+class CanvasPalette {
+  const CanvasPalette({
+    required this.gray,
+    required this.red,
+    required this.orange,
+    required this.yellow,
+    required this.green,
+    required this.blue,
+    required this.purple,
+    required this.pink,
+  });
+
+  static const dark = CanvasPalette(
+    gray: Color(0xffb5aba3),
+    red: Color(0xffff9088),
+    orange: Color(0xffffa75e),
+    yellow: Color(0xfff4d564),
+    green: Color(0xff80c580),
+    blue: Color(0xff80afff),
+    purple: Color(0xffbea4ff),
+    pink: Color(0xfff590ca),
+  );
+
+  static const light = CanvasPalette(
+    gray: Color(0xff615851),
+    red: Color(0xffa52832),
+    orange: Color(0xff974400),
+    yellow: Color(0xff715600),
+    green: Color(0xff286332),
+    blue: Color(0xff2853a0),
+    purple: Color(0xff643ba4),
+    pink: Color(0xff993366),
+  );
+
+  final Color gray;
+  final Color red;
+  final Color orange;
+  final Color yellow;
+  final Color green;
+  final Color blue;
+  final Color purple;
+  final Color pink;
 }
 
 // ---------- Syntax ----------

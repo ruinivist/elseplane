@@ -39,7 +39,7 @@ void main() {
               start: const Offset(500, 200),
               end: const Offset(700, 300),
               controls: const [Offset(600, 250)],
-              color: const Color(0xff000000),
+              color: const ExactColor(0xff000000),
               strokeStyle: ArrowStrokeStyle.solid,
               strokeWidth: 2,
             ),

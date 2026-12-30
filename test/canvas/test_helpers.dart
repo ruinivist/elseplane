@@ -26,10 +26,10 @@ import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
+import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -134,10 +134,11 @@ Future<void> pumpCanvas(
   Future<void> Function(String text)? writeClipboardText,
   TargetPlatform? platform,
   SurfaceStyle surfaceStyle = SurfaceStyle.solid,
+  ThemeDefinition theme = starlessLight,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
-      theme: buildThemeData(starlessLight, surfaceStyle).copyWith(platform: platform),
+      theme: buildThemeData(theme, surfaceStyle).copyWith(platform: platform),
       home: Workspace(
         libraryStore: libraryStore,
         attachmentStore: attachmentStore ?? TestAttachmentStore(),
@@ -311,7 +312,7 @@ extension CanvasDocumentFixture on CanvasDocument {
 // ---------- Editor fixtures ----------
 
 EditorSession testSession(CanvasDocument document) {
-  final session = EditorSession(document, initialColor: defaultCanvasColor);
+  final session = EditorSession(document);
   addTearDown(session.dispose);
   return session;
 }

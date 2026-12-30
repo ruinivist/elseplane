@@ -2,10 +2,12 @@
 // Used by the canvas element stack for saved freehand drawings.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_resources.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/widgets.dart';
 
 // ---------- Rendering ----------
@@ -68,7 +70,7 @@ class _PenElementViewState extends State<PenElementView> {
                 painter: _PenStrokePainter(
                   path: widget.resources.path,
                   edge: () => widget.resources.edge,
-                  color: widget.data.color,
+                  color: widget.data.color.resolve(BTheme.of(context).colors),
                 ),
               ),
             ),

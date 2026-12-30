@@ -242,7 +242,7 @@ ShapeElementData _box(String id, Offset position) => ShapeElementData(
   kind: ShapeKind.rectangle,
   position: position,
   size: const Size(100, 80),
-  strokeColor: const Color(0xff000000),
+  strokeColor: const ExactColor(0xff000000),
   fillColor: null,
   strokeWidth: 2,
 );
@@ -254,7 +254,7 @@ ArrowElementData _arrow({required Offset start, required Offset end, required Ar
       controls: [(start + end) / 2],
       end: end,
       endAttachment: attachment,
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
     );

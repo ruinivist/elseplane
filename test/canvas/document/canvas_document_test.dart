@@ -12,13 +12,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('v11 frames enforce flat ownership, canonical flags and strict types', () {
-    const f = FrameElementData(id: 'f', position: Offset.zero, size: frameMinimumSize, color: Color(0xff123456));
+    const f = FrameElementData(id: 'f', position: Offset.zero, size: frameMinimumSize, color: ExactColor(0xff123456));
     final member = TextElementData.fromJson(_encodedText());
     expect(member.toJson().keys, isNot(contains('frameId')));
     expect(member.toJson().keys, isNot(contains('autoFrame')));
     expect(f.toJson().keys, isNot(contains('locked')));
     expect(FrameElementData.fromJson(f.toJson()..remove('autoArrange')).autoArrange, isFalse);
-    expect(CanvasDocument.version, 14);
     final owned = member.copyWith(frameId: 'f', autoFrame: false, locked: true);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
@@ -248,7 +247,7 @@ void main() {
           start: const Offset(10, 20),
           controls: const [Offset(40, 5), Offset(60, 40)],
           end: const Offset(80, 60),
-          color: const Color(0xffdc3f3f),
+          color: const ExactColor(0xffdc3f3f),
           strokeStyle: ArrowStrokeStyle.dashed,
           strokeWidth: 3,
         ),
@@ -260,14 +259,14 @@ void main() {
           rotation: math.pi * 3,
           style: const TextNodeStyle(
             fontFamily: 'Inter',
-            color: Color(0xff201C1A),
+            color: ExactColor(0xff201C1A),
             background: BlockBackgroundKind.transparent,
           ),
         ),
         PenElementData(
           id: 'pen-1',
           position: const Offset(-40, 30),
-          color: const Color(0xff000000),
+          color: const ExactColor(0xff000000),
           width: 3,
           streamline: 0.75,
           points: const [
@@ -296,8 +295,8 @@ void main() {
           kind: ShapeKind.ellipse,
           position: const Offset(300, 120),
           size: const Size(180, 100),
-          strokeColor: const Color(0xff2f6fde),
-          fillColor: const Color(0xffffc936),
+          strokeColor: const ExactColor(0xff2f6fde),
+          fillColor: const ExactColor(0xffffc936),
           strokeWidth: 3,
           rotation: math.pi / 6,
         ),
@@ -324,7 +323,7 @@ void main() {
     expect(node.rotation, math.pi * 3);
     expect(node.markdown, source);
     expect(node.style.fontFamily, 'Inter');
-    expect(node.style.color, const Color(0xff201C1A));
+    expect(node.style.color, const ExactColor(0xff201C1A));
     expect(node.style.background, BlockBackgroundKind.transparent);
 
     final pen = elements[2] as PenElementData;
@@ -354,8 +353,8 @@ void main() {
     expect(shape.kind, ShapeKind.ellipse);
     expect(shape.position, const Offset(300, 120));
     expect(shape.size, const Size(180, 100));
-    expect(shape.strokeColor, const Color(0xff2f6fde));
-    expect(shape.fillColor, const Color(0xffffc936));
+    expect(shape.strokeColor, const ExactColor(0xff2f6fde));
+    expect(shape.fillColor, const ExactColor(0xffffc936));
     expect(shape.strokeWidth, 3);
     expect(shape.rotation, math.pi / 6);
 
@@ -363,7 +362,7 @@ void main() {
     expect(arrow.start, const Offset(10, 20));
     expect(arrow.controls, const [Offset(40, 5), Offset(60, 40)]);
     expect(arrow.end, const Offset(80, 60));
-    expect(arrow.color, const Color(0xffdc3f3f));
+    expect(arrow.color, const ExactColor(0xffdc3f3f));
     expect(arrow.strokeStyle, ArrowStrokeStyle.dashed);
     expect(arrow.strokeWidth, 3);
   });
@@ -375,7 +374,7 @@ void main() {
       start: Offset.zero,
       controls: controls,
       end: const Offset(80, 60),
-      color: const Color(0xff123456),
+      color: const ExactColor(0xff123456),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
     );
@@ -384,7 +383,7 @@ void main() {
       id: 'pen',
       position: Offset.zero,
       points: points,
-      color: const Color(0xff123456),
+      color: const ExactColor(0xff123456),
       width: 2,
     );
     final elements = <CanvasElementData>[arrow, pen];
@@ -399,7 +398,7 @@ void main() {
     expect(arrow.controls.clear, throwsUnsupportedError);
     expect(pen.points.clear, throwsUnsupportedError);
     expect(document.copyWith().elements.first, same(arrow));
-    expect(arrow.copyWith(color: const Color(0xffabcdef)).controls, same(arrow.controls));
+    expect(arrow.copyWith(color: const ExactColor(0xffabcdef)).controls, same(arrow.controls));
     expect(pen.copyWith(position: const Offset(10, 10)).points, same(pen.points));
     final replacement = [const Offset(20, 20)];
     final changed = arrow.copyWith(controls: replacement);
@@ -414,14 +413,14 @@ void main() {
   });
 
   test('nullable replacements can clear text color and shape fill', () {
-    const style = TextNodeStyle(fontFamily: 'Inter', color: Color(0xff123456));
+    const style = TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff123456));
     final shape = ShapeElementData(
       id: 'shape',
       kind: ShapeKind.rectangle,
       position: Offset.zero,
       size: const Size(80, 80),
-      strokeColor: const Color(0xff000000),
-      fillColor: const Color(0xff123456),
+      strokeColor: const ExactColor(0xff000000),
+      fillColor: const ExactColor(0xff123456),
       strokeWidth: 2,
     );
     expect(style.copyWith(clearColor: true).color, isNull);
@@ -457,6 +456,21 @@ void main() {
     }
   });
 
+  test('every preset and an exact color stay apart in saved data', () {
+    final colors = [
+      for (final preset in CanvasPreset.values) PresetColor(preset),
+      const ExactColor(0xffff9088),
+      const ExactColor(0x00ff9088),
+    ];
+    expect(colors.toSet(), hasLength(colors.length));
+    for (final color in colors) {
+      final shape = ShapeElementData.fromJson(
+        _encodedShape(),
+      ).copyWith(strokeColor: color, fillColor: color, labelColor: color);
+      expect(ShapeElementData.fromJson(jsonDecode(jsonEncode(shape.toJson()))), shape);
+    }
+  });
+
   test('unknown document versions are rejected', () {
     for (final (version, message) in [
       (CanvasDocument.version - 1, 'Unsupported document version'),
@@ -478,13 +492,13 @@ void main() {
       expect(restored.copyWith().toJson(), style.toJson());
       expect(restored.copyWith(background: BlockBackgroundKind.transparent).color, isNull);
     }
-    final custom = style.copyWith(color: const Color(0x80ABCDEF));
+    final custom = style.copyWith(color: const ExactColor(0x80ABCDEF));
     expect(TextNodeStyle.fromJson(custom.toJson()).color, custom.color);
     expect(custom.copyWith(background: BlockBackgroundKind.card).color, custom.color);
   });
 
   test('text backgrounds round-trip and reject invalid or legacy styles', () {
-    const defaultStyle = TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201C1A));
+    const defaultStyle = TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff201C1A));
     expect(defaultStyle.background, BlockBackgroundKind.card);
     for (final background in BlockBackgroundKind.values) {
       final style = defaultStyle.copyWith(background: background);
@@ -565,7 +579,7 @@ void main() {
       text: text,
       labelFontSize: 18,
       labelFontFamily: 'Unavailable Family',
-      labelColor: const Color(0x802f6fde),
+      labelColor: const ExactColor(0x802f6fde),
     );
     final restored = ShapeElementData.fromJson(jsonDecode(jsonEncode(shape.toJson())));
     expect(restored.text, text);
@@ -729,11 +743,13 @@ void main() {
       (_encodedShape(), 'kind', 'star', '`star` is not one of the supported values'),
       (_encodedShape(), 'strokeColor', -1, 'color must be an ARGB integer'),
       (_encodedShape(), 'strokeColor', 1.5, 'value must be an integer'),
+      (_encodedShape(), 'fillColor', 'White', 'color must be a known preset'),
+      (_encodedShape(), 'labelColor', 'teal', 'color must be a known preset'),
       (_encodedCode(), 'language', 'unknown', '`unknown` is not one of the supported values'),
       (_encodedArrow(), 'color', -1, 'color must be an ARGB integer'),
       (_encodedArrow(), 'strokeStyle', 'dotted', '`dotted` is not one of the supported values'),
       (_encodedText(), 'style', textStyle('fontFamily', '   '), 'style.fontFamily must not be blank'),
-      (_encodedText(), 'style', textStyle('color', '#201C1A'), 'value must be an integer'),
+      (_encodedText(), 'style', textStyle('color', '#201C1A'), 'color must be a known preset'),
     ]) {
       expect(
         () => CanvasDocument.fromJson(

@@ -32,7 +32,7 @@ void main() {
       await pumpMarkdown(
         tester,
         '# Heading\n**bold** *italic* `code`\n\n\$x^2\$',
-        const TextNodeStyle(fontFamily: defaultFontFamily, color: Color(0xff201C1A)),
+        const TextNodeStyle(fontFamily: defaultFontFamily, color: ExactColor(0xff201C1A)),
         theme: theme,
       );
       await tester.pumpAndSettle();
@@ -88,12 +88,14 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(model.data.style.fontFamily, defaultFontFamily);
     model.field.controller.text = 'changed while loading';
-    model.setStyle(model.data.style.copyWith(color: const Color(0xffABCDEF), background: BlockBackgroundKind.glass));
+    model.setStyle(
+      model.data.style.copyWith(color: const ExactColor(0xffABCDEF), background: BlockBackgroundKind.glass),
+    );
     load.complete();
     await tester.pumpAndSettle();
     expect(model.editing, isTrue);
     expect(model.data.style.fontFamily, 'ABeeZee');
-    expect(model.data.style.color, const Color(0xffABCDEF));
+    expect(model.data.style.color, const ExactColor(0xffABCDEF));
     expect(model.data.style.background, BlockBackgroundKind.glass);
     expect(model.field.controller.text, 'changed while loading');
     // The font is its own step beneath the typing.

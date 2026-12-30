@@ -5,7 +5,7 @@ import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const frame = FrameElementData(id: 'f', position: Offset.zero, size: frameMinimumSize, color: Color(0xff000000));
+  const frame = FrameElementData(id: 'f', position: Offset.zero, size: frameMinimumSize, color: ExactColor(0xff000000));
   test('a rectangle overlaps a frame at its border and title tab, not inside it', () {
     final g = FrameGeometry(frame, 30, 8);
     expect(g.tab.width, 76);

@@ -199,7 +199,7 @@ final _box = ShapeElementData(
   kind: ShapeKind.rectangle,
   position: const Offset(300, 250),
   size: const Size(100, 80),
-  strokeColor: const Color(0xff000000),
+  strokeColor: const ExactColor(0xff000000),
   fillColor: null,
   strokeWidth: 2,
 );
@@ -219,7 +219,7 @@ Future<EditorSession> _pump(WidgetTester tester, {VoidCallback? onClipboard}) as
             start: const Offset(700, 200),
             controls: const [Offset(750, 180)],
             end: const Offset(800, 200),
-            color: const Color(0xff000000),
+            color: const ExactColor(0xff000000),
             strokeStyle: ArrowStrokeStyle.solid,
             strokeWidth: 3,
           ),
@@ -228,7 +228,7 @@ Future<EditorSession> _pump(WidgetTester tester, {VoidCallback? onClipboard}) as
             position: const Offset(300, 450),
             size: const Size(200, 100),
             markdown: 'text',
-            style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff000000)),
+            style: const TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff000000)),
           ),
           MediaElementData(
             id: 'pdf',

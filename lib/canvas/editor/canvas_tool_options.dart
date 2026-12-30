@@ -3,6 +3,7 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_actions.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
@@ -14,6 +15,7 @@ import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/theme/fonts.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -21,19 +23,19 @@ import 'package:provider/provider.dart';
 
 /// The element a panel edits. Its lifetime differs after a deletion or in another session.
 typedef _Target = ({String id, Object lifetime});
-typedef _FrameOptions = ({Color color, bool inOutline, bool canFit});
+typedef _FrameOptions = ({CanvasColor color, bool inOutline, bool canFit});
 typedef _TextOptions = ({TextNodeStyle style, bool inOutline});
 typedef _CodeOptions = ({bool lineNumbers, BlockBackgroundKind background});
-typedef _LabelOptions = ({String fontFamily, double fontSize, Color color, bool ownColor});
+typedef _LabelOptions = ({String fontFamily, double fontSize, CanvasColor? color});
 typedef _ShapeOptions = ({
   ShapeKind kind,
-  Color strokeColor,
-  Color? fillColor,
+  CanvasColor strokeColor,
+  CanvasColor? fillColor,
   double strokeWidth,
   _LabelOptions? label,
 });
-typedef _ArrowOptions = ({Color color, ArrowStrokeStyle strokeStyle, double strokeWidth});
-typedef _PenOptions = ({Color color, double width, double? streamline});
+typedef _ArrowOptions = ({CanvasColor color, ArrowStrokeStyle strokeStyle, double strokeWidth});
+typedef _PenOptions = ({CanvasColor color, double width, double? streamline});
 
 /// Describes the panel to show: the element it edits and exactly the values it shows.
 /// Equal descriptions need no rebuild, so content and geometry changes never reach the panels.
@@ -84,8 +86,7 @@ _LabelOptions? _labelOf(ShapeElementData shape) => shape.text.trim().isEmpty
     : (
         fontFamily: shape.labelFontFamily ?? defaultFontFamily,
         fontSize: shape.labelFontSize ?? defaultShapeLabelFontSize,
-        color: shape.labelColor ?? shape.strokeColor,
-        ownColor: shape.labelColor != null,
+        color: shape.labelColor,
       );
 
 _Panel? _panelOf(EditorSession session) {
@@ -285,9 +286,14 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
     null => null,
   };
 
-  Widget _labelSettings(_Target target, _LabelOptions label) => ShapeLabelSettings(
+  Widget _labelSettings(_Target target, _ShapeOptions shape, _LabelOptions label) => ShapeLabelSettings(
     fontSize: label.fontSize,
-    color: label.color,
+    color: shapeLabelColor(
+      BTheme.of(context).colors,
+      label: label.color,
+      outline: shape.strokeColor,
+      fill: shape.fillColor,
+    ),
     fontSelect: CanvasFontSelect(
       selectKey: const ValueKey('shape-label-font-select'),
       family: label.fontFamily,
@@ -304,9 +310,9 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
           (shape.labelFontSize ?? defaultShapeLabelFontSize) == size ? shape : shape.copyWith(labelFontSize: size),
     ),
     onColorChanged: (color) => _editLabel(target, (shape) => shape.copyWith(labelColor: color)),
-    onUseOutlineColor: label.ownColor
-        ? () => _editLabel(target, (shape) => shape.copyWith(clearLabelColor: true))
-        : null,
+    onUseOutlineColor: label.color == null
+        ? null
+        : () => _editLabel(target, (shape) => shape.copyWith(clearLabelColor: true)),
     onColorPickerExpandedChanged: (expanded) => setState(() => _shapeLabelColorPickerExpanded = expanded),
   );
 
@@ -320,7 +326,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       outlineColorPickerExpanded: _shapeOutlineColorPickerExpanded,
       fillColorPickerExpanded: _shapeFillColorPickerExpanded,
       labelOptions: switch ((target, options.label)) {
-        (final target?, final label?) => _labelSettings(target, label),
+        (final target?, final label?) => _labelSettings(target, options, label),
         _ => null,
       },
       onKindChanged: (kind) => target == null

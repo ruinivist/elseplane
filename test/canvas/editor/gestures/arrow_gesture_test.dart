@@ -1,7 +1,5 @@
 // Verifies arrow previews, snapping, bends and minimum length.
 
-import 'dart:ui';
-
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
@@ -52,7 +50,7 @@ void main() {
     ArrowGesture press(PointerDownEvent down) => ArrowGesture(
       testSample(down),
       defaults: testDrawingDefaults().copyWith(
-        arrowColor: const Color(0xffd85b5b),
+        arrowColor: const ExactColor(0xffd85b5b),
         arrowStyle: ArrowStrokeStyle.dashed,
         arrowWidth: 3,
       ),
@@ -68,7 +66,7 @@ void main() {
     final preview = gesture.preview;
     expect(preview.geometry.start, const Offset(10, 20));
     expect(preview.geometry.end, const Offset(120, 80));
-    expect(preview.color, const Color(0xffd85b5b));
+    expect(preview.color, const ExactColor(0xffd85b5b));
     expect(preview.strokeStyle, ArrowStrokeStyle.dashed);
     expect(preview.strokeWidth, 3);
     expect(preview.showControls, isFalse);
@@ -81,7 +79,7 @@ void main() {
     expect(committed, hasLength(1));
     expect(committed.single.start, const Offset(10, 20));
     expect(committed.single.end, const Offset(120, 80));
-    expect(committed.single.color, const Color(0xffd85b5b));
+    expect(committed.single.color, const ExactColor(0xffd85b5b));
     expect(committed.single.strokeStyle, ArrowStrokeStyle.dashed);
     expect(committed.single.strokeWidth, 3);
     expect(committed.single.controls, preview.geometry.controls);

@@ -11,7 +11,6 @@ import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -227,7 +226,7 @@ void main() {
         kind: kind,
         position: const Offset(400, 220),
         size: const Size(200, 100),
-        strokeColor: Colors.black,
+        strokeColor: const ExactColor(0xff000000),
         fillColor: null,
         strokeWidth: 2,
         rotation: math.pi / 6,
@@ -276,7 +275,7 @@ void main() {
         start: const Offset(10, 20),
         controls: const [Offset(60, 5), Offset(80, 20)],
         end: const Offset(110, 40),
-        color: Colors.black,
+        color: const ExactColor(0xff000000),
         strokeStyle: ArrowStrokeStyle.solid,
         strokeWidth: 2,
       ),
@@ -477,7 +476,7 @@ void main() {
       start: const Offset(60, 140),
       controls: const [Offset(80, 140)],
       end: const Offset(100, 140),
-      color: Colors.black,
+      color: const ExactColor(0xff000000),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
     );
@@ -634,7 +633,7 @@ void main() {
       start: const Offset(120, 200),
       controls: const [Offset(210, 200)],
       end: const Offset(300, 200),
-      color: Colors.black,
+      color: const ExactColor(0xff000000),
       strokeStyle: ArrowStrokeStyle.dashed,
       strokeWidth: 1,
     );
@@ -677,7 +676,7 @@ void main() {
             start: const Offset(480, 350),
             controls: const [Offset(550, 300)],
             end: const Offset(650, 390),
-            color: Colors.black,
+            color: const ExactColor(0xff000000),
             strokeStyle: ArrowStrokeStyle.solid,
             strokeWidth: 2,
           ),
@@ -761,7 +760,7 @@ void main() {
     expect(first.data.strokeStyle, ArrowStrokeStyle.dashed);
     expect(
       first.data.color,
-      presetColors.firstWhere((swatch) => swatch.label == 'Red').color,
+      const PresetColor(CanvasPreset.red),
     );
     expect(first.data.strokeWidth, arrowStrokeWidthMinimum);
     expect(find.byKey(const ValueKey('arrow-settings-panel')), findsOneWidget);
@@ -827,7 +826,7 @@ CanvasDocument _arrowDocument() => CanvasDocument(
       start: const Offset(120, 200),
       controls: const [Offset(210, 160)],
       end: const Offset(300, 240),
-      color: Colors.black,
+      color: const ExactColor(0xff000000),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
     ),
@@ -839,7 +838,7 @@ ShapeElementData _box(String id, Offset position) => ShapeElementData(
   kind: ShapeKind.rectangle,
   position: position,
   size: const Size(100, 80),
-  strokeColor: Colors.black,
+  strokeColor: const ExactColor(0xff000000),
   fillColor: null,
   strokeWidth: 2,
 );

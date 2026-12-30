@@ -22,7 +22,6 @@ import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/theme/preset_colors.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/foundation.dart' show Diagnosticable;
@@ -415,6 +414,7 @@ void main() {
   for (final (defect, change) in <(String, void Function(Map<String, Object?>))>[
     ('a missing arrow target', (json) => (json['elements']! as List).add(_boundArrow.toJson())),
     ('an unsafe source folder', (json) => json['sourceDirectory'] = '../Source'),
+    ('the previous version', (json) => json['version'] = canvasClipboardVersion - 1),
   ]) {
     test('pasting canvas data with $defect reports an error before attachment I/O', () async {
       const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
@@ -472,13 +472,13 @@ void main() {
         kind: ShapeKind.diamond,
         position: const Offset(30, 40),
         size: const Size(120, 80),
-        strokeColor: const Color(0xffdc3f3f),
-        fillColor: const Color(0xffffc936),
+        strokeColor: const ExactColor(0xffdc3f3f),
+        fillColor: const ExactColor(0xffffc936),
         strokeWidth: 4,
         text: 'Canvas label — 雪',
         labelFontSize: 24,
         labelFontFamily: 'Unavailable Family',
-        labelColor: const Color(0x80ff0000),
+        labelColor: const ExactColor(0x80ff0000),
       ),
       for (final (index, url) in [
         '  example.com/article?x=1  ',
@@ -500,7 +500,7 @@ void main() {
 
   for (final (defect, message, change) in <(String, String, void Function(Map<String, Object?>))>[
     ('no source directory', 'Malformed', (json) => json.remove('sourceDirectory')),
-    ('the previous version', 'Malformed', (json) => json['version'] = 4),
+    ('the previous version', 'Malformed', (json) => json['version'] = canvasClipboardVersion - 1),
     ('an unknown key', 'Malformed', (json) => json['extra'] = true),
     ('no elements', 'must not be empty', (json) => json['elements'] = <Object>[]),
     for (final directory in _unsafeDirectories)
@@ -1864,7 +1864,7 @@ final _document = CanvasDocument(
       style: const TextNodeStyle(
         fontFamily: 'ABeeZee',
         fontSize: 24,
-        color: Color(0xff201C1A),
+        color: ExactColor(0xff201C1A),
       ),
     ),
     CodeElementData(
@@ -1880,7 +1880,7 @@ final _document = CanvasDocument(
     PenElementData(
       id: 'pen',
       position: const Offset(70, 80),
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       width: 1,
       points: const [PenPointData(Offset.zero, pressure: 0)],
     ),
@@ -1889,7 +1889,7 @@ final _document = CanvasDocument(
       start: const Offset(100, 110),
       controls: const [Offset(110, 114), Offset(140, 90), Offset(170, 130)],
       end: const Offset(120, 110),
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
     ),
@@ -1916,12 +1916,12 @@ final _menuDocument = CanvasDocument(
         kind: ShapeKind.rectangle,
         position: Offset(x, 300),
         size: const Size(80, 80),
-        strokeColor: const Color(0xff000000),
-        fillColor: const Color(0xffffffff),
+        strokeColor: const ExactColor(0xff000000),
+        fillColor: const ExactColor(0xffffffff),
         strokeWidth: 2,
         labelFontSize: 18,
         labelFontFamily: 'Unavailable Family',
-        labelColor: const Color(0x802f6fde),
+        labelColor: const ExactColor(0x802f6fde),
       ),
   ],
 );

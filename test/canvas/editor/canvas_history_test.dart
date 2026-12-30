@@ -293,7 +293,7 @@ void main() {
       position: Offset.zero,
       size: const Size.square(80),
       kind: ShapeKind.rectangle,
-      strokeColor: const Color(0xff000000),
+      strokeColor: const ExactColor(0xff000000),
       fillColor: null,
       strokeWidth: 2,
       text: 'original',
@@ -314,7 +314,7 @@ void main() {
     expect(() => style((shape) => shape.copyWith(labelFontFamily: ' ')), throwsFormatException);
     expect(session.document, same(afterTyping));
 
-    const color = Color(0x80123456);
+    const color = ExactColor(0x80123456);
     style(
       (shape) => shape.copyWith(labelFontSize: 24, labelFontFamily: 'Unavailable Family', labelColor: color),
     );
@@ -350,7 +350,7 @@ void main() {
             position: const Offset(200, 240),
             size: const Size(280, 200),
             kind: ShapeKind.rectangle,
-            strokeColor: const Color(0xff000000),
+            strokeColor: const ExactColor(0xff000000),
             fillColor: null,
             strokeWidth: 2,
             text: 'original',
@@ -607,7 +607,7 @@ void main() {
             start: const Offset(150, 250),
             controls: const [Offset(200, 250)],
             end: const Offset(250, 250),
-            color: const Color(0xff000000),
+            color: const ExactColor(0xff000000),
             strokeStyle: ArrowStrokeStyle.solid,
             strokeWidth: 3,
           ),
@@ -918,7 +918,7 @@ CanvasDocument _penDocument(int count) => CanvasDocument(
       PenElementData(
         id: 'pen-$index',
         position: Offset(40 + index * 60, 100),
-        color: const Color(0xff000000),
+        color: const ExactColor(0xff000000),
         width: 4,
         points: const [
           PenPointData(Offset(4, 4), pressure: 1),
@@ -938,7 +938,7 @@ CanvasDocument _textDocument() => CanvasDocument(
       markdown: 'original',
       style: const TextNodeStyle(
         fontFamily: 'Inter',
-        color: Color(0xff201C1A),
+        color: ExactColor(0xff201C1A),
       ),
     ),
   ],
@@ -1023,9 +1023,9 @@ ShapeElementData _promotionShape(String id, Offset position) => ShapeElementData
   position: position,
   size: const Size(80, 80),
   kind: ShapeKind.rectangle,
-  strokeColor: const Color(0xff000000),
+  strokeColor: const ExactColor(0xff000000),
   strokeWidth: 2,
-  fillColor: const Color(0xff000000),
+  fillColor: const ExactColor(0xff000000),
 );
 
 Future<void> _promoteSecond(WidgetTester tester) async {

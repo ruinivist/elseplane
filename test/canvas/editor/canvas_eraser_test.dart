@@ -23,7 +23,7 @@ void main() {
     PenElementData stroke(String id, Offset position) => PenElementData(
       id: id,
       position: position,
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       width: 3,
       points: const [
         PenPointData(Offset(0, 50), pressure: 0.5),
@@ -47,7 +47,7 @@ void main() {
           markdown: 'overlap',
           style: const TextNodeStyle(
             fontFamily: 'Source Serif 4',
-            color: Color(0xff201C1A),
+            color: ExactColor(0xff201C1A),
           ),
         ),
         CodeElementData(
@@ -65,7 +65,7 @@ void main() {
           start: const Offset(100, 300),
           controls: const [Offset(150, 300)],
           end: const Offset(200, 300),
-          color: const Color(0xff000000),
+          color: const ExactColor(0xff000000),
           strokeStyle: ArrowStrokeStyle.solid,
           strokeWidth: 2,
         ),
@@ -76,7 +76,7 @@ void main() {
           markdown: 'drag',
           style: const TextNodeStyle(
             fontFamily: 'Source Serif 4',
-            color: Color(0xff201C1A),
+            color: ExactColor(0xff201C1A),
           ),
         ),
         TextElementData(
@@ -147,7 +147,7 @@ void main() {
         start: const Offset(100, 200),
         controls: const [Offset(200, 300)],
         end: const Offset(300, 400),
-        color: const Color(0xff000000),
+        color: const ExactColor(0xff000000),
         strokeStyle: ArrowStrokeStyle.solid,
         strokeWidth: 2,
       ),
@@ -157,7 +157,7 @@ void main() {
       PenElementData(
         id: 'line',
         position: const Offset(100, 200),
-        color: const Color(0xff000000),
+        color: const ExactColor(0xff000000),
         width: 3,
         points: const [PenPointData(Offset.zero, pressure: 0.5), PenPointData(Offset(200, 200), pressure: 0.5)],
       ),
@@ -198,7 +198,7 @@ void main() {
         position: const Offset(220, 220),
         size: const Size(200, 200),
         kind: ShapeKind.ellipse,
-        strokeColor: const Color(0xff000000),
+        strokeColor: const ExactColor(0xff000000),
         strokeWidth: 2,
         fillColor: null,
       ),
@@ -235,9 +235,9 @@ void main() {
         position: const Offset(200, 200),
         size: const Size(340, 300),
         kind: ShapeKind.rectangle,
-        strokeColor: const Color(0xff000000),
+        strokeColor: const ExactColor(0xff000000),
         strokeWidth: 2,
-        fillColor: const Color(0xffffffff),
+        fillColor: const ExactColor(0xffffffff),
         autoArrange: false,
       );
       await pumpCanvas(

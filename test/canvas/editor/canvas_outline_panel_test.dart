@@ -24,7 +24,7 @@ void main() {
       id: 'frame',
       position: Offset(8000, 3500),
       size: Size(1500, 900),
-      color: Color(0xff000000),
+      color: ExactColor(0xff000000),
     );
     final session = testSession(
       CanvasDocument(
@@ -447,8 +447,8 @@ EditorSession _session({
             position: const Offset(480, 180),
             size: const Size(100, 100),
             kind: ShapeKind.rectangle,
-            strokeColor: Colors.black,
-            fillColor: Colors.white,
+            strokeColor: const ExactColor(0xff000000),
+            fillColor: const ExactColor(0xffffffff),
             strokeWidth: 2,
             text: 'Shape',
           ),

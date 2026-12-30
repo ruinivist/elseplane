@@ -19,13 +19,13 @@ class PenToolSettings extends StatelessWidget {
     super.key,
   });
 
-  final Color color;
+  final CanvasColor color;
   final double width;
 
   /// Null for an existing stroke, which has no smoothing option.
   final double? streamline;
   final bool colorPickerExpanded;
-  final ValueChanged<Color> onColorChanged;
+  final ValueChanged<CanvasColor> onColorChanged;
   final ValueChanged<bool> onColorPickerExpandedChanged;
   final ValueChanged<double> onWidthChanged;
   final ValueChanged<double> onStreamlineChanged;

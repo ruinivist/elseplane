@@ -143,21 +143,26 @@ void main() {
     expect(restored.file('b').document, previous.file('b').document);
   });
 
-  test('one unsupported canvas schema fails the library load without changing any record', () async {
-    final name = _newDatabaseName(databaseNames);
-    final store = IndexedDbLibraryStore(databaseName: name);
-    final library = _library();
-    await store.save(library, previous: null);
-    final incompatible = jsonEncode(
-      library.file('b').document!.toJson()..['version'] = 9,
-    );
-    await _writeRecords(name, documents: {'b': incompatible});
-    final metadata = await _readRecord(name, 'metadata', 'library');
-    final current = await _readRecord(name, 'documents', 'a');
-    await expectLater(store.load(), throwsFormatException);
-    expect(await _readRecord(name, 'metadata', 'library'), metadata);
-    expect(await _readRecord(name, 'documents', 'a'), current);
-    expect(await _readRecord(name, 'documents', 'b'), incompatible);
+  test('one older canvas or committed copy fails the library load without changing any record', () async {
+    for (final storeName in ['documents', 'committedDocuments']) {
+      final name = _newDatabaseName(databaseNames);
+      final store = IndexedDbLibraryStore(databaseName: name);
+      final library = _library();
+      final file = library.file('b');
+      final baseline = GitHubBaseline.capture(testGitHubDestination, 'B.canvas.json', file.document!, const {});
+      await store.save(library.replace(file.copyWith(githubBaseline: baseline)), previous: null);
+      final old = jsonEncode(file.document!.toJson()..['version'] = CanvasDocument.version - 1);
+      await _writeRecords(name, storeName: storeName, documents: {'b': old});
+      Future<List<Object?>> records() async => [
+        await _readRecord(name, 'metadata', 'library'),
+        for (final id in ['a', 'b']) await _readRecord(name, 'documents', id),
+        await _readRecord(name, 'committedDocuments', 'b'),
+      ];
+      final before = await records();
+      expect(before, contains(old));
+      await expectLater(store.load(), throwsFormatException);
+      expect(await records(), before);
+    }
   });
 
   test('stale structural and document writes cannot create or revive records', () async {
@@ -314,13 +319,14 @@ Future<void> _writeRecords(
   String? metadata,
   bool deleteMetadata = false,
   Map<String, String> metadataRecords = const {},
+  String storeName = 'documents',
   Map<String, String> documents = const {},
   List<String> deleteDocuments = const [],
 }) async {
   final database = await _openDatabase(name);
   try {
     final transaction = database.transaction(
-      <JSAny?>['metadata'.toJS, 'documents'.toJS].toJS,
+      <JSAny?>['metadata'.toJS, storeName.toJS].toJS,
       'readwrite',
     );
     final completed = _completed(transaction);
@@ -330,7 +336,7 @@ Future<void> _writeRecords(
     for (final entry in metadataRecords.entries) {
       metadataStore.put(entry.value.toJS, entry.key.toJS);
     }
-    final documentStore = transaction.objectStore('documents');
+    final documentStore = transaction.objectStore(storeName);
     for (final entry in documents.entries) {
       documentStore.put(entry.value.toJS, entry.key.toJS);
     }

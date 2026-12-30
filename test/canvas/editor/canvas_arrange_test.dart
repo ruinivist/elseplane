@@ -790,7 +790,7 @@ void main() {
       (elements) => elements[elements.length - 1] = (elements.last as ShapeElementData).copyWith(
         position: const Offset(150, 195),
         size: const Size(100, 110),
-        fillColor: Colors.red,
+        fillColor: const ExactColor(0xfff44336),
       ),
     );
     final store = TestLibraryStore(document);
@@ -1552,7 +1552,7 @@ void main() {
           autoArrange: false,
           id: 'pen',
           position: const Offset(100, 250),
-          color: const Color(0xff000000),
+          color: const ExactColor(0xff000000),
           width: 3,
           points: const [
             PenPointData(Offset(0, 15), pressure: 0.5),
@@ -1565,7 +1565,7 @@ void main() {
           start: const Offset(300, 250),
           controls: const [Offset(380, 235)],
           end: const Offset(460, 250),
-          color: const Color(0xff000000),
+          color: const ExactColor(0xff000000),
           strokeStyle: ArrowStrokeStyle.solid,
           strokeWidth: 2,
         ),
@@ -1670,7 +1670,7 @@ CanvasDocument _autoDocument(String kind, {bool otherAuto = false}) {
       id: 'editor',
       position: const Offset(150, 250),
       points: const [PenPointData(Offset(0, 15), pressure: 0.5), PenPointData(Offset(160, 15), pressure: 0.5)],
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       width: 3,
     );
   } else if (kind == 'arrow') {
@@ -1679,7 +1679,7 @@ CanvasDocument _autoDocument(String kind, {bool otherAuto = false}) {
       start: const Offset(150, 250),
       controls: const [Offset(230, 235)],
       end: const Offset(310, 250),
-      color: const Color(0xff000000),
+      color: const ExactColor(0xff000000),
       strokeStyle: ArrowStrokeStyle.solid,
       strokeWidth: 2,
     );
@@ -1756,8 +1756,8 @@ CanvasDocument _document({bool auto = false, int count = 4}) => CanvasDocument(
         kind: ShapeKind.rectangle,
         position: Offset(300 + index * 25, 300 + index * 25),
         size: const Size(140, 120),
-        strokeColor: const Color(0xff000000),
-        fillColor: const Color(0xffffffff),
+        strokeColor: const ExactColor(0xff000000),
+        fillColor: const ExactColor(0xffffffff),
         strokeWidth: 2,
       ),
   ],
@@ -1769,7 +1769,7 @@ TextElementData _text(String id, Offset position) => TextElementData(
   position: position,
   size: const Size(280, 220),
   markdown: 'contents',
-  style: const TextNodeStyle(fontFamily: 'Inter', color: Color(0xff201C1A)),
+  style: const TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff201C1A)),
 );
 
 CanvasDocument _editorDocument(String editor) => CanvasDocument(
@@ -1796,8 +1796,8 @@ CanvasDocument _editorDocument(String editor) => CanvasDocument(
       kind: ShapeKind.rectangle,
       position: const Offset(550, 400),
       size: const Size(80, 80),
-      strokeColor: const Color(0xff000000),
-      fillColor: const Color(0xffffffff),
+      strokeColor: const ExactColor(0xff000000),
+      fillColor: const ExactColor(0xffffffff),
       strokeWidth: 2,
     ),
   ],

@@ -35,29 +35,29 @@ final class Typing extends CanvasInteraction {
 }
 
 typedef DrawingDefaults = ({
-  Color color,
+  CanvasColor color,
   double width,
   double streamline,
   ShapeKind shapeKind,
-  Color shapeColor,
-  Color? shapeFill,
+  CanvasColor shapeColor,
+  CanvasColor? shapeFill,
   double shapeWidth,
-  Color arrowColor,
+  CanvasColor arrowColor,
   ArrowStrokeStyle arrowStyle,
   double arrowWidth,
 });
 
 extension DrawingDefaultsChanges on DrawingDefaults {
   DrawingDefaults copyWith({
-    Color? color,
+    CanvasColor? color,
     double? width,
     double? streamline,
     ShapeKind? shapeKind,
-    Color? shapeColor,
-    Color? shapeFill,
+    CanvasColor? shapeColor,
+    CanvasColor? shapeFill,
     bool clearShapeFill = false,
     double? shapeWidth,
-    Color? arrowColor,
+    CanvasColor? arrowColor,
     ArrowStrokeStyle? arrowStyle,
     double? arrowWidth,
   }) => (
@@ -81,18 +81,18 @@ extension DrawingDefaultsChanges on DrawingDefaults {
 class EditorSession extends ChangeNotifier {
   // ---------- Construction ----------
 
-  EditorSession(CanvasDocument document, {required Color initialColor, DrawingDefaults? defaults})
+  EditorSession(CanvasDocument document, {DrawingDefaults? defaults})
     : _defaults =
           defaults ??
           (
-            color: initialColor,
+            color: defaultCanvasColor,
             width: normalPenWidth,
             streamline: penStreamlineDefault,
             shapeKind: ShapeKind.roundedRectangle,
-            shapeColor: initialColor,
+            shapeColor: defaultCanvasColor,
             shapeFill: null,
             shapeWidth: normalStrokeWidth,
-            arrowColor: initialColor,
+            arrowColor: defaultCanvasColor,
             arrowStyle: ArrowStrokeStyle.solid,
             arrowWidth: normalStrokeWidth,
           ),

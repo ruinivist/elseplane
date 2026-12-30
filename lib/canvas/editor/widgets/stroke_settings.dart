@@ -1,7 +1,8 @@
 // Shares color and width controls between pen, arrow and shape settings.
 
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/discrete_slider.dart';
 import 'package:flutter/widgets.dart';
 
@@ -17,11 +18,11 @@ class StrokeSettings extends StatelessWidget {
     super.key,
   });
 
-  final Color color;
+  final CanvasColor color;
   final double width;
   final double normalWidth;
   final bool colorPickerExpanded;
-  final ValueChanged<Color> onColorChanged;
+  final ValueChanged<CanvasColor> onColorChanged;
   final ValueChanged<bool> onColorPickerExpandedChanged;
   final ValueChanged<double> onWidthChanged;
 
@@ -34,7 +35,7 @@ class StrokeSettings extends StatelessWidget {
       children: [
         Text('Color', style: theme.typo.label),
         const SizedBox(height: 6),
-        ColorControl(
+        CanvasColorControl(
           color: color,
           expanded: colorPickerExpanded,
           onChanged: onColorChanged,

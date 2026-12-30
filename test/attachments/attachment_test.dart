@@ -195,7 +195,7 @@ TextEditorResources _model(String markdown, [AttachmentStore? store]) => testTex
     markdown: markdown,
     style: const TextNodeStyle(
       fontFamily: 'Inter',
-      color: Color(0xff201C1A),
+      color: ExactColor(0xff201C1A),
     ),
   ),
   attachmentStore: store,

@@ -2,9 +2,9 @@
 // Used by the editor's tool-options overlay for the Text being edited or selected.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,7 +34,7 @@ class TextToolSettings extends StatelessWidget {
   final Widget fontSelect;
   final bool colorPickerExpanded;
   final ValueChanged<double> onFontSizeChanged;
-  final ValueChanged<Color> onColorChanged;
+  final ValueChanged<CanvasColor> onColorChanged;
   final ValueChanged<BlockBackgroundKind> onBackgroundChanged;
   final ValueChanged<bool> onOutline;
   final ValueChanged<bool> onColorPickerExpandedChanged;
@@ -61,8 +61,8 @@ class TextToolSettings extends StatelessWidget {
         const SizedBox(height: 10),
         Text('Color', style: theme.typo.label),
         const SizedBox(height: 6),
-        ColorControl(
-          color: style.color ?? theme.colors.text,
+        CanvasColorControl(
+          color: style.color,
           expanded: colorPickerExpanded,
           onExpandedChanged: onColorPickerExpandedChanged,
           onChanged: onColorChanged,

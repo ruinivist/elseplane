@@ -113,7 +113,7 @@ CanvasDocument _document(int count, {required bool auto}) => CanvasDocument(
             : index == 0
             ? const Offset(100, 200)
             : Offset(10000.0 + index * 100, 200),
-        color: Colors.black,
+        color: const ExactColor(0xff000000),
         width: 3,
         points: const [PenPointData(Offset(0, 10), pressure: 0.5), PenPointData(Offset(40, 10), pressure: 0.5)],
       ),

@@ -12,7 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../test_helpers.dart';
 
-const _black = Color(0xff000000);
+const _black = ExactColor(0xff000000);
 const _right = Offset(1, 0);
 const _down = Offset(0, 1);
 

@@ -1,5 +1,6 @@
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,10 +15,10 @@ class FrameToolSettings extends StatelessWidget {
     required this.onFit,
     super.key,
   });
-  final Color color;
+  final CanvasColor color;
   final bool inOutline;
   final bool colorPickerExpanded;
-  final ValueChanged<Color> onColorChanged;
+  final ValueChanged<CanvasColor> onColorChanged;
   final ValueChanged<bool> onColorPickerExpandedChanged;
   final ValueChanged<bool> onOutline;
   final VoidCallback? onFit;
@@ -28,7 +29,7 @@ class FrameToolSettings extends StatelessWidget {
     children: [
       Text('Color', style: BTheme.of(context).typo.label),
       const SizedBox(height: 6),
-      ColorControl(
+      CanvasColorControl(
         color: color,
         expanded: colorPickerExpanded,
         onExpandedChanged: onColorPickerExpandedChanged,

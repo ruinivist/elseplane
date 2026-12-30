@@ -2,12 +2,12 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
+import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
 import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,14 +30,14 @@ class ShapeToolSettings extends StatelessWidget {
   });
 
   final ShapeKind kind;
-  final Color strokeColor;
-  final Color? fillColor;
+  final CanvasColor strokeColor;
+  final CanvasColor? fillColor;
   final double strokeWidth;
   final bool outlineColorPickerExpanded;
   final bool fillColorPickerExpanded;
   final ValueChanged<ShapeKind> onKindChanged;
-  final ValueChanged<Color> onStrokeColorChanged;
-  final ValueChanged<Color?> onFillColorChanged;
+  final ValueChanged<CanvasColor> onStrokeColorChanged;
+  final ValueChanged<CanvasColor?> onFillColorChanged;
   final ValueChanged<double> onStrokeWidthChanged;
   final ValueChanged<bool> onOutlineColorPickerExpandedChanged;
   final ValueChanged<bool> onFillColorPickerExpandedChanged;
@@ -81,7 +81,7 @@ class ShapeToolSettings extends StatelessWidget {
         const SizedBox(height: 10),
         Text('Outline', style: theme.typo.label),
         const SizedBox(height: 6),
-        ColorControl(
+        CanvasColorControl(
           key: const ValueKey('shape-outline-color'),
           color: strokeColor,
           expanded: outlineColorPickerExpanded,
@@ -107,7 +107,7 @@ class ShapeToolSettings extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        ColorControl(
+        CanvasColorControl(
           key: const ValueKey('shape-fill-color'),
           color: fillColor,
           expanded: fillColorPickerExpanded,
@@ -136,13 +136,13 @@ class ShapeLabelSettings extends StatelessWidget {
   });
 
   final double fontSize;
-  final Color color;
+  final CanvasColor color;
 
   /// The [CanvasFontSelect] of the label, which applies a font only after loading it.
   final Widget fontSelect;
   final bool colorPickerExpanded;
   final ValueChanged<double> onFontSizeChanged;
-  final ValueChanged<Color> onColorChanged;
+  final ValueChanged<CanvasColor> onColorChanged;
 
   /// Null while the label already follows the outline color.
   final VoidCallback? onUseOutlineColor;
@@ -170,7 +170,7 @@ class ShapeLabelSettings extends StatelessWidget {
         const SizedBox(height: 10),
         Text('Text color', style: label),
         const SizedBox(height: 6),
-        ColorControl(
+        CanvasColorControl(
           key: const ValueKey('shape-label-color'),
           color: color,
           expanded: colorPickerExpanded,

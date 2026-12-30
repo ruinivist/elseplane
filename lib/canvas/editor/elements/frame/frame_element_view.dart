@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/editor/widgets/block_title_tab.dart';
@@ -62,7 +63,7 @@ class _FrameElementViewState extends State<FrameElementView> {
     final FrameElementView(:frame, :resources, :selected, :highlight) = widget;
     final theme = BTheme.of(context);
     final geometry = frameLayout(context, frame, resources);
-    final color = highlight ? theme.colors.accent : frame.color;
+    final color = highlight ? theme.colors.accent : frame.color.resolve(theme.colors);
     final border = BorderSide(color: color, width: highlight ? 2 : frameBorderWidth);
     final editing = resources.editing;
 

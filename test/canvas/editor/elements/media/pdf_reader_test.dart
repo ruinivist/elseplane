@@ -125,7 +125,7 @@ void main() {
         position: const Offset(150, 400),
         size: const Size(200, 100),
         kind: ShapeKind.rectangle,
-        strokeColor: const Color(0xff000000),
+        strokeColor: const ExactColor(0xff000000),
         fillColor: null,
         strokeWidth: 2,
       );

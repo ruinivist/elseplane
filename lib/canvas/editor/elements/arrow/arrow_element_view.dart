@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
@@ -75,7 +76,7 @@ class _ArrowElementViewState extends State<ArrowElementView> {
             child: CustomPaint(
               painter: _ArrowPainter(
                 geometry: localGeometry,
-                color: widget.data.color,
+                color: widget.data.color.resolve(BTheme.of(context).colors),
                 strokeStyle: widget.data.strokeStyle,
                 strokeWidth: widget.data.strokeWidth,
               ),
@@ -368,18 +369,19 @@ Path _dashedPath(
 class ArrowPreviewPainter extends CustomPainter {
   const ArrowPreviewPainter({
     required this.preview,
-    required this.guideColor,
+    required this.colors,
     required this.canvasOffset,
     required this.canvasScale,
   });
 
   final ArrowPreview preview;
-  final Color guideColor;
+  final BColors colors;
   final Offset canvasOffset;
   final double canvasScale;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final guideColor = colors.accent;
     final screenGeometry = ArrowGeometry(
       start: _toScreen(preview.geometry.start),
       controls: preview.geometry.controls.map(_toScreen).toList(),
@@ -398,7 +400,7 @@ class ArrowPreviewPainter extends CustomPainter {
     paintArrow(
       canvas,
       geometry: screenGeometry,
-      color: preview.color,
+      color: preview.color.resolve(colors),
       strokeStyle: preview.strokeStyle,
       strokeWidth: preview.strokeWidth * canvasScale,
       dashScale: canvasScale,
@@ -422,6 +424,6 @@ class ArrowPreviewPainter extends CustomPainter {
         oldDelegate.preview.strokeWidth != preview.strokeWidth ||
         oldDelegate.preview.showControls != preview.showControls ||
         !listEquals(oldDelegate.preview.snapPoints, preview.snapPoints) ||
-        oldDelegate.guideColor != guideColor;
+        oldDelegate.colors != colors;
   }
 }
