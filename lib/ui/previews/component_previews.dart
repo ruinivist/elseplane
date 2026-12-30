@@ -301,7 +301,6 @@ class _ColorPickerPreview extends StatefulWidget {
 }
 
 class _ColorPickerPreviewState extends State<_ColorPickerPreview> {
-  // ignore: theme_lints/raw_color, stands in for a color the user picked
   Color _color = const Color(0xff3b82f6);
   var _expanded = true;
 

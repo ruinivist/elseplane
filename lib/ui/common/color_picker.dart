@@ -306,7 +306,6 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
   void _setHex(String value) {
     final digits = value.startsWith('#') ? value.substring(1) : value;
     if (!RegExp(r'^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$').hasMatch(digits)) return;
-    // ignore: theme_lints/raw_color, the user typed this color
     final color = Color(int.parse('ff${digits.substring(0, 6)}', radix: 16));
     final alpha = digits.length == 8 ? int.parse(digits.substring(6), radix: 16) / 255 : 1.0;
     setState(() {

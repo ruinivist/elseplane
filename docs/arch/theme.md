@@ -13,7 +13,7 @@ This guide says which color, text style, size, icon and shared widget to use.
 2. Pick a color by its purpose, never by how it looks.
 3. Never write a raw color, text size, corner, icon size or animation time in a widget, or
    fade a color with opacity to get a new shade. A real exception needs an ignore comment
-   that says why, such as `// ignore: theme_lints/raw_color, the document stores this color`.
+   that says why, such as `// ignore: theme_lints/raw_color, no theme exists when startup fails`.
 4. Never check whether the theme is dark or light. If you seem to need to, a role is
    missing.
 5. Follow the [state rules](#states) for anything clickable, and make every action work

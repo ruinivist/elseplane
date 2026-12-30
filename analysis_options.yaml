@@ -22,8 +22,8 @@ plugins:
   theme_lints:
     path: tool/theme_lints
     diagnostics:
-      raw_color: false
-      faded_role: false
+      raw_color: true
+      faded_role: true
       raw_text_size: false
       raw_radius: false
       raw_icon_size: false

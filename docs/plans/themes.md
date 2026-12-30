@@ -282,7 +282,7 @@ Item 4 in the approved design.
   until stage 3.
 - [x] Add the fixed scales. Rename or remove tokens that do not match a role.
 - [x] Replace today's names in the guide with the new ones.
-- [ ] Add the lint plugin with the color rules, move the remaining raw colors to roles,
+- [x] Add the lint plugin with the color rules, move the remaining raw colors to roles,
   and run `flutter analyze` in CI.
 - [x] Extend the theme preview to every role and scale, in Dark and Light, with Glass and
   Solid.

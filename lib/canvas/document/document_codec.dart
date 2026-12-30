@@ -145,7 +145,6 @@ final class _ArgbColorConverter extends JsonConverter<Color, Object?> {
   Color fromJson(Object? value) {
     final argb = _jsonInt(value);
     _validateArgb(argb, 'color');
-    // ignore: theme_lints/raw_color, the document stores this color
     return Color(argb);
   }
 
