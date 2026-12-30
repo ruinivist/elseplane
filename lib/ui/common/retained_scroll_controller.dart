@@ -12,7 +12,11 @@ class RetainedScrollController extends AnimatedScrollController {
   double _offset = 0;
 
   @override
-  double get initialScrollOffset => _offset;
+  double get initialScrollOffset {
+    // A view that replaces another attaches before the old one detaches.
+    final replaced = positions.lastOrNull;
+    return replaced != null && replaced.hasPixels ? replaced.pixels : _offset;
+  }
 
   @override
   void detach(ScrollPosition position) {

@@ -211,6 +211,12 @@ class _CodeElementViewState extends State<CodeElementView> {
                     scrollController: model.scrollController,
                     focusNode: model.focusNode,
                     autofocus: false,
+                    // re_editor's own scrollbar ignores the theme.
+                    scrollbarBuilder: (context, child, details) => Scrollbar(
+                      controller: details.controller,
+                      thumbVisibility: details.direction == AxisDirection.down,
+                      child: child,
+                    ),
                     // Enabling wrapping reintroduces re_editor 0.10.0's scroll jump after culling.
                     wordWrap: false,
                     shortcutsActivatorsBuilder: const _CodeShortcuts(),

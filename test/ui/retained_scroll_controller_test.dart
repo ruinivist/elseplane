@@ -12,8 +12,9 @@ void main() {
     addTearDown(vertical.dispose);
     addTearDown(horizontal.dispose);
 
-    Widget content({double extent = 2000}) => MaterialApp(
+    Widget content({double extent = 2000, Key? key}) => MaterialApp(
       home: SizedBox.expand(
+        key: key,
         child: SingleChildScrollView(
           controller: vertical,
           child: SingleChildScrollView(
@@ -31,6 +32,9 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(content());
     expect(vertical.offset, 170);
+    expect(horizontal.offset, 230);
+    await tester.pumpWidget(content(key: UniqueKey()));
+    expect(vertical.offset, 170, reason: 'a replaced view keeps its place too');
     expect(horizontal.offset, 230);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(content(extent: 100));
