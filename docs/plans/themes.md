@@ -343,25 +343,25 @@ interaction model says.
 
 Items 16 and 17 in the approved design.
 
-- [ ] Update the Appearance, Text and Shape rules in the
+- [x] Update the Appearance, Text and Shape rules in the
   [interaction model](../specs/interaction-model.md) and the
   [frames](../specs/frames.md) spec first.
-- [ ] Add one color value to the document: either a preset name or an exact color. Two
+- [x] Add one color value to the document: either a preset name or an exact color. Two
   values are equal only when both the kind and the color match. Reject unknown names.
   Text, shape outline, fill and label, pen, arrow and frame use it. Keep today's meaning of
   an empty Text color, no fill and an automatic label.
-- [ ] Keep the preset names with the document and their colors with the theme. The picker
+- [x] Keep the preset names with the document and their colors with the theme. The picker
   reports a preset or a custom color without importing the document, as
   [ownership](../arch/ownership.md) requires.
-- [ ] Raise the canvas and clipboard format versions, and reject older data as today. A
+- [x] Raise the canvas and clipboard format versions, and reject older data as today. A
   failed load must write nothing, and an import must not replace a local canvas with a file
   it skipped.
-- [ ] Update the demo canvas and the example in `docs/examples`, and check that both open.
+- [x] Update the demo canvas and the example in `docs/examples`, and check that both open.
   Commit only the updated files.
-- [ ] Update the picker, defaults, clipboard, sharing and frame previews.
-- [ ] Choose a readable label color automatically when a fill needs it.
-- [ ] Preview transparent colors over the canvas color instead of white.
-- [ ] Tune the canvas and syntax palettes for Dark and Light, and review them
+- [x] Update the picker, defaults, clipboard, sharing and frame previews.
+- [x] Choose a readable label color automatically when a fill needs it.
+- [x] Preview transparent colors over the canvas color instead of white.
+- [x] Tune the canvas and syntax palettes for Dark and Light, and review them
   by eye.
 
 **Warning: one old canvas stops the whole library from opening.** The app reads every canvas,

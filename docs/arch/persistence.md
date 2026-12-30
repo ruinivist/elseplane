@@ -48,6 +48,11 @@ calculate incremental writes. SQLite commits each write set in a transaction
 and rejects unsupported or damaged databases instead of resetting them.
 See [ADR 0013](../adr/0013-desktop-sqlite-persistence.md).
 
+Both stores read only the current `CanvasDocument` version. One older canvas, or one
+older committed copy, fails the whole load and leaves every record unchanged. Element
+colors are saved as a preset name such as `"red"`, or as an ARGB number for an exact
+color. Unknown names are rejected.
+
 The browser store uses IndexedDB: one document record per canvas, separate
 library metadata, and canvas-only autosaves that write only changed documents.
 Library operations that change both records and metadata commit them in one

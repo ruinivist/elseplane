@@ -30,6 +30,7 @@ stage updates this guide.
 
 Read them from `BTheme.of(context).colors`. Their values live only in `lib/theme`. A theme sets
 eight main colors, and `BColors` calculates every other role that the theme does not set itself.
+Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 
 | Role | Use it for |
 | --- | --- |
@@ -64,6 +65,23 @@ eight main colors, and `BColors` calculates every other role that the theme does
 - `Surface` handles Glass, panel edges and shadows. Do not read those colors yourself.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
   pictures of color itself, such as the hue bar. Rule 3 says how to mark one.
+
+## Canvas colors
+
+The colors people draw and write with are saved in the canvas, not picked by a widget.
+
+- A saved `CanvasColor` is a **preset** or an **exact** color. A preset saves only its name, and an
+  exact color never changes. They are never equal, even if they look the same.
+- **Default** always shows as `strong`. The other eight presets come from `canvasPalette` in
+  `BColors`. A theme can set its own `CanvasPalette`. Without one it gets the shared dark or light
+  one. Every preset must reach a contrast of 4.5 on `canvas`, because people write text with them.
+- Get the color to paint with `color.resolve(colors)` from `canvas_colors.dart`, while building or
+  painting. Never keep the result in a document, a setting or a gesture, or it stays behind when
+  the theme changes. A painter that resolves colors compares `colors` in `shouldRepaint`.
+- A shape label always goes through `shapeLabelColor`. It follows the outline, and turns black or
+  white if the outline color is hard to read on the fill.
+- For a new color setting on an object, use `CanvasColorControl`. It reports presets and exact
+  colors apart.
 
 ## States
 
@@ -115,7 +133,8 @@ Use a style from `BTheme.of(context).typo`. Change only its color, or underline 
 | `code` | 14, line height 1.4 | Code |
 
 Text written on the canvas uses the font and size the user chose instead. Code colors come from
-`BTheme.of(context).syntaxTheme`. A theme names eight of them, and other code uses `text`.
+`BTheme.of(context).syntaxTheme`. A theme names eight of them, and other code uses `text`. Each one
+must reach a contrast of 4.5 on `surface`, `inset`, `canvas` and Glass over the canvas.
 
 ## Sizes
 
@@ -160,7 +179,8 @@ them colors, corners or text styles. The rest live in `lib/ui/common`.
 | An on/off setting | `LabeledSwitch` |
 | One choice from a list | `Select`, or `SearchableSelect` if the list is long |
 | A number in steps | `DiscreteSlider` |
-| A color | `ColorControl` |
+| The color of a canvas object | `CanvasColorControl` |
+| Any other color | `ColorControl` |
 | A right-click or command menu | `ContextMenu` |
 | Reordering rows in a tree | `TreeDropRow` |
 | News or a problem from the workspace or canvas | `NotificationController` |

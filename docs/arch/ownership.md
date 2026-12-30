@@ -14,6 +14,7 @@ lib/
     attachment_references.dart       # Discover local references in canvas elements
     document/
       canvas_document.dart           # Immutable ordered document
+      canvas_color.dart              # Preset name or exact color saved with an element
       canvas_element.dart             # Sealed element values and saved enums
       document_codec.dart             # Encoding, decoding, boundary validation
     geometry/                        # Paths, bounds, hit tests, transforms
@@ -28,6 +29,7 @@ lib/
       canvas_page.dart               # Compose canvas and controls
       canvas_view.dart               # Project document into infinite_lazy_grid
       canvas_actions.dart            # What page controls may ask of the view
+      canvas_colors.dart             # Resolve saved colors and labels against the theme
       canvas_tool_options.dart       # Choose the option panel and guard its edits
       canvas_draft_layers.dart       # Unfinished drawings, marquee and tool cursors
       element_resources.dart         # Resources retained by element identity, opening and closing fields
@@ -85,7 +87,10 @@ The document library keeps sealed element values and private codec helpers in
 Dart parts alongside generated serialization. Geometry uses ordinary imports.
 Published document collections are unmodifiable copies; unchanged immutable
 elements and stroke samples may be shared between snapshots. `Offset`, `Size`,
-`Rect`, and `Color` are suitable value types. Saved enums belong to the
+`Rect`, and `Color` are suitable value types. Element colors use `CanvasColor`: the
+document owns the preset names, the theme owns how they look, and the editor joins
+the two while painting. The shared color picker stays generic, so it never imports
+the document. Saved enums belong to the
 document; background builders and syntax-highlighting mappings belong to
 presentation. Font-download availability does not determine document validity.
 `MediaElementData.url` stores raw user content. The editor owns its pure,
