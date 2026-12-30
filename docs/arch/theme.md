@@ -114,7 +114,8 @@ use the text color of another shared style, or mark the active tool's icon.
   label color on hover and 12% on press, and use the label color for the keyboard outline. An active
   tool's icon uses `indicator`. Shortcuts rest at `secondary`.
 - **The marker** is a 3 px bar at the front for lists you move through, a check at the end
-  for lists you choose from, an 8 × 2 px line under a tool, and a ring around a color.
+  for lists you choose from, an 8 × 2 px line under a tool, and a ring around a color. The ring
+  replaces the `current` background.
 - **Hover, current and keyboard focus are separate.** They can be on three rows at once, so
   never use one to show another.
 - **The keyboard outline is only for the keyboard and assistive tools.** A mouse click never

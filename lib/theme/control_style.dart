@@ -24,7 +24,8 @@ ButtonStyle controlStyle(
   BorderRadius radius = BGeo.radiusMedium,
 }) {
   final colors = theme.colors;
-  final (rest, hover, pressed) = current
+  // The ring already marks a current color, so it has no background.
+  final (rest, hover, pressed) = current && marker != ControlMarker.ring
       ? (colors.current, colors.currentHover, colors.pressed)
       : filled
       ? (colors.control, colors.controlHover, colors.controlPressed)

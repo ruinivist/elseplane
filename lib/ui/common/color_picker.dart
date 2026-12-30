@@ -78,11 +78,7 @@ class _ColorControlState<T extends Object> extends State<ColorControl<T>> {
                         ),
                     onPressed: () => widget.onPresetChanged(swatch.value),
                     icon: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: swatch.color,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.divider),
-                      ),
+                      decoration: BoxDecoration(color: swatch.color, shape: BoxShape.circle),
                       child: const SizedBox.square(dimension: _swatchSize),
                     ),
                   ),
