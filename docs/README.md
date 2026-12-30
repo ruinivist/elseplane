@@ -150,13 +150,6 @@ then read the authority relevant to the work. Do not create a separate
   [Editor input and command modularity](research/editor-input-and-command-modularity.md)
   records why object duplication spanned 15 files and the recommended
   incremental refactors while keeping ADR 0004 deferred.
-  The audit behind the themes plan covers [hardcoded values](research/theme-audit/1-hardcoded.md),
-  [inconsistencies](research/theme-audit/2-inconsistency.md),
-  [widget reuse](research/theme-audit/3-reuse.md),
-  [theme architecture](research/theme-audit/4-architecture.md),
-  [canvas content and startup](research/theme-audit/5-content-startup.md) and the
-  [design direction](research/theme-audit/6-design-direction.md). The plan and theme guide
-  win where they differ.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
 - [Archive](archive/) preserves superseded notes and completed work for history.
 
