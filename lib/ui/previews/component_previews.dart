@@ -1,6 +1,7 @@
 // Gives each app-wide UI component an independently discovered preview.
 // Interactive wrappers keep each preview responsible for only its own state.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/color_picker.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
@@ -13,7 +14,117 @@ import 'package:elseplane/ui/common/surface_icon_button.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widget_previews.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+// ---------- Every state ----------
+
+const controlsPreviewSize = Size(760, 620);
+
+/// Shows each kind of control at rest, current and disabled. Hover, press and Tab through them for the other states.
+@Preview(name: 'Controls dark glass', size: controlsPreviewSize, theme: previewTheme, brightness: Brightness.dark)
+@Preview(name: 'Controls dark solid', size: controlsPreviewSize, theme: previewSolidTheme, brightness: Brightness.dark)
+@Preview(name: 'Controls light glass', size: controlsPreviewSize, theme: previewTheme, brightness: Brightness.light)
+@Preview(
+  name: 'Controls light solid',
+  size: controlsPreviewSize,
+  theme: previewSolidTheme,
+  brightness: Brightness.light,
+)
+Widget controlsPreview() => Builder(
+  builder: (context) {
+    final theme = BTheme.of(context);
+    return _surface(
+      Surface(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(BSpacing.panel),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: BSpacing.dialog,
+            children: [
+              for (final enabled in [true, false]) _controls(theme, enabled ? () {} : null),
+            ],
+          ),
+        ),
+      ),
+    );
+  },
+);
+
+Widget _controls(BTheme theme, VoidCallback? onPressed) {
+  final enabled = onPressed != null;
+  return SizedBox(
+    width: 320,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: BSpacing.related,
+      children: [
+        Text(enabled ? 'Enabled' : 'Disabled', style: theme.typo.label),
+        Wrap(
+          spacing: BSpacing.related,
+          runSpacing: BSpacing.related,
+          children: [
+            TextButton(onPressed: onPressed, child: const Text('Quiet')),
+            OutlinedButton(onPressed: onPressed, child: const Text('Outlined')),
+            FilledButton(onPressed: onPressed, child: const Text('Filled')),
+            TextButton(
+              onPressed: onPressed,
+              style: controlStyle(theme, danger: true),
+              child: const Text('Danger'),
+            ),
+            FilledButton(
+              onPressed: onPressed,
+              style: filledStyle(theme, danger: true),
+              child: const Text('Delete'),
+            ),
+            IconButton(onPressed: onPressed, tooltip: 'Icon', icon: const Icon(LucideIcons.settings)),
+          ],
+        ),
+        Row(
+          children: [
+            for (final (marker, icon) in [
+              (ControlMarker.line, LucideIcons.pencil),
+              (ControlMarker.ring, LucideIcons.ban),
+            ])
+              for (final current in [false, true])
+                IconButton(
+                  onPressed: onPressed,
+                  style: controlStyle(theme, current: current, marker: marker),
+                  icon: Icon(icon),
+                ),
+          ],
+        ),
+        for (final current in [false, true])
+          TextButton(
+            onPressed: onPressed,
+            style: rowStyle(theme, current: current, marker: ControlMarker.bar),
+            child: Text(current ? 'Current row' : 'Row'),
+          ),
+        Select<String>(value: 'Dart', options: _selectOptions, onChanged: enabled ? (_) {} : null),
+        SearchableSelect<String>(
+          value: 'Dart',
+          options: _selectOptions,
+          searchHint: 'Search formats',
+          onChanged: enabled ? (_) {} : null,
+        ),
+        for (final value in [false, true])
+          LabeledSwitch(label: 'Switch', value: value, onChanged: enabled ? (_) {} : null),
+        DiscreteSlider(value: 3, min: 1, max: 5, stepSize: 1, onChanged: enabled ? (_) {} : null),
+        TextField(
+          enabled: enabled,
+          decoration: const InputDecoration(hintText: 'Hint'),
+        ),
+        TextField(
+          enabled: enabled,
+          decoration: const InputDecoration(hintText: 'Hint', errorText: 'Error'),
+        ),
+      ],
+    ),
+  );
+}
+
+// ---------- Components ----------
 
 @Preview(
   name: 'Surface',
@@ -269,7 +380,6 @@ class _LabeledSwitchPreviewState extends State<_LabeledSwitchPreview> {
         children: [
           Icon(
             Icons.settings_outlined,
-            size: 17,
             color: theme.colors.secondary,
           ),
           const SizedBox(height: 8),
