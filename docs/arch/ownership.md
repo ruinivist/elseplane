@@ -76,6 +76,7 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | Editor presentation | Editor logic, Flutter, theme, shared UI, grid | Requests edits; never writes document fields. Title and Settings receive generic content and callbacks. |
 | `library` | Document, attachment discovery, attachments, GitHub destination values, shared transfer contracts, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
 | `github` | GitHub/mediator HTTP and browser APIs, library and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
+| `settings` | Flutter, theme, shared UI, canvas background values | Owns the appearance controller and Settings UI. Receives sync content and transfer callbacks. |
 | `attachments` | Byte, image and PDF primitives and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter, theme and `provider` | Never imports a feature. |
 | `theme` | Flutter, font and highlighting dependencies | Never imports features or app composition. |

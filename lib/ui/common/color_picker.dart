@@ -457,7 +457,7 @@ class _AlphaPicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _AlphaPainter(alpha, color, colors.canvas, colors.pressed, colors.raised, colors.text),
+                painter: _AlphaPainter(alpha, color, colors.canvas, colors.divider, colors.raised, colors.text),
                 child: const SizedBox.expand(),
               ),
             ),

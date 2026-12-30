@@ -4,7 +4,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_kind.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_font_controls.dart';
-import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
+import 'package:elseplane/canvas/editor/widgets/stroke_width_control.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/control_style.dart';

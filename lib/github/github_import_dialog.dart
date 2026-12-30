@@ -45,7 +45,7 @@ class _GitHubImportDialog extends StatelessWidget {
             key: const ValueKey('github-import-dialog'),
             title: SizedBox(
               // The dialog keeps its width from step to step.
-              width: 512,
+              width: SurfaceConfirmationDialog.maxContentWidth,
               child: Row(
                 children: [
                   const Expanded(child: Text('Import from GitHub')),

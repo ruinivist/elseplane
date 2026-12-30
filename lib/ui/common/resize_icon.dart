@@ -12,17 +12,11 @@ class ResizeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: 0.8,
-      child: SvgPicture.asset(
-        'assets/icons/resize.svg',
-        width: BSizes.iconMedium,
-        height: BSizes.iconMedium,
-        colorFilter: ColorFilter.mode(
-          BTheme.of(context).colors.secondary,
-          BlendMode.srcIn,
-        ),
-      ),
+    return SvgPicture.asset(
+      'assets/icons/resize.svg',
+      width: BSizes.iconMedium,
+      height: BSizes.iconMedium,
+      colorFilter: ColorFilter.mode(BTheme.of(context).colors.secondary, BlendMode.srcIn),
     );
   }
 }

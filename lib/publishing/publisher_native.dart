@@ -70,8 +70,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   var _paused = false;
   var _dismissed = false;
   var _restored = false;
-  String? _message;
-  String? _failure;
+  ({String text, bool error})? _message;
   String? _problem;
   MirrorConflict? _conflict;
 
@@ -88,8 +87,8 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   bool get pushing => _pushing;
   bool get paused => _paused;
   bool get available => _restored && !_busy && !_pushing;
-  String? get message => _message;
-  bool get messageIsError => identical(_message, _failure);
+  String? get message => _message?.text;
+  bool get messageIsError => _message?.error ?? false;
   String? get problem => _problem;
   MirrorConflict? get conflict => _dismissed ? null : _conflict;
 
@@ -165,7 +164,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   }
 
   void _fail(String text) {
-    _message = _failure = text;
+    _message = (text: text, error: true);
     if (!_disposed) report(text);
   }
 
@@ -296,7 +295,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
         _message = null;
         await library.flush();
         if (!library.hasDurableLibrary) {
-          _message = 'Nothing to publish.';
+          _message = (text: 'Nothing to publish.', error: false);
           return;
         }
         resumeInput();
@@ -309,7 +308,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
         _checkBinding(preview.target);
         await _checkOutgoing(repo);
         if (preview.changes.isEmpty && !preview.outgoing) {
-          _message = 'Nothing to publish.';
+          _message = (text: 'Nothing to publish.', error: false);
           return;
         }
         final text = await confirm(preview);
@@ -384,7 +383,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     _entry.remove('pending');
     try {
       await _save();
-      _message = 'Retry cleared. The local commit is unchanged.';
+      _message = (text: 'Retry cleared. The local commit is unchanged.', error: false);
     } on Object {
       _entry['pending'] = oid;
       rethrow;
@@ -412,7 +411,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
       await repo.push(target, oid);
       _entry.remove('pending');
       await _save();
-      _message = 'Pushed $oid.';
+      _message = (text: 'Pushed $oid.', error: false);
     } on Object catch (error) {
       _fail('Local commit $oid. ${_describe(error)}');
     } finally {

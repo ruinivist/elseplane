@@ -2,7 +2,7 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_color_control.dart';
-import 'package:elseplane/canvas/editor/widgets/stroke_settings.dart';
+import 'package:elseplane/canvas/editor/widgets/stroke_width_control.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/discrete_slider.dart';

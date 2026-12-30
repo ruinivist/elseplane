@@ -119,6 +119,11 @@ class SurfaceConfirmationDialog extends StatelessWidget {
     super.key,
   });
 
+  static const double _maxWidth = 560;
+
+  /// The width of content that keeps the dialog at its widest.
+  static const double maxContentWidth = _maxWidth - 2 * BSpacing.dialog;
+
   final Widget title;
   final Widget content;
   final List<Widget> actions;
@@ -131,7 +136,7 @@ class SurfaceConfirmationDialog extends StatelessWidget {
     final theme = BTheme.of(context);
     return SurfaceDialog(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: _maxWidth),
         child: IntrinsicWidth(
           child: Focus(
             autofocus: !focusesContent,

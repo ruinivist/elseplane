@@ -87,8 +87,8 @@ already use it through the app theme, so most code needs nothing. Never paint a 
 
 | Function | Use it for |
 | --- | --- |
-| `controlStyle` | Anything with its own size. It takes `current` with a `marker`, `danger`, and a `fill` for a control with its own background |
-| `rowStyle` | A `TextButton` that is a row in a list, with the same options |
+| `controlStyle` | Anything with its own size. It takes `current` with a `marker`, `focused`, `danger`, `quiet` for supporting text, and a `fill` for a control with its own background |
+| `rowStyle` | A `TextButton` that is a row in a list, with the same options except `quiet` and `fill` |
 | `filledStyle` with `danger: true` | The `FilledButton` that confirms a loss |
 
 Change its sizes with `copyWith`. Never set a color there that a state should decide. The few exceptions
@@ -193,6 +193,7 @@ These live in `lib/canvas/editor/widgets`:
 | --- | --- |
 | A named option in a tool panel | `ToolSetting` |
 | The background of a text or code block | `BackgroundSetting` |
+| The width of a line | `StrokeWidthControl` |
 | Arrange or Lock beside one object or a group | `ArrangeButton` and `LockButton` |
 
 If nothing fits, build the widget with its feature. Move it to `lib/ui/common` once a second
