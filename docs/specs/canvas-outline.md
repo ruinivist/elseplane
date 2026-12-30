@@ -29,7 +29,7 @@ Drawn and wrapped frames append a root row by default. **Outline item** toggles 
 
 ### Open and use the panel
 
-- When the canvas has an entry, the viewport is at least 900 logical pixels wide, and the header fits below the top chrome, show the **Outline** panel open by default without moving focus. The non-modal Glass or Solid panel is about 240 logical pixels wide, sits in the lower left, and does not overlap the title or notifications. When any of those conditions are unmet, hide both the panel and its trigger.
+- When the canvas has an entry, the viewport is at least 900 logical pixels wide, and the header fits below the top chrome, show the **Outline** panel open by default without moving focus. The non-modal Glass panel is about 240 logical pixels wide, sits in the lower left, and does not overlap the title or notifications. When any of those conditions are unmet, hide both the panel and its trigger.
 - Closing the panel replaces it with an **Open outline** button while those conditions are met. Keep the panel closed until explicitly reopened, the canvas changes, or the outline becomes empty. The next time an empty outline gets an entry, show it open by default when it fits.
 - Rows look like those in Explorer: the branch arrow comes first, each level indents by 16 pixels, and hovering colors the full row. Blocking the canvas does not change how the panel looks.
 - Only the rows scroll; keep the header and **Close outline** button visible. Wheel input over the panel does not pan or zoom the canvas, even at the scroll boundaries.

@@ -95,7 +95,7 @@ sits directly in `canvas/`.
 | `attachments/` | 500 | Reads and writes media bytes | [attachment_store.dart](../lib/attachments/attachment_store.dart) |
 | `github/` | 3,100 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
 | `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/publishing/publisher_native.dart) |
-| `settings/` | 700 | Settings dialog and appearance choices | [settings_dialog.dart](../lib/settings/settings_dialog.dart) |
+| `settings/` | 700 | Settings dialog and theme choice | [settings_dialog.dart](../lib/settings/settings_dialog.dart) |
 | `ui/common/`, `theme/` | 3,800 | Shared widgets and colors | [theme.dart](../lib/theme/theme.dart) |
 
 Lines are handwritten code, rounded. The editor is about 40% of the app.
@@ -111,7 +111,7 @@ flowchart TB
   subgraph APP["Whole app run"]
     main["main.dart"]:::app
     root["ElseplaneApp"]:::app
-    look["AppearanceController<br/>theme and surface style"]:::logic
+    look["AppearanceController<br/>theme"]:::logic
     stores["LibraryStore, AttachmentStore<br/>web or native version"]:::io
   end
 

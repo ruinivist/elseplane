@@ -11,7 +11,7 @@ Find helps you return to a block when you remember its text but not its location
 ### Open and dismiss
 
 - Press Ctrl+F on Windows or Linux, or Cmd+F on macOS, to open a centered **Find in canvas** panel. When the shortcut opens Find, it does not also open browser Find. A held shortcut does not open a second panel.
-- Use the Explorer's Glass or Solid surface, clear backdrop, and scale transition. The search field starts empty and focused. Keep the field visible and let the results scroll in short windows. The field and result rows have accessible names, and the current result and search status are exposed to assistive technology.
+- Use the Explorer's Glass surface, clear backdrop, and scale transition. The search field starts empty and focused. Keep the field visible and let the results scroll in short windows. The field and result rows have accessible names, and the current result and search status are exposed to assistive technology.
 - Find works from a block editor. Opening finishes the current interaction using the canvas's normal edit completion rules, including applying a focused media URL draft. It does not wait for a save or cancel pending clipboard or image work. An already open menu or modal takes priority, and Find cannot open while canvas input is blocked.
 - While Find is open, the panel owns input. Escape or clicking outside dismisses it without jumping or passing the event through. Use normal dialog focus and dismissal behavior; do not reopen the block editor. If the canvas changes, discard results from the old session.
 

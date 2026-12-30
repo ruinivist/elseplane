@@ -4,11 +4,11 @@ Status: accepted; implemented on web.
 
 ## Scope
 
-This applies to canvas text and code blocks with their background set to Glass,
-including the code body and any visible code title. In app-wide Glass mode,
-it also applies to generic and rich link cards and the Image tool's inline URL
-card shown when the block does not display an image or link card. The rule
-applies while the block is unselected, selected, or being edited.
+This applies to canvas text and code blocks with their background set to
+Glass, including the code body and any visible code title. It also
+applies to generic and rich link cards and the Image tool's inline URL
+card shown when the block does not display an image or link card. The
+rule applies while the block is unselected, selected, or being edited.
 
 ## Behavior
 
@@ -41,10 +41,10 @@ Exclude frames entirely from backdrop detection, including their tabs and border
   paint can reach another card's backdrop. Account for rotation and the
   exterior halo.
 - Do not change hit testing, editing, selection, stacking, or the saved
-  background choice. Solid media surfaces, image pixels, and thumbnails
-  are unchanged. The floating URL editor below an existing image or link
-  card, toolbar, zoom controls, tool options, menus, dialogs, file picker,
-  and notifications keep their existing rendering.
+  background choice. Image pixels and thumbnails are unchanged. The
+  floating URL editor below an existing image or link card, toolbar,
+  zoom controls, tool options, menus, dialogs, file picker, and
+  notifications keep their existing rendering.
 
 ## Acceptance criteria
 
@@ -58,6 +58,6 @@ Exclude frames entirely from backdrop detection, including their tabs and border
 - Generic and rich link cards and the inline URL card can skip blur over
   clear canvas. An inline URL card wrapped to three lines still blurs content
   behind its lower edge and counts as earlier paint for cards above it.
-  The floating URL editor keeps live blur in Glass mode.
+  The floating URL editor keeps live blur.
 - Unknown bounds retain blur. Transparent and Card backgrounds and other
   glass surfaces remain unchanged.

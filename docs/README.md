@@ -65,8 +65,8 @@ then read the authority relevant to the work. Do not create a separate
   covers geometry, editor changes, and verification.
 - [Notifications](specs/notifications.md) defines workspace feedback cards.
   The [implementation plan](plans/notifications.md) covers the pilot and rollout.
-- [Surface animations](specs/surface-animations.md) defines shared Glass and
-  Solid motion for dialogs and the floating media URL editor.
+- [Surface animations](specs/surface-animations.md) defines shared motion for
+  dialogs and the floating media URL editor.
 - **Implemented on web:** [Find in canvas](specs/find-in-canvas.md) defines
   current-canvas search and jump behavior. The
   [implementation plan](plans/find-in-canvas.md) covers the session index,

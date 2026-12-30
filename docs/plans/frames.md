@@ -140,7 +140,7 @@ view dispatch in stage 2 before running the widget suites.
   its 34-unit tab above the saved body. Share the title sizing, typography, and
   editing field with code blocks via `editor/widgets/block_title_tab.dart` and
   `geometry/title_geometry.dart`, while keeping the frame's seamless outline and
-  using `simulatedGlass` for the tab fill in Glass mode.
+  using `simulatedGlass` for the tab fill.
   Measure the single-line label with the rendered style, text scale, padding
   and lock indicator. Clamp width to 76 through body width. Use that same
   rectangle for layout and targeting. Keep the body center for

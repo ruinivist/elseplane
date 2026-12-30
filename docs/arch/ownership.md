@@ -112,11 +112,11 @@ document invariants on edits.
 
 `main.dart` initializes Flutter and starts the app. `app/app.dart` constructs
 dependencies. It owns the `AppearanceController` from `settings/`, which holds
-the theme and surface style and saves them in order. `theme/themes.dart` lists
-the themes and their ids. `web/index.html` picks the saved theme for the loading
-page itself, because Dart has not started yet; afterwards the app keeps that
-page in step. A share route provides no controller, so its Settings omits
-Appearance while the viewer's saved choices still apply.
+the theme and saves each choice in order. `theme/themes.dart` lists the themes
+and their ids. `web/index.html` picks the saved theme for the loading page
+itself, because Dart has not started yet; afterwards the app keeps that page in
+step. A share route provides no controller, so its Settings omits Appearance
+while the viewer's saved theme still applies.
 
 `Workspace` and `SharedCanvas` create and dispose their open session,
 attachment store connection and notifications, and provide them to the page

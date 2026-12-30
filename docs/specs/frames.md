@@ -25,11 +25,10 @@ the single grouping concept in v1.
 - Its title header is a rounded tab flush with the top-left corner, sharing the
   [block title tab](../../lib/canvas/editor/widgets/block_title_tab.dart)
   (`34px` tall, `minWidth: 76`, `maxWidth: frame.width`, `Untitled` placeholder
-  when blank) with code blocks for sizing, typography, and editing. Its
-  seamless border matches the frame's border (frame color, accent and `2px` when
-  drop-highlighted, no tab-bottom seam), and its tab
-  fill uses the fixed opaque `simulatedGlass` color in Glass mode (`surface` in
-  Solid mode) with no live blur or backdrop detection.
+  when blank) with code blocks for sizing, typography, and editing. Its seamless
+  border matches the frame's border (frame color, accent and `2px` when
+  drop-highlighted, no tab-bottom seam), and its tab fill uses the fixed opaque
+  `simulatedGlass` color with no live blur or backdrop detection.
 - Single-clicking the header or border selects the frame without starting
   name editing. Double-clicking the header (or choosing **Rename**) edits the
   name inline (`EditorField.frameName`). Enter commits unless IME composition is

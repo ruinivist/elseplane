@@ -19,8 +19,8 @@ This guide says which color, text style, size, icon and shared widget to use.
 5. Follow the [state rules](#states) for anything clickable, and make every action work
    from the keyboard.
 6. Give every icon-only button a tooltip. It also names the button for screen readers.
-7. Check every theme with Glass and Solid, plus large text and a narrow window. The widget
-   previews show them side by side.
+7. Check every theme, plus large text and a narrow window. The widget previews show them side by
+   side.
 8. Give a widget in `lib/ui/common` a preview.
 
 ## Colors
@@ -62,7 +62,7 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 - State colors and control fills can be see-through. Paint one once, straight over the background.
 - The three `control` fills and `field` are always calculated. A theme cannot set them.
 - There are no success, warning or info colors. Say it in words, with a `secondary` icon.
-- `Surface` handles Glass, panel edges and shadows. Do not read those colors yourself.
+- `Surface` draws the Glass fill, blur, edge and shadow of panels. Do not read those colors yourself.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
   pictures of color itself, such as the hue bar. Rule 3 says how to mark one.
 
@@ -156,8 +156,7 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 - A size that belongs to one component stays there as a named constant. Two equal numbers do
   not have to share a name.
 - Themes switch instantly. Skip other motion when `MediaQuery.disableAnimationsOf(context)` is
-  true. Glass and Solid move the same way, as
-  [surface animations](../specs/surface-animations.md) requires.
+  true. [Surface animations](../specs/surface-animations.md) says how dialogs move.
 
 ## Icons
 
@@ -250,9 +249,9 @@ People see one flat list of named themes. A light and a dark version are two the
    rule like the one for `starless-light`. The page needs them before Dart loads.
 4. Run `flutter test test/theme`. It names each color pair that is hard to read, and fails if step 3
    is missing or differs.
-5. Run `make preview` and look at **Theme** and **Controls** in your theme, with Glass and Solid. Add
-   an override only where a calculated color looks wrong. `action` defaults to `accent`. Override it
-   only if the accent does not work as a button, and keep it easy to tell apart from `dangerFill`.
+5. Run `make preview` and look at **Theme** and **Controls** in your theme. Add an override only
+   where a calculated color looks wrong. `action` defaults to `accent`. Override it only if the
+   accent does not work as a button, and keep it easy to tell apart from `dangerFill`.
 6. Choose it in the app and look at a canvas with text, code, shapes and an image, an open dialog and
    a menu. Reload to see the loading page.
 
