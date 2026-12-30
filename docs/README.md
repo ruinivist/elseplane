@@ -150,9 +150,7 @@ then read the authority relevant to the work. Do not create a separate
   [Editor input and command modularity](research/editor-input-and-command-modularity.md)
   records why object duplication spanned 15 files and the recommended
   incremental refactors while keeping ADR 0004 deferred.
-  [Theme review](research/theme-review.html) shows the approved look of each item in
-  the themes plan, before and after. Open it in a browser.
-  The theme audit behind it covers [hardcoded values](research/theme-audit/1-hardcoded.md),
+  The audit behind the themes plan covers [hardcoded values](research/theme-audit/1-hardcoded.md),
   [inconsistencies](research/theme-audit/2-inconsistency.md),
   [widget reuse](research/theme-audit/3-reuse.md),
   [theme architecture](research/theme-audit/4-architecture.md),

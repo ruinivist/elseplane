@@ -9,9 +9,6 @@ here on; this plan records how the code got there.
 Make the UI coherent, style each kind of control in one place, and support many
 themes. Theme files that users write as JSON are not planned for now.
 
-The [approved design](../research/theme-review.html) shows every item before and after.
-Open the file in a browser. If it and this plan differ, follow this plan.
-
 This plan does not override accepted specifications. Each stage lists the ones to
 change.
 
@@ -241,8 +238,8 @@ relative path. Its analyzer dependency has to move with Flutter upgrades.
 - Rebase on main before each stage and check that its findings still hold.
 - Before stage 2, capture the main screens in Dark with Glass, and compare them after
   it. That stage must not change how the app looks.
-- Before closing a stage, compare the app with that stage's items in the
-  [approved design](../research/theme-review.html), including its small changes.
+- Before closing a stage, compare the app with that stage's approved design,
+  including its small changes.
 - Follow the theme guide while building. Each stage updates the names it changes.
   If a rule does not work in practice, change the guide in the same commit. Move other
   lasting rules out of this plan as they land, then archive it.
