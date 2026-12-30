@@ -211,11 +211,11 @@ button, because undo brings the object back.
 until the user picks a button. A form opens in its first field, so pass `focusesContent: true`.
 
 **Fields.** Form and search fields get their box from the app theme: `field` inside, a 1 px
-`divider` edge that becomes 2 px `indicator` while editing, `radiusMedium` corners and 12
-px at the sides. A form field has its label 4 px above. A search field has a hint, which names
-it for screen readers only while it is empty, so add a `Semantics` label for when it has text.
-Fields typed directly on the canvas, including titles, and renames in a list have no box: set
-`border: InputBorder.none` and `filled: false`.
+`divider` edge, `radiusMedium` corners and 12 px at the sides. The edge becomes `secondary` on hover,
+2 px `indicator` while editing and `danger` on an error. A form field has its label 4 px above. A
+search field has a hint, which names it for screen readers only while it is empty, so add a
+`Semantics` label for when it has text. Fields typed directly on the canvas, including titles, and
+renames in a list have no box: set `border: InputBorder.none` and `filled: false`.
 
 **Errors.** Show an error in the panel it belongs to with `InlineStatus`, right below what caused it. Use a notification for anything that happens on the canvas itself.
 
@@ -230,10 +230,11 @@ it, which the owner accepts.
 
 ## Adding a role
 
-Add one only if no existing role means the same thing and a theme author could want to set it
-apart. Name it by purpose: `dropTarget`, not `lightBlue`. Add an optional override to
-`ThemeDefinition` and the role to `BColors`, with a default calculated from the theme's main
-colors, so existing themes keep working. Then show it in the theme preview and add it here.
+Add one only if no existing role means the same thing and it could need to look different
+from the others. Name it by purpose: `dropTarget`, not `lightBlue`. Add the role to `BColors`,
+calculated from the theme's main colors, so existing themes keep working. Give it an optional
+override in `ThemeDefinition` only if themes should be able to set it. Then show it in the theme
+preview and add it here.
 
 ## Adding a theme
 

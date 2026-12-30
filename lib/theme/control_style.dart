@@ -24,10 +24,10 @@ ButtonStyle controlStyle(
   BorderRadius radius = BGeo.radiusMedium,
 }) {
   final colors = theme.colors;
-  final (rest, hover, pressed) = filled
-      ? (colors.control, colors.controlHover, colors.controlPressed)
-      : current
+  final (rest, hover, pressed) = current
       ? (colors.current, colors.currentHover, colors.pressed)
+      : filled
+      ? (colors.control, colors.controlHover, colors.controlPressed)
       : (Colors.transparent, colors.hover, colors.pressed);
   Color? foreground(Set<WidgetState> states, Color rest) => states.contains(WidgetState.disabled)
       ? colors.disabled
