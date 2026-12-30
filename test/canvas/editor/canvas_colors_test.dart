@@ -138,6 +138,9 @@ void main() {
     expect(label(null), _red);
     expect(label(const ExactColor(0x10ffffff)), _red);
     expect(label(const ExactColor(0xffffffff)), const ExactColor(0xff000000));
+
+    const faint = ExactColor(0x40ff0000);
+    expect(shapeLabelColor(_dark, label: null, outline: faint, fill: const ExactColor(0x00ffffff)), faint);
   });
 }
 

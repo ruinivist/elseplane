@@ -52,8 +52,9 @@ CanvasColor shapeLabelColor(
   required CanvasColor? fill,
 }) {
   if (label != null) return label;
-  if (fill == null) return outline;
-  final background = Color.alphaBlend(fill.resolve(colors), colors.canvas);
+  final fillColor = fill?.resolve(colors);
+  if (fillColor == null || fillColor.a == 0) return outline;
+  final background = Color.alphaBlend(fillColor, colors.canvas);
   final text = Color.alphaBlend(outline.resolve(colors), background);
   return contrastRatio(text, background) < 4.5 ? ExactColor.of(readableOn(background)) : outline;
 }
