@@ -190,7 +190,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(width: 180, child: _navigation(context)),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 180),
+                        child: IntrinsicWidth(child: _navigation(context)),
+                      ),
                       VerticalDivider(width: 1, indent: height / 8, endIndent: height / 8),
                       Expanded(
                         child: SingleChildScrollView(padding: _contentPadding, child: _sectionContent(context)),
