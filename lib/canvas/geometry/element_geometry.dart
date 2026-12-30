@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/pen_geometry.dart';
+import 'package:elseplane/canvas/geometry/transforms.dart';
 
 // ---------- Transforms ----------
 
@@ -59,30 +60,71 @@ Rect _titledBounds(Offset position, double rotation, Size size, double codeTitle
 
 const _mediaResizeMinimumWidth = 200.0;
 
-Size _clampedSize(Size current, Offset delta, Size minimum) => Size(
-  math.max(minimum.width, current.width + delta.dx),
-  math.max(minimum.height, current.height + delta.dy),
-);
+/// Resizes from the bottom right corner. The [apply] shift keeps the opposite corner in place, because
+/// elements rotate around their center.
+T _resized<T>(
+  double rotation,
+  Size size,
+  Offset delta,
+  Size minimum,
+  T Function(Size size, Offset shift) apply,
+) {
+  final next = Size(
+    math.max(minimum.width, size.width + delta.dx),
+    math.max(minimum.height, size.height + delta.dy),
+  );
+  final center = (next - size as Offset) / 2;
+  return apply(next, screenDeltaToLocal(center, scale: 1, rotation: -rotation) - center);
+}
 
 CanvasElementData resizeElement(CanvasElementData value, Offset delta) => switch (value) {
-  final TextElementData a => a.copyWith(
-    size: _clampedSize(a.size, delta, const Size(textNodeMinimumWidth, textNodeMinimumHeight)),
+  final TextElementData a => _resized(
+    a.rotation,
+    a.size,
+    delta,
+    const Size(textNodeMinimumWidth, textNodeMinimumHeight),
+    (size, shift) => a.copyWith(position: a.position + shift, size: size),
   ),
-  final CodeElementData a => a.copyWith(size: _clampedSize(a.size, delta, codeBlockMinimumSize)),
-  final ShapeElementData a => a.copyWith(size: _clampedSize(a.size, delta, shapeMinimumSize)),
+  final CodeElementData a => _resized(
+    a.rotation,
+    a.size,
+    delta,
+    codeBlockMinimumSize,
+    (size, shift) => a.copyWith(position: a.position + shift, size: size),
+  ),
+  final ShapeElementData a => _resized(
+    a.rotation,
+    a.size,
+    delta,
+    shapeMinimumSize,
+    (size, shift) => a.copyWith(position: a.position + shift, size: size),
+  ),
   _ => throw ArgumentError('Element does not resize freely'),
 };
 
 MediaElementData resizeMediaElement(MediaElementData value, Offset delta, double aspectRatio) {
   if (value.pdf case final pdf?) {
-    return value.copyWith(
-      width: math.max(pdfMinimumSize.width, value.width + delta.dx),
-      pdf: (height: math.max(pdfMinimumSize.height, pdf.height + delta.dy), position: pdf.position, title: pdf.title),
+    return _resized(
+      value.rotation,
+      Size(value.width, pdf.height),
+      delta,
+      pdfMinimumSize,
+      (size, shift) => value.copyWith(
+        position: value.position + shift,
+        width: size.width,
+        pdf: (height: size.height, position: pdf.position, title: pdf.title),
+      ),
     );
   }
   final inverseRatio = 1 / aspectRatio;
   final widthDelta = (delta.dx + delta.dy * inverseRatio) / (1 + inverseRatio * inverseRatio);
-  return value.copyWith(width: math.max(_mediaResizeMinimumWidth, value.width + widthDelta));
+  return _resized(
+    value.rotation,
+    Size(value.width, value.width * inverseRatio),
+    Offset(widthDelta, widthDelta * inverseRatio),
+    Size(_mediaResizeMinimumWidth, _mediaResizeMinimumWidth * inverseRatio),
+    (size, shift) => value.copyWith(position: value.position + shift, width: size.width),
+  );
 }
 
 ArrowElementData moveArrowPoint(ArrowElementData value, int index, Offset position) {
