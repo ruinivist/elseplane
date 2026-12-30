@@ -15,7 +15,7 @@ void main() {
     await service.update(
       removed: [],
       markdown: {'note': 'ship **today**', 'multiline': 'Earlier paragraph.\n\nNeedle here'},
-      titles: {'code': 'Ship Today', 'frame': 'Ship Today Frame', 'pdf': 'Ship Today PDF'},
+      titles: {'code': 'Ship Today', 'frame': 'Ship Today Frame', 'pdf': '${'Long ' * 30}Ship Today PDF'},
       codeSources: {'code': 'ship today();', 'other': 'a();'},
       shapeLabels: {'shape': 'ship today'},
     );
@@ -23,7 +23,7 @@ void main() {
     expect(decodeCanvasSearchHits(await service.search('  SHIP TODAY ')), {
       'code': ['title', 'Ship Today', ''],
       'frame': ['title', 'Ship Today Frame', ''],
-      'pdf': ['title', 'Ship Today PDF', ''],
+      'pdf': ['title', '…g Long Long Long Long Long Long Ship Today PDF', ''],
       'shape': ['shapeLabel', '', 'ship today'],
     });
     expect(decodeCanvasSearchHits(await service.search('ship  today')), isEmpty);

@@ -62,8 +62,11 @@ base class CanvasSearchService {
         hits
           ..add(id)
           ..add(field.name)
-          ..add(_clip(fields[CanvasSearchField.title]?.source ?? '', 0))
-          ..add(field == CanvasSearchField.title ? '' : text.excerpt(offset));
+          ..addAll(
+            field == CanvasSearchField.title
+                ? [text.excerpt(offset), '']
+                : [_clip(fields[CanvasSearchField.title]?.source ?? '', 0), text.excerpt(offset)],
+          );
         break;
       }
     }
