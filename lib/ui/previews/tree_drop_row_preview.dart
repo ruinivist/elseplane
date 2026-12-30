@@ -1,3 +1,4 @@
+import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';
@@ -18,18 +19,21 @@ Widget treeDropRowPreview() {
           width: 220,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (label, acceptsChildren) in [('Sibling only', false), ('Accepts children', true)])
+              for (final (depth, label, acceptsChildren) in [(0, 'Accepts children', true), (1, 'Sibling only', false)])
                 TreeDropRow(
                   id: label,
                   label: label,
+                  depth: depth,
                   enabled: true,
                   acceptsChildren: acceptsChildren,
                   canMove: (_, _) => true,
                   onMove: (sourceId, position) => setState(() => move = '$sourceId → ${position.name} $label'),
-                  child: SizedBox(
-                    height: 30,
-                    child: Align(alignment: Alignment.centerLeft, child: Text(label)),
+                  child: TextButton(
+                    onPressed: () {},
+                    style: TreeDropRow.style(BTheme.of(context), depth),
+                    child: Text(label),
                   ),
                 ),
               Text(move),

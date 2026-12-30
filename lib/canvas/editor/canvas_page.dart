@@ -162,9 +162,8 @@ class _CanvasPageState extends State<CanvasPage> {
   Widget build(BuildContext context) {
     // Only a replaced session rebuilds the page; its edits reach the widgets that show them.
     final session = context.select<EditorSession?, EditorSession?>((session) => session);
-    final enabled = session?.isLive == true && !widget.blocked;
     final blocked = widget.blocked || _filePickerOpen || _settingsOpen || _findOpen;
-    if (session == null) return Scaffold(body: _buildChrome(context, enabled: enabled));
+    if (session == null) return Scaffold(body: _buildChrome(context, enabled: false));
     return Scaffold(
       body: CanvasView(
         session: session,
@@ -181,7 +180,7 @@ class _CanvasPageState extends State<CanvasPage> {
         chrome: Builder(
           builder: (context) => _buildChrome(
             context,
-            enabled: enabled,
+            enabled: session.isLive,
             outline: CanvasOutlinePanel(key: ObjectKey(session), blocked: blocked),
           ),
         ),
@@ -189,6 +188,7 @@ class _CanvasPageState extends State<CanvasPage> {
     );
   }
 
+  // Blocked controls keep their look and only ignore presses, because something else is in front of them.
   Widget _buildChrome(BuildContext context, {required bool enabled, Widget? outline}) {
     final action = widget.onTitleAction;
     return CanvasChrome(
@@ -202,6 +202,7 @@ class _CanvasPageState extends State<CanvasPage> {
         onAction: action == null || !enabled
             ? null
             : () {
+                if (!_documentLoaded) return;
                 context.read<CanvasInput>().endInteraction();
                 action(this.context);
               },
@@ -215,7 +216,7 @@ class _CanvasPageState extends State<CanvasPage> {
         onPressed: enabled ? () => _showSettingsDialog(input: context.read<CanvasInput>()) : null,
         icon: const Icon(LucideIcons.settings),
       ),
-      toolOptions: CanvasToolOptions(enabled: enabled),
+      toolOptions: CanvasToolOptions(enabled: enabled && !widget.blocked),
       notification: const NotificationHost(),
       outline: outline,
     );

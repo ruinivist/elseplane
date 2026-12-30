@@ -272,8 +272,7 @@ void main() {
   });
 
   testWidgets('Data actions stay reachable in narrow dark Settings', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(360, 640));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    setViewSize(tester, const Size(360, 640));
     var exports = 0;
     await _openCanvasSettings(
       tester,
@@ -284,6 +283,9 @@ void main() {
       },
     );
 
+    // The close button must not cover the navigation.
+    final close = tester.getRect(find.byKey(const ValueKey('settings-close')));
+    expect(close.overlaps(tester.getRect(find.widgetWithText(TextButton, 'Canvas'))), isFalse);
     expect(find.byKey(const ValueKey('canvas-import-button')).hitTestable(), findsOneWidget);
     expect(find.byKey(const ValueKey('canvas-export-button')).hitTestable(), findsOneWidget);
     final exportLibrary = find.byKey(const ValueKey('library-export-button'));
@@ -297,8 +299,7 @@ void main() {
   });
 
   testWidgets('export feedback scrolls into view in short Settings', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(280, 310));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    setViewSize(tester, const Size(280, 310));
     await _openCanvasSettings(tester, onExport: () async => throw StateError('Export failed'));
     final export = find.byKey(const ValueKey('canvas-export-button'));
     await Scrollable.ensureVisible(

@@ -4,6 +4,7 @@ import 'package:elseplane/publishing/mirror_native.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/inline_status.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,8 +60,7 @@ class PublishingSettings extends StatelessWidget {
             ),
             SelectableText(output),
             if (publisher.destination case final destination?) Text(destination),
-            if (publisher.problem case final problem?)
-              Text(problem, style: BTheme.of(context).typo.body.copyWith(color: BTheme.of(context).colors.danger)),
+            if (publisher.problem case final problem?) InlineStatus(problem),
             if (publisher.conflict case final conflict?) ...[
               Text(conflict.summary),
               Wrap(
@@ -105,10 +105,7 @@ class PublishingSettings extends StatelessWidget {
                 ),
             ],
           ],
-          if (publisher.message case final message?) ...[
-            const SizedBox(height: 12),
-            Text(message),
-          ],
+          if (publisher.message case final message?) InlineStatus(message, error: publisher.messageIsError),
         ],
       );
     },
@@ -128,12 +125,14 @@ class PublishingSettings extends StatelessWidget {
       useGit: git,
       confirm: (output, target) async {
         if (!context.mounted) return false;
-        return await _confirm(
+        return await showConfirmation(
           context,
-          'Mirror the whole library?',
-          'All saved canvases and referenced attachments, including future additions, will be copied to:\n\n$output'
-              '${target == null ? '' : '\n\n$target\nOnly use a trusted repository. Git can run hooks and use your system credentials.'}',
-          'Enable mirror',
+          title: 'Mirror the whole library?',
+          content: Text(
+            'All saved canvases and referenced attachments, including future additions, will be copied to:\n\n$output'
+            '${target == null ? '' : '\n\n$target\nOnly use a trusted repository. Git can run hooks and use your system credentials.'}',
+          ),
+          action: 'Enable mirror',
         );
       },
     );
@@ -149,51 +148,29 @@ class PublishingSettings extends StatelessWidget {
   }
 
   Future<void> _overwrite(BuildContext context, MirrorConflict conflict) async {
-    final confirmed = await _confirm(
+    final confirmed = await showConfirmation(
       context,
-      'Overwrite mirror?',
-      'External changes will be lost. Restore the saved library at ${publisher.output}:\n\n${conflict.summary}',
-      'Overwrite mirror',
+      title: 'Overwrite mirror?',
+      content: Text(
+        'External changes will be lost. Restore the saved library at ${publisher.output}:\n\n${conflict.summary}',
+      ),
+      action: 'Overwrite mirror',
       danger: true,
     );
     if (confirmed && context.mounted) await publisher.retry(overwrite: conflict);
   }
 
   Future<void> _forget(BuildContext context, String oid) async {
-    if (await _confirm(
+    if (await showConfirmation(
           context,
-          'Clear retry?',
-          'Keep local commit $oid. Review the current branch again before publishing.',
-          'Clear retry',
+          title: 'Clear retry?',
+          content: Text('Keep local commit $oid. Review the current branch again before publishing.'),
+          action: 'Clear retry',
         ) &&
         context.mounted) {
       await publisher.forgetPush(oid);
     }
   }
-
-  Future<bool> _confirm(
-    BuildContext context,
-    String title,
-    String body,
-    String action, {
-    bool danger = false,
-  }) async =>
-      await showScaleDialog<bool>(
-        context: context,
-        builder: (context) => SurfaceConfirmationDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            FilledButton(
-              style: danger ? filledStyle(BTheme.of(context), danger: true) : null,
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(action),
-            ),
-          ],
-        ),
-      ) ??
-      false;
 
   Future<String?> _review(BuildContext context, GitPreview preview) async {
     if (!context.mounted) return null;

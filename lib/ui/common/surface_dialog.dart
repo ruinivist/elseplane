@@ -1,6 +1,7 @@
 // Provides themed dialog surfaces and confirmation layouts.
-// Used by application settings and canvas replacement or deletion prompts.
+// Used by Settings, Find, Explorer and every question or form with buttons below it.
 
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:material_ui/material_ui.dart';
@@ -83,6 +84,32 @@ class SurfaceDialog extends StatelessWidget {
 
 // ---------- Confirmation ----------
 
+/// Asks a yes or no question. [danger] marks an answer that loses something.
+Future<bool> showConfirmation(
+  BuildContext context, {
+  required String title,
+  required Widget content,
+  required String action,
+  bool danger = false,
+}) async =>
+    await showScaleDialog<bool>(
+      context: context,
+      builder: (context) => SurfaceConfirmationDialog(
+        title: Text(title),
+        content: content,
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            style: danger ? filledStyle(BTheme.of(context), danger: true) : null,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// A title and content above a row of buttons.
 class SurfaceConfirmationDialog extends StatelessWidget {
   const SurfaceConfirmationDialog({
     required this.title,
@@ -116,7 +143,12 @@ class SurfaceConfirmationDialog extends StatelessWidget {
               children: [
                 Flexible(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      BSpacing.dialog,
+                      BSpacing.dialog,
+                      BSpacing.dialog,
+                      BSpacing.group,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -124,15 +156,15 @@ class SurfaceConfirmationDialog extends StatelessWidget {
                           namesRoute: true,
                           child: DefaultTextStyle(style: theme.typo.label, child: title),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: BSpacing.group),
                         DefaultTextStyle(style: theme.typo.body, child: content),
                       ],
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                  child: OverflowBar(alignment: MainAxisAlignment.end, spacing: 8, children: actions),
+                  padding: const EdgeInsets.fromLTRB(BSpacing.dialog, 0, BSpacing.dialog, BSpacing.group),
+                  child: OverflowBar(alignment: MainAxisAlignment.end, spacing: BSpacing.related, children: actions),
                 ),
               ],
             ),

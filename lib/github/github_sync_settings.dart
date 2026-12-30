@@ -7,10 +7,12 @@ import 'package:elseplane/github/github_import_dialog.dart';
 import 'package:elseplane/github/github_sync.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/inline_status.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Sync settings ----------
@@ -47,7 +49,10 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
         children: [
           Row(
             children: [
-              _octicon(context, 'mark-github'),
+              SvgPicture.asset(
+                'assets/icons/octicons/mark-github-16.svg',
+                colorFilter: ColorFilter.mode(BTheme.of(context).colors.text, BlendMode.srcIn),
+              ),
               const SizedBox(width: 8),
               Text('GitHub', style: typography.label),
             ],
@@ -82,13 +87,11 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               onPressed: disabled ? null : _sync.connect,
               child: const Text('Connect GitHub'),
             ),
-          if (session.error case final error?) _status(error),
-          if (session.discoveryError case final error?) _status(error),
-          if (_sync.message case final message? when message != session.error) _status(message),
+          for (final error in {session.error, session.discoveryError, _sync.message}.nonNulls) InlineStatus(error),
           if (!_importDialogOpen && (_sync.progress != null || session.busy)) ...[
-            const SizedBox(height: 8),
-            _status(
+            InlineStatus(
               _sync.progress ?? (session.discoveryLoading ? 'Checking repository access…' : 'Checking GitHub session…'),
+              error: false,
             ),
             const SizedBox(height: 8),
             const LinearProgressIndicator(),
@@ -110,7 +113,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
       children: [
         Row(
           children: [
-            _octicon(context, 'repo'),
+            const Icon(LucideIcons.bookMarked, size: BSizes.iconSmall),
             const SizedBox(width: 8),
             Text('Repository', style: BTheme.of(context).typo.label),
           ],
@@ -145,13 +148,16 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               tooltip: 'Refresh repositories',
               onPressed: disabled ? null : _sync.refreshRepositories,
               style: BSizes.compactIconButtonStyle,
-              icon: const Icon(Icons.refresh),
+              icon: const Icon(LucideIcons.refreshCw),
             ),
           ],
         ),
         if (repository != null)
-          _status('${repository.isPrivate ? 'Private' : 'Public'} · Default branch: ${repository.defaultBranch}'),
-        if (_sync.repositoryStatus case final status?) _status(status),
+          InlineStatus(
+            '${repository.isPrivate ? 'Private' : 'Public'} · Default branch: ${repository.defaultBranch}',
+            error: false,
+          ),
+        if (_sync.repositoryStatus case final status?) InlineStatus(status, error: !_sync.canImport),
       ],
     );
   }
@@ -200,13 +206,13 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
                 key: ValueKey('github-manage-installation-${installation.id}'),
                 autofocus: index == 0,
                 onPressed: disabled ? null : () => _sync.manageAccess(installation.managementUri),
-                trailingIcon: const Icon(Icons.open_in_new, size: BSizes.iconSmall),
+                trailingIcon: const Icon(LucideIcons.externalLink, size: BSizes.iconSmall),
                 child: Text('Manage ${installation.accountLogin}'),
               ),
             const Divider(height: 8),
             MenuItemButton(
               onPressed: disabled ? null : () => _sync.manageAccess(_sync.installUri),
-              trailingIcon: const Icon(Icons.open_in_new, size: BSizes.iconSmall),
+              trailingIcon: const Icon(LucideIcons.externalLink, size: BSizes.iconSmall),
               child: const Text('Install on another account'),
             ),
           ],
@@ -230,7 +236,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               onPressed: disabled ? null : () => controller.isOpen ? controller.close() : controller.open(),
               style: controlStyle(BTheme.of(context), current: controller.isOpen),
               iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.keyboard_arrow_down, size: BSizes.iconSmall),
+              icon: const Icon(LucideIcons.chevronDown, size: BSizes.iconSmall),
               label: const Text('Manage GitHub access'),
             ),
           ),
@@ -250,19 +256,4 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
       if (mounted) setState(() => _importDialogOpen = false);
     }
   }
-
-  Widget _status(String message) => Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Semantics(
-      liveRegion: true,
-      child: Text(message, style: BTheme.of(context).typo.body.copyWith(color: BTheme.of(context).colors.secondary)),
-    ),
-  );
-
-  Widget _octicon(BuildContext context, String name) => SvgPicture.asset(
-    'assets/icons/octicons/$name-16.svg',
-    width: 16,
-    height: 16,
-    colorFilter: ColorFilter.mode(BTheme.of(context).colors.text, BlendMode.srcIn),
-  );
 }

@@ -10,6 +10,8 @@ import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/theme/themes.dart';
+import 'package:elseplane/ui/common/inline_status.dart';
+import 'package:elseplane/ui/common/panel_header.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -153,132 +155,90 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final width = math.min(800, math.max(0, viewport.width - 32)).toDouble();
     final height = math.min(540, math.max(0, viewport.height - 32)).toDouble();
 
+    final close = IconButton(
+      key: const ValueKey('settings-close'),
+      tooltip: 'Close',
+      onPressed: () => Navigator.of(context).pop(),
+      icon: const Icon(LucideIcons.x),
+      style: BSizes.compactIconButtonStyle,
+    );
     return SurfaceDialog(
       child: SizedBox(
         width: width,
         height: height,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) =>
-                  constraints.maxWidth < 520 ? _compactBody(context) : _wideBody(context),
-            ),
-            Positioned(top: 16, right: 16, child: _closeButton(context)),
-          ],
-        ),
+        child: width < 520
+            ? Column(
+                children: [
+                  PanelHeader(title: 'Settings', actions: [close]),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _navigation(context),
+                          const Divider(height: 25, indent: 16, endIndent: 16),
+                          Padding(padding: _contentPadding, child: _sectionContent(context)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(width: 180, child: _navigation(context)),
+                      VerticalDivider(width: 1, indent: height / 8, endIndent: height / 8),
+                      Expanded(
+                        child: SingleChildScrollView(padding: _contentPadding, child: _sectionContent(context)),
+                      ),
+                    ],
+                  ),
+                  Positioned(top: 16, right: 16, child: close),
+                ],
+              ),
       ),
-    );
-  }
-
-  Widget _closeButton(BuildContext context) => IconButton(
-    key: const ValueKey('settings-close'),
-    tooltip: 'Close',
-    onPressed: () => Navigator.of(context).pop(),
-    icon: const Icon(LucideIcons.x),
-    style: BSizes.compactIconButtonStyle,
-  );
-
-  Widget _wideBody(BuildContext context) {
-    final theme = BTheme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SizedBox(
-          width: 180,
-          child: _navigation(
-            context,
-            padding: const EdgeInsets.all(16),
-          ),
-        ),
-        _divider(theme),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: _contentPadding,
-            child: _sectionContent(context),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _compactBody(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final horizontalNavigation = constraints.maxWidth >= 480 && widget.syncContent == null;
-        final navigation = _navigation(
-          context,
-          padding: const EdgeInsets.all(16),
-          horizontal: horizontalNavigation,
-        );
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              navigation,
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Divider(height: 25),
-              ),
-              Padding(
-                padding: _contentPadding,
-                child: _sectionContent(context),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
   // ---------- Navigation ----------
 
-  Widget _navigation(
-    BuildContext context, {
-    required EdgeInsets padding,
-    bool horizontal = false,
-  }) {
+  Widget _navigation(BuildContext context) {
     final children = [
       if (context.select<AppearanceController?, bool>((appearance) => appearance != null))
         _navigationItem(
           context,
           section: _SettingsSection.appearance,
-          icon: Icons.palette_outlined,
+          icon: LucideIcons.palette,
           label: 'Appearance',
         ),
       _navigationItem(
         context,
         section: _SettingsSection.canvas,
-        icon: Icons.grid_view,
+        icon: LucideIcons.layoutGrid,
         label: 'Canvas',
       ),
       if (widget.syncContent != null)
         _navigationItem(
           context,
           section: _SettingsSection.sync,
-          icon: Icons.sync,
+          icon: LucideIcons.refreshCw,
           label: 'Sync',
         ),
       _navigationItem(
         context,
         section: _SettingsSection.about,
-        icon: Icons.info_outline,
+        icon: LucideIcons.info,
         label: 'About',
       ),
     ];
 
     return Padding(
-      padding: padding,
-      child: horizontal
-          ? Row(
-              children: [
-                for (final child in children) Expanded(child: child),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: children,
-            ),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
 
@@ -312,21 +272,6 @@ class _SettingsDialogState extends State<SettingsDialog> {
   }
 
   // ---------- Section content ----------
-
-  Widget _divider(BTheme theme) {
-    return SizedBox(
-      width: 1,
-      child: LayoutBuilder(
-        builder: (context, constraints) => Align(
-          child: SizedBox(
-            width: 1,
-            height: constraints.maxHeight * 0.75,
-            child: ColoredBox(color: theme.colors.divider),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _sectionContent(BuildContext context) {
     return switch (_section) {
@@ -394,11 +339,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(Icons.north_east, size: BSizes.iconMedium),
+              const Icon(LucideIcons.externalLink, size: BSizes.iconMedium),
             ],
           ),
         ),
-        if (_failedLink == url) const _InlineStatus('Could not open link'),
+        if (_failedLink == url) const InlineStatus('Could not open link'),
       ],
     );
   }
@@ -478,7 +423,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
             ),
           ],
         ),
-        if (_exportStatus case final status?) _InlineStatus(status.message, error: status.error, key: _exportStatusKey),
+        if (_exportStatus case final status?) InlineStatus(status.message, error: status.error, key: _exportStatusKey),
       ],
     );
   }
@@ -515,7 +460,7 @@ class _AppearanceSettings extends StatelessWidget {
           options: [for (final option in themes) SelectOption(value: option, label: option.name)],
           onChanged: onThemeChanged,
         ),
-        if (themeSaveFailed) const _InlineStatus('Could not save theme preference.'),
+        if (themeSaveFailed) const InlineStatus('Could not save theme preference.'),
         const SizedBox(height: BSpacing.group),
         Text('Surface style', style: theme.typo.label),
         const SizedBox(height: BSpacing.related),
@@ -528,32 +473,8 @@ class _AppearanceSettings extends StatelessWidget {
           ],
           onChanged: onSurfaceStyleChanged,
         ),
-        if (surfaceSaveFailed) const _InlineStatus('Could not save surface style preference.'),
+        if (surfaceSaveFailed) const InlineStatus('Could not save surface style preference.'),
       ],
-    );
-  }
-}
-
-// ---------- Feedback ----------
-
-class _InlineStatus extends StatelessWidget {
-  const _InlineStatus(this.message, {this.error = true, super.key});
-
-  final String message;
-  final bool error;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = BTheme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Semantics(
-        liveRegion: true,
-        child: Text(
-          message,
-          style: theme.typo.body.copyWith(color: error ? theme.colors.danger : theme.colors.secondary),
-        ),
-      ),
     );
   }
 }

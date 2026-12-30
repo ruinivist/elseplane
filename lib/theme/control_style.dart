@@ -100,6 +100,7 @@ ButtonStyle _baseStyle(Color outline, BorderRadius radius, {ControlMarker? marke
     ButtonStyle(
       overlayColor: const WidgetStatePropertyAll(Colors.transparent),
       animationDuration: Duration.zero,
+      mouseCursor: WidgetStateMouseCursor.clickable,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: radius)),
       backgroundBuilder: (_, states, child) => CustomPaint(

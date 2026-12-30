@@ -1,10 +1,10 @@
 // Provides the canvas file-tree popup and its controlled node model.
 // Used by the canvas file picker and isolated previews.
 
-import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
-import 'package:elseplane/ui/common/surface.dart';
+import 'package:elseplane/ui/common/inline_status.dart';
+import 'package:elseplane/ui/common/panel_header.dart';
 import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -15,18 +15,6 @@ import 'package:scroll_animator/scroll_animator.dart';
 // ---------- Models ----------
 
 enum FileTreeNodeType { folder, file }
-
-enum FileTreeDropPosition {
-  before,
-  inside,
-  after;
-
-  static FileTreeDropPosition _fromRow(TreeDropPosition position) => switch (position) {
-    TreeDropPosition.before => before,
-    TreeDropPosition.inside => inside,
-    TreeDropPosition.after => after,
-  };
-}
 
 @immutable
 class FileTreeNode {
@@ -61,6 +49,7 @@ class FileTreePopup extends StatefulWidget {
     this.onDemo,
     this.editingId,
     this.editor,
+    this.error,
     this.enabled = true,
     super.key,
   });
@@ -70,8 +59,8 @@ class FileTreePopup extends StatefulWidget {
   final Set<String> expandedIds;
   final ValueChanged<FileTreeNode> onSelect;
   final ValueChanged<FileTreeNode> onToggle;
-  final bool Function(String sourceId, String targetId, FileTreeDropPosition position) canMove;
-  final void Function(String sourceId, String targetId, FileTreeDropPosition position) onMove;
+  final bool Function(String sourceId, String targetId, TreeDropPosition position) canMove;
+  final void Function(String sourceId, String targetId, TreeDropPosition position) onMove;
   final VoidCallback onNewFolder;
   final VoidCallback onNewFile;
   final VoidCallback onClose;
@@ -79,6 +68,7 @@ class FileTreePopup extends StatefulWidget {
   final List<ContextMenuAction> Function(FileTreeNode node) actionsFor;
   final String? editingId;
   final Widget? editor;
+  final String? error;
   final bool enabled;
 
   @override
@@ -89,7 +79,6 @@ class _FileTreePopupState extends State<FileTreePopup> {
   static const _width = 380.0;
   static const _minHeight = 360.0;
   static const _maxHeight = 420.0;
-  static const _indent = 18.0;
 
   // ---------- Keyboard focus ----------
 
@@ -237,76 +226,46 @@ class _FileTreePopupState extends State<FileTreePopup> {
   @override
   Widget build(BuildContext context) {
     _visibleIds = _visibleNodes(widget.nodes).map((node) => node.id).toList();
-    return SizedBox(
-      width: _width,
-      child: Surface(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: _minHeight, maxHeight: _maxHeight),
-          child: Stack(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 44),
-                // Keep scrolling rows together so their moving bounds cannot
-                // reorder Tab traversal around the fixed header controls.
-                child: FocusTraversalGroup(
-                  child: AnimatedPrimaryScrollController(
-                    child: SingleChildScrollView(
-                      primary: true,
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [for (final node in widget.nodes) _node(context, node, 0)],
-                      ),
-                    ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints.tightFor(width: _width).copyWith(minHeight: _minHeight, maxHeight: _maxHeight),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PanelHeader(
+            title: 'Explorer',
+            actions: [
+              _control('new-file', LucideIcons.filePlus, 'New canvas', widget.onNewFile),
+              _control('new-folder', LucideIcons.folderPlus, 'New folder', widget.onNewFolder),
+              if (widget.onDemo case final onDemo?) _control('demo', LucideIcons.flaskConical, 'Demo', onDemo),
+              _control('close', LucideIcons.x, 'Close', widget.onClose),
+            ],
+          ),
+          Expanded(
+            // Keep scrolling rows together so their moving bounds cannot
+            // reorder Tab traversal around the fixed header controls.
+            child: FocusTraversalGroup(
+              child: AnimatedPrimaryScrollController(
+                child: SingleChildScrollView(
+                  primary: true,
+                  padding: const EdgeInsets.fromLTRB(BSpacing.related, 0, BSpacing.related, BSpacing.related),
+                  child: Column(
+                    children: [for (final node in widget.nodes) _node(context, node, 0)],
                   ),
                 ),
               ),
-              Positioned(
-                top: 6,
-                right: 6,
-                child: Row(
-                  children: [
-                    _control(
-                      key: const ValueKey('file-tree-new-file'),
-                      icon: LucideIcons.filePlus,
-                      tooltip: 'New canvas',
-                      onPressed: widget.onNewFile,
-                    ),
-                    const SizedBox(width: 2),
-                    _control(
-                      key: const ValueKey('file-tree-new-folder'),
-                      icon: LucideIcons.folderPlus,
-                      tooltip: 'New folder',
-                      onPressed: widget.onNewFolder,
-                    ),
-                    if (widget.onDemo case final onDemo?) ...[
-                      const SizedBox(width: 2),
-                      _control(
-                        key: const ValueKey('file-tree-demo'),
-                        icon: LucideIcons.flaskConical,
-                        tooltip: 'Demo',
-                        onPressed: onDemo,
-                      ),
-                    ],
-                    const SizedBox(width: 2),
-                    _control(
-                      key: const ValueKey('file-tree-close'),
-                      icon: LucideIcons.x,
-                      tooltip: 'Close',
-                      onPressed: widget.onClose,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          if (widget.error case final error?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(BSpacing.group, 0, BSpacing.group, BSpacing.group),
+              child: InlineStatus(error),
+            ),
+        ],
       ),
     );
   }
 
   Widget _node(BuildContext context, FileTreeNode node, int depth) {
-    final theme = BTheme.of(context);
     final isFolder = node.type == FileTreeNodeType.folder;
     final isExpanded = isFolder && widget.expandedIds.contains(node.id);
     final isSelected = !isFolder && widget.selectedId == node.id;
@@ -314,74 +273,56 @@ class _FileTreePopupState extends State<FileTreePopup> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: EdgeInsets.only(left: depth * _indent, bottom: 2),
-          child: TreeDropRow(
-            id: node.id,
-            label: node.name,
-            enabled: widget.enabled && widget.editingId == null,
-            acceptsChildren: isFolder,
-            canMove: (sourceId, position) => widget.canMove(sourceId, node.id, FileTreeDropPosition._fromRow(position)),
-            onMove: (sourceId, position) => widget.onMove(sourceId, node.id, FileTreeDropPosition._fromRow(position)),
-            child: ContextMenu(
-              groups: [widget.actionsFor(node)],
-              onClose: _restoreFocus,
-              child: Focus(
-                canRequestFocus: false,
-                onKeyEvent: _onKeyEvent,
-                child: TextButton(
-                  key: ValueKey('file-tree-node-${node.id}'),
-                  focusNode: _focusNode(node.id),
-                  onFocusChange: (focused) {
-                    if (focused) {
-                      _focusedId = node.id;
-                      _revealFocusedRow();
-                    }
-                  },
-                  onPressed: () {
-                    if (!widget.enabled) return;
-                    _focusNode(node.id).requestFocus();
-                    if (isFolder) {
-                      widget.onToggle(node);
-                    } else {
-                      widget.onSelect(node);
-                    }
-                  },
-                  style: rowStyle(
-                    theme,
-                    current: isSelected,
-                    marker: ControlMarker.bar,
-                    height: BSizes.controlSmall,
-                    padding: const EdgeInsets.only(left: 6, right: 6),
-                  ),
-                  child: Semantics(
-                    selected: isSelected,
-                    expanded: isFolder ? isExpanded : null,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: BSizes.iconSmall,
-                          child: isFolder
-                              ? Icon(
-                                  isExpanded ? LucideIcons.chevronDown : LucideIcons.chevronRight,
-                                  size: BSizes.iconSmall,
-                                )
-                              : null,
-                        ),
-                        const SizedBox(width: 5),
-                        Icon(isFolder ? LucideIcons.folder : LucideIcons.file, size: BSizes.iconSmall),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: widget.editingId == node.id
-                              ? widget.editor!
-                              : Text(
-                                  node.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                        ),
-                      ],
-                    ),
+        TreeDropRow(
+          id: node.id,
+          label: node.name,
+          depth: depth,
+          enabled: widget.enabled && widget.editingId == null,
+          acceptsChildren: isFolder,
+          canMove: (sourceId, position) => widget.canMove(sourceId, node.id, position),
+          onMove: (sourceId, position) => widget.onMove(sourceId, node.id, position),
+          child: ContextMenu(
+            groups: [widget.actionsFor(node)],
+            onClose: _restoreFocus,
+            child: Focus(
+              canRequestFocus: false,
+              onKeyEvent: _onKeyEvent,
+              child: TextButton(
+                key: ValueKey('file-tree-node-${node.id}'),
+                focusNode: _focusNode(node.id),
+                onFocusChange: (focused) {
+                  if (focused) {
+                    _focusedId = node.id;
+                    _revealFocusedRow();
+                  }
+                },
+                onPressed: () {
+                  if (!widget.enabled) return;
+                  _focusNode(node.id).requestFocus();
+                  if (isFolder) {
+                    widget.onToggle(node);
+                  } else {
+                    widget.onSelect(node);
+                  }
+                },
+                style: TreeDropRow.style(BTheme.of(context), depth, current: isSelected),
+                child: Semantics(
+                  selected: isSelected,
+                  expanded: isFolder ? isExpanded : null,
+                  child: Row(
+                    spacing: BSpacing.related,
+                    children: [
+                      if (isFolder)
+                        Icon(isExpanded ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: BSizes.iconSmall)
+                      else
+                        const SizedBox(width: BSizes.iconSmall),
+                      Icon(isFolder ? LucideIcons.folder : LucideIcons.file, size: BSizes.iconSmall),
+                      Expanded(
+                        child: widget.editingId == node.id
+                            ? widget.editor!
+                            : Text(node.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -394,13 +335,8 @@ class _FileTreePopupState extends State<FileTreePopup> {
     );
   }
 
-  Widget _control({
-    required Key key,
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onPressed,
-  }) => IconButton(
-    key: key,
+  Widget _control(String key, IconData icon, String tooltip, VoidCallback onPressed) => IconButton(
+    key: ValueKey('file-tree-$key'),
     tooltip: tooltip,
     onPressed: onPressed,
     icon: Icon(icon),

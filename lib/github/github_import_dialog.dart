@@ -36,77 +36,42 @@ class _GitHubImportDialog extends StatelessWidget {
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () => _dismiss(context),
         },
-        child: Focus(
-          // Keep dialog shortcuts active without focusing an action.
-          autofocus: true,
-          skipTraversal: true,
-          child: PopScope<void>(
-            canPop: phase != GitHubImportPhase.saving,
-            onPopInvokedWithResult: (didPop, _) {
-              if (didPop) sync.closeImport(attempt);
-            },
-            child: SurfaceDialog(
-              key: const ValueKey('github-import-dialog'),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.fromLTRB(
-                          24,
-                          24,
-                          24,
-                          phase == GitHubImportPhase.saving ? 24 : 16,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Semantics(
-                                    namesRoute: true,
-                                    child: Text('Import from GitHub', style: theme.typo.label),
-                                  ),
-                                ),
-                                IconButton(
-                                  key: const ValueKey('github-import-close'),
-                                  tooltip: 'Close',
-                                  onPressed: phase == GitHubImportPhase.saving ? null : () => _dismiss(context),
-                                  style: BSizes.compactIconButtonStyle,
-                                  icon: const Icon(LucideIcons.x),
-                                ),
-                              ],
-                            ),
-                            if (phase != GitHubImportPhase.result) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                '${attempt.destination.owner}/${attempt.destination.repository} · '
-                                '${attempt.destination.branch}',
-                                style: theme.typo.body,
-                              ),
-                            ],
-                            const SizedBox(height: 16),
-                            _phaseContent(theme, phase),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (phase != GitHubImportPhase.saving)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                        child: OverflowBar(
-                          alignment: MainAxisAlignment.end,
-                          spacing: 8,
-                          children: _actions(context, phase),
-                        ),
-                      ),
-                  ],
-                ),
+        child: PopScope<void>(
+          canPop: phase != GitHubImportPhase.saving,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) sync.closeImport(attempt);
+          },
+          child: SurfaceConfirmationDialog(
+            key: const ValueKey('github-import-dialog'),
+            title: SizedBox(
+              // The dialog keeps its width from step to step.
+              width: 512,
+              child: Row(
+                children: [
+                  const Expanded(child: Text('Import from GitHub')),
+                  IconButton(
+                    key: const ValueKey('github-import-close'),
+                    tooltip: 'Close',
+                    onPressed: phase == GitHubImportPhase.saving ? null : () => _dismiss(context),
+                    style: BSizes.compactIconButtonStyle,
+                    icon: const Icon(LucideIcons.x),
+                  ),
+                ],
               ),
             ),
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (phase != GitHubImportPhase.result) ...[
+                  Text(
+                    '${attempt.destination.owner}/${attempt.destination.repository} · ${attempt.destination.branch}',
+                  ),
+                  const SizedBox(height: BSpacing.group),
+                ],
+                _phaseContent(theme, phase),
+              ],
+            ),
+            actions: _actions(context, phase),
           ),
         ),
       );
@@ -115,11 +80,11 @@ class _GitHubImportDialog extends StatelessWidget {
 
   Widget _phaseContent(BTheme theme, GitHubImportPhase phase) => switch (phase) {
     GitHubImportPhase.preparing => _progress(theme, 'Preparing import…'),
-    GitHubImportPhase.confirm => _confirmation(theme),
+    GitHubImportPhase.confirm => _confirmation(),
     GitHubImportPhase.saving => _progress(theme, 'Saving canvases…'),
     GitHubImportPhase.result => Semantics(
       liveRegion: true,
-      child: Text(attempt.result ?? 'Import could not be completed.', style: theme.typo.body),
+      child: Text(attempt.result ?? 'Import could not be completed.'),
     ),
   };
 
@@ -135,29 +100,26 @@ class _GitHubImportDialog extends StatelessWidget {
       Expanded(
         child: Semantics(
           liveRegion: true,
-          child: Text(message, style: theme.typo.body),
+          child: Text(message),
         ),
       ),
     ],
   );
 
-  Widget _confirmation(BTheme theme) {
+  Widget _confirmation() {
     final paths = attempt.overwritePaths.toList()..sort();
     final count = attempt.canvasCount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('$count ${count == 1 ? 'canvas' : 'canvases'} ready to import.', style: theme.typo.body),
+        Text('$count ${count == 1 ? 'canvas' : 'canvases'} ready to import.'),
         if (paths.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Text(
-            'Will replace ${paths.length} local ${paths.length == 1 ? 'canvas' : 'canvases'}:',
-            style: theme.typo.body,
-          ),
+          Text('Will replace ${paths.length} local ${paths.length == 1 ? 'canvas' : 'canvases'}:'),
           const SizedBox(height: 8),
-          for (final path in paths) Text(path, style: theme.typo.body),
+          for (final path in paths) Text(path),
           const SizedBox(height: 8),
-          Text('Shared attachments may also change in other canvases.', style: theme.typo.body),
+          const Text('Shared attachments may also change in other canvases.'),
         ],
       ],
     );

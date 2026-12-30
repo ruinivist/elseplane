@@ -4,6 +4,8 @@
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/file_tree_popup.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/surface.dart';
+import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter/widgets.dart';
@@ -59,12 +61,12 @@ class _FileTreePopupPreviewState extends State<_FileTreePopupPreview> {
       ),
   ];
 
-  CanvasLibrary _moved(String sourceId, String targetId, FileTreeDropPosition position) {
+  CanvasLibrary _moved(String sourceId, String targetId, TreeDropPosition position) {
     final target = _library.file(targetId);
-    final parentId = position == FileTreeDropPosition.inside ? targetId : target.parentId;
+    final parentId = position == TreeDropPosition.inside ? targetId : target.parentId;
     String? beforeId;
-    if (position == FileTreeDropPosition.before) beforeId = targetId;
-    if (position == FileTreeDropPosition.after) {
+    if (position == TreeDropPosition.before) beforeId = targetId;
+    if (position == TreeDropPosition.after) {
       final siblings = _library.files.where((file) => file.parentId == parentId && file.id != sourceId).toList();
       final index = siblings.indexWhere((file) => file.id == targetId);
       if (index + 1 < siblings.length) beforeId = siblings[index + 1].id;
@@ -77,33 +79,35 @@ class _FileTreePopupPreviewState extends State<_FileTreePopupPreview> {
     return ColoredBox(
       color: BTheme.of(context).colors.canvas,
       child: Center(
-        child: FileTreePopup(
-          nodes: _nodes(null),
-          selectedId: _selectedId,
-          expandedIds: _expandedIds,
-          onSelect: (node) => setState(() => _selectedId = node.id),
-          onToggle: _toggle,
-          canMove: (sourceId, targetId, position) {
-            try {
-              return !identical(_moved(sourceId, targetId, position), _library);
-            } on FormatException {
-              return false;
-            }
-          },
-          onMove: (sourceId, targetId, position) {
-            try {
-              setState(() {
-                _library = _moved(sourceId, targetId, position);
-                if (position == FileTreeDropPosition.inside) _expandedIds.add(targetId);
-              });
-            } on FormatException {
-              // The preview ignores invalid drops.
-            }
-          },
-          onNewFolder: () {},
-          onNewFile: () {},
-          onClose: () {},
-          actionsFor: (_) => [],
+        child: Surface(
+          child: FileTreePopup(
+            nodes: _nodes(null),
+            selectedId: _selectedId,
+            expandedIds: _expandedIds,
+            onSelect: (node) => setState(() => _selectedId = node.id),
+            onToggle: _toggle,
+            canMove: (sourceId, targetId, position) {
+              try {
+                return !identical(_moved(sourceId, targetId, position), _library);
+              } on FormatException {
+                return false;
+              }
+            },
+            onMove: (sourceId, targetId, position) {
+              try {
+                setState(() {
+                  _library = _moved(sourceId, targetId, position);
+                  if (position == TreeDropPosition.inside) _expandedIds.add(targetId);
+                });
+              } on FormatException {
+                // The preview ignores invalid drops.
+              }
+            },
+            onNewFolder: () {},
+            onNewFile: () {},
+            onClose: () {},
+            actionsFor: (_) => [],
+          ),
         ),
       ),
     );

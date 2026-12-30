@@ -6,6 +6,7 @@ import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
+import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -238,7 +239,7 @@ void main() {
       FileTreeNode(id: 'folder', name: 'Folder', type: FileTreeNodeType.folder),
       FileTreeNode(id: 'last', name: 'Last', type: FileTreeNodeType.file),
     ];
-    final moves = <(String, String, FileTreeDropPosition)>[];
+    final moves = <(String, String, TreeDropPosition)>[];
     var selections = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -286,11 +287,11 @@ void main() {
     await dragTo(fileCenter - const Offset(0, 1));
     await dragTo(fileCenter + const Offset(0, 1));
     expect(moves, [
-      ('first', 'folder', FileTreeDropPosition.before),
-      ('first', 'folder', FileTreeDropPosition.inside),
-      ('first', 'folder', FileTreeDropPosition.after),
-      ('first', 'last', FileTreeDropPosition.before),
-      ('first', 'last', FileTreeDropPosition.after),
+      ('first', 'folder', TreeDropPosition.before),
+      ('first', 'folder', TreeDropPosition.inside),
+      ('first', 'folder', TreeDropPosition.after),
+      ('first', 'last', TreeDropPosition.before),
+      ('first', 'last', TreeDropPosition.after),
     ]);
     expect(selections, 0);
   });

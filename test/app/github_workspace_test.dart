@@ -432,7 +432,7 @@ void main() {
     await _waitForImportText(tester, 'Preparing import…');
     await pumpUntilBusySafe(tester, () => requests.any(_isBlobRead), 'a pending read');
 
-    expect(_hasFocusInsideGitHubImportDialog(), isFalse);
+    expect(_importButtonHasFocus(), isFalse);
     await _tapImportBarrier(tester);
     expect(_importDialog, findsOneWidget);
     await _focusImportDialog(tester, tabs: 1);
@@ -493,7 +493,7 @@ void main() {
     await _openSync(tester);
     await _startImport(tester);
     await _waitForImportText(tester, '1 canvas ready to import.');
-    expect(_hasFocusInsideGitHubImportDialog(), isFalse);
+    expect(_importButtonHasFocus(), isFalse);
     final controls = [
       find.byKey(const ValueKey('github-import-close')),
       find.byKey(const ValueKey('github-import-cancel')),
@@ -509,7 +509,7 @@ void main() {
     await _waitForImportText(tester, 'Imported 1 canvas.');
     expect(store.library.files.map((file) => file.name), contains('New'));
 
-    expect(_hasFocusInsideGitHubImportDialog(), isFalse);
+    expect(_importButtonHasFocus(), isFalse);
     await _focusImportDialog(tester, tabs: 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await _waitForImportDialogClosed(tester);
@@ -1364,17 +1364,16 @@ bool _hasFocus(Finder control) {
       .isNotEmpty;
 }
 
-bool _hasFocusInsideGitHubImportDialog() {
-  final context = FocusManager.instance.primaryFocus?.context;
-  return context?.findAncestorWidgetOfExactType<SurfaceDialog>()?.key == const ValueKey('github-import-dialog');
-}
+/// The dialog itself takes focus when it opens, so that Enter chooses nothing.
+bool _importButtonHasFocus() =>
+    _hasFocus(find.descendant(of: _importDialog, matching: find.bySubtype<ButtonStyleButton>()));
 
 Future<void> _focusImportDialog(WidgetTester tester, {required int tabs}) async {
   for (var tab = 0; tab < tabs; tab++) {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
   }
-  expect(_hasFocusInsideGitHubImportDialog(), isTrue);
+  expect(_importButtonHasFocus(), isTrue);
 }
 
 Future<void> _tapImportBarrier(WidgetTester tester) async {

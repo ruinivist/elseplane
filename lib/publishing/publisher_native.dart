@@ -71,6 +71,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   var _dismissed = false;
   var _restored = false;
   String? _message;
+  String? _failure;
   String? _problem;
   MirrorConflict? _conflict;
 
@@ -88,6 +89,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   bool get paused => _paused;
   bool get available => _restored && !_busy && !_pushing;
   String? get message => _message;
+  bool get messageIsError => identical(_message, _failure);
   String? get problem => _problem;
   MirrorConflict? get conflict => _dismissed ? null : _conflict;
 
@@ -162,6 +164,11 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     if (!_busy && !_paused && !_disposed) unawaited(_run(_refresh));
   }
 
+  void _fail(String text) {
+    _message = _failure = text;
+    if (!_disposed) report(text);
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     if (_busy || _disposed) return;
     _busy = true;
@@ -169,8 +176,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     try {
       await action();
     } on Object catch (error) {
-      _message = _describe(error);
-      if (!_disposed) report(_message!);
+      _fail(_describe(error));
     } finally {
       _busy = false;
       _update();
@@ -408,8 +414,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
       await _save();
       _message = 'Pushed $oid.';
     } on Object catch (error) {
-      _message = 'Local commit $oid. ${_describe(error)}';
-      if (!_disposed) report(_message!);
+      _fail('Local commit $oid. ${_describe(error)}');
     } finally {
       _pushing = false;
       _update();

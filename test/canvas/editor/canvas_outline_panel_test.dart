@@ -129,17 +129,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('root labels align with the title and only descendants indent', (tester) async {
+  testWidgets('arrows line up with the title and descendants indent behind them', (tester) async {
     setViewSize(tester, const Size(1000, 540));
     await _show(tester, _session(withThird: true));
 
     final titleX = tester.getTopLeft(_row('Outline')).dx;
-    expect(tester.getTopLeft(_row('First')).dx, titleX);
-    expect(tester.getTopLeft(_row('Third')).dx, titleX);
-    expect(tester.getTopLeft(_row('Second')).dx, greaterThan(titleX));
-    final jump = find.ancestor(of: _row('Third'), matching: find.byType(InkWell)).first;
-    expect(tester.getTopLeft(jump).dx, lessThan(titleX));
-    expect(tester.getTopLeft(find.byTooltip('Collapse First')).dx, greaterThan(tester.getTopRight(_row('First')).dx));
+    final arrow = find.descendant(of: find.byTooltip('Collapse First'), matching: find.byType(Icon));
+    final first = tester.getTopLeft(_row('First')).dx;
+    expect(tester.getTopLeft(arrow).dx, closeTo(titleX, 1));
+    expect(first, greaterThan(tester.getTopRight(arrow).dx));
+    expect(tester.getTopLeft(_row('Third')).dx, first);
+    expect(tester.getTopLeft(_row('Second')).dx, greaterThan(first));
   });
 
   testWidgets('keyboard activation hands off focus; Escape preserves the panel and selection', (tester) async {

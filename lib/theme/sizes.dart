@@ -1,4 +1,4 @@
-// Defines the spacing, sizes, corners, depth and motion shared by every theme.
+// Defines the spacing, sizes, Delete icon, corners, depth and motion shared by every theme.
 // Used by the app theme and by widgets that lay out or animate themselves.
 
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +28,11 @@ abstract final class BSizes {
     fixedSize: WidgetStatePropertyAll(Size.square(controlSmall)),
     minimumSize: WidgetStatePropertyAll(Size.zero),
   );
+}
+
+/// Every other icon comes from Lucide.
+abstract final class BIcons {
+  static const IconData delete = Icons.delete_outline;
 }
 
 // ---------- Corners and depth ----------

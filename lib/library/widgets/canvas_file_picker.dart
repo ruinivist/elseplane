@@ -6,10 +6,10 @@ import 'dart:async';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/file_tree_popup.dart';
-import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
+import 'package:elseplane/ui/common/tree_drop_row.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -153,21 +153,21 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     }
   }
 
-  (String?, String?) _destination(String sourceId, String targetId, FileTreeDropPosition position) {
+  (String?, String?) _destination(String sourceId, String targetId, TreeDropPosition position) {
     final target = _library.file(targetId);
-    if (position == FileTreeDropPosition.inside) return (target.id, null);
-    if (position == FileTreeDropPosition.before) return (target.parentId, target.id);
+    if (position == TreeDropPosition.inside) return (target.id, null);
+    if (position == TreeDropPosition.before) return (target.parentId, target.id);
     final siblings = _library.files.where((file) => file.parentId == target.parentId && file.id != sourceId).toList();
     final index = siblings.indexWhere((file) => file.id == targetId);
     return (target.parentId, index + 1 < siblings.length ? siblings[index + 1].id : null);
   }
 
-  CanvasLibrary _movedLibrary(String sourceId, String targetId, FileTreeDropPosition position) {
+  CanvasLibrary _movedLibrary(String sourceId, String targetId, TreeDropPosition position) {
     final (parentId, beforeId) = _destination(sourceId, targetId, position);
     return _library.move(sourceId, parentId: parentId, beforeId: beforeId);
   }
 
-  bool _canMove(String sourceId, String targetId, FileTreeDropPosition position) {
+  bool _canMove(String sourceId, String targetId, TreeDropPosition position) {
     try {
       return !identical(_movedLibrary(sourceId, targetId, position), _library);
     } on FormatException {
@@ -175,7 +175,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     }
   }
 
-  Future<void> _move(String sourceId, String targetId, FileTreeDropPosition position) async {
+  Future<void> _move(String sourceId, String targetId, TreeDropPosition position) async {
     if (_busy || _editing != null) return;
     CanvasLibrary next;
     try {
@@ -189,7 +189,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     if (!await _save(() => widget.controller.move(sourceId, parentId: parentId, beforeId: beforeId)) || !mounted) {
       return;
     }
-    if (position == FileTreeDropPosition.inside) setState(() => _expanded.add(targetId));
+    if (position == TreeDropPosition.inside) setState(() => _expanded.add(targetId));
   }
 
   Future<bool> _save(Future<void> Function() operation) async {
@@ -213,22 +213,14 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
   }
 
   Future<void> _delete(CanvasFile file) async {
-    final confirmed = await showScaleDialog<bool>(
-      context: context,
-      builder: (context) => SurfaceConfirmationDialog(
-        title: Text('Delete “${file.name}”?'),
-        content: Text(file.isFolder ? 'This deletes the folder and all its canvases.' : 'This canvas will be deleted.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(
-            style: filledStyle(BTheme.of(context), danger: true),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showConfirmation(
+      context,
+      title: 'Delete “${file.name}”?',
+      content: Text(file.isFolder ? 'This deletes the folder and all its canvases.' : 'This canvas will be deleted.'),
+      action: 'Delete',
+      danger: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     String? selectedId;
     if (!await _save(() async {
           selectedId = await widget.controller.delete(file.id);
@@ -262,100 +254,86 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && _editing != null && !_busy) unawaited(_saveName(close: true));
     },
-    child: Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      insetPadding: const EdgeInsets.all(16),
+    child: SurfaceDialog(
       child: AbsorbPointer(
         absorbing: _busy,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () {
-                  if (_editing != null) unawaited(_saveName());
-                },
-                child: FileTreePopup(
-                  enabled: !_busy,
-                  nodes: _nodes(null),
-                  selectedId: _library.currentId,
-                  expandedIds: _expanded,
-                  editingId: _editing?.id,
-                  editor: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.escape): _cancelEdit,
-                    },
-                    child: TextField(
-                      controller: _name,
-                      focusNode: _nameFocus,
-                      autofocus: true,
-                      style: BTheme.of(context).typo.body,
-                      decoration: const InputDecoration(
-                        hintText: 'Name',
-                        filled: false,
-                        contentPadding: EdgeInsets.symmetric(vertical: 5),
-                        border: InputBorder.none,
-                      ),
-                      onSubmitted: (_) => _saveName(),
-                    ),
-                  ),
-                  onSelect: (node) => _open(node.id),
-                  onToggle: (node) => _toggle(node.id),
-                  canMove: _canMove,
-                  onMove: _move,
-                  onNewFile: () => _createAfterEdit(folder: false),
-                  onNewFolder: () => _createAfterEdit(folder: true),
-                  onDemo: kDebugMode ? _createDemo : null,
-                  onClose: _close,
-                  actionsFor: (node) {
-                    final file = _library.files.where((file) => file.id == node.id).firstOrNull;
-                    if (file == null) return [];
-                    return [
-                      if (file.isFolder) ...[
-                        ContextMenuAction(
-                          label: 'New canvas',
-                          icon: LucideIcons.filePlus,
-                          onPressed: () => _createAfterEdit(folder: false, parentId: file.id),
-                        ),
-                        ContextMenuAction(
-                          label: 'New folder',
-                          icon: LucideIcons.folderPlus,
-                          onPressed: () => _createAfterEdit(folder: true, parentId: file.id),
-                        ),
-                      ] else
-                        ContextMenuAction(
-                          label: 'Copy link',
-                          icon: LucideIcons.link,
-                          onPressed: widget.copyLinkFor?.call(file.id),
-                        ),
-                      ContextMenuAction(
-                        label: 'Rename',
-                        icon: LucideIcons.pencil,
-                        onPressed: () async {
-                          if (await _commitPendingEdit()) _edit(_library.file(file.id));
-                        },
-                      ),
-                      ContextMenuAction(
-                        label: 'Delete',
-                        icon: LucideIcons.trash2,
-                        destructive: true,
-                        onPressed: () async {
-                          if (await _commitPendingEdit()) await _delete(_library.file(file.id));
-                        },
-                      ),
-                    ];
-                  },
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () {
+            if (_editing != null) unawaited(_saveName());
+          },
+          child: FileTreePopup(
+            enabled: !_busy,
+            nodes: _nodes(null),
+            selectedId: _library.currentId,
+            expandedIds: _expanded,
+            editingId: _editing?.id,
+            error: _error,
+            editor: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): _cancelEdit,
+              },
+              child: TextField(
+                controller: _name,
+                focusNode: _nameFocus,
+                autofocus: true,
+                style: BTheme.of(context).typo.body,
+                decoration: const InputDecoration(
+                  hintText: 'Name',
+                  filled: false,
+                  contentPadding: EdgeInsets.symmetric(vertical: 5),
+                  border: InputBorder.none,
                 ),
+                onSubmitted: (_) => _saveName(),
               ),
             ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(_error!, style: BTheme.of(context).typo.body, semanticsLabel: _error),
-              ),
-          ],
+            onSelect: (node) => _open(node.id),
+            onToggle: (node) => _toggle(node.id),
+            canMove: _canMove,
+            onMove: _move,
+            onNewFile: () => _createAfterEdit(folder: false),
+            onNewFolder: () => _createAfterEdit(folder: true),
+            onDemo: kDebugMode ? _createDemo : null,
+            onClose: _close,
+            actionsFor: (node) {
+              final file = _library.files.where((file) => file.id == node.id).firstOrNull;
+              if (file == null) return [];
+              return [
+                if (file.isFolder) ...[
+                  ContextMenuAction(
+                    label: 'New canvas',
+                    icon: LucideIcons.filePlus,
+                    onPressed: () => _createAfterEdit(folder: false, parentId: file.id),
+                  ),
+                  ContextMenuAction(
+                    label: 'New folder',
+                    icon: LucideIcons.folderPlus,
+                    onPressed: () => _createAfterEdit(folder: true, parentId: file.id),
+                  ),
+                ] else
+                  ContextMenuAction(
+                    label: 'Copy link',
+                    icon: LucideIcons.link,
+                    onPressed: widget.copyLinkFor?.call(file.id),
+                  ),
+                ContextMenuAction(
+                  label: 'Rename',
+                  icon: LucideIcons.pencil,
+                  onPressed: () async {
+                    if (await _commitPendingEdit()) _edit(_library.file(file.id));
+                  },
+                ),
+                ContextMenuAction(
+                  label: 'Delete',
+                  icon: BIcons.delete,
+                  destructive: true,
+                  onPressed: () async {
+                    if (await _commitPendingEdit()) await _delete(_library.file(file.id));
+                  },
+                ),
+              ];
+            },
+          ),
         ),
       ),
     ),

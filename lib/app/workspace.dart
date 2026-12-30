@@ -20,8 +20,6 @@ import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/publishing/publisher.dart';
-import 'package:elseplane/theme/control_style.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
@@ -456,31 +454,20 @@ class _WorkspaceState extends State<Workspace> {
 
   Future<bool> _confirmTransferOverwrite(Set<String> paths) async {
     if (!mounted) return false;
-    return await showScaleDialog<bool>(
-          context: context,
-          builder: (context) => SurfaceConfirmationDialog(
-            title: const Text('Overwrite canvases?'),
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'The following canvas paths already exist. Shared attachments may also change in other canvases.',
-                ),
-                const SizedBox(height: 12),
-                for (final path in paths.toList()..sort()) Text(path),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-              FilledButton(
-                style: filledStyle(BTheme.of(context), danger: true),
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Overwrite and import'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    return await showConfirmation(
+      context,
+      title: 'Overwrite canvases?',
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('The following canvas paths already exist. Shared attachments may also change in other canvases.'),
+          const SizedBox(height: 12),
+          for (final path in paths.toList()..sort()) Text(path),
+        ],
+      ),
+      action: 'Overwrite and import',
+      danger: true,
+    );
   }
 
   Future<void> _showTransferReport(

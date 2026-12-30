@@ -5,8 +5,8 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_actions.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
-import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/panel_header.dart';
 import 'package:elseplane/ui/common/pointer_scroll_boundary.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
@@ -37,8 +37,6 @@ class CanvasOutlinePanel extends StatefulWidget {
 class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
   static const _width = 240.0;
   static const _headerHeight = 48.0;
-  static const _leftInset = 14.0;
-  static const _labelPadding = 8.0;
 
   final _collapsed = <String>{};
   final _triggerFocus = FocusNode(debugLabel: 'Open outline');
@@ -131,13 +129,13 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
           return const SizedBox.shrink();
         }
         final content = _open
-            ? _tree(context, blocked)
+            ? _tree(blocked)
             : _activationButton(
                 SurfaceIconButton(
                   tooltip: 'Open outline',
                   icon: const Icon(LucideIcons.listTree),
                   focusNode: _triggerFocus,
-                  onPressed: blocked ? null : () => _setOpen(true),
+                  onPressed: () => _setOpen(true),
                 ),
               );
         return ExcludeFocus(
@@ -148,7 +146,7 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
     );
   }
 
-  Widget _tree(BuildContext context, bool blocked) => Semantics(
+  Widget _tree(bool blocked) => Semantics(
     container: true,
     label: 'Outline',
     child: SizedBox(
@@ -159,30 +157,25 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                height: _headerHeight,
-                child: Row(
-                  children: [
-                    const SizedBox(width: _leftInset),
-                    Expanded(child: Text('Outline', style: BTheme.of(context).typo.label)),
-                    _activationButton(
-                      IconButton(
-                        tooltip: 'Close outline',
-                        focusNode: _closeFocus,
-                        onPressed: blocked ? null : () => _setOpen(false),
-                        style: BSizes.compactIconButtonStyle,
-                        icon: const Icon(LucideIcons.x),
-                      ),
+              PanelHeader(
+                title: 'Outline',
+                actions: [
+                  _activationButton(
+                    IconButton(
+                      tooltip: 'Close outline',
+                      focusNode: _closeFocus,
+                      onPressed: () => _setOpen(false),
+                      style: BSizes.compactIconButtonStyle,
+                      icon: const Icon(LucideIcons.x),
                     ),
-                    const SizedBox(width: 6),
-                  ],
-                ),
+                  ),
+                ],
               ),
               Flexible(
                 child: AnimatedPrimaryScrollController(
                   child: SingleChildScrollView(
                     primary: true,
-                    padding: const EdgeInsets.fromLTRB(_leftInset - _labelPadding, 0, 6, 6),
+                    padding: const EdgeInsets.fromLTRB(BSpacing.related, 0, BSpacing.related, BSpacing.related),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: _rows(_outline, 0, blocked).toList(),
@@ -201,16 +194,14 @@ class _CanvasOutlinePanelState extends State<CanvasOutlinePanel> {
     for (final node in nodes) {
       final id = node.elementId;
       final expanded = !_collapsed.contains(id);
-      yield Padding(
+      yield _OutlineRow(
         key: ValueKey(id),
-        padding: EdgeInsets.only(left: depth * 12.0),
-        child: _OutlineRow(
-          id: id,
-          enabled: !blocked,
-          hasChildren: node.children.isNotEmpty,
-          expanded: expanded,
-          onExpandedChanged: (expanded) => _setExpanded(id, expanded: expanded),
-        ),
+        id: id,
+        depth: depth,
+        enabled: !blocked,
+        hasChildren: node.children.isNotEmpty,
+        expanded: expanded,
+        onExpandedChanged: (expanded) => _setExpanded(id, expanded: expanded),
       );
       if (expanded) yield* _rows(node.children, depth + 1, blocked);
     }
@@ -223,13 +214,16 @@ typedef _RowSource = ({String? markdown, String? frameName});
 class _OutlineRow extends StatelessWidget {
   const _OutlineRow({
     required this.id,
+    required this.depth,
     required this.enabled,
     required this.hasChildren,
     required this.expanded,
     required this.onExpandedChanged,
+    super.key,
   });
 
   final String id;
+  final int depth;
   final bool enabled;
   final bool hasChildren;
   final bool expanded;
@@ -250,9 +244,9 @@ class _OutlineRow extends StatelessWidget {
     return TreeDropRow(
       id: id,
       label: label,
+      depth: depth,
       enabled: enabled,
       isBlocked: () => actions.outlineBlocked,
-      feedbackMaxWidth: _CanvasOutlinePanelState._width,
       acceptsChildren: true,
       canMove: (source, position) =>
           context.read<EditorSession>().canMoveOutlineNode(source, id, _outlinePosition(position)),
@@ -260,31 +254,32 @@ class _OutlineRow extends StatelessWidget {
         final moved = context.read<EditorSession>().moveOutlineNode(source, id, _outlinePosition(position));
         if (moved && position == TreeDropPosition.inside) onExpandedChanged(true);
       },
-      child: Row(
+      child: Stack(
+        fit: StackFit.passthrough,
         children: [
-          Expanded(
-            child: TextButton(
-              onPressed: enabled ? () => actions.jumpToOutlineItem(id) : null,
-              style: rowStyle(
-                BTheme.of(context),
-                height: BSizes.controlSmall,
-                padding: const EdgeInsets.symmetric(horizontal: _CanvasOutlinePanelState._labelPadding),
-              ),
+          TextButton(
+            onPressed: () => actions.jumpToOutlineItem(id),
+            style: TreeDropRow.style(BTheme.of(context), depth),
+            child: Padding(
+              padding: const EdgeInsets.only(left: BSizes.iconSmall + BSpacing.related),
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
           ),
           if (hasChildren)
-            Semantics(
-              expanded: expanded,
-              child: IconButton(
-                tooltip: expanded ? 'Collapse $label' : 'Expand $label',
-                style: BSizes.compactIconButtonStyle,
-                onPressed: enabled
-                    ? () {
-                        if (!actions.outlineBlocked) onExpandedChanged(!expanded);
-                      }
-                    : null,
-                icon: Icon(expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: BSizes.iconSmall),
+            Positioned(
+              top: 0,
+              bottom: 0,
+              left: TreeDropRow.indentOf(depth) - (BSizes.controlSmall - BSizes.iconSmall) / 2,
+              child: Semantics(
+                expanded: expanded,
+                child: IconButton(
+                  tooltip: expanded ? 'Collapse $label' : 'Expand $label',
+                  style: BSizes.compactIconButtonStyle,
+                  onPressed: () {
+                    if (!actions.outlineBlocked) onExpandedChanged(!expanded);
+                  },
+                  icon: Icon(expanded ? LucideIcons.chevronDown : LucideIcons.chevronRight, size: BSizes.iconSmall),
+                ),
               ),
             ),
         ],

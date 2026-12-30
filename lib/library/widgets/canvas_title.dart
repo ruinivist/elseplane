@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/text_width.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Canvas title ----------
@@ -33,43 +34,19 @@ class CanvasTitle extends StatefulWidget {
 
   // ---------- Sizing ----------
 
-  static const _horizontalPadding = 12.0;
-
   /// Measures the title used to place it beside the toolbar.
   double collapsedWidthOf(BuildContext context) {
-    final style = _textStyleOf(context);
-    return _textWidth(context, path.last, style) +
-        _horizontalPadding * 2 +
-        (indicator == null ? 0 : _textWidth(context, indicator!, style));
+    final style = BTheme.of(context).typo.body;
+    return textWidth(context, path.last, style) +
+        BSpacing.panel * 2 +
+        (indicator == null ? 0 : textWidth(context, indicator!, style));
   }
-
-  static double _textWidth(BuildContext context, String text, TextStyle? style) => TextPainter.computeWidth(
-    text: TextSpan(
-      text: text,
-      style: DefaultTextStyle.of(context).style
-          .merge(style)
-          .copyWith(
-            fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
-            letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
-            wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
-          ),
-    ),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    locale: Localizations.maybeLocaleOf(context),
-  );
-
-  static TextStyle _textStyleOf(BuildContext context) => BTheme.of(context).typo.body;
 
   @override
   State<CanvasTitle> createState() => _CanvasTitleState();
 }
 
 class _CanvasTitleState extends State<CanvasTitle> {
-  // ---------- Constants ----------
-
-  static const double _height = BSizes.controlLarge;
-
   // ---------- State ----------
 
   var _hovered = false;
@@ -136,7 +113,7 @@ class _CanvasTitleState extends State<CanvasTitle> {
                 _markedTitle(theme, constraints.maxWidth),
                 if (showAction && widget.actionLabel != null)
                   ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: _height),
+                    constraints: const BoxConstraints(minHeight: BSizes.controlLarge),
                     child: TextButton(
                       key: const ValueKey('canvas-title-action'),
                       style: constraints.maxWidth < 80
@@ -187,7 +164,7 @@ class _CanvasTitleState extends State<CanvasTitle> {
                 ),
               ),
               LimitedBox(
-                maxWidth: math.max(0, maxWidth - CanvasTitle._horizontalPadding * 2),
+                maxWidth: math.max(0, maxWidth - BSpacing.panel * 2),
                 child: Text(widget.indicator!),
               ),
             ],
@@ -197,5 +174,5 @@ class _CanvasTitleState extends State<CanvasTitle> {
     );
   }
 
-  ButtonStyle _titleStyle(BTheme theme) => rowStyle(theme, radius: BGeo.radiusMedium, height: _height);
+  ButtonStyle _titleStyle(BTheme theme) => rowStyle(theme, radius: BGeo.radiusMedium, height: BSizes.controlLarge);
 }

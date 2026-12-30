@@ -11,6 +11,7 @@ import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -128,12 +129,10 @@ class _SharedCanvasState extends State<SharedCanvas> {
       dimmed: false,
       builder: (context) => SurfaceConfirmationDialog(
         title: const Text('Explorer'),
-        content: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: BSpacing.panel),
-          selected: true,
-          selectedColor: BTheme.of(context).colors.strong,
-          selectedTileColor: BTheme.of(context).colors.current,
-          title: Text(_link.canvasName),
+        content: TextButton(
+          onPressed: () => Navigator.pop(context),
+          style: rowStyle(BTheme.of(context), current: true, marker: ControlMarker.bar),
+          child: Semantics(selected: true, child: Text(_link.canvasName)),
         ),
         actions: [
           const Text('Temporary edits aren’t saved.'),

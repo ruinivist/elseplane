@@ -1,3 +1,7 @@
+// Moves the rows of a tree by dragging, and gives every tree the same row.
+// Used by Explorer and Outline.
+
+import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,25 +14,37 @@ class TreeDropRow extends StatefulWidget {
   const TreeDropRow({
     required this.id,
     required this.label,
+    required this.depth,
     required this.enabled,
     required this.acceptsChildren,
     required this.canMove,
     required this.onMove,
     required this.child,
     this.isBlocked,
-    this.feedbackMaxWidth,
     super.key,
   });
 
   final String id;
   final String label;
+  final int depth;
   final bool enabled;
   final bool acceptsChildren;
   final bool Function(String sourceId, TreeDropPosition position) canMove;
   final void Function(String sourceId, TreeDropPosition position) onMove;
   final Widget child;
   final bool Function()? isBlocked;
-  final double? feedbackMaxWidth;
+
+  /// Where the arrow of a row starts. Rows fill the width of the list, so the indent is inside them.
+  static double indentOf(int depth) => BSpacing.related + depth * 16;
+
+  /// The row's button. Its content starts with the arrow or an equal gap.
+  static ButtonStyle style(BTheme theme, int depth, {bool current = false}) => rowStyle(
+    theme,
+    current: current,
+    marker: ControlMarker.bar,
+    height: BSizes.controlSmall,
+    padding: EdgeInsets.only(left: indentOf(depth), right: BSpacing.related),
+  );
 
   @override
   State<TreeDropRow> createState() => _TreeDropRowState();
@@ -63,14 +79,7 @@ class _TreeDropRowState extends State<TreeDropRow> {
   @override
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
-    final feedbackMaxWidth = widget.feedbackMaxWidth;
     final dragGeneration = _dragGeneration;
-    final label = Text(
-      widget.label,
-      style: theme.typo.body,
-      maxLines: feedbackMaxWidth == null ? null : 1,
-      overflow: feedbackMaxWidth == null ? null : TextOverflow.ellipsis,
-    );
     final row = _enabled
         ? Draggable<_TreeDrag>(
             data: (
@@ -87,10 +96,10 @@ class _TreeDropRowState extends State<TreeDropRow> {
               borderRadius: BGeo.radiusSmall,
               elevation: BGeo.elevationLow,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: feedbackMaxWidth ?? double.infinity),
+                constraints: const BoxConstraints(maxWidth: 240),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: label,
+                  child: Text(widget.label, style: theme.typo.body, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ),
             ),
@@ -118,17 +127,24 @@ class _TreeDropRowState extends State<TreeDropRow> {
         if (_accepts(details.data)) widget.onMove(details.data.id, _position(details.offset));
         setState(() => _hover = null);
       },
-      builder: (context, _, _) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: _hover == TreeDropPosition.inside ? theme.colors.dropTarget : null,
-          border: Border(
-            top: _hover == TreeDropPosition.before ? BorderSide(color: theme.colors.accent, width: 2) : BorderSide.none,
-            bottom: _hover == TreeDropPosition.after
-                ? BorderSide(color: theme.colors.accent, width: 2)
-                : BorderSide.none,
+      builder: (context, _, _) => Stack(
+        fit: StackFit.passthrough,
+        children: [
+          ColoredBox(
+            color: _hover == TreeDropPosition.inside ? theme.colors.dropTarget : Colors.transparent,
+            child: row,
           ),
-        ),
-        child: row,
+          // The line starts at the level where the dragged row will land.
+          if (_hover case final position? when position != TreeDropPosition.inside)
+            Positioned(
+              top: position == TreeDropPosition.before ? 0 : null,
+              bottom: position == TreeDropPosition.after ? 0 : null,
+              left: TreeDropRow.indentOf(widget.depth),
+              right: 0,
+              height: 2,
+              child: ColoredBox(color: theme.colors.accent),
+            ),
+        ],
       ),
     );
   }
