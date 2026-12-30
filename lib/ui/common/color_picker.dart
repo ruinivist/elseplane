@@ -489,6 +489,8 @@ class _SaturationValuePainter extends CustomPainter {
     canvas
       ..save()
       ..clipRRect(BGeo.radiusMedium.toRRect(rect))
+      // Without a layer, the clip smooths each gradient apart and the color shows through the dark corners.
+      ..saveLayer(rect, Paint())
       ..drawRect(rect, Paint()..color = HSVColor.fromAHSV(1, hsv.hue, 1, 1).toColor())
       ..drawRect(
         rect,
@@ -503,6 +505,7 @@ class _SaturationValuePainter extends CustomPainter {
             colors: [Colors.transparent, _black],
           ).createShader(rect),
       )
+      ..restore()
       ..restore();
 
     _paintHandle(
