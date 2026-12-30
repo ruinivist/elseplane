@@ -32,7 +32,7 @@ void main() {
       ),
     );
     await _show(tester, session);
-    expect(_row('Untitled frame'), findsOneWidget);
+    expect(_row('Untitled'), findsOneWidget);
     session.setFrameName('frame', 'Overview');
     final grid = canvasController(tester)..updateScalebyDelta(-0.25);
     await tester.pumpAndSettle();

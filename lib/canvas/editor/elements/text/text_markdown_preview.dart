@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/code_fence.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_language.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
+import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -71,14 +72,11 @@ class _TextMarkdownPreviewState extends State<TextMarkdownPreview> {
   }
 
   Future<void> _openLink(String? href) async {
-    final uri = href == null ? null : Uri.tryParse(href);
-    final supported = uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
-    if (supported) {
-      try {
-        if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-      } on Exception {
-        // The same feedback covers unavailable and failed platform launchers.
-      }
+    final uri = href == null ? null : resolveMediaUri(href);
+    try {
+      if (uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } on Exception {
+      // The same feedback covers unavailable and failed platform launchers.
     }
     if (mounted) context.read<NotificationController>().showError('Could not open link');
   }

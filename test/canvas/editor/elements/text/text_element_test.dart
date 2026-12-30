@@ -228,7 +228,7 @@ void main() {
       final launcher = installUrlLauncher();
       final field = await _pumpField(
         tester,
-        '[safe](https://example.com) [unsafe](javascript:alert(1))',
+        '[safe](example.com) [unsafe](javascript:alert(1))',
         label: label,
       );
       final links = find.byWidgetPredicate(

@@ -213,6 +213,7 @@ class _PagesState extends State<_Pages> {
                           child: TextField(
                             controller: _pageNumber,
                             focusNode: _pageFocus,
+                            contextMenuBuilder: null,
                             textAlign: TextAlign.center,
                             keyboardType: TextInputType.number,
                             decoration: const InputDecoration(

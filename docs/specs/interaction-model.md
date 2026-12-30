@@ -363,6 +363,7 @@ Check the finished work against every row, for each object kind it can apply to.
 - Single clicks retain their normal target routing and timing. Any attached element-target pointer press cancels quick-text recognition, so object-to-empty and empty-to-object click pairs do not insert text. Gestures starting inside an already focused text, code, title, or media field retain native editing behavior. Menus, toolbars, option panels, transform controls, modifier selection, Space panning, and stylus input do not trigger insertion. Dragging, navigation, interruption, and tool or document changes cancel pending recognition.
 
 - Clicking the preview opens the Markdown source editor and focuses it.
+- Markdown links resolve addresses the same way as link cards.
 - A Text block has a fixed height and scrolls longer text. *Why (review):* glass and
   centering need the height before the text is drawn.
 - Fenced code inside Text recognizes the same language names as pasted code,

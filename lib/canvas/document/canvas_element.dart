@@ -209,7 +209,7 @@ final class FrameElementData extends CanvasElementData {
   final Color color;
   final String name;
   @JsonKey(includeFromJson: false, includeToJson: false)
-  String get displayName => name.trim().isEmpty ? 'Untitled frame' : name;
+  String get displayName => name.trim().isEmpty ? 'Untitled' : name;
   @override
   Map<String, Object?> toJson() => _$FrameElementDataToJson(this);
   @override

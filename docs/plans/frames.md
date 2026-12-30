@@ -30,7 +30,7 @@ Keep these distinctions explicit in the contracts and tests.
 | --- | --- |
 | Draw or Frame selection | Append the new frame to Outline at the root. Leave existing rows where they are. |
 | Paste serialized elements | Add no rows, even after Cut. Keep only relationships within the copied set. Skip placement detection even over the original frame. |
-| Blank name | Save the actual name. Show `Untitled` on the tab and `Untitled frame` in Outline. Never save a placeholder. |
+| Blank name | Save the actual name. Show `Untitled` on the tab and in Outline. Never save a placeholder. |
 | Delete or ungroup a wrapper | Clear surviving members' `frameId`, set `autoFrame: true` even for manual members and defer detection until the next eligible action. An overlapping frame cannot immediately claim them. |
 | Remove or ungroup members | Keep the wrapper, clear the selected owners and set `autoFrame: false`. |
 

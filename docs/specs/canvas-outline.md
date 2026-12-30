@@ -8,7 +8,7 @@ Outline is a hand-ordered table of contents for one canvas. Users can include Te
 
 ## Behavior
 
-Drawn and wrapped frames append a root row by default. **Outline item** toggles membership. Use the live plain name or `Untitled frame` with no special icon. Jump to the body center at current zoom. Frame membership never determines nesting.
+Drawn and wrapped frames append a root row by default. **Outline item** toggles membership. Use the live plain name or `Untitled` with no special icon. Jump to the body center at current zoom. Frame membership never determines nesting.
 
 ### Include and label a Text block
 

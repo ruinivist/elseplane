@@ -32,7 +32,7 @@ the single grouping concept in v1.
   name editing. Double-clicking the header (or choosing **Rename**) edits the
   name inline (`EditorField.frameName`). Enter commits unless IME composition is
   active; Escape finishes editing. Both leave the frame selected. Blank names
-  stay valid and display as `Untitled frame` in Outline.
+  stay valid and display as `Untitled` in Outline.
 - Dragging a frame header or border moves the frame and its members.
 
 ### Hit testing, marquee selection, and resizing
@@ -174,7 +174,7 @@ alongside `TextElementData` IDs:
   **enabled by default** when a new frame is created (via the Frame tool or
   **Frame selection**).
 - Frame rows render identically to Text block rows — **no special frame icon**.
-  Labels track `frame.name` live (falling back to `Untitled frame` when blank).
+  Labels track `frame.name` live (falling back to `Untitled` when blank).
 - Text blocks inside a frame may be nested under that frame node in Outline
   (within the existing `canvasOutlineMaxDepth = 3` limit) or ordered freely.
 - Activating a frame row mirrors Text blocks in
