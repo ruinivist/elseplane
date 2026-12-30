@@ -12,7 +12,8 @@ This guide says which color, text style, size, icon and shared widget to use.
 1. Use a [shared widget](#which-widget-to-use) if one fits. It brings the right look.
 2. Pick a color by its purpose, never by how it looks.
 3. Never write a raw color, text size, corner, icon size or animation time in a widget, or
-   fade a color with opacity to get a new shade.
+   fade a color with opacity to get a new shade. A real exception needs an ignore comment
+   that says why, such as `// ignore: theme_lints/raw_color, the document stores this color`.
 4. Never check whether the theme is dark or light. If you seem to need to, a role is
    missing.
 5. Follow the [state rules](#states) for anything clickable, and make every action work
@@ -22,46 +23,48 @@ This guide says which color, text style, size, icon and shared widget to use.
    widget previews, because the app only offers Dark with Glass for now.
 8. Give a widget in `lib/ui/common` a preview.
 
-**While the plan is in progress**, the first column of each table is the lasting name and
-**Code today** is what to type now. A dash means there is nothing to use yet, so leave it to
-the plan. Do not add the new name yourself or restyle old controls next to your change.
-Each stage updates this guide.
+**While the plan is in progress**, some older controls still use another role than this guide
+says, to keep their look until stage 3. Follow the guide in new code. Do not copy the old choice
+or restyle old controls next to your change. Each stage updates this guide.
 
 ## Colors
 
-Read them from `BTheme.of(context).colors`. Their values live only in `lib/theme`.
+Read them from `BTheme.of(context).colors`. Their values live only in `lib/theme`. A theme sets
+eight main colors, and `BColors` calculates every other role that the theme does not set itself.
 
-| Role | Use it for | Code today |
-| --- | --- | --- |
-| `canvas` | The canvas | `canvasBackground` |
-| `grid` | Canvas dots and lines | `canvasGrid` |
-| `surface` | Blocks, fields and dropdown buttons | `surface` |
-| `raised` | Slider and switch thumbs, and drag previews. For panels use `Surface` | `surfaceRaised` |
-| `inset` | Quotes, code fences and idle tracks | `surfaceSubtle`, or `surfacePressed` for tracks |
-| `backdrop` | The dimming behind a dialog | `scrim` |
-| `text` | Body text and menu rows | `textPrimary` |
-| `strong` | Headings, titles and labels | `textHeading` |
-| `secondary` | Ordinary icons, hints, shortcuts and supporting text | `textSecondary`, or `textMuted` for hints |
-| `disabled` | Text, icons and arrows of a disabled control | `textMuted` |
-| `divider` | Quiet lines and panel edges. Never the only edge of a control | `borderSubtle` |
-| `controlBorder` | Edges of fields, dropdowns and outlined buttons | `borderSubtle` |
-| `accent` | Switches, sliders, the text cursor and the ring around selected canvas objects | `accent` |
-| `indicator` | Current-item markers, the keyboard outline, the edge of a field being edited, and links | `focusRing`, or `accent` for links and row markers |
-| `action`, `onAction` | The filled main button and its label | `FilledButton` sets it |
-| `danger` | Errors, Delete in menus, and buttons that lead to a loss | `destructive` |
-| `dangerFill`, `onDanger` | The filled button that confirms a loss, and its label | — |
-| `hover` | The control under the mouse | `surfaceHover` |
-| `pressed` | The control being pressed | `surfacePressed` |
-| `current` | The open file, active tool, open section or chosen option | `accentSoft` |
-| `currentHover` | That same item while hovered | `accentSubtle` |
-| `selection` | Selected text | `accentSubtle` |
-| `dropTarget` | Where a dragged item will land, and the selection box you drag | `accentSoft` |
+| Role | Use it for |
+| --- | --- |
+| `canvas` | The canvas |
+| `grid` | Canvas dots and lines |
+| `surface` | Blocks, fields and dropdown buttons |
+| `raised` | Slider and switch thumbs, and drag previews. For panels use `Surface` |
+| `inset` | Quotes, code fences and idle tracks |
+| `backdrop` | The dimming behind a dialog |
+| `text` | Body text and menu rows |
+| `strong` | Headings, titles and labels |
+| `secondary` | Ordinary icons, hints, shortcuts and supporting text |
+| `disabled` | Text, icons and arrows of a disabled control |
+| `divider` | Quiet lines and panel edges. Never the only edge of a control |
+| `controlBorder` | Edges of fields, dropdowns and outlined buttons |
+| `accent` | Switches, sliders, the text cursor and the ring around selected canvas objects |
+| `indicator` | Current-item markers, the keyboard outline, the edge of a field being edited, and links |
+| `action`, `onAction` | The filled main button and its label |
+| `danger` | Errors, Delete in menus, and buttons that lead to a loss |
+| `dangerFill`, `onDanger` | The filled button that confirms a loss, and its label |
+| `hover` | The control under the mouse |
+| `pressed` | The control being pressed |
+| `current` | The open file, active tool, open section or chosen option |
+| `currentHover` | That same item while hovered |
+| `selection` | Selected text |
+| `dropTarget` | Where a dragged item will land, and the selection box you drag |
 
 - Use the four state colors for states only, even if another part happens to match.
+- State colors can be see-through. Paint one once, straight over the background. If it replaces a
+  fill, put that fill below it.
 - There are no success, warning or info colors. Say it in words, with a `secondary` icon.
 - `Surface` handles Glass, panel edges and shadows. Do not read those colors yourself.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
-  pictures of color itself, such as the hue bar. Add a comment that says why.
+  pictures of color itself, such as the hue bar. Rule 3 says how to mark one.
 
 ## States
 
@@ -94,15 +97,18 @@ widgets as they are and do not build these states by hand.
 
 Use a style from `BTheme.of(context).typo`. Change only its color, or underline a link.
 
-| Style | Size | Use it for | Code today |
-| --- | --- | --- | --- |
-| `caption` | 12, line 16 | Tooltips and short notes under a control | `Theme.of(context).textTheme.bodySmall` |
-| `body` | 13, line 18 | Messages, errors, menu rows, options and field text | `body` |
-| `label` | 13, line 18, semibold | Dialog and panel titles, field labels, setting names and buttons | `label`, or `title` for titles. Buttons set their own |
-| `heading` | 20, line 26, semibold | A page-sized heading. Rare | `heading` |
-| `code` | 14, line height 1.4 | Code | `code` |
+| Style | Size | Use it for |
+| --- | --- | --- |
+| `caption` | 12, line 16 | Tooltips and short notes under a control |
+| `body` | 13, line 18 | Messages, errors, menu rows, options and field text |
+| `label` | 13, line 18, semibold | Dialog and panel titles, field labels, setting names and buttons |
+| `heading` | 20, line 26, semibold | A page-sized heading. Rare |
+| `code` | 14, line height 1.4 | Code |
 
-Text written on the canvas uses the font and size the user chose instead.
+Line heights for `caption`, `body` and `label` arrive in stage 3.
+
+Text written on the canvas uses the font and size the user chose instead. Code colors come from
+`BTheme.of(context).syntaxTheme`. A theme names eight of them, and other code uses `text`.
 
 ## Sizes
 
@@ -110,17 +116,15 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 
 | Kind | Values |
 | --- | --- |
-| Spacing | 4 inside a group, 8 between related items, 12 for panel padding, 16 between groups |
-| Dialogs | 24 at the top and sides, 16 above and below the buttons |
-| Corners | `radiusSmall` 4 for list highlights and tooltips, `radiusMedium` 8 for controls and menus, `radiusLarge` 10 for panels and dialogs |
-| Heights | 32 for tree rows, small icon buttons, swatches and the color code field. 40 for the main toolbar and buttons that float on the canvas. 36 for everything else |
-| Icons | 16 in menus, fields, checks and arrows. 18 for actions |
+| Spacing, `BSpacing` | `tight` 4 inside a group, `related` 8 between related items, `panel` 12 for panel padding, `group` 16 between groups |
+| Dialogs | `BSpacing.dialog` 24 at the top and sides, `BSpacing.group` 16 above and below the buttons |
+| Corners, `BGeo` | `radiusSmall` 4 for list highlights and tooltips, `radiusMedium` 8 for controls and menus, `radiusLarge` 10 for panels and dialogs |
+| Heights, `BSizes` | `controlSmall` 32 for tree rows, small icon buttons, swatches and the color code field. `controlLarge` 40 for the main toolbar and buttons that float on the canvas. `controlMedium` 36 for everything else |
+| Icons, `BSizes` | `iconSmall` 16 in menus, fields, checks and arrows. `iconMedium` 18 for actions |
 | Lines | 1 for edges, 2 for focus and selection |
-| Motion | 150 ms for small controls. 260 ms in and 180 ms out for larger reveals |
+| Motion, `BMotion` | `quick` 150 ms for small controls. `reveal` 260 ms in and `dismiss` 180 ms out for larger reveals |
 
-- Corners come from `BTheme.of(context).geo`. `BSizes` has the 18 px icon and the 32 and
-  40 px buttons. The other values have no name yet, so write them as named constants in your
-  widget for now.
+- These are constants, the same in every theme, and `theme.dart` exports them all.
 - A size that belongs to one component stays there as a named constant. Two equal numbers do
   not have to share a name.
 - Themes switch instantly. Skip other motion when `MediaQuery.disableAnimationsOf(context)` is
@@ -161,7 +165,7 @@ place needs it.
 after what it does: **Delete**, not **OK**. Delete beside a canvas object is an ordinary icon
 button, because undo brings the object back.
 
-**Dialogs.** Dim the canvas with `barrierColor: BTheme.of(context).colors.scrim`. Explorer and
+**Dialogs.** Dim the canvas with `barrierColor: BTheme.of(context).colors.backdrop`. Explorer and
 Find do not dim it. A confirmation opens with focus on the dialog itself, so Enter does nothing
 until the user picks a button. A form opens in its first field.
 
@@ -183,8 +187,8 @@ it, which the owner accepts.
 ## Adding a role
 
 Add one only if no existing role means the same thing and a theme author could want to set it
-apart. Name it by purpose: `dropTarget`, not `lightBlue`. Add it in `lib/theme` with a default
-calculated from the theme's main colors, so existing themes keep working. Then show it in the
-theme preview and add it here.
+apart. Name it by purpose: `dropTarget`, not `lightBlue`. Add an optional override to
+`ThemeDefinition` and the role to `BColors`, with a default calculated from the theme's main
+colors, so existing themes keep working. Then show it in the theme preview and add it here.
 
 Stage 6 of the plan adds the steps for a new theme.

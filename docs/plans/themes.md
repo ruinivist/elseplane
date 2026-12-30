@@ -272,23 +272,23 @@ The interrupted-press bug on the Arrange, Lock and Delete buttons stays a separa
 
 Item 4 in the approved design.
 
-- [ ] Move the `ThemeData` mapping out of `starless.dart` into one shared
+- [x] Move the `ThemeData` mapping out of `starless.dart` into one shared
   function. Starless keeps only its values.
-- [ ] Switch themes with no animation. Remove the second `Theme` and the `lerp` code in
+- [x] Switch themes with no animation. Remove the second `Theme` and the `lerp` code in
   the color, text and geometry classes. Flutter still requires one short `lerp` on `BTheme`.
-- [ ] Add the eight inputs, calculated roles and named syntax colors. Remove
+- [x] Add the eight inputs, calculated roles and named syntax colors. Remove
   the light/dark branches and unused tokens. Where a new value would change today's look,
   such as the danger color, text selection, line heights and backdrop, keep the old one
   until stage 3.
-- [ ] Add the fixed scales. Rename or remove tokens that do not match a role.
-- [ ] Replace today's names in the guide with the new ones.
+- [x] Add the fixed scales. Rename or remove tokens that do not match a role.
+- [x] Replace today's names in the guide with the new ones.
 - [ ] Add the lint plugin with the color rules, move the remaining raw colors to roles,
   and run `flutter analyze` in CI.
-- [ ] Extend the theme preview to every role and scale, in Dark and Light, with Glass and
+- [x] Extend the theme preview to every role and scale, in Dark and Light, with Glass and
   Solid.
-- [ ] Add one test that checks the contrast of real text, marker and focus pairs in every
+- [x] Add one test that checks the contrast of real text, marker and focus pairs in every
   built-in theme.
-- [ ] Try a very different palette internally and correct the calculated roles
+- [x] Try a very different palette internally and correct the calculated roles
   before relying on them.
 
 Done when Dark looks the same as before, the trial palette needs no widget changes, and a
