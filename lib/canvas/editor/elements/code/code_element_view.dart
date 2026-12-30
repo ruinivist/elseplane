@@ -14,9 +14,9 @@ import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/select.dart';
+import 'package:elseplane/ui/common/surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -188,8 +188,7 @@ class _CodeElementViewState extends State<CodeElementView> {
           controller: model.titleController,
           focusNode: model.titleFocusNode,
           size: widget.data.size,
-          glass: widget.data.background == BlockBackgroundKind.glass,
-          color: background,
+          color: widget.data.background == BlockBackgroundKind.glass ? null : background,
           border: border,
           editing: model.openField == EditorField.title,
           finishEditing: model.finishEditing,
@@ -354,7 +353,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                       children: [
                         Positioned.fill(
                           child: widget.data.background == BlockBackgroundKind.glass
-                              ? GlassSurface(
+                              ? Surface(
                                   key: const ValueKey('code-block-surface'),
                                   blurEnabled: widget.blurEnabled,
                                   borderRadius: BGeo.radiusMedium,

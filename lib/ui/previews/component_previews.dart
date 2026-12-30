@@ -12,7 +12,6 @@ import 'package:elseplane/ui/common/labeled_switch.dart';
 import 'package:elseplane/ui/common/panel_header.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface.dart';
-import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/services.dart';
@@ -119,22 +118,6 @@ Widget _controls(BTheme theme, VoidCallback? onPressed) {
 
 // ---------- Components ----------
 
-@Preview(name: 'Confirmation', size: Size(480, 280), theme: previewTheme, brightness: Brightness.dark)
-Widget confirmationPreview() => Builder(
-  builder: (context) => SurfaceConfirmationDialog(
-    title: const Text('Delete “Notes”?'),
-    content: const Text('This cannot be undone.'),
-    actions: [
-      TextButton(onPressed: () {}, child: const Text('Cancel')),
-      FilledButton(
-        style: filledStyle(BTheme.of(context), danger: true),
-        onPressed: () {},
-        child: const Text('Delete'),
-      ),
-    ],
-  ),
-);
-
 @Preview(name: 'PanelHeader and InlineStatus', size: Size(400, 240), theme: previewTheme, brightness: Brightness.dark)
 Widget panelPreview() => _surface(
   Surface(
@@ -165,18 +148,6 @@ Widget panelPreview() => _surface(
         ],
       ),
     ),
-  ),
-);
-
-@Preview(
-  name: 'Surface',
-  size: Size(400, 240),
-  theme: previewTheme,
-  brightness: Brightness.light,
-)
-Widget surfacePreview() => _surface(
-  const Surface(
-    child: Padding(padding: EdgeInsets.all(16), child: Text('Default')),
   ),
 );
 

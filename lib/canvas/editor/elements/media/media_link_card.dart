@@ -44,7 +44,7 @@ class MediaLinkCard extends StatelessWidget {
     final inset = width * 8 / 480;
     final thumbnailHeight = rich ? ((width - inset * 2) * 9 / 16 + inset * 2).clamp(0.0, size.height - 32) : 0.0;
     final location = _location(url);
-    final titleStyle = theme.typo.label.copyWith(color: colors.text, fontSize: tiny ? _tinyTitleSize : null);
+    final titleStyle = theme.typo.label.copyWith(fontSize: tiny ? _tinyTitleSize : null);
     return SizedBox.fromSize(
       size: size,
       child: Surface(

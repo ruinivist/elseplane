@@ -10,7 +10,7 @@ import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
+import 'package:elseplane/ui/common/surface.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Creation defaults ----------
@@ -63,7 +63,7 @@ class _TextElementViewState extends State<TextElementView> {
     final theme = BTheme.of(context);
     final colors = theme.colors;
     return Material(
-      // Material would fade its edge and shadow into a new theme.
+      // Material would fade its default text style into a new theme.
       animationDuration: Duration.zero,
       type: MaterialType.transparency,
       child: ListenableBuilder(
@@ -132,6 +132,7 @@ class _TextElementViewState extends State<TextElementView> {
             ),
           );
           final surface = Material(
+            // Material would fade its edge and shadow into a new theme.
             animationDuration: Duration.zero,
             key: const ValueKey('text-block-surface'),
             type: transparent ? MaterialType.transparency : MaterialType.canvas,
@@ -150,7 +151,7 @@ class _TextElementViewState extends State<TextElementView> {
             child: SelectionRing(
               outline: selected ? (size) => Path()..addRRect(BGeo.radiusLarge.toRRect(Offset.zero & size)) : null,
               child: glass
-                  ? GlassSurface(
+                  ? Surface(
                       key: const ValueKey('text-block-surface'),
                       blurEnabled: widget.blurEnabled,
                       child: surfaceBody,

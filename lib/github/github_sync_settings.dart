@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:elseplane/github/github_import_dialog.dart';
 import 'package:elseplane/github/github_sync.dart';
-import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/inline_status.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
@@ -234,7 +233,6 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               key: const ValueKey('github-manage-access'),
               focusNode: _manageAccessFocus,
               onPressed: disabled ? null : () => controller.isOpen ? controller.close() : controller.open(),
-              style: controlStyle(BTheme.of(context), current: controller.isOpen),
               iconAlignment: IconAlignment.end,
               icon: const Icon(LucideIcons.chevronDown, size: BSizes.iconSmall),
               label: const Text('Manage GitHub access'),

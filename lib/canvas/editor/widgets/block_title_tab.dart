@@ -6,7 +6,7 @@ import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
+import 'package:elseplane/ui/common/surface.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,11 +94,10 @@ class BlockTitleTab extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.size,
-    required this.glass,
-    required this.color,
     required this.border,
     required this.editing,
     required this.finishEditing,
+    this.color,
     this.locked = false,
     this.showSurface = true,
     this.fieldKey,
@@ -112,8 +111,9 @@ class BlockTitleTab extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final Size size;
-  final bool glass;
-  final Color color;
+
+  /// The background, or null for Glass.
+  final Color? color;
   final BorderSide border;
   final bool locked;
   final bool showSurface;
@@ -156,8 +156,8 @@ class BlockTitleTab extends StatelessWidget {
           if (showSurface)
             Positioned.fill(
               bottom: -BGeo.radiusMedium.topLeft.y,
-              child: glass
-                  ? GlassSurface(
+              child: color == null
+                  ? Surface(
                       key: ValueKey(editing ? '$kind-title-input-tab-surface' : '$kind-title-tab-surface'),
                       blurEnabled: context.dependOnInheritedWidgetOfExactType<BlockTitleBlur>()!.enabled,
                       borderRadius: borderRadius,

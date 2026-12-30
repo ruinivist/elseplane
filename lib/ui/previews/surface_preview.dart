@@ -2,7 +2,6 @@
 // Used by Flutter's preview gallery to inspect light, dark, and overlapping surfaces.
 
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:elseplane/ui/common/pointer_scroll_boundary.dart';
 import 'package:elseplane/ui/common/surface.dart';
@@ -26,15 +25,15 @@ Widget pointerScrollBoundaryPreview() => _background(
   ),
 );
 
-@Preview(name: 'GlassSurface light', size: Size(420, 300), theme: previewTheme, brightness: Brightness.light)
-@Preview(name: 'GlassSurface dark', size: Size(420, 300), theme: previewTheme, brightness: Brightness.dark)
-Widget glassSurfacePreview() => _background(
+@Preview(name: 'Surface light', size: Size(420, 300), theme: previewTheme, brightness: Brightness.light)
+@Preview(name: 'Surface dark', size: Size(420, 300), theme: previewTheme, brightness: Brightness.dark)
+Widget surfacePreview() => _background(
   const Stack(
     children: [
       Positioned(
         left: 32,
         top: 50,
-        child: GlassSurface(
+        child: Surface(
           child: Padding(padding: EdgeInsets.all(32), child: Text('Glass')),
         ),
       ),
@@ -73,15 +72,6 @@ Widget surfaceConfirmationDialogPreview() => _background(
       TextButton(onPressed: () {}, child: const Text('Cancel')),
       TextButton(onPressed: () {}, child: const Text('Replace')),
     ],
-  ),
-);
-
-@Preview(name: 'Surface', size: Size(420, 300), theme: previewTheme, brightness: Brightness.dark)
-Widget glassPanelPreview() => _background(
-  const Center(
-    child: Surface(
-      child: Padding(padding: EdgeInsets.all(32), child: Text('App surface')),
-    ),
   ),
 );
 

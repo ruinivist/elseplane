@@ -4,7 +4,7 @@ library;
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
+import 'package:elseplane/ui/common/surface.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,7 +31,7 @@ void main() {
                     const Positioned(
                       left: 50,
                       top: 50,
-                      child: GlassSurface(child: SizedBox(width: 300, height: 300)),
+                      child: Surface(child: SizedBox(width: 300, height: 300)),
                     ),
                     Positioned(
                       left: 450,

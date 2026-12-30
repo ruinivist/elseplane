@@ -11,7 +11,6 @@ import 'package:elseplane/ui/common/text_width.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 // ---------- Models ----------
 
@@ -122,20 +121,13 @@ class _ContextMenuState extends State<ContextMenu> {
     }
     final theme = BTheme.of(context);
     final style = rowStyle(theme, danger: action.destructive);
-    // Flutter draws the shortcut in the row's own color, so that color is quiet and the label gets the usual one.
-    final itemStyle = style.copyWith(
-      foregroundColor: controlStyle(theme, quiet: true).foregroundColor,
-      foregroundBuilder: (_, states, child) =>
-          Provider<Color?>.value(value: style.foregroundColor?.resolve(states), child: child),
-    );
     final icon = Icon(action.icon, size: BSizes.iconSmall);
-    final label = Builder(
-      builder: (context) => Text(action.label, style: TextStyle(color: context.watch<Color?>())),
-    );
+    final label = Text(action.label);
+    final shortcutColor = action.onPressed == null ? theme.colors.disabled : theme.colors.secondary;
     final item = action.groups.isNotEmpty
         ? SubmenuButton(
             focusNode: focusNode,
-            style: itemStyle,
+            style: style,
             menuStyle: menuShellStyle(),
             submenuIcon: const WidgetStatePropertyAll(Icon(LucideIcons.chevronRight, size: BSizes.iconSmall)),
             leadingIcon: icon,
@@ -146,9 +138,9 @@ class _ContextMenuState extends State<ContextMenu> {
             focusNode: focusNode,
             onPressed: action.onPressed,
             closeOnActivate: action.closeOnActivate,
-            style: itemStyle,
+            style: style,
             trailingIcon: switch (action.shortcut) {
-              final shortcut? => Text(_shortcutLabel(context, shortcut)),
+              final shortcut? => Text(_shortcutLabel(context, shortcut), style: TextStyle(color: shortcutColor)),
               null => null,
             },
             leadingIcon: icon,

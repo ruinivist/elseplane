@@ -41,7 +41,6 @@ void main() {
         check('secondary on $place', colors.secondary, background, 4.5);
         check('link on $place', colors.indicator, background, 4.5);
         check('accent marker on $place', colors.accent, background, 3);
-        check('indicator on $place', colors.indicator, background, 3);
         check('selected text on $place', colors.text, Color.alphaBlend(colors.selection, background), 4.5);
       }
       for (final MapEntry(key: place, value: background) in rows.entries) {

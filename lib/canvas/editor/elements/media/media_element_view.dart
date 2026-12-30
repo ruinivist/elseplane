@@ -500,8 +500,6 @@ class _MediaBodyState extends State<_MediaBody> {
         controller: model.titleController,
         focusNode: model.titleFocusNode,
         size: model.canvasSize,
-        glass: true,
-        color: colors.surface,
         border: border,
         editing: editing,
         finishEditing: model.finishEditing,

@@ -97,7 +97,9 @@ class _ColorControlState<T extends Object> extends State<ColorControl<T>> {
                 ),
                 child: SizedBox.square(
                   dimension: _swatchSize,
-                  child: Center(child: Icon(_expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown)),
+                  child: Center(
+                    child: Icon(_expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown, size: BSizes.iconSmall),
+                  ),
                 ),
               ),
             ),
@@ -243,22 +245,25 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: TextField(
-                  controller: _hexController,
-                  focusNode: _hexFocusNode,
-                  maxLength: 9,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textAlign: TextAlign.center,
-                  textCapitalization: TextCapitalization.characters,
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[#0-9a-fA-F]'))],
-                  style: theme.typo.caption,
-                  decoration: const InputDecoration(
-                    counterText: '',
-                    contentPadding: EdgeInsets.all(BSpacing.related),
+                child: Semantics(
+                  label: 'Color code',
+                  child: TextField(
+                    controller: _hexController,
+                    focusNode: _hexFocusNode,
+                    maxLength: 9,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textAlign: TextAlign.center,
+                    textCapitalization: TextCapitalization.characters,
+                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[#0-9a-fA-F]'))],
+                    style: theme.typo.caption,
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      contentPadding: EdgeInsets.all(BSpacing.related),
+                    ),
+                    onChanged: _setHex,
+                    onSubmitted: (_) => _normalizeHex(),
                   ),
-                  onChanged: _setHex,
-                  onSubmitted: (_) => _normalizeHex(),
                 ),
               ),
             ],
@@ -366,7 +371,7 @@ class _SaturationValuePicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _SaturationValuePainter(hsv, colors.raised, colors.text),
+                painter: _SaturationValuePainter(hsv, colors),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -406,7 +411,7 @@ class _HuePicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _HuePainter(hue, colors.raised, colors.text),
+                painter: _HuePainter(hue, colors),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -452,7 +457,7 @@ class _AlphaPicker extends StatelessWidget {
               onPanStart: (details) => update(details.localPosition),
               onPanUpdate: (details) => update(details.localPosition),
               child: CustomPaint(
-                painter: _AlphaPainter(alpha, color, colors.canvas, colors.divider, colors.raised, colors.text),
+                painter: _AlphaPainter(alpha, color, colors),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -472,11 +477,10 @@ const Color _white = Colors.white;
 const Color _black = Colors.black;
 
 class _SaturationValuePainter extends CustomPainter {
-  const _SaturationValuePainter(this.hsv, this.handle, this.handleBorder);
+  const _SaturationValuePainter(this.hsv, this.colors);
 
   final HSVColor hsv;
-  final Color handle;
-  final Color handleBorder;
+  final BColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -509,26 +513,23 @@ class _SaturationValuePainter extends CustomPainter {
         (hsv.saturation * size.width).clamp(_handleRadius, size.width - _handleRadius),
         ((1 - hsv.value) * size.height).clamp(_handleRadius, size.height - _handleRadius),
       ),
-      handle,
-      handleBorder,
+      colors,
     );
   }
 
   @override
-  bool shouldRepaint(_SaturationValuePainter oldDelegate) =>
-      oldDelegate.hsv != hsv || oldDelegate.handle != handle || oldDelegate.handleBorder != handleBorder;
+  bool shouldRepaint(_SaturationValuePainter oldDelegate) => oldDelegate.hsv != hsv || oldDelegate.colors != colors;
 }
 
 class _HuePainter extends CustomPainter {
-  const _HuePainter(this.hue, this.handle, this.handleBorder);
+  const _HuePainter(this.hue, this.colors);
 
   static final List<Color> _colors = [
     for (var hue = 0.0; hue <= 360; hue += 60) HSVColor.fromAHSV(1, hue, 1, 1).toColor(),
   ];
 
   final double hue;
-  final Color handle;
-  final Color handleBorder;
+  final BColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -544,25 +545,20 @@ class _HuePainter extends CustomPainter {
         (hue / 360 * size.width).clamp(_handleRadius, size.width - _handleRadius),
         size.height / 2,
       ),
-      handle,
-      handleBorder,
+      colors,
     );
   }
 
   @override
-  bool shouldRepaint(_HuePainter oldDelegate) =>
-      oldDelegate.hue != hue || oldDelegate.handle != handle || oldDelegate.handleBorder != handleBorder;
+  bool shouldRepaint(_HuePainter oldDelegate) => oldDelegate.hue != hue || oldDelegate.colors != colors;
 }
 
 class _AlphaPainter extends CustomPainter {
-  const _AlphaPainter(this.alpha, this.color, this.background, this.checker, this.handle, this.handleBorder);
+  const _AlphaPainter(this.alpha, this.color, this.colors);
 
   final double alpha;
   final Color color;
-  final Color background;
-  final Color checker;
-  final Color handle;
-  final Color handleBorder;
+  final BColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -570,8 +566,8 @@ class _AlphaPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRRect(RRect.fromRectAndRadius(track, Radius.circular(track.height / 2)))
-      ..drawRect(track, Paint()..color = background);
-    _paintCheckerboard(canvas, track, checker, 5);
+      ..drawRect(track, Paint()..color = colors.canvas);
+    _paintCheckerboard(canvas, track, colors.divider, 5);
     canvas
       ..drawRect(
         track,
@@ -584,19 +580,13 @@ class _AlphaPainter extends CustomPainter {
         (alpha * size.width).clamp(_handleRadius, size.width - _handleRadius),
         size.height / 2,
       ),
-      handle,
-      handleBorder,
+      colors,
     );
   }
 
   @override
   bool shouldRepaint(_AlphaPainter oldDelegate) =>
-      oldDelegate.alpha != alpha ||
-      oldDelegate.color != color ||
-      oldDelegate.background != background ||
-      oldDelegate.checker != checker ||
-      oldDelegate.handle != handle ||
-      oldDelegate.handleBorder != handleBorder;
+      oldDelegate.alpha != alpha || oldDelegate.color != color || oldDelegate.colors != colors;
 }
 
 void _paintCheckerboard(Canvas canvas, Rect rect, Color checker, double square) {
@@ -609,15 +599,16 @@ void _paintCheckerboard(Canvas canvas, Rect rect, Color checker, double square) 
   }
 }
 
-void _paintHandle(Canvas canvas, Offset center, Color fill, Color border) {
+void _paintHandle(Canvas canvas, Offset center, BColors colors) {
   canvas
-    ..drawCircle(center.translate(0, 1), _handleRadius, Paint()..color = _black.withValues(alpha: 0.16))
-    ..drawCircle(center, _handleRadius, Paint()..color = fill)
+    ..drawCircle(center.translate(0, 1), _handleRadius, Paint()..color = colors.shadow)
+    ..drawCircle(center, _handleRadius, Paint()..color = colors.raised)
     ..drawCircle(
       center,
       _handleRadius - 0.5,
       Paint()
-        ..color = border.withValues(alpha: 0.4)
-        ..style = PaintingStyle.stroke,
+        ..color = colors.secondary
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
     );
 }

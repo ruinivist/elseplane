@@ -74,8 +74,6 @@ class _FrameElementViewState extends State<FrameElementView> {
       controller: resources.controller,
       focusNode: resources.focusNode,
       size: frame.size,
-      glass: false,
-      color: Colors.transparent,
       border: _frameTabBorder,
       editing: editing,
       locked: frame.locked,

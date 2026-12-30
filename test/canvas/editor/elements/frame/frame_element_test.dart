@@ -8,8 +8,8 @@ import 'package:elseplane/canvas/editor/widgets/selection_popup.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/labeled_switch.dart';
+import 'package:elseplane/ui/common/surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,7 +122,7 @@ void main() {
     expect(tester.getSize(tab), currentGeometry().tab.size);
     expect(find.descendant(of: tab, matching: find.byType(TextFormField)), findsOneWidget);
     expect(tester.widget<EditableText>(field).controller.text, 'A');
-    expect(find.descendant(of: find.byType(FrameElementView), matching: find.byType(GlassSurface)), findsNothing);
+    expect(find.descendant(of: find.byType(FrameElementView), matching: find.byType(Surface)), findsNothing);
     expect(find.descendant(of: find.byType(FrameElementView), matching: find.byType(BackdropFilter)), findsNothing);
 
     const name = 'fsdffsdfsdfsdf';

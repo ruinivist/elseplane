@@ -6,9 +6,9 @@ import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/ui/common/context_menu.dart';
-import 'package:elseplane/ui/common/glass_surface.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:elseplane/ui/common/select.dart';
+import 'package:elseplane/ui/common/surface.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +32,7 @@ void main() {
           MaterialApp(
             theme: theme,
             home: Center(
-              child: GlassSurface(
+              child: Surface(
                 blurEnabled: blurEnabled,
                 child: const SizedBox.square(dimension: 60),
               ),
@@ -66,7 +66,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildThemeData(solid),
-        home: const GlassSurface(child: SizedBox()),
+        home: const Surface(child: SizedBox()),
       ),
     );
     expect(tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled, isFalse);
@@ -369,7 +369,7 @@ void main() {
     final trigger = find.byKey(const ValueKey('select-trigger'));
     await tester.tap(trigger);
     await tester.pumpAndSettle();
-    expect(find.byType(GlassSurface), findsOneWidget);
+    expect(find.byType(Surface), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -444,7 +444,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Arrange'));
     await tester.pumpAndSettle();
-    expect(find.byType(GlassSurface), findsNWidgets(2));
+    expect(find.byType(Surface), findsNWidgets(2));
     await _wheel(tester, tester.getCenter(find.text('Bring forward')), const Offset(0, 60));
     await tester.tap(find.text('Bring forward'));
     await tester.pumpAndSettle();
@@ -486,7 +486,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(find.byType(GlassSurface), findsOneWidget);
+    expect(find.byType(Surface), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(result, isFalse);
