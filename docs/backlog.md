@@ -36,6 +36,15 @@ confirmed behavior.
   accessibility control, which turns on the accessibility layer. After that, Tab and
   Shift+Tab stay on the zoom control. Tab from the canvas works. Next: check it
   together with screen reader support.
+- **Reproduced — typing stops after Enter in the color code field:** While editing a
+  Text, enter a color code in the custom color picker and press Enter. The Text stays
+  open, but keys no longer reach it or the field until you click. `_ArbitraryColorPicker`
+  in `lib/ui/common/color_picker.dart` drops focus and nothing gives it back to the text.
+- **Reproduced — frame titles and link cards show no keyboard outline:** Tab reaches both
+  and Enter works, but nothing shows which one has focus. They use their own `Focus` in
+  `frame_element_view.dart` and `media_element_view.dart` instead of `ControlPainter`.
+- **Reproduced — Escape in the Arrange submenu closes the whole menu:** The
+  [interaction model](specs/interaction-model.md) says Escape closes one level.
 - **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
   only canvases in an old format skips them, but still creates their empty folders.
   See `lib/library/library_controller.dart` and `lib/library/transfer/canvas_transfer.dart`.
