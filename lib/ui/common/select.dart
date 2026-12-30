@@ -129,6 +129,8 @@ ButtonStyle _selectOptionStyle({
       }
       return Colors.transparent;
     }),
+    // The background already shows every state.
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
     textStyle: WidgetStatePropertyAll(theme.typo.body),
     padding: const WidgetStatePropertyAll(
       EdgeInsets.symmetric(horizontal: 12, vertical: _selectOptionVerticalPadding),

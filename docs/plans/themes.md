@@ -1,7 +1,7 @@
 # Consistent UI and multiple themes
 
-Status: the owner approved every item on 30 December 2026. Nothing is
-implemented yet, and work starts only when the owner says so.
+Status: active. The owner approved every item and started the work on
+30 December 2026. The [checklist](#checklist) shows what is done.
 
 ## Scope
 
@@ -235,8 +235,8 @@ relative path. Its analyzer dependency has to move with Flutter upgrades.
 
 ## How the work runs
 
-- Use this branch. Finish, check and show one stage at a time, then merge it to main
-  before the next, because other work keeps changing the same widgets.
+- Use this branch and commit each finished stage to it. The owner reviews the result
+  before anything is merged to main.
 - Rebase on main before each stage and check that its findings still hold.
 - Before stage 2, capture the main screens in Dark with Glass, and compare them after
   it. That stage must not change how the app looks.
@@ -258,8 +258,8 @@ Items 1–3 in the approved design.
 
 - [x] Make Arrange and Delete ordinary icon buttons. Main already did this in
   `element_transform_controls.dart`.
-- [ ] Remove the extra hover overlay from dropdown options in `select.dart`.
-- [ ] Set both colors in `web/manifest.json` to the default canvas color, and
+- [x] Remove the extra hover overlay from dropdown options in `select.dart`.
+- [x] Set both colors in `web/manifest.json` to the default canvas color, and
   pass the active canvas color to `MaterialApp`.
 
 Done when a hovered option is painted once and the installed app and browser bar use the

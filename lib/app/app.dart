@@ -135,6 +135,9 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
           theme: _styledTheme(starlessLightThemeData),
           darkTheme: _styledTheme(starlessDarkThemeData),
           themeMode: _appearance.themeMode,
+          // Colors the browser bar and the installed app's title bar.
+          color: (_appearance.themeMode == ThemeMode.light ? starlessLightThemeData : starlessDarkThemeData)
+              .scaffoldBackgroundColor,
           builder: (context, child) => Theme(
             data: _styledTheme(Theme.of(context)),
             child: child!,
