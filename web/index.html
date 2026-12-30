@@ -34,12 +34,18 @@
   <link rel="manifest" href="manifest.json">
 
   <style>
+    /* Copies the brightness, canvas and secondary colors of each theme listed in lib/theme/themes.dart,
+       because Dart has not loaded yet. test/theme/startup_colors_test.dart fails when they differ. */
     :root {
-      /* Mirrors the canvas and secondary colors of Starless Dark in lib/theme/starless.dart. */
+      color-scheme: dark;
       --canvas: #16191e;
       --secondary: #a3a3a3;
       background: var(--canvas);
-      color-scheme: dark;
+    }
+    :root[data-theme="starless-light"] {
+      color-scheme: light;
+      --canvas: #fbf9f7;
+      --secondary: #655a53;
     }
 
     body {
@@ -88,6 +94,19 @@
     /* Work around https://github.com/flutter/flutter/issues/184524. */
     flt-text-editing-host { pointer-events: none !important; }
   </style>
+  <!-- Flutter looks this element up by its id and keeps its color current. -->
+  <meta name="theme-color" id="flutterweb-theme">
+  <script>
+    // Picks the saved theme before the first paint. shared_preferences stores its value as JSON.
+    try {
+      const theme = JSON.parse(localStorage.getItem('elseplane.theme'));
+      if (typeof theme === 'string') document.documentElement.dataset.theme = theme;
+    } catch {
+      // Storage is blocked or the value is broken, so the default theme stays.
+    }
+    document.getElementById('flutterweb-theme').content =
+      getComputedStyle(document.documentElement).getPropertyValue('--canvas');
+  </script>
 </head>
 <body>
   <div id="startup-loader" role="status" aria-label="Loading">

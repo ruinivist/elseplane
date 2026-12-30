@@ -30,7 +30,7 @@
   with `@TestOn('browser')` on its own line above `library;`. Only those files
   run in `CHROME_EXECUTABLE=/usr/bin/chromium make test-web`. All other files
   run in `make test-vm`, including native storage tests. `make test-js` checks
-  the inline script in `web/index.html` and needs Node. Use
+  the inline scripts in `web/index.html` and needs Node. Use
   `CHROME_EXECUTABLE=/usr/bin/chromium make test` for all three. Select files
   before compilation so Chrome never imports native SQLite code. Run
   `make test-tools` after changing the `elseplane-debug` scripts, and

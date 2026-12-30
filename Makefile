@@ -28,9 +28,9 @@ test-vm test-web:
 	test -n "$$files"; \
 	flutter test $(if $(filter test-web,$@),--platform chrome,$(VM_TEST_ARGS)) $$files
 
-# Checks the inline script in web/index.html, which Dart tests do not load.
+# Checks the inline scripts in web/index.html, which Dart tests do not load.
 test-js:
-	node --test test/web/middle_mouse_defaults_test.cjs
+	node --test test/web/index_html_test.cjs
 
 # Covers the elseplane-debug scripts, not the app, so `make test` leaves it out.
 test-tools:
