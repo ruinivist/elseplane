@@ -106,7 +106,7 @@ use the text color of another shared style, or mark the active tool's icon.
 | Current | `current` background, `strong` text and a marker |
 | Current and hovered | `currentHover`. The marker stays |
 | Current and pressed | `pressed`. The marker stays |
-| Keyboard focus | A 2 px `indicator` outline inside the edge. The background does not change |
+| Keyboard focus | A 2 px `indicator` outline, 1 px inside the edge. The background does not change |
 | Disabled | `disabled` for text, icons and arrows. Outlined buttons and dropdowns keep their fill. No hover or press |
 
 - **Exceptions.** `danger` text stays `danger` in every state. Icons keep their color. Outlined
@@ -156,6 +156,8 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 - These are constants, the same in every theme, and `theme.dart` exports them all.
 - A size that belongs to one component stays there as a named constant. Two equal numbers do
   not have to share a name.
+- Clip what is inside a rounded edge, never the edge itself. Smoothing the same curve twice
+  fades its corners.
 - Themes switch instantly. Skip other motion when `MediaQuery.disableAnimationsOf(context)` is
   true. [Surface animations](../specs/surface-animations.md) says how dialogs and the
   floating media URL editor move.

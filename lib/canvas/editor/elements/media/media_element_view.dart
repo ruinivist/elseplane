@@ -383,7 +383,7 @@ class _MediaBodyState extends State<_MediaBody> {
     );
     final content = pdf != null
         ? ClipRRect(
-            borderRadius: BGeo.radiusMedium,
+            clipper: const _InsidePdfBorder(),
             child: PdfReader(
               key: ObjectKey(model.pdfDocument),
               resources: model,
@@ -751,4 +751,15 @@ extension MediaClipboardEdits on MediaResources {
       rethrow;
     }
   }
+}
+
+/// Keeps white pages from showing through the corners of the 1 px border.
+class _InsidePdfBorder extends CustomClipper<RRect> {
+  const _InsidePdfBorder();
+
+  @override
+  RRect getClip(Size size) => BGeo.radiusMedium.toRRect(Offset.zero & size).deflate(1);
+
+  @override
+  bool shouldReclip(_InsidePdfBorder oldClipper) => false;
 }

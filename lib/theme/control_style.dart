@@ -144,7 +144,8 @@ class ControlPainter extends CustomPainter {
       case null:
     }
     if (outlineVisible) {
-      final edge = radius.toRRect(bounds);
+      // On the edge itself, a button's clip or a Glass edge would fade the outline.
+      final edge = radius.toRRect(bounds).deflate(1);
       canvas.drawDRRect(edge, edge.deflate(_outlineWidth), paint);
     }
   }
