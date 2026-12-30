@@ -238,7 +238,6 @@ class _ArbitraryColorPickerState extends State<_ArbitraryColorPicker> {
                   decoration: BoxDecoration(
                     color: Color.alphaBlend(_color, colors.canvas),
                     shape: BoxShape.circle,
-                    border: Border.all(color: colors.divider),
                   ),
                 ),
               ),
