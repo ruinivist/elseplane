@@ -62,7 +62,7 @@ and `make build` remain unchanged.
 | `make test-js` | Test the inline scripts in `web/index.html`. Needs Node. |
 | `make test` | Run all three suites locally. CI runs them in parallel, except for pushes and pull requests that change only `docs/` or root Markdown files. |
 | `make test-tools` | Test the `elseplane-debug` scripts. Not part of `make test` or CI. |
-| `make test-lints` | Check and test the theme lint rules in `tool/theme_lints`. Not part of `make test`, but CI runs it. |
+| `make test-lints` | Check and test the theme lint rules in `tool/theme_lints`, then run `flutter analyze` on the app. Not part of `make test`, but CI runs it. |
 | `make workers` | Generate Squadron bindings and compile the worker assets for JavaScript and WebAssembly. |
 | `make deploy` | Build, then run `wrangler deploy`. |
 | `make fmt` | Format Dart files under `lib/`, `test/` and `tool/theme_lints/`. |
@@ -93,7 +93,7 @@ checks, not a Flutter test or build.
 ## Theme lint rules
 
 `flutter analyze` also checks app widgets against the [theme guide](../arch/theme.md), using the
-analyzer plugin in `tool/theme_lints`. CI runs both `flutter analyze` and `make test-lints`. Turn a
+analyzer plugin in `tool/theme_lints`. CI runs `make test-lints`, which includes `flutter analyze`. Turn a
 rule on or off with its line under `plugins` in `analysis_options.yaml`. The folders it skips are
 listed in `tool/theme_lints/lib/src/scope.dart`. For a real exception, write
 `// ignore: theme_lints/raw_color, <reason>` above the line. When upgrading Flutter, also move

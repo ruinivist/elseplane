@@ -36,9 +36,10 @@ test-js:
 test-tools:
 	python3 -m unittest discover -s .agents/skills/elseplane-debug/scripts
 
-# Checks the theme rules that `flutter analyze` loads from tool/theme_lints.
+# Checks the theme rules in tool/theme_lints, then the app with them.
 test-lints:
 	cd tool/theme_lints && dart pub get && dart analyze && dart test
+	flutter analyze
 
 workers:
 	dart run build_runner build
