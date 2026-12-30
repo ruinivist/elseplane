@@ -33,11 +33,11 @@ then read the authority relevant to the work. Do not create a separate
   [selecting and typing rules](specs/interaction-model.md#selecting-and-typing)
   define it, with an [acceptance list](specs/interaction-model.md#selection-acceptance-checks).
   The [completed plan](archive/one-selection.md) records the change.
-- **Accepted, not built:** the same behavior across all canvas tools. The
+- **Implemented:** the same behavior across all canvas tools. The
   interaction model holds the rules, the owner's
   [principles](specs/interaction-model.md#principles) and what was
   [decided against](specs/interaction-model.md#decided-against). The
-  [canvas consistency plan](plans/canvas-consistency.md) tracks the work.
+  [completed plan](archive/canvas-consistency.md) records the change.
 - [GitHub sync UX](specs/github-sync-ux.md) covers Sync settings and
   the canvas title's uncommitted-changes marker and commit action.
 - **Linux Milestone 1 verified:** [Desktop support](specs/desktop-support.md)

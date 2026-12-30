@@ -1,6 +1,6 @@
 # Find in canvas
 
-Status: accepted; implemented on web. The [canvas consistency plan](../plans/canvas-consistency.md) lists accepted rules that are not built yet.
+Status: accepted; implemented on web.
 
 ## Scope
 

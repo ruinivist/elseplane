@@ -28,7 +28,14 @@ confirmed behavior.
   Arrange buttons beside an object act on release even if their press was
   interrupted, or if the element was removed and restored in between. Their
   callbacks in `_buildControlsPortal` in `lib/canvas/editor/canvas_view.dart`
-  don't check the press they belong to. Seen in a widget test.
+  don't check the press they belong to. Pressing Escape while holding Delete also
+  still deletes on release; Undo restores it. Seen in a widget test and in the web
+  build.
+- **Reproduced — Shift+Tab from the canvas gets stuck:** In the web build, draw a
+  shape and an arrow, then press Shift+Tab. Focus leaves the app for Flutter's hidden
+  accessibility control, which turns on the accessibility layer. After that, Tab and
+  Shift+Tab stay on the zoom control. Tab from the canvas works. Next: check it
+  together with screen reader support.
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.
@@ -36,11 +43,10 @@ confirmed behavior.
   closed dropdowns lack visible keyboard-focus styling. Runtime behavior was
   not checked; reproduce with keyboard focus before changing the style.
   [Audit details](research/ui-consistency-audit.md#1-dropdown-triggers-lose-keyboard-focus-styling).
-- **Reported — arrow drawing over text:** An old issue says a drag starting
-  over text does not draw an arrow. Reproduce and confirm expected behavior.
 - **Reported — text preview sizing:** An old issue says preview sizing differs
   substantially from edit-mode sizing. Compare both modes and identify the
-  expected dimensions.
+  expected dimensions. In the web build, the first line of a Text moves about
+  4 px when typing starts.
 - **Audit candidate — file-row feedback:** The source audit reports that row
   backgrounds cover hover, focus, and pressed feedback. Verify in the browser.
   [Audit details](research/ui-consistency-audit.md#3-the-current-file-row-covers-its-own-interaction-feedback).
@@ -85,11 +91,6 @@ confirmed behavior.
 
 ## Improvements
 
-- **Markdown in shape labels:** Render shape labels as Markdown, like text
-  blocks. They are plain text today. Options keep the field open, as the
-  [typing rules](specs/interaction-model.md#typing) require for every object.
-  Update the plain-text rule in the
-  [interaction model](specs/interaction-model.md) with the change.
 - **App-wide button styling:** Define shared primary and secondary button
   styles so paired actions align and have consistent height, padding, and
   corner radius while keeping a visible keyboard focus indicator. Use
@@ -117,8 +118,6 @@ confirmed behavior.
 - **Zoom and tool scale:** An old idea requests a zoom indicator, a sensible
   default zoom, and tool sizing that works at that zoom. Define the use case
   before changing defaults.
-- **Shape fill:** A superseded interaction note requests a fill option. Check
-  current shape options and product intent before treating this as missing.
 - **Media playback:** The root TODO requests better video support. Define the
   required media workflows.
 - **Language-server integration:** The root TODO requests LSP integration.

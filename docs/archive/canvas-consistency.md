@@ -1,6 +1,6 @@
 # Canvas consistency
 
-Status: accepted, in progress. Branch: `refactor/canvas-consistency`, from `main` at
+Status: complete, 2026-12-30. Branch: `refactor/canvas-consistency`, from `main` at
 `31c0db0`.
 
 Makes the canvas tools follow one set of rules. The
@@ -9,9 +9,23 @@ reasons, and [Decided against](../specs/interaction-model.md#decided-against) li
 what stays as it is. This plan covers how the code gets there and how the work is
 run. The numbers in brackets are the ones used in the discussion.
 
-## Progress
+## Result
 
-Update this table in the commit that finishes a step.
+- `lib/` ends about 200 lines smaller without generated code. The saved document
+  format moved to version 14, and canvases from older versions don't open.
+- Tried by hand in the web build: Eraser and Ctrl-click around an ellipse and a
+  rotated shape, slider drags with Undo and Escape, also while typing, choosing an
+  image file while typing elsewhere, pasting an image and a PDF, a failed image,
+  Ctrl+D inside a frame, the buttons beside an object by keyboard, pen strokes at
+  several zooms, clicking a line at 10% zoom, arrows on a rotated shape, Markdown in a
+  shape, Find, and the example canvas from the README.
+- That turned up one fix: Tab now visits the buttons beside an object one after
+  another. Two bugs that `main` also has are in the [backlog](../backlog.md#bugs):
+  Shift+Tab from the canvas, and buttons that act after an interrupted press.
+- Not tried by hand: file drops, a stylus or touchpad, macOS keys, and anything on
+  Linux, where only the build was checked.
+
+## Progress
 
 | Step | Size | State |
 | --- | --- | --- |
@@ -27,7 +41,7 @@ Update this table in the commit that finishes a step.
 | 6d. One click margin | Medium | Done |
 | 6e. Colors | Small | Done |
 | 7. Markdown shape labels | Medium | Done |
-| 8. Try it by hand and close | – | To do |
+| 8. Try it by hand and close | – | Done |
 
 Size at the start, without generated code: 32,441 lines in `lib/` and 37,917 in
 `test/`. The change should leave `lib/` about the same or smaller.

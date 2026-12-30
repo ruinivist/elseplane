@@ -547,7 +547,7 @@ take it through callbacks, so two transfers cannot overlap.
 
 ## 8. What one element type touches
 
-Shape is the example. Its own folder has six files, and nine files outside the
+Shape is the example. Its own folder has five files, and ten files outside the
 folder name `ShapeElementData` directly.
 
 ```mermaid
@@ -558,9 +558,10 @@ flowchart LR
   shape --> value["canvas_element.dart<br/>fields, equality, validation"]:::data
   shape --> doc["canvas_document.dart<br/>can arrows attach?"]:::data
 
+  shape --> attachments["attachment_references.dart<br/>images in the label"]:::logic
   shape --> geo["element_geometry.dart<br/>move, resize, bounds"]:::logic
   shape --> gesture["shape_gesture.dart<br/>drag to create"]:::logic
-  shape --> session["editor_session.dart<br/>setShapeText, setShapeOptions, resizeShape"]:::logic
+  shape --> session["editor_session.dart<br/>setMarkdown, resize, rotate"]:::logic
   shape --> input["canvas_input.dart<br/>passes new shapes on"]:::logic
   shape --> search["canvas_search_client.dart<br/>label text"]:::logic
 
@@ -574,9 +575,9 @@ flowchart LR
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-Arrow touches 11 files outside its folder, Text 10, Code 9, Media 9, Frame 8 and
-Pen 6. Some spread is healthy, because saved data and widgets should be
-separate. `canvas_view.dart` stands out: 102 of its lines name a specific type.
+Arrow touches 11 files outside its folder, Text 10, Media 10, Code 9, Frame 9 and
+Pen 7. Some spread is healthy, because saved data and widgets should be
+separate. `canvas_view.dart` stands out: 88 of its lines name a specific type.
 
 ## 9. Where the boundaries blur
 
@@ -587,7 +588,7 @@ These are observations to discuss, not decisions. The largest come first.
 | 1 | `CanvasView` is the hub. It draws, wires, builds menus, places arrows, ranks search results and converts blocks. | Which jobs can become plain logic with no widget? |
 | 2 | `CanvasView` passes 51 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
 | 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
-| 4 | Each element type is handled in 6 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
+| 4 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 5 | The `editor/` root mixes view and logic files, so its folders import each other in a loop. | Split the root into logic and view folders? No handwritten file there is in an import loop. |
 | 6 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
 | 7 | Four places in the app write media bytes, and they do not all send the same change notice. | Should one owner write media and announce it? |

@@ -1,9 +1,7 @@
 # Frames
 
 Status: accepted. Selection wording here follows
-[Selecting and typing](interaction-model.md#selecting-and-typing). The
-[canvas consistency plan](../plans/canvas-consistency.md) lists accepted rules that
-are not built yet.
+[Selecting and typing](interaction-model.md#selecting-and-typing).
 
 ## Scope
 

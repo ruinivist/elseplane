@@ -1,10 +1,8 @@
 # Interaction model
 
-Status: accepted. The [completed plan](../archive/one-selection.md) records how the
-[selecting and typing](#selecting-and-typing) rules were built and checked.
-
-Some rules here are accepted but not built yet. The
-[canvas consistency plan](../plans/canvas-consistency.md) lists them until they are.
+Status: accepted. Two completed plans record how the rules were built and checked:
+[one selection](../archive/one-selection.md) and
+[canvas consistency](../archive/canvas-consistency.md).
 
 ## Scope
 
