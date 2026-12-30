@@ -148,8 +148,6 @@ then read the authority relevant to the work. Do not create a separate
   [Editor input and command modularity](research/editor-input-and-command-modularity.md)
   records why object duplication spanned 15 files and the recommended
   incremental refactors while keeping ADR 0004 deferred.
-  [Canvas tool interaction audit](research/canvas-tool-interactions.md)
-  compares what the same gesture, command, or style control does across tools.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
 - [Archive](archive/) preserves superseded notes and completed work for history.
 

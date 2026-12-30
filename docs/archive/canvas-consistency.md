@@ -340,7 +340,7 @@ its Markdown in the code font, as Text does.
 - Remove fixed entries from the [backlog](../backlog.md): Markdown
   in shape labels, rotated text that shifts, and Arrange and Delete controls. Recheck
   "controls act after an interrupted press".
-- Ask whether to delete the [audit report](../research/canvas-tool-interactions.md) and
+- Ask whether to delete the audit report (deleted, still in Git history) and
   whether to merge. Then archive this plan.
 
 ## Order
