@@ -82,7 +82,7 @@ void main() {
     });
   }
 
-  test('v5 copies a frame once, remaps both arrow targets and drops external owners', () async {
+  test('copies a frame once, remaps both arrow targets and drops external owners', () async {
     final session = testSession(framedDocument)..setSelection(['frame', 'title']);
     String? payload;
     final clipboard = _clipboard(
@@ -462,7 +462,7 @@ void main() {
     expect(session.document, beforeCut);
   });
 
-  test('clipboard v5 round-trips every element type, Auto setting and raw media source', () {
+  test('clipboard round-trips every element type, Auto setting and raw media source', () {
     final elements = [
       framedDocument.elements.first,
       _document.elements.first.copyWith(autoArrange: false),
@@ -506,7 +506,7 @@ void main() {
     for (final directory in _unsafeDirectories)
       ('source directory $directory', 'Invalid attachment path', (json) => json['sourceDirectory'] = directory),
   ]) {
-    test('clipboard v5 rejects a payload with $defect', () {
+    test('clipboard rejects a payload with $defect', () {
       final payload = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: 'Projects/Map');
       final json = jsonDecode(payload) as Map<String, Object?>;
       change(json);

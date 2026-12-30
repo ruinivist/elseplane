@@ -449,7 +449,7 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   started with adds no step. *Why:* as long as you are dragging, it doesn't count.
 - An image, PDF or font that finishes loading while you do something else is its own
   undo step. It neither ends nor splits what you are doing, and Escape does not remove
-  it.
+  it. An image pasted into a text is part of the edit under way instead.
 - Choosing the value an option already has does nothing, so it does not split typing
   into two undo steps.
 - History keeps the latest 50 operations. A new edit clears Redo. Switching files or

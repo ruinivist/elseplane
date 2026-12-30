@@ -129,7 +129,7 @@ class _ElementRotateDrag extends Drag {
     required this.onEnd,
   });
 
-  /// Read on every update, because closing a field on press can still change the element's height.
+  /// Read on every update, because the canvas can pan or zoom during the drag.
   final ValueGetter<Offset> center;
   final ValueChanged<double> onRotate;
   final VoidCallback onEnd;

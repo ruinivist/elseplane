@@ -205,7 +205,7 @@ alongside `TextElementData` IDs:
 - **Copy / Cut / Paste:**
   - Copying or cutting a frame captures the frame and all of its members. On
     paste, generate fresh UUIDs, remap internal `frameId` values to the new
-    frame, and remap internal `ArrowAttachment` targets (matching clipboard v4).
+    frame, and remap internal `ArrowAttachment` targets.
   - Copying a single member without its frame clears `frameId` on paste so it
     never attaches to the original frame.
   - Pasted copies come in unlocked (`locked: false`). Only the new frame is

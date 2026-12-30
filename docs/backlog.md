@@ -68,6 +68,10 @@ confirmed behavior.
   where it was at that moment, and the rest of that press is ignored. Seen in
   code, not reproduced. It is rare, so don't add waiting or cancellation for it
   unless people run into it.
+- **Accepted, not planned — an image pasted into a text can go with another edit:**
+  If a drag or typing starts elsewhere while the pasted image is still being saved,
+  Escape or Undo for that edit also takes the image out of the text. It takes
+  unlucky timing within a fraction of a second, and the image can be pasted again.
 
 - **Deferred — Unicode case folding in Find:** Searching for `SHIP` misses
   `ſhip` (with a long s). Find uses lowercasing, not full Unicode case folding.
