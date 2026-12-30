@@ -16,7 +16,7 @@ class UnapprovedIcon extends ThemeRule {
   static const code = LintCode(
     'unapproved_icon',
     'Icon from outside the approved set.',
-    correctionMessage: 'Use LucideIcons, or Icons.delete_outline for Delete.',
+    correctionMessage: 'Use LucideIcons, or BIcons.delete for Delete.',
   );
 
   @override

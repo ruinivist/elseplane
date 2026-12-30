@@ -28,7 +28,7 @@ plugins:
       raw_radius: true
       raw_icon_size: true
       raw_duration: true
-      unapproved_icon: false
+      unapproved_icon: true
 
 linter:
   rules:
