@@ -353,9 +353,8 @@ Items 16 and 17 in the approved design.
 - [ ] Raise the canvas and clipboard format versions, and reject older data as today. A
   failed load must write nothing, and an import must not replace a local canvas with a file
   it skipped.
-- [ ] Before this stage reaches a real library, export it and convert the export outside the
-  app. See the warning below.
-- [ ] Update the demo canvas and the example in `docs/examples`.
+- [ ] Update the demo canvas and the example in `docs/examples`. If a script helps, do not
+  commit it.
 - [ ] Update the picker, defaults, clipboard, sharing and frame previews.
 - [ ] Choose a readable label color automatically when a fill needs it.
 - [ ] Preview transparent colors over the canvas color instead of white.
@@ -364,9 +363,8 @@ Items 16 and 17 in the approved design.
 
 **Warning: one old canvas stops the whole library from opening.** The app reads every canvas,
 and the copy of each one last committed to GitHub, before it opens. After this stage an
-existing library will not open at all, and older exports will not import. The same one-time
-script that updates the example files can convert an exported library. It stays out of the
-app.
+existing library will not open at all, and older exports and GitHub copies will not import.
+The owner's own canvases are handled separately, outside this plan.
 
 A GitHub commit still replaces the file at its path without reading it, as
 [ADR 0005](../adr/0005-folder-based-canvas-transfers.md) says. That includes an old canvas.
