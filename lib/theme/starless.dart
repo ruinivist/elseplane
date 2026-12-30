@@ -55,7 +55,7 @@ const starlessLight = ThemeDefinition(
   secondary: Color(0xff655a53),
   controlBorder: Color(0xff827974),
   accent: Color(0xff914534),
-  action: Color(0xff385875),
+  action: Color(0xff914534),
   danger: Color(0xff91163b),
   grid: Color(0xffded7d2),
   raised: Color(0xfffffefd),
