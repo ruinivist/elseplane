@@ -15,6 +15,7 @@ import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
+import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,8 @@ void main() {
         libraryStore: store,
         attachmentStore: persistentImages,
         projectFiles: files,
+        initialTheme: starlessLight,
+        initialSurfaceStyle: SurfaceStyle.solid,
         createShareHttpClient: () => client,
       ),
     );
@@ -62,9 +65,10 @@ void main() {
     expect(page.titleIndicatorLabel, isNull);
     expect(page.onImport, isNull);
     expect(page.onExportLibrary, isNull);
-    final theme = tester.element(find.byType(CanvasPage));
-    expect(Theme.of(theme).brightness, Brightness.dark);
-    expect(BTheme.of(theme).surfaceStyle, SurfaceStyle.glass);
+    // The viewer's own appearance applies, but only their library can change it.
+    final theme = BTheme.of(tester.element(find.byType(CanvasPage)));
+    expect(theme.colors.canvas, starlessLight.canvas);
+    expect(theme.surfaceStyle, SurfaceStyle.solid);
     expect(canvasProvided<AppearanceController?>(tester), isNull);
     canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
     await expectLater(page.onExportCanvas(), throwsFormatException);

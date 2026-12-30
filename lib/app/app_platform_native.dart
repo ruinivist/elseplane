@@ -55,6 +55,7 @@ void leaveGitHubShareRoute() => throw UnsupportedError('No native share routes.'
 const void Function(Uri)? navigateGitHubAuthorization = null;
 const bool Function()? consumeGitHubCompletion = null;
 const void Function(String)? openGitHubLink = null;
+void showPageTheme(String _) {}
 const syncNotice = Text('GitHub Sync is not supported on Linux yet.');
 
 class WorkspaceEvents {

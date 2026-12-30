@@ -22,6 +22,9 @@ PlatformAttachmentStore createAttachmentStore() => PlatformAttachmentStore();
 void closeLibrary(LibraryStore _, {bool startupFailed = false}) {}
 const Widget? syncNotice = null;
 
+/// Recolors the page behind Flutter, which web/index.html styled for the theme the app started with.
+void showPageTheme(String id) => web.document.documentElement!.setAttribute('data-theme', id);
+
 class WorkspaceEvents {
   WorkspaceEvents(VoidCallback onHide, VoidCallback onPointerChange, AppExitRequestCallback _) {
     _pointerChanged = ((web.Event _) => onPointerChange()).toJS;

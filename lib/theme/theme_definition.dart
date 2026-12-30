@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 @immutable
 class ThemeDefinition {
   const ThemeDefinition({
+    required this.id,
+    required this.name,
     required this.brightness,
     required this.canvas,
     required this.surface,
@@ -41,6 +43,12 @@ class ThemeDefinition {
     this.current,
     this.currentHover,
   });
+
+  /// Saved as the chosen theme and matched by the web loader, so it never changes.
+  final String id;
+
+  /// Shown in Settings.
+  final String name;
 
   /// Picks the strength of calculated colors. Widgets never read it.
   final Brightness brightness;

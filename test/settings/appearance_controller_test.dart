@@ -1,37 +1,40 @@
 import 'dart:async';
 
 import 'package:elseplane/settings/appearance_controller.dart';
+import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/themes.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../support/preferences_fixture.dart';
 
 void main() {
   test('choices apply at once and are saved in the order they were made', () async {
     final firstSave = Completer<void>();
-    final preferences = TestPreferences(onSave: (_, value) async => value == 'light' ? await firstSave.future : null);
+    final preferences = TestPreferences(
+      onSave: (_, value) async => value == 'starless-light' ? await firstSave.future : null,
+    );
     final appearance = _appearance(preferences);
     var notifications = 0;
     appearance.addListener(() => notifications++);
 
     final saves = [
-      appearance.setThemeMode(ThemeMode.light),
+      appearance.setTheme(starlessLight),
       appearance.setSurfaceStyle(SurfaceStyle.solid),
-      appearance.setThemeMode(ThemeMode.dark),
+      appearance.setTheme(starlessDark),
     ];
-    expect(appearance.themeMode, ThemeMode.dark);
+    expect(appearance.theme, starlessDark);
     expect(appearance.surfaceStyle, SurfaceStyle.solid);
     expect(notifications, 3);
 
     await pumpEventQueue();
-    expect(preferences.saves, [(themePreferenceKey, 'light')], reason: 'later saves wait for the first');
+    expect(preferences.saves, [(themePreferenceKey, 'starless-light')], reason: 'later saves wait for the first');
     firstSave.complete();
     await Future.wait(saves);
     expect(preferences.saves, [
-      (themePreferenceKey, 'light'),
+      (themePreferenceKey, 'starless-light'),
       (surfaceStylePreferenceKey, 'solid'),
-      (themePreferenceKey, 'dark'),
+      (themePreferenceKey, 'starless-dark'),
     ]);
   });
 
@@ -41,31 +44,26 @@ void main() {
     );
     final appearance = _appearance(preferences);
 
-    final failed = appearance.setThemeMode(ThemeMode.light);
+    final failed = appearance.setTheme(starlessLight);
     final saved = appearance.setSurfaceStyle(SurfaceStyle.solid);
     await expectLater(failed, throwsStateError);
     await expectLater(saved, completes);
-    expect(appearance.themeMode, ThemeMode.light);
-    expect(preferences.saves, [(themePreferenceKey, 'light'), (surfaceStylePreferenceKey, 'solid')]);
+    expect(appearance.theme, starlessLight);
+    expect(preferences.saves, [(themePreferenceKey, 'starless-light'), (surfaceStylePreferenceKey, 'solid')]);
   });
 
-  for (final offered in [false, true]) {
-    test('saved choices are ${offered ? 'restored when offered' : 'ignored when not offered'}', () {
-      final appearance = AppearanceController(
-        offersThemeMode: offered,
-        offersSurfaceStyle: offered,
-        savedThemeMode: ThemeMode.light,
-        savedSurfaceStyle: SurfaceStyle.solid,
-      );
-      addTearDown(appearance.dispose);
-      expect(appearance.themeMode, offered ? ThemeMode.light : ThemeMode.dark);
-      expect(appearance.surfaceStyle, offered ? SurfaceStyle.solid : SurfaceStyle.glass);
-    });
-  }
+  test('every theme can be saved and found again, and an unknown id is the default', () {
+    for (final theme in themes) {
+      expect(themeById(theme.id), theme, reason: theme.name);
+    }
+    for (final id in [null, 'no-such-theme', defaultTheme.name]) {
+      expect(themeById(id), defaultTheme, reason: '$id');
+    }
+  });
 }
 
 AppearanceController _appearance(TestPreferences preferences) {
-  final appearance = AppearanceController(offersThemeMode: true, offersSurfaceStyle: true, preferences: preferences);
+  final appearance = AppearanceController(preferences: preferences);
   addTearDown(appearance.dispose);
   return appearance;
 }

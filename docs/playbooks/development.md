@@ -59,7 +59,7 @@ and `make build` remain unchanged.
 | `make build` | Build the web app with the current Git SHA. |
 | `make test-vm` | Run portable and native tests on the Flutter VM. Set `VM_TEST_ARGS` to pass extra `flutter test` flags. |
 | `make test-web` | Run files marked `@TestOn('browser')` in Chrome. |
-| `make test-js` | Test the inline script in `web/index.html`. Needs Node. |
+| `make test-js` | Test the inline scripts in `web/index.html`. Needs Node. |
 | `make test` | Run all three suites locally. CI runs them in parallel, except for pushes and pull requests that change only `docs/` or root Markdown files. |
 | `make test-tools` | Test the `elseplane-debug` scripts. Not part of `make test` or CI. |
 | `make test-lints` | Check and test the theme lint rules in `tool/theme_lints`. Not part of `make test`, but CI runs it. |
@@ -102,14 +102,3 @@ listed in `tool/theme_lints/lib/src/scope.dart`. For a real exception, write
 
 The plugin adds a while to each run. For a quick local check, use `flutter analyze --no-plugins`, which
 skips these rules. The full `flutter analyze` is the real check, and it is what CI runs.
-
-## Feature flags
-
-Edit the `static const` values in `lib/app/feature_flags.dart` and rebuild.
-`themeSelection` and `surfaceStyleSelection` default to `false`: the app uses
-Dark and Glass and hides their settings. New users start in Dark and Glass even
-when selection is enabled.
-
-App composition owns these flags and passes them to `AppearanceController`.
-Settings shows only the choices the controller offers. Future tool flags must
-guard activation and keyboard shortcuts as well as toolbar buttons.

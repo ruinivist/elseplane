@@ -42,7 +42,7 @@ Future<void> _start() async {
   final setup = await initializePlatform();
   runApp(
     ElseplaneApp(
-      initialThemeMode: await loadThemeMode(preferences),
+      initialTheme: await loadTheme(preferences),
       initialSurfaceStyle: await loadSurfaceStyle(preferences),
       preferences: preferences,
       libraryStore: setup.library,

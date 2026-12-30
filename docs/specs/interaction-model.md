@@ -327,8 +327,10 @@ Check the finished work against every row, for each object kind it can apply to.
 
 ### Appearance
 
-- New users start in Dark theme and Glass surface style.
-- Compile-time flags independently control theme and surface-style selection. With a flag disabled, the app uses Dark or Glass and omits that selector. With both disabled, Settings omits the Appearance section. Enabling a flag restores its selector and normal preference persistence.
+- Settings → **Appearance** offers **Theme** first, then **Surface style** (Glass or Solid). The two choices are independent. The themes are Starless Dark and Starless Light, in one list by name. New users start with Starless Dark and Glass.
+- A choice applies everywhere at once, without a reload or a fade: the canvas, open dialogs and their backdrops, open menus and the browser bar. It is saved on this device. If saving fails, the choice stays until the app closes and Settings says so.
+- The loading page uses the saved theme from its first frame. If the saved theme is missing, unknown or unreadable, the app and the loading page use Starless Dark.
+- A shared canvas uses the viewer's own theme and surface style. Its Settings omits Appearance.
 - All glass surfaces, including toolbars, menus, and dialogs, use a faint, centered halo outside their rounded bounds; the shadow does not darken the translucent interior.
 - [Surface animations](surface-animations.md) defines shared opening and closing motion for Glass and Solid, with live blur throughout the visible transition.
 - [Selective canvas glass](selective-canvas-glass.md) permits Glass text and code blocks, link cards, and inline media URL cards to use a matching opaque fill instead of translucent live blur when only the canvas background can contribute. This is the sole exception to the block blur and translucency requirements below.

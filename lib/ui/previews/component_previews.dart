@@ -19,18 +19,8 @@ import 'package:material_ui/material_ui.dart';
 
 // ---------- Every state ----------
 
-const controlsPreviewSize = Size(760, 620);
-
 /// Shows each kind of control at rest, current and disabled. Hover, press and Tab through them for the other states.
-@Preview(name: 'Controls dark glass', size: controlsPreviewSize, theme: previewTheme, brightness: Brightness.dark)
-@Preview(name: 'Controls dark solid', size: controlsPreviewSize, theme: previewSolidTheme, brightness: Brightness.dark)
-@Preview(name: 'Controls light glass', size: controlsPreviewSize, theme: previewTheme, brightness: Brightness.light)
-@Preview(
-  name: 'Controls light solid',
-  size: controlsPreviewSize,
-  theme: previewSolidTheme,
-  brightness: Brightness.light,
-)
+@PreviewInEveryTheme('Controls', size: Size(760, 620))
 Widget controlsPreview() => Builder(
   builder: (context) {
     final theme = BTheme.of(context);

@@ -4,6 +4,8 @@
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
+import 'package:elseplane/theme/theme_definition.dart';
+import 'package:elseplane/theme/themes.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,31 +14,47 @@ import 'package:material_ui/material_ui.dart';
 // ---------- Preview theme ----------
 
 PreviewThemeData previewTheme() => const _AppPreviewTheme(SurfaceStyle.glass);
-PreviewThemeData previewSolidTheme() => const _AppPreviewTheme(SurfaceStyle.solid);
 
+/// Draws a preview in [theme], or without one in the Starless theme of the preview's brightness.
 final class _AppPreviewTheme extends PreviewThemeData {
-  const _AppPreviewTheme(this.surfaceStyle);
+  const _AppPreviewTheme(this.surfaceStyle, [this.theme]);
 
   final SurfaceStyle surfaceStyle;
+  final ThemeDefinition? theme;
 
   @override
   Widget apply(BuildContext context, Widget child) => Theme(
     data: buildThemeData(
-      MediaQuery.platformBrightnessOf(context) == Brightness.dark ? starlessDark : starlessLight,
+      theme ?? (MediaQuery.platformBrightnessOf(context) == Brightness.dark ? starlessDark : starlessLight),
       surfaceStyle,
     ),
     child: child,
   );
 }
 
+/// Previews a widget in every theme, with Glass and with Solid.
+final class PreviewInEveryTheme extends MultiPreview {
+  const PreviewInEveryTheme(this.name, {required this.size});
+
+  final String name;
+  final Size size;
+
+  @override
+  List<Preview> get previews => [
+    for (final theme in themes)
+      for (final style in SurfaceStyle.values)
+        Preview(
+          name: '$name, ${theme.name}, ${style.name}',
+          size: size,
+          theme: () => _AppPreviewTheme(style, theme),
+          brightness: theme.brightness,
+        ),
+  ];
+}
+
 // ---------- Theme preview ----------
 
-const themePreviewSize = Size(1100, 1500);
-
-@Preview(name: 'Theme dark glass', size: themePreviewSize, theme: previewTheme, brightness: Brightness.dark)
-@Preview(name: 'Theme dark solid', size: themePreviewSize, theme: previewSolidTheme, brightness: Brightness.dark)
-@Preview(name: 'Theme light glass', size: themePreviewSize, theme: previewTheme, brightness: Brightness.light)
-@Preview(name: 'Theme light solid', size: themePreviewSize, theme: previewSolidTheme, brightness: Brightness.light)
+@PreviewInEveryTheme('Theme', size: Size(1100, 1500))
 Widget themePreview() => const _ThemePreview();
 
 class _ThemePreview extends StatelessWidget {

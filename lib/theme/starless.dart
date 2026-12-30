@@ -1,5 +1,5 @@
 // Defines the colors of Starless Dark and Starless Light.
-// Used by the app shell and previews through buildThemeData.
+// Offered to people through themes.dart.
 
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 // ---------- Dark ----------
 
 const starlessDark = ThemeDefinition(
+  id: 'starless-dark',
+  name: 'Starless Dark',
   brightness: Brightness.dark,
   canvas: Color(0xff16191e),
   surface: Color(0xff252930),
@@ -44,6 +46,8 @@ const starlessDark = ThemeDefinition(
 // ---------- Light ----------
 
 const starlessLight = ThemeDefinition(
+  id: 'starless-light',
+  name: 'Starless Light',
   brightness: Brightness.light,
   canvas: Color(0xfffbf9f7),
   surface: Color(0xffffffff),

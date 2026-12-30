@@ -4,17 +4,17 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_colors.dart';
 import 'package:elseplane/theme/control_style.dart';
-import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/themes.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 // ---------- Tests ----------
 
 void main() {
-  for (final (name, definition) in [('Starless Dark', starlessDark), ('Starless Light', starlessLight)]) {
+  for (final definition in themes) {
     for (final style in SurfaceStyle.values) {
-      test('$name keeps text, markers and focus readable with ${style.name} surfaces', () {
+      test('${definition.name} keeps text, markers and focus readable with ${style.name} surfaces', () {
         final theme = BTheme(definition, style);
         final colors = theme.colors;
         final panel = style == SurfaceStyle.glass ? colors.simulatedGlass : colors.raised;

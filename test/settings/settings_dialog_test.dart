@@ -8,6 +8,7 @@ import 'package:elseplane/settings/settings_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
+import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,40 +61,30 @@ void main() {
     expect(find.textContaining(RegExp('^Build')), findsNothing);
   });
 
-  for (final themeEnabled in [false, true]) {
-    for (final surfaceEnabled in [false, true]) {
-      testWidgets('appearance offers only the available choices with theme $themeEnabled and surface $surfaceEnabled', (
-        tester,
-      ) async {
-        final preferences = TestPreferences();
-        final appearance = _appearance(
-          preferences,
-          offersThemeMode: themeEnabled,
-          offersSurfaceStyle: surfaceEnabled,
-        );
-        await _openCanvasSettings(tester, appearance: appearance);
-        if (!themeEnabled && !surfaceEnabled) {
-          expect(find.text('Appearance'), findsNothing);
-          return;
-        }
-        await tester.tap(find.text('Appearance').last);
-        await tester.pumpAndSettle();
-        final theme = find.byKey(const ValueKey('theme-select'));
-        final surface = find.byKey(const ValueKey('surface-style-select'));
-        expect(theme, themeEnabled ? findsOneWidget : findsNothing);
-        expect(surface, surfaceEnabled ? findsOneWidget : findsNothing);
-        if (themeEnabled) tester.widget<Select<ThemeMode>>(theme).onChanged!(ThemeMode.light);
-        if (surfaceEnabled) tester.widget<Select<SurfaceStyle>>(surface).onChanged!(SurfaceStyle.solid);
-        await tester.pumpAndSettle();
-        if (themeEnabled) expect(tester.widget<Select<ThemeMode>>(theme).value, ThemeMode.light);
-        if (surfaceEnabled) expect(tester.widget<Select<SurfaceStyle>>(surface).value, SurfaceStyle.solid);
-        expect(preferences.saves, [
-          if (themeEnabled) (themePreferenceKey, 'light'),
-          if (surfaceEnabled) (surfaceStylePreferenceKey, 'solid'),
-        ]);
-      });
-    }
-  }
+  testWidgets('Appearance offers the theme and the surface style and saves each choice', (tester) async {
+    final preferences = TestPreferences();
+    await _openCanvasSettings(tester, appearance: _appearance(preferences));
+    await tester.tap(find.text('Appearance').last);
+    await tester.pumpAndSettle();
+    final theme = find.byKey(const ValueKey('theme-select'));
+    final surface = find.byKey(const ValueKey('surface-style-select'));
+    expect(tester.getTopLeft(theme).dy, lessThan(tester.getTopLeft(surface).dy));
+
+    await tester.tap(theme);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(starlessLight.name).last);
+    await tester.pumpAndSettle();
+    await tester.tap(surface);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Solid').last);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: theme, matching: find.text(starlessLight.name)), findsOneWidget);
+    expect(find.descendant(of: surface, matching: find.text('Solid')), findsOneWidget);
+    expect(preferences.saves, [
+      (themePreferenceKey, starlessLight.id),
+      (surfaceStylePreferenceKey, 'solid'),
+    ]);
+  });
 
   testWidgets('Settings without an appearance controller omits Appearance', (tester) async {
     await _openCanvasSettings(tester);
@@ -107,17 +98,17 @@ void main() {
     await _openCanvasSettings(tester, appearance: appearance);
     await tester.tap(find.text('Appearance').last);
     await tester.pumpAndSettle();
-    Select<ThemeMode> select() => tester.widget(find.byKey(const ValueKey('theme-select')));
-    expect(select().value, ThemeMode.dark);
+    Select<ThemeDefinition> select() => tester.widget(find.byKey(const ValueKey('theme-select')));
+    expect(select().value, starlessDark);
 
-    select().onChanged!(ThemeMode.light);
+    select().onChanged!(starlessLight);
     await tester.pump();
-    expect(select().value, ThemeMode.light);
+    expect(select().value, starlessLight);
     expect(_dialogText('Could not save theme preference.'), findsNothing);
 
     save.completeError(StateError('Theme save failed'));
     await tester.pumpAndSettle();
-    expect(select().value, ThemeMode.light);
+    expect(select().value, starlessLight);
     expect(_dialogText('Could not save theme preference.'), findsOneWidget);
 
     // The outcome outlives the section that shows it.
@@ -150,7 +141,7 @@ void main() {
     );
     await tester.tap(find.text('Appearance').last);
     await tester.pumpAndSettle();
-    final changeTheme = tester.widget<Select<ThemeMode>>(find.byKey(const ValueKey('theme-select'))).onChanged!;
+    final changeTheme = tester.widget<Select<ThemeDefinition>>(find.byKey(const ValueKey('theme-select'))).onChanged!;
     final changeSurface = tester
         .widget<Select<SurfaceStyle>>(
           find.byKey(const ValueKey('surface-style-select')),
@@ -159,15 +150,15 @@ void main() {
     final themeError = _dialogText('Could not save theme preference.');
     final surfaceError = _dialogText('Could not save surface style preference.');
 
-    changeTheme(ThemeMode.dark);
-    changeTheme(ThemeMode.light);
+    changeTheme(starlessDark);
+    changeTheme(starlessLight);
     changeSurface(SurfaceStyle.solid);
     firstThemeSave.completeError(StateError('Superseded theme save failed'));
     await tester.pumpAndSettle();
     expect(themeError, findsNothing);
     expect(surfaceError, findsOneWidget);
 
-    changeTheme(ThemeMode.dark);
+    changeTheme(starlessDark);
     await tester.pumpAndSettle();
     expect(themeError, findsOneWidget);
     expect(surfaceError, findsOneWidget);
@@ -175,7 +166,7 @@ void main() {
 
     failSurface = false;
     changeSurface(SurfaceStyle.solid);
-    changeTheme(ThemeMode.dark);
+    changeTheme(starlessDark);
     await tester.pumpAndSettle();
     expect(themeError, findsNothing);
     expect(surfaceError, findsNothing);
@@ -329,16 +320,8 @@ Finder _dialogText(String text) => find.descendant(of: find.byType(SettingsDialo
 
 // ---------- Test helpers ----------
 
-AppearanceController _appearance(
-  TestPreferences preferences, {
-  bool offersThemeMode = true,
-  bool offersSurfaceStyle = true,
-}) {
-  final appearance = AppearanceController(
-    offersThemeMode: offersThemeMode,
-    offersSurfaceStyle: offersSurfaceStyle,
-    preferences: preferences,
-  );
+AppearanceController _appearance(TestPreferences preferences) {
+  final appearance = AppearanceController(preferences: preferences);
   addTearDown(appearance.dispose);
   return appearance;
 }

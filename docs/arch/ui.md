@@ -9,7 +9,7 @@ widget to use.
   live in `lib/canvas/editor/widgets/`. Feature widgets stay with their owning
   feature.
 - `ui/common` depends on Flutter and theme, never on a feature. The theme owns
-  the color roles, the concrete Starless themes, text styles, syntax colors and
+  the color roles, the list of named themes, text styles, syntax colors and
   the fixed spacing, sizes, corners and motion. Components own their layout details;
   equal numeric values alone do not establish shared meaning.
 - Components read semantic `BTheme` values internally. Do not expose visual

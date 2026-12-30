@@ -1,11 +1,14 @@
-// Verifies the shipped appearance, dialog motion, and block backgrounds.
+// Verifies live theme changes, dialog motion, and block backgrounds.
 
-import 'package:elseplane/app/app.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
+import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_definition.dart';
+import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,24 +17,26 @@ import '../canvas/test_helpers.dart';
 // ---------- Tests ----------
 
 void main() {
-  testWidgets('ships dark and glass without appearance settings', (tester) async {
-    await tester.pumpWidget(
-      ElseplaneApp(
-        initialThemeMode: ThemeMode.light,
-        initialSurfaceStyle: SurfaceStyle.solid,
-        libraryStore: TestLibraryStore(),
-        attachmentStore: TestAttachmentStore(),
-      ),
-    );
+  testWidgets('a new theme reaches the canvas, open Settings, its backdrop and the browser bar at once', (
+    tester,
+  ) async {
+    await tester.pumpWidget(testElseplaneApp());
     await tester.pumpAndSettle();
-    final context = tester.element(find.byType(CanvasPage));
-    expect(Theme.of(context).brightness, Brightness.dark);
-    expect(BTheme.of(context).surfaceStyle, SurfaceStyle.glass);
-
     await tester.tap(find.byKey(const ValueKey('settings-button')));
     await tester.pumpAndSettle();
-    expect(find.text('Canvas'), findsWidgets);
-    expect(find.text('Appearance'), findsNothing);
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    BColors colorsAt(Type widget) => BTheme.of(tester.element(find.byType(widget))).colors;
+    expect(colorsAt(CanvasPage).canvas, starlessDark.canvas);
+
+    // A single frame, because the change must not fade in.
+    tester.widget<Select<ThemeDefinition>>(find.byKey(const ValueKey('theme-select'))).onChanged!(starlessLight);
+    await tester.pump();
+    expect(colorsAt(CanvasPage).canvas, starlessLight.canvas);
+    expect(colorsAt(SettingsDialog).canvas, starlessLight.canvas);
+    final barrier = tester.widget<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier));
+    expect(barrier.color.value, colorsAt(SettingsDialog).backdrop);
+    expect(SystemChrome.latestStyle?.statusBarColor, starlessLight.canvas, reason: 'the browser bar');
   });
 
   testWidgets('Glass Settings scales without fading and dims the canvas separately', (tester) async {

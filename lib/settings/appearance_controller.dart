@@ -2,13 +2,15 @@
 // Created by the root app; selected by the app theme and Settings.
 
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_definition.dart';
+import 'package:elseplane/theme/themes.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 // ---------- Saved preferences ----------
 
-const themePreferenceKey = 'elseplane.theme.mode';
+/// The loader in web/index.html reads this one too.
+const themePreferenceKey = 'elseplane.theme';
 const surfaceStylePreferenceKey = 'elseplane.surface.style';
 
 Future<SurfaceStyle> loadSurfaceStyle(SharedPreferencesAsync preferences) async {
@@ -19,49 +21,41 @@ Future<SurfaceStyle> loadSurfaceStyle(SharedPreferencesAsync preferences) async 
   }
 }
 
-Future<ThemeMode> loadThemeMode(SharedPreferencesAsync preferences) async {
+Future<ThemeDefinition> loadTheme(SharedPreferencesAsync preferences) async {
   try {
-    return await preferences.getString(themePreferenceKey) == 'light' ? ThemeMode.light : ThemeMode.dark;
+    return themeById(await preferences.getString(themePreferenceKey));
   } on Object {
-    return ThemeMode.dark;
+    return defaultTheme;
   }
 }
 
 // ---------- Controller ----------
 
 /// Applies each choice immediately and saves choices in the order they were made.
-/// A choice that is not offered keeps its shipped value, whatever was saved.
 class AppearanceController extends ChangeNotifier {
   AppearanceController({
-    required this.offersThemeMode,
-    required this.offersSurfaceStyle,
-    ThemeMode savedThemeMode = ThemeMode.dark,
-    SurfaceStyle savedSurfaceStyle = SurfaceStyle.glass,
+    this._theme = defaultTheme,
+    this._surfaceStyle = SurfaceStyle.glass,
     this._preferences,
-  }) : _themeMode = offersThemeMode ? savedThemeMode : ThemeMode.dark,
-       _surfaceStyle = offersSurfaceStyle ? savedSurfaceStyle : SurfaceStyle.glass;
+  });
 
-  final bool offersThemeMode;
-  final bool offersSurfaceStyle;
   SharedPreferencesAsync? _preferences;
-  ThemeMode _themeMode;
+  ThemeDefinition _theme;
   SurfaceStyle _surfaceStyle;
   Future<void> _saveQueue = Future<void>.value();
 
-  ThemeMode get themeMode => _themeMode;
+  ThemeDefinition get theme => _theme;
   SurfaceStyle get surfaceStyle => _surfaceStyle;
 
   /// Completes when the choice is saved, or with the error that prevented it.
-  Future<void> setThemeMode(ThemeMode mode) {
-    assert(offersThemeMode, 'Theme selection is not offered.');
-    _themeMode = mode;
+  Future<void> setTheme(ThemeDefinition theme) {
+    _theme = theme;
     notifyListeners();
-    return _save(themePreferenceKey, mode.name);
+    return _save(themePreferenceKey, theme.id);
   }
 
   /// Completes when the choice is saved, or with the error that prevented it.
   Future<void> setSurfaceStyle(SurfaceStyle style) {
-    assert(offersSurfaceStyle, 'Surface style selection is not offered.');
     _surfaceStyle = style;
     notifyListeners();
     return _save(surfaceStylePreferenceKey, style.name);

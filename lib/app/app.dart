@@ -2,7 +2,6 @@
 // Created by the Flutter entry point; Workspace connects feature lifetimes.
 
 import 'package:elseplane/app/app_platform.dart' as platform;
-import 'package:elseplane/app/feature_flags.dart';
 import 'package:elseplane/app/shared_canvas.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
@@ -11,9 +10,11 @@ import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
-import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_data.dart';
+import 'package:elseplane/theme/theme_definition.dart';
+import 'package:elseplane/theme/themes.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -25,7 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Used as the root widget created by the application bootstrap.
 class ElseplaneApp extends StatefulWidget {
   const ElseplaneApp({
-    this.initialThemeMode = ThemeMode.dark,
+    this.initialTheme = defaultTheme,
     this.initialSurfaceStyle = SurfaceStyle.glass,
     this.preferences,
     this.attachmentStore,
@@ -42,7 +43,7 @@ class ElseplaneApp extends StatefulWidget {
     super.key,
   });
 
-  final ThemeMode initialThemeMode;
+  final ThemeDefinition initialTheme;
   final SurfaceStyle initialSurfaceStyle;
   final SharedPreferencesAsync? preferences;
   final AttachmentStore? attachmentStore;
@@ -65,10 +66,8 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
   // ---------- State ----------
 
   late final _appearance = AppearanceController(
-    offersThemeMode: FeatureFlags.themeSelection,
-    offersSurfaceStyle: FeatureFlags.surfaceStyleSelection,
-    savedThemeMode: widget.initialThemeMode,
-    savedSurfaceStyle: widget.initialSurfaceStyle,
+    theme: widget.initialTheme,
+    surfaceStyle: widget.initialSurfaceStyle,
     preferences: widget.preferences,
   );
   late final LibraryStore _libraryStore = widget.libraryStore ?? platform.createLibraryStore();
@@ -84,6 +83,12 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
   void _openMyLibrary() {
     platform.leaveGitHubShareRoute();
     setState(() => _shareRoute = null);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _appearance.addListener(() => platform.showPageTheme(_appearance.theme.id));
   }
 
   @override
@@ -126,15 +131,19 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
       child: ListenableBuilder(
         listenable: _appearance,
         builder: (context, _) {
-          final theme = _appearance.themeMode == ThemeMode.light ? starlessLight : starlessDark;
+          final theme = _appearance.theme;
           return MaterialApp(
             key: ValueKey(route != null),
             title: 'elseplane',
             debugShowCheckedModeBanner: false,
             theme: buildThemeData(theme, _appearance.surfaceStyle),
             themeAnimationStyle: AnimationStyle.noAnimation,
-            // Colors the browser bar and the installed app's title bar.
             color: theme.canvas,
+            // Colors the browser bar and the installed app's title bar. Without it, MaterialApp clears that color.
+            builder: (_, child) => AnnotatedRegion(
+              value: SystemUiOverlayStyle(statusBarColor: theme.canvas),
+              child: child!,
+            ),
             // An unnamed initial route lets the browser retain the share URL on refresh.
             onGenerateInitialRoutes: sharedHome == null ? null : (_) => [MaterialPageRoute<void>(builder: sharedHome)],
             routes: sharedHome == null ? const {} : {'/': sharedHome},

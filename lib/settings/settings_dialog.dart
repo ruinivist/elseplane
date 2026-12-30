@@ -8,6 +8,8 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/theme/theme_definition.dart';
+import 'package:elseplane/theme/themes.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -83,11 +85,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   // ---------- Theme selection ----------
 
-  Future<void> _changeTheme(ThemeMode mode) async {
+  Future<void> _changeTheme(ThemeDefinition theme) async {
     final attempt = ++_themeSaveAttempt;
     setState(() => _themeSaveFailed = false);
     try {
-      await context.read<AppearanceController>().setThemeMode(mode);
+      await context.read<AppearanceController>().setTheme(theme);
     } on Object {
       if (mounted && attempt == _themeSaveAttempt) setState(() => _themeSaveFailed = true);
     }
@@ -236,11 +238,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
     required EdgeInsets padding,
     bool horizontal = false,
   }) {
-    final appearanceOffered = context.select<AppearanceController?, bool>(
-      (appearance) => appearance != null && (appearance.offersThemeMode || appearance.offersSurfaceStyle),
-    );
     final children = [
-      if (appearanceOffered)
+      if (context.select<AppearanceController?, bool>((appearance) => appearance != null))
         _navigationItem(
           context,
           section: _SettingsSection.appearance,
@@ -335,7 +334,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       _SettingsSection.appearance => _AppearanceSettings(
         themeSaveFailed: _themeSaveFailed,
         surfaceSaveFailed: _surfaceSaveFailed,
-        onThemeModeChanged: _changeTheme,
+        onThemeChanged: _changeTheme,
         onSurfaceStyleChanged: _changeSurfaceStyle,
       ),
       _SettingsSection.canvas => _canvasContent(context),
@@ -492,13 +491,13 @@ class _AppearanceSettings extends StatelessWidget {
   const _AppearanceSettings({
     required this.themeSaveFailed,
     required this.surfaceSaveFailed,
-    required this.onThemeModeChanged,
+    required this.onThemeChanged,
     required this.onSurfaceStyleChanged,
   });
 
   final bool themeSaveFailed;
   final bool surfaceSaveFailed;
-  final ValueChanged<ThemeMode> onThemeModeChanged;
+  final ValueChanged<ThemeDefinition> onThemeChanged;
   final ValueChanged<SurfaceStyle> onSurfaceStyleChanged;
 
   @override
@@ -508,35 +507,28 @@ class _AppearanceSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (appearance.offersThemeMode) ...[
-          Text('Theme', style: theme.typo.label),
-          const SizedBox(height: BSpacing.related),
-          Select<ThemeMode>(
-            key: const ValueKey('theme-select'),
-            value: appearance.themeMode,
-            options: const [
-              SelectOption(value: ThemeMode.light, label: 'Light'),
-              SelectOption(value: ThemeMode.dark, label: 'Dark'),
-            ],
-            onChanged: onThemeModeChanged,
-          ),
-          if (themeSaveFailed) const _InlineStatus('Could not save theme preference.'),
-        ],
-        if (appearance.offersSurfaceStyle && appearance.offersThemeMode) const SizedBox(height: BSpacing.group),
-        if (appearance.offersSurfaceStyle) ...[
-          Text('Surface style', style: theme.typo.label),
-          const SizedBox(height: BSpacing.related),
-          Select<SurfaceStyle>(
-            key: const ValueKey('surface-style-select'),
-            value: appearance.surfaceStyle,
-            options: const [
-              SelectOption(value: SurfaceStyle.solid, label: 'Solid'),
-              SelectOption(value: SurfaceStyle.glass, label: 'Glass'),
-            ],
-            onChanged: onSurfaceStyleChanged,
-          ),
-          if (surfaceSaveFailed) const _InlineStatus('Could not save surface style preference.'),
-        ],
+        Text('Theme', style: theme.typo.label),
+        const SizedBox(height: BSpacing.related),
+        Select<ThemeDefinition>(
+          key: const ValueKey('theme-select'),
+          value: appearance.theme,
+          options: [for (final option in themes) SelectOption(value: option, label: option.name)],
+          onChanged: onThemeChanged,
+        ),
+        if (themeSaveFailed) const _InlineStatus('Could not save theme preference.'),
+        const SizedBox(height: BSpacing.group),
+        Text('Surface style', style: theme.typo.label),
+        const SizedBox(height: BSpacing.related),
+        Select<SurfaceStyle>(
+          key: const ValueKey('surface-style-select'),
+          value: appearance.surfaceStyle,
+          options: const [
+            SelectOption(value: SurfaceStyle.solid, label: 'Solid'),
+            SelectOption(value: SurfaceStyle.glass, label: 'Glass'),
+          ],
+          onChanged: onSurfaceStyleChanged,
+        ),
+        if (surfaceSaveFailed) const _InlineStatus('Could not save surface style preference.'),
       ],
     );
   }
