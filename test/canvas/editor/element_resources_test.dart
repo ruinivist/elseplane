@@ -582,10 +582,14 @@ Future<void> _cacheImage(WidgetTester tester, {ImageProvider<Object>? provider})
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawRect(const ui.Rect.fromLTWH(0, 0, 1, 1), ui.Paint()..color = const ui.Color(0xff000000));
   final image = (await tester.runAsync(() => recorder.endRecording().toImage(1, 1)))!;
-  PaintingBinding.instance.imageCache.putIfAbsent(
-    provider ?? MemoryImage(onePixelPngBytes),
-    () => OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: image))),
-  );
+  // An earlier test can leave an entry for the same bytes, which would win over this one.
+  PaintingBinding.instance.imageCache
+    ..clear()
+    ..clearLiveImages()
+    ..putIfAbsent(
+      provider ?? MemoryImage(onePixelPngBytes),
+      () => OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: image))),
+    );
 }
 
 Future<void> _pan(WidgetTester tester, double dx) async {
