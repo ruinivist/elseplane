@@ -127,12 +127,13 @@ class _TreeDropRowState extends State<TreeDropRow> {
         if (_accepts(details.data)) widget.onMove(details.data.id, _position(details.offset));
         setState(() => _hover = null);
       },
-      builder: (context, _, _) => Stack(
+      builder: (context, drags, _) => Stack(
         fit: StackFit.passthrough,
         children: [
           ColoredBox(
             color: _hover == TreeDropPosition.inside ? theme.colors.dropTarget : Colors.transparent,
-            child: row,
+            // A row under a drag would also paint its hover, which hides the drop color.
+            child: IgnorePointer(ignoring: drags.isNotEmpty, child: row),
           ),
           // The line starts at the level where the dragged row will land.
           if (_hover case final position? when position != TreeDropPosition.inside)
