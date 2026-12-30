@@ -43,7 +43,7 @@ Settled by the owner after reviewing before and after examples:
 - Delete uses the Material trash icon that blocks have today
   (`Icons.delete_outline`), in every place. All other icons use Lucide.
 - Older canvases get no support: no conversion and no fallback in the app. The example
-  files in the repository are updated once, by hand.
+  files in the repository are converted once, ad hoc, and the script is never committed.
 - The theme picker goes in Settings, in the Appearance section.
 - JSON themes are out of the plan.
 - In Dark, a current item brightens to `#303D4D` when hovered. The active tool and
@@ -353,8 +353,8 @@ Items 16 and 17 in the approved design.
 - [ ] Raise the canvas and clipboard format versions, and reject older data as today. A
   failed load must write nothing, and an import must not replace a local canvas with a file
   it skipped.
-- [ ] Update the demo canvas and the example in `docs/examples`. If a script helps, do not
-  commit it.
+- [ ] Update the demo canvas and the example in `docs/examples`, and check that both open.
+  Commit only the updated files.
 - [ ] Update the picker, defaults, clipboard, sharing and frame previews.
 - [ ] Choose a readable label color automatically when a fill needs it.
 - [ ] Preview transparent colors over the canvas color instead of white.
@@ -365,6 +365,10 @@ Items 16 and 17 in the approved design.
 and the copy of each one last committed to GitHub, before it opens. After this stage an
 existing library will not open at all, and older exports and GitHub copies will not import.
 The owner's own canvases are handled separately, outside this plan.
+
+**Never commit conversion code.** Convert old canvases ad hoc with a throwaway script, check
+that the result opens, then delete the script. No converter, migration or helper goes in the
+app, the tools or the tests.
 
 A GitHub commit still replaces the file at its path without reading it, as
 [ADR 0005](../adr/0005-folder-based-canvas-transfers.md) says. That includes an old canvas.
