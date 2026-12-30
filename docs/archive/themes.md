@@ -1,7 +1,8 @@
 # Consistent UI and multiple themes
 
-Status: active. The owner approved every item and started the work on
-30 December 2026. The [checklist](#checklist) shows what is done.
+Status: complete, 2026-12-30. Branch: `t3/audit-theme-consistency-extensibility`,
+from `main` at `a5fb5e5`. The [theme guide](../arch/theme.md) is the contract from
+here on; this plan records how the code got there.
 
 ## Scope
 
@@ -24,7 +25,7 @@ Checked against `a5fb5e5`. Rebase and check again before each stage.
 - Few raw colors are left outside `lib/theme`, mostly in the color picker. About 20
   icon sizes and 20 durations are typed directly into widgets.
 - Users only get Dark with Glass. `themeSelection` and `surfaceStyleSelection` in
-  `feature_flags.dart` stay off until stage 6.
+  `feature_flags.dart` stayed off until stage 6.
 - Every selected canvas object already has one shared ring. Leave it alone.
 - Canvas files are version 14 and store every color in one format.
 

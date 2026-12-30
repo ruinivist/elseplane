@@ -1,7 +1,7 @@
 # Theme guide
 
-Status: rules approved by the owner on 30 December 2026. The code is catching up
-through the [themes plan](../plans/themes.md).
+Status: rules approved by the owner on 30 December 2026. The
+[completed plan](../archive/themes.md) records the change.
 
 This guide says which color, text style, size, icon and shared widget to use.
 [UI architecture](ui.md) says where the code lives, and the

@@ -8,7 +8,7 @@ I reviewed the six comparison images, all four canvas images, the individual sta
 
 ## Owner decisions after this review
 
-These replace the matching advice below. The [themes plan](../../plans/themes.md)
+These replace the matching advice below. The [themes plan](../../archive/themes.md)
 is current.
 
 | Section | This document says | Decision |

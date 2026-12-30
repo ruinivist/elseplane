@@ -10,7 +10,7 @@ Short names: `select.dart`, `surface_dialog.dart`, `menu_surface.dart`, `context
 
 The [design direction](6-design-direction.md) reviewed this audit. Where a
 recommendation below differs from this table, the table wins. Stages refer to
-the [themes plan](../../plans/themes.md). The owner has reviewed these
+the [themes plan](../../archive/themes.md). The owner has reviewed these
 decisions. The plan records the results.
 
 | Proposal | Decision | Stage |

@@ -13,7 +13,7 @@ visible now. "Impact" means impact once themes are selectable, unless noted.
 
 The [design direction](6-design-direction.md) reviewed this audit. Where a
 recommendation below differs from this table, the table wins. Stages refer to
-the [themes plan](../../plans/themes.md). The owner has reviewed these
+the [themes plan](../../archive/themes.md). The owner has reviewed these
 decisions. The plan records the results.
 
 | Finding or topic | Decision | Stage |
