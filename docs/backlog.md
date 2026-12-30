@@ -110,6 +110,14 @@ confirmed behavior.
   corner radius while keeping a visible keyboard focus indicator. Use
   **Cancel** and **Import canvases** in the GitHub import confirmation as the
   first example; check other dialogs and Settings before applying the styles.
+- **Automatic Text color:** After picking a color for a Text, there is no way back to
+  the automatic one that follows the theme. Shape labels have **Use outline color**
+  for this.
+- **Shape button name:** The toolbar button always says "Rect" and "Draw rounded
+  rectangle", even when another shape is chosen. See `canvas_tool_button.dart`.
+- **Local links in Markdown:** Let a link such as `[notes](notes.md)` open that canvas
+  or file inside Elseplane. Today it is treated as a web address and opens
+  `https://notes.md`.
 - **File switching:** More comprehensive file switching support was requested;
   identify the missing workflow before extending it.
 - **Responsive layout:** An old idea says the app is not responsive. Define
