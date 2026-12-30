@@ -19,12 +19,12 @@ This guide says which color, text style, size, icon and shared widget to use.
 5. Follow the [state rules](#states) for anything clickable, and make every action work
    from the keyboard.
 6. Give every icon-only button a tooltip. It also names the button for screen readers.
-7. Check Dark and Light, with Glass and Solid, plus large text and a narrow window. Use the
-   widget previews, because the app only offers Dark with Glass for now.
+7. Check every theme with Glass and Solid, plus large text and a narrow window. The widget
+   previews show them side by side.
 8. Give a widget in `lib/ui/common` a preview.
 
-Some icons and the layout of rows, headers and dialogs still change in stages 4 to 6 of the plan. Each
-stage updates this guide.
+Some icons and the layout of rows, headers and dialogs still change in stage 4 of the plan, which
+updates this guide.
 
 ## Colors
 
@@ -220,4 +220,25 @@ apart. Name it by purpose: `dropTarget`, not `lightBlue`. Add an optional overri
 `ThemeDefinition` and the role to `BColors`, with a default calculated from the theme's main
 colors, so existing themes keep working. Then show it in the theme preview and add it here.
 
-Stage 6 of the plan adds the steps for a new theme.
+## Adding a theme
+
+People see one flat list of named themes. A light and a dark version are two themes.
+
+1. Define a `ThemeDefinition` in `lib/theme`, in the file of its family or a new one. Set the
+   `brightness`, the eight main colors and `syntax`. The `id` is saved on people's devices, so it
+   never changes. The `name` is what Settings shows, and it can.
+2. Add it to `themes` in `lib/theme/themes.dart`. Settings, the previews and the contrast test read
+   that list.
+3. Add its brightness, `canvas` and `secondary` to the styles at the top of `web/index.html`, in a
+   rule like the one for `starless-light`. The page needs them before Dart loads.
+4. Run `flutter test test/theme`. It names each color pair that is hard to read, and fails if step 3
+   is missing or differs.
+5. Run `make preview` and look at **Theme** and **Controls** in your theme, with Glass and Solid. Add
+   an override only where a calculated color looks wrong.
+6. Choose it in the app and look at a canvas with text, code, shapes and an image, an open dialog and
+   a menu. Reload to see the loading page.
+
+If a widget looks wrong, fix its role or the shared widget, never the widget for one theme. To make
+another theme the default, change `defaultTheme`, the plain `:root` rule in `web/index.html`, both
+colors in `web/manifest.json` and the window color in `linux/runner/my_application.cc`. The same
+tests check them.

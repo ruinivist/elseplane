@@ -382,15 +382,15 @@ Done when the checks for this stage under Verification pass.
 
 Item 18 in the approved design.
 
-- [ ] Replace the light/dark setting with a flat list of named themes and
+- [x] Replace the light/dark setting with a flat list of named themes and
   stable ids. An unknown id falls back to the default.
-- [ ] Show the theme list in the existing Appearance section of Settings.
-- [ ] Update an open Settings dialog, its backdrop, the canvas and the browser bar together
+- [x] Show the theme list in the existing Appearance section of Settings.
+- [x] Update an open Settings dialog, its backdrop, the canvas and the browser bar together
   when the theme changes. Today the backdrop keeps the color it opened with.
-- [ ] Make the web loader follow the saved theme from its first frame. Fall back to the
+- [x] Make the web loader follow the saved theme from its first frame. Fall back to the
   default when storage is blocked, the id is unknown or the setting is off.
-- [ ] Add "how to add a theme" to the guide, and follow it for the second theme.
-- [ ] Ship the second theme and check it in Glass and Solid. Then turn on both
+- [x] Add "how to add a theme" to the guide, and follow it for the second theme.
+- [x] Ship the second theme and check it in Glass and Solid. Then turn on both
   `themeSelection` and `surfaceStyleSelection`. New users still start in Dark with Glass.
 
 Done when switching, restarting, shared canvases and the installed app all show the right
