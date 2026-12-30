@@ -154,6 +154,13 @@ then read the authority relevant to the work. Do not create a separate
   incremental refactors while keeping ADR 0004 deferred.
   [Theme review](research/theme-review.html) shows the approved look of each item in
   the themes plan, before and after. Open it in a browser.
+  The theme audit behind it covers [hardcoded values](research/theme-audit/1-hardcoded.md),
+  [inconsistencies](research/theme-audit/2-inconsistency.md),
+  [widget reuse](research/theme-audit/3-reuse.md),
+  [theme architecture](research/theme-audit/4-architecture.md),
+  [canvas content and startup](research/theme-audit/5-content-startup.md) and the
+  [design direction](research/theme-audit/6-design-direction.md). The plan and theme guide
+  win where they differ.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
 - [Archive](archive/) preserves superseded notes and completed work for history.
 
