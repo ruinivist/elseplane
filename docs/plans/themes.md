@@ -8,6 +8,9 @@ implemented yet, and work starts only when the owner says so.
 Make the UI coherent, style each kind of control in one place, and support many
 themes. Theme files that users write as JSON are not planned for now.
 
+The [approved design](../research/theme-review.html) shows every item before and after.
+Open the file in a browser. If it and this plan differ, follow this plan.
+
 This plan does not override accepted specifications. Each stage lists the ones to
 change.
 
@@ -198,12 +201,16 @@ relative path. Its analyzer dependency has to move with Flutter upgrades.
 - Before stage 2, capture the main screens in Dark with Glass, and compare them after
   it. That stage must not change how the app looks, apart from the approved dialog
   backdrop.
+- Before closing a stage, compare the app with that stage's items in the
+  [approved design](../research/theme-review.html), including its small changes.
 - Write each part of the guide in the stage that builds it, so it only describes what
   exists. Move lasting rules out of this plan as they land, then archive it.
 
 ## Checklist
 
 ### 1. Quick fixes (Small ↓)
+
+Items 1–3 in the approved design.
 
 - [x] Make Arrange and Delete ordinary icon buttons. Main already did this in
   `element_transform_controls.dart`.
@@ -215,6 +222,8 @@ The interrupted-press bug on the Arrange, Lock and Delete buttons stays a separa
 [backlog](../backlog.md) entry.
 
 ### 2. Theme foundation (Large)
+
+Item 4 in the approved design.
 
 - [ ] Move the `ThemeData` mapping out of `starless.dart` into one shared
   function. Starless keeps only its values.
@@ -233,10 +242,13 @@ changes. The theme setting stays switched off. A raw color in a widget fails the
 
 ### 3. Consistent controls (Medium ↓)
 
+Items 5–11 in the approved design.
+
 - [ ] Apply the state rules, removing each local override in the same change.
 - [ ] Style buttons, menus, dropdowns, switches, sliders and swatches once.
 - [ ] Move sizes, corners, text and motion to the scales, then turn on those lint rules.
 - [ ] Add the state rules and shared controls to the guide.
+- [ ] Line up the switch label in tool panels with the other labels.
 - [ ] Box the form and search fields, and use one backdrop.
 - [ ] Update the backdrop rule in
   [surface animations](../specs/surface-animations.md).
@@ -245,6 +257,8 @@ Done when Dark and Light, each in Glass and Solid, pass a visual check of
 hover, press, current, keyboard focus and disabled.
 
 ### 4. Shared widgets (Medium ↓)
+
+Items 12–15 in the approved design.
 
 - [ ] Share the action dialog layout, confirmation helper, inline status and
   tool setting row. Show errors in `danger` inside the panel they belong to,
@@ -257,6 +271,8 @@ hover, press, current, keyboard focus and disabled.
 - [ ] Size the Arrange menu to its longest label, and use regular weight for Auto.
 
 ### 5. Canvas colors (Large)
+
+Items 16 and 17 in the approved design.
 
 - [ ] Update the Appearance, Text and Shape rules in the
   [interaction model](../specs/interaction-model.md) and the
@@ -272,6 +288,8 @@ hover, press, current, keyboard focus and disabled.
   by eye.
 
 ### 6. Multiple themes (Medium)
+
+Item 18 in the approved design.
 
 - [ ] Replace the light/dark setting with a flat list of named themes and
   stable ids. An unknown id falls back to the default.
@@ -294,7 +312,8 @@ settings, touch, large text, Glass over detailed images, and the installed app.
 
 ## Not in this plan
 
-- JSON themes (Large). The eight named colors leave room for them later.
+- JSON themes (Large, item 19 in the approved design). The eight named colors
+  leave room for them later.
 - Merging the two trees or the two dropdown types, a shared block surface, and
   gesture refactors.
 - Document fonts, images and PDF pages, which themes never change.

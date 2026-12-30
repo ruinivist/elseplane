@@ -150,6 +150,8 @@ then read the authority relevant to the work. Do not create a separate
   [Editor input and command modularity](research/editor-input-and-command-modularity.md)
   records why object duplication spanned 15 files and the recommended
   incremental refactors while keeping ADR 0004 deferred.
+  [Theme review](research/theme-review.html) shows the approved look of each item in
+  the themes plan, before and after. Open it in a browser.
 - [Artifacts](artifacts/) holds screenshot boards linked from research entries.
 - [Archive](archive/) preserves superseded notes and completed work for history.
 
