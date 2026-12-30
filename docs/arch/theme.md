@@ -23,9 +23,6 @@ This guide says which color, text style, size, icon and shared widget to use.
    previews show them side by side.
 8. Give a widget in `lib/ui/common` a preview.
 
-Some icons and the layout of rows, headers and dialogs still change in stage 4 of the plan, which
-updates this guide.
-
 ## Colors
 
 Read them from `BTheme.of(context).colors`. Their values live only in `lib/theme`. A theme sets
@@ -94,7 +91,8 @@ already use it through the app theme, so most code needs nothing. Never paint a 
 | `rowStyle` | A `TextButton` that is a row in a list, with the same options |
 | `filledStyle` with `danger: true` | The `FilledButton` that confirms a loss |
 
-Change its sizes with `copyWith`, never its colors.
+Change its sizes with `copyWith`. Never set a color there that a state should decide. The few exceptions
+remove an edge, use the text color of another shared style, or mark the active tool's icon.
 
 | State | Look |
 | --- | --- |
@@ -144,7 +142,7 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 | --- | --- |
 | Spacing, `BSpacing` | `tight` 4 inside a group, `related` 8 between related items, `panel` 12 for panel padding, `group` 16 between groups |
 | Dialogs | `BSpacing.dialog` 24 at the top and sides, `BSpacing.group` 16 above and below the buttons |
-| Corners, `BGeo` | `radiusSmall` 4 for list rows and tooltips, `radiusMedium` 8 for controls and menus, `radiusLarge` 10 for panels and dialogs |
+| Corners, `BGeo` | `radiusSmall` 4 for list rows and tooltips, `radiusMedium` 8 for controls, menus and the roomier rows of Settings and Find, `radiusLarge` 10 for panels and dialogs |
 | Heights, `BSizes` | `controlSmall` 32 for tree rows, small icon buttons, swatches and the color code field. `controlLarge` 40 for the main toolbar and buttons that float on the canvas. `controlMedium` 36 for everything else |
 | Icons, `BSizes` | `iconSmall` 16 in menus, fields, checks and arrows. `iconMedium` 18 for actions |
 | Lines | 1 for edges, 2 for focus and selection |
@@ -159,8 +157,8 @@ In logical pixels. Heights are minimums, so controls can grow with large text.
 
 ## Icons
 
-Use Lucide, except for Delete, which is always `Icons.delete_outline`. Some older code still
-uses other icons. Leave it to stage 4 and do not copy it. Logos and drawings are not icons.
+Use `LucideIcons`, except for Delete, which is always `BIcons.delete`. `flutter analyze` reports any
+other icon. Logos and drawings are not icons.
 
 ## Which widget to use
 
@@ -171,7 +169,9 @@ them colors, corners or text styles. The rest live in `lib/ui/common`.
 | --- | --- |
 | A panel or menu background | `Surface` |
 | A dialog | `showScaleDialog` with `SurfaceDialog`. Never Flutter's `showDialog` |
-| A yes or no question | `showScaleDialog` with `SurfaceConfirmationDialog` |
+| A yes or no question | `showConfirmation`. Pass `danger: true` if yes loses something |
+| A form or other content with buttons below it | `showScaleDialog` with `SurfaceConfirmationDialog` |
+| The title of a panel, with its buttons | `PanelHeader` |
 | The main action in a group | `FilledButton`. One per group |
 | Another action of equal weight | `OutlinedButton` |
 | Cancel or a small utility action | `TextButton` |
@@ -179,11 +179,21 @@ them colors, corners or text styles. The rest live in `lib/ui/common`.
 | An on/off setting | `LabeledSwitch` |
 | One choice from a list | `Select`, or `SearchableSelect` if the list is long |
 | A number in steps | `DiscreteSlider` |
-| The color of a canvas object | `CanvasColorControl` |
+| The color of a canvas object | `CanvasColorControl`, with a key of its own so the page remembers whether its picker is open |
 | Any other color | `ColorControl` |
 | A right-click or command menu | `ContextMenu` |
-| Reordering rows in a tree | `TreeDropRow` |
+| Rows in a tree, with dragging | `TreeDropRow`. Its `style` and `indentOf` set the look and the 16 px indent |
+| Arrow keys in a list whose search field keeps focus | `revealRow` |
+| An error or note inside a panel | `InlineStatus` |
 | News or a problem from the workspace or canvas | `NotificationController` |
+
+These live in `lib/canvas/editor/widgets`:
+
+| You need | Use |
+| --- | --- |
+| A named option in a tool panel | `ToolSetting` |
+| The background of a text or code block | `BackgroundSetting` |
+| Arrange or Lock beside one object or a group | `ArrangeButton` and `LockButton` |
 
 If nothing fits, build the widget with its feature. Move it to `lib/ui/common` once a second
 place needs it.
@@ -194,7 +204,7 @@ button, because undo brings the object back.
 
 **Dialogs.** `showScaleDialog` dims the canvas with `backdrop`. Explorer and Find pass
 `dimmed: false`. A confirmation opens with focus on the dialog itself, so Enter does nothing
-until the user picks a button. A form opens in its first field.
+until the user picks a button. A form opens in its first field, so pass `focusesContent: true`.
 
 **Fields.** Form and search fields get their box from the app theme: `surface` inside, a 1 px
 `controlBorder` edge that becomes 2 px `indicator` while editing, `radiusMedium` corners and 12
@@ -203,8 +213,7 @@ it for screen readers only while it is empty, so add a `Semantics` label for whe
 Fields typed directly on the canvas, including titles, and renames in a list have no box: set
 `border: InputBorder.none` and `filled: false`.
 
-**Errors.** Show an error in the panel it belongs to, as `body` text in `danger`, 8 px below what
-caused it. Use a notification for anything that happens on the canvas itself.
+**Errors.** Show an error in the panel it belongs to with `InlineStatus`, right below what caused it. Use a notification for anything that happens on the canvas itself.
 
 ## Contrast
 

@@ -36,31 +36,19 @@ confirmed behavior.
   accessibility control, which turns on the accessibility layer. After that, Tab and
   Shift+Tab stay on the zoom control. Tab from the canvas works. Next: check it
   together with screen reader support.
+- **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
+  only canvases in an old format skips them, but still creates their empty folders.
+  See `lib/library/library_controller.dart` and `lib/library/transfer/canvas_transfer.dart`.
+- **Seen in code — custom colors need a mouse:** The color square and the hue and alpha
+  tracks in `lib/ui/common/color_picker.dart` cannot be used from the keyboard. Only the
+  color code field can.
 - **Reported — slow GitHub imports:** Imports can take unreasonably long.
   Reproduce with a representative repository and time preparation and saving
   separately to identify where the delay occurs.
-- **Audit candidate — dropdown trigger focus:** The source audit reports that
-  closed dropdowns lack visible keyboard-focus styling. Runtime behavior was
-  not checked; reproduce with keyboard focus before changing the style.
-  [Audit details](research/ui-consistency-audit.md#1-dropdown-triggers-lose-keyboard-focus-styling).
 - **Reported — text preview sizing:** An old issue says preview sizing differs
   substantially from edit-mode sizing. Compare both modes and identify the
   expected dimensions. In the web build, the first line of a Text moves about
   4 px when typing starts.
-- **Audit candidate — file-row feedback:** The source audit reports that row
-  backgrounds cover hover, focus, and pressed feedback. Verify in the browser.
-  [Audit details](research/ui-consistency-audit.md#3-the-current-file-row-covers-its-own-interaction-feedback).
-- **Audit candidate — dropdown option overlays:** The source audit reports an
-  extra Flutter overlay tint. Confirm rendered behavior before changing it.
-  [Audit details](research/ui-consistency-audit.md#4-dropdown-options-receive-an-extra-flutter-overlay).
-- **Audit candidate — selected swatch focus border:** The source audit reports
-  that selection styling can replace focus borders. Verify keyboard focus and
-  selection together.
-  [Audit details](research/ui-consistency-audit.md#5-selection-borders-override-keyboard-focus-borders).
-- **Audit candidate — title and Settings navigation states:** The source audit
-  reports partial button-state styling. Verify focus and press states in the
-  browser.
-  [Audit details](research/ui-consistency-audit.md#6-canvas-title-and-settings-navigation-recreate-partial-button-states).
 
 - **Accepted, not planned — slow paste ends a drag:** If a paste is still loading
   when a drag starts and lands before release, `_operationFinished` in
@@ -105,11 +93,6 @@ confirmed behavior.
 
 ## Improvements
 
-- **App-wide button styling:** Define shared primary and secondary button
-  styles so paired actions align and have consistent height, padding, and
-  corner radius while keeping a visible keyboard focus indicator. Use
-  **Cancel** and **Import canvases** in the GitHub import confirmation as the
-  first example; check other dialogs and Settings before applying the styles.
 - **Automatic Text color:** After picking a color for a Text, there is no way back to
   the automatic one that follows the theme. Shape labels have **Use outline color**
   for this.
@@ -233,6 +216,3 @@ confirmed behavior.
 - **Physical touchpad and stylus checks remain open.** Implementation and
   automated checks are complete; perform the remaining hardware checks in the
   [active Grid migration plan](plans/grid-migration.md#7-verify-and-finish).
-- **UI consistency audit needs browser confirmation.** Its seven findings are
-  source-review candidates, not runtime-verified defects; follow the linked
-  [audit](research/ui-consistency-audit.md) when validating them.

@@ -321,16 +321,16 @@ narrow window.
 
 Items 12–15 in the approved design.
 
-- [ ] Share the action dialog layout, confirmation helper, inline status and
+- [x] Share the action dialog layout, confirmation helper, inline status and
   tool setting row. Show errors in `danger` inside the panel they belong to,
   including Explorer and GitHub settings.
-- [ ] Share the icon button used beside one object and in the group popup.
-- [ ] Give Explorer and Outline the same rows and headers: arrow in front, 16 px indent,
+- [x] Share the icon button used beside one object and in the group popup.
+- [x] Give Explorer and Outline the same rows and headers: arrow in front, 16 px indent,
   hover across the full row, and an **Explorer** heading. Keep their behavior separate.
-- [ ] Use Lucide icons throughout, except for Delete. Point every Delete button
+- [x] Use Lucide icons throughout, except for Delete. Point every Delete button
   and menu entry at one shared icon, including the canvas and Explorer menus.
-- [ ] Turn on the icon lint rule, and list the shared widgets in the guide.
-- [ ] Size the Arrange menu to its longest full row, including the icon and shortcut, and
+- [x] Turn on the icon lint rule, and list the shared widgets in the guide.
+- [x] Size the Arrange menu to its longest full row, including the icon and shortcut, and
   place it using that width. Use regular weight for Auto.
 
 Reuse `SurfaceConfirmationDialog` for the GitHub commit dialog, and keep its checks and
