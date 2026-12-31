@@ -37,7 +37,7 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 | `raised` | The thumb of a switch that is on, color picker handles, the button that opens the custom color picker, the value bubble of a slider and drag previews. For panels use `Surface` |
 | `inset` | Quotes, code fences and disabled filled buttons |
 | `backdrop` | The dimming behind a dialog |
-| `shadow` | The shadow of drag previews and color picker handles. The shadow of `Surface` is the same in every theme |
+| `shadow` | The shadow of PDF pages, drag previews and color picker handles. The shadow of `Surface` is the same in every theme |
 | `text` | Body text and menu rows |
 | `strong` | Headings, titles and labels |
 | `secondary` | Ordinary icons, hints, shortcuts and supporting text |

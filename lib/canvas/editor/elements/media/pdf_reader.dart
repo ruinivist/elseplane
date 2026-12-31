@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
+import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -147,6 +148,10 @@ class _PagesState extends State<_Pages> {
   @override
   Widget build(BuildContext context) {
     final zoom = _position.zoom;
+    final pageDecoration = BoxDecoration(
+      color: Colors.white, // ignore: theme_lints/raw_color, PDF paper is white in every theme
+      boxShadow: [BoxShadow(color: BTheme.of(context).colors.shadow, blurRadius: 4)],
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -173,6 +178,7 @@ class _PagesState extends State<_Pages> {
                         child: PdfPageView(
                           document: widget.document,
                           pageNumber: index + 1,
+                          decoration: pageDecoration,
                           maximumDpi: math.min(300, 72 * 3072 / math.max(page.width, page.height)),
                         ),
                       ),
