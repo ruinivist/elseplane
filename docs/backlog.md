@@ -146,8 +146,20 @@ confirmed behavior.
 - **Sticky Arrow shortcut:** An old idea asks for holding `A` to remain in
   Arrow mode instead of one-shot placement. This differs from current behavior;
   treat it as a proposal, not a requirement.
+- **Transfer files one at a time:** ZIP import [unpacks one file at a
+  time](specs/size-limits.md#memory), but the ZIP itself, exports, commits and
+  GitHub imports are held in memory, so a very large one can run out. Next: read
+  and write ZIPs directly on disk on desktop, then save GitHub imports one file
+  at a time.
+- **Resume a failed first commit:** Web sync skips files already in the branch,
+  but not ones uploaded by an attempt that then failed. Retrying a large canvas
+  starts over. Next: remember uploaded blob IDs until the commit succeeds.
+- **Slow Git pushes on desktop:** Every Git command stops after 60 seconds, so a
+  large first push can fail on a slow connection. See `_git` in
+  `lib/publishing/git_repository_native.dart`. Next: allow pushes more time
+  without leaving a stuck one running forever.
 - **Deferred — transfer entry count and depth:** Many zero-byte files or deeply
-  nested folders may consume CPU and memory despite byte caps. No entry-count or
+  nested folders may consume CPU and memory despite the file size limit. No entry-count or
   depth limit is currently implemented or required; this is not a current
   blocker. Next: reevaluate realistic inputs and limits before expanding
   workloads. See [transfer tree

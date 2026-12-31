@@ -6,13 +6,16 @@ import 'package:archive/archive.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 
-/// Reads a ZIP transfer after validating all headers and payloads.
+/// Reads a ZIP transfer after validating all headers. Unpacks a file only when it is read.
 final class ZipTransferSource implements TransferSource {
-  ZipTransferSource(Uint8List bytes) : _bytes = _boundedZipCopy(bytes);
+  ZipTransferSource(this._bytes);
 
   final Uint8List _bytes;
   late final Future<List<TransferEntry>> _entries = _prepare();
-  late final Map<String, Uint8List> _files;
+  late final Map<String, ZipFileHeader> _files;
+
+  @override
+  bool get canReadAgain => true;
 
   @override
   Future<List<TransferEntry>> entries() => _entries;
@@ -20,13 +23,12 @@ final class ZipTransferSource implements TransferSource {
   @override
   Future<Uint8List> read(String path) async {
     await entries();
-    final bytes = _files[path];
-    if (bytes == null) throw FormatException('Unknown transfer path: $path');
-    return Uint8List.fromList(bytes);
+    final header = _files[path];
+    if (header == null) throw FormatException('Unknown transfer path: $path');
+    return _checkedZipBytes(header, path);
   }
 
   Future<List<TransferEntry>> _prepare() async {
-    validateCanvasTransferSize(_bytes.length);
     late final ZipDirectory directory;
     try {
       directory = ZipDirectory()..read(InputMemoryStream(_bytes), verify: true);
@@ -42,13 +44,12 @@ final class ZipTransferSource implements TransferSource {
     }
     final commentLength = _bytes[directory.filePosition + 20] | (_bytes[directory.filePosition + 21] << 8);
     if (directory.filePosition + 22 + commentLength != _bytes.length ||
-        directory.centralDirectoryOffset + directory.centralDirectorySize != directory.filePosition) {
+        directory.centralDirectoryOffset + directory.centralDirectorySize != _centralDirectoryEnd(directory)) {
       throw const FormatException('Invalid ZIP archive');
     }
 
-    final headers = <String, ZipFileHeader>{};
+    final files = <String, ZipFileHeader>{};
     final entries = <TransferEntry>[];
-    var declaredTotal = 0;
     for (final header in directory.fileHeaders) {
       final name = header.filename;
       final compression = switch (header.compressionMethod) {
@@ -88,40 +89,36 @@ final class ZipTransferSource implements TransferSource {
           (file.compressedSize != header.compressedSize || file.uncompressedSize != header.uncompressedSize)) {
         throw FormatException('Invalid ZIP entry: $name');
       }
-      if (isDirectory && (header.compressedSize != 0 || header.uncompressedSize != 0)) {
+      if (isDirectory && (header.compressedSize != 0 || header.uncompressedSize != 0 || header.crc32 != 0)) {
         throw FormatException('Invalid ZIP directory: $path');
       }
 
       final kind = isDirectory ? TransferEntryKind.directory : TransferEntryKind.regularFile;
       final entry = TransferEntry(path: path, kind: kind, size: isDirectory ? 0 : header.uncompressedSize);
       if (kind == TransferEntryKind.regularFile) {
-        declaredTotal += header.uncompressedSize;
-        validateCanvasTransferSize(declaredTotal);
         if (_isAttachmentPath(path)) {
           validateAttachmentPath(path);
-          validateAttachmentSize(header.uncompressedSize, 'Attachment exceeds 10 MiB: $path');
+          validateAttachmentSize(header.uncompressedSize, 'Attachment exceeds $attachmentMaximumLabel: $path');
         }
         if (!_insideGitMetadata(path) && path.endsWith('.canvas.json') && _insideAttachmentNamespace(path)) {
           throw FormatException('Canvas inside attachments namespace: $path');
         }
       }
-      headers[path] = header;
+      if (!isDirectory) files[path] = header;
       entries.add(entry);
     }
     validateTransferEntries(entries);
-
-    final files = <String, Uint8List>{};
-    for (final entry in entries) {
-      if (entry.kind == TransferEntryKind.directory) {
-        if (headers[entry.path]!.crc32 != getCrc32(Uint8List(0))) {
-          throw FormatException('Damaged ZIP entry: ${entry.path}');
-        }
-        continue;
-      }
-      files[entry.path] = _checkedZipBytes(headers[entry.path]!, entry.path);
-    }
     _files = files;
     return List.unmodifiable(entries);
+  }
+
+  /// A ZIP over 4 GiB or 65,535 entries has two extra records after its central directory.
+  int _centralDirectoryEnd(ZipDirectory directory) {
+    final locator = directory.filePosition - ZipDirectory.zip64EocdLocatorSize;
+    final isZip64 =
+        locator >= 0 &&
+        ByteData.sublistView(_bytes).getUint32(locator, Endian.little) == ZipDirectory.zip64EocdLocatorSignature;
+    return isZip64 ? locator - ZipDirectory.zip64EocdSize : directory.filePosition;
   }
 }
 
@@ -133,13 +130,10 @@ Uint8List encodeTransferZip(TransferTree tree) {
     for (final path in tree.directories) TransferEntry(path: path, kind: TransferEntryKind.directory),
   ];
   validateTransferEntries(entries);
-  var expandedTotal = 0;
   for (final entry in tree.files.entries) {
-    expandedTotal += entry.value.length;
-    validateCanvasTransferSize(expandedTotal);
     if (_isAttachmentPath(entry.key)) {
       validateAttachmentPath(entry.key);
-      validateAttachmentSize(entry.value.length, 'Attachment exceeds 10 MiB: ${entry.key}');
+      validateAttachmentSize(entry.value.length, 'Attachment exceeds $attachmentMaximumLabel: ${entry.key}');
     }
   }
 
@@ -150,9 +144,7 @@ Uint8List encodeTransferZip(TransferTree tree) {
   for (final path in tree.files.keys.toList()..sort()) {
     archive.add(ArchiveFile.bytes(path, tree.files[path]!));
   }
-  final bytes = ZipEncoder().encodeBytes(archive);
-  validateCanvasTransferSize(bytes.length);
-  return bytes;
+  return ZipEncoder().encodeBytes(archive);
 }
 
 /// Selects the shared input adapter from a selected filename.
@@ -166,7 +158,8 @@ Uint8List _checkedZipBytes(ZipFileHeader header, String path) {
   final output = _BoundedZipOutput(header.uncompressedSize);
   try {
     if (header.compressionMethod == ZipFile.zipCompressionDeflate) {
-      Inflate.stream(header.file!.getStream(decompress: false), output: output);
+      // Inflating moves the stream's position, so each read needs its own.
+      Inflate.stream(header.file!.getStream(decompress: false).subset(), output: output);
     } else {
       header.file!.decompress(output);
     }
@@ -240,8 +233,3 @@ bool _isAttachmentPath(String path) {
 bool _insideGitMetadata(String path) => path.split('/').contains('.git');
 
 bool _insideAttachmentNamespace(String path) => path.split('/').contains('attachments');
-
-Uint8List _boundedZipCopy(Uint8List bytes) {
-  validateCanvasTransferSize(bytes.length);
-  return Uint8List.fromList(bytes);
-}

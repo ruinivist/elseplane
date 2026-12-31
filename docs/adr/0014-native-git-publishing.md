@@ -4,6 +4,9 @@ Status: accepted; implemented on Linux
 
 Date: 2026-12-27
 
+Current limits are in [size limits](../specs/size-limits.md). Numbers below are
+the ones in force when this was decided.
+
 ## Context
 
 Desktop users can already have a Git repository, an author identity and

@@ -38,7 +38,7 @@ This proves access, not full-import behavior or concurrency.
    cleanup failure replace the HTTP error or escape as an unhandled error.
    Cap successful bodies at the declared blob size, then verify the exact
    length and Git blob ID using the existing private Git hash helper. Keep the
-   100 MiB blob, 10 MiB attachment, and 140 MiB aggregate limits. Remove
+   100 MiB blob and [file size](../specs/size-limits.md) limits. Remove
    the old Base64 response decoding and bounds code if no callers remain.
 2. **Attempt-local deduplication:** In `_transferEntries`, check that all
    paths declaring a normalized blob ID agree on size, while enforcing

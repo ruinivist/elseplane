@@ -4,6 +4,9 @@ Status: accepted
 
 Date: 2026-11-11
 
+Current limits are in [size limits](../specs/size-limits.md). Numbers below are
+the ones in force when this was decided.
+
 ## Context
 
 Canvas ZIP export, library ZIP backup, and GitHub canvas transfer currently use

@@ -21,7 +21,7 @@ class PlatformAttachmentStore implements AttachmentStore {
   @override
   Future<void> write(String path, Uint8List bytes) async {
     validateAttachmentPath(path);
-    validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
+    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
     final file = await _file(path, create: true);
     final writable = await file.createWritable().toDart;
     try {
@@ -52,9 +52,9 @@ class PlatformAttachmentStore implements AttachmentStore {
   Future<Uint8List> read(String path) async {
     validateAttachmentPath(path);
     final file = await (await _file(path, create: false)).getFile().toDart;
-    validateAttachmentSize(file.size, 'Attachment exceeds 10 MiB: $path');
+    validateAttachmentSize(file.size, 'Attachment exceeds $attachmentMaximumLabel: $path');
     final bytes = (await file.arrayBuffer().toDart).toDart.asUint8List();
-    validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
+    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
     return bytes;
   }
 

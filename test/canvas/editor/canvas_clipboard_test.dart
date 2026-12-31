@@ -245,7 +245,7 @@ void main() {
         const Offset(212, 112),
       ]);
       expect(store.files, hasLength(2));
-      expect(errors, hasLength(1));
+      expect(errors, ['Some files could not be added. The limit is 40 MB per file.']);
       session.undo();
       expect(session.document.elements, isEmpty);
     });
@@ -1064,11 +1064,11 @@ void main() {
     _models(tester).first.setSelected(value: true);
     await pressCommand(tester, LogicalKeyboardKey.keyV);
 
-    read.completeError(const FormatException('Image exceeds 10 MiB'));
+    read.completeError(const AttachmentTooLarge('Image exceeds 40 MB'));
     await tester.pumpAndSettle();
     final error = find.descendant(
       of: find.byType(NotificationHost),
-      matching: find.text('Could not paste canvas elements'),
+      matching: find.text('File exceeds 40 MB'),
     );
     expect(error, findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
@@ -2001,7 +2001,7 @@ class _FakeClipboardReader extends Fake implements ClipboardReader {
   }) {
     onReadFile?.call(format!);
     if (failPdf && format == Formats.pdf) {
-      onError?.call(const FormatException('File exceeds 10 MiB'));
+      onError?.call(const FormatException('File exceeds 40 MB'));
     } else {
       onFile(_FakeDataReaderFile(files[format]!));
     }

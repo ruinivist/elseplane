@@ -17,7 +17,7 @@ closed temporary sibling. SQLite transactions do not include these files.
 `AttachmentStore` owns bytes only. It validates complete root-relative keys and
 does not inspect canvas, library, or editor state or rewrite document
 references. The web implementation stores files under the browser's OPFS origin
-root. The 10 MiB limit applies to writes before directory creation and to reads
+root. The [file size limit](../specs/size-limits.md) applies to writes before directory creation and to reads
 before buffering, with a second check of the actual read length. `read` fails
 for a missing file; `readIfExists` returns `null` only for genuine absence.
 Deletes affect only the exact file and tolerate absence. A write succeeds only

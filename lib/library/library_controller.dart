@@ -241,6 +241,12 @@ class LibraryController extends ChangeNotifier {
       failure: failure,
     );
     return _change(() async {
+      final candidate = merge.candidate;
+      // A baseline hashes its attachments. GitHub imports already hold them in memory.
+      final baselineFiles = {
+        if (githubDestination != null)
+          for (final path in candidate.attachmentPaths) path: await candidate.readAttachment(path),
+      };
       if (changeRevision != merge.expectedChangeRevision) {
         return result(
           written: const [],
@@ -253,11 +259,16 @@ class LibraryController extends ChangeNotifier {
       }
 
       late final _TransferCandidateMerge prepared;
-      late final Map<String, Uint8List> eligibleImages;
+      late final List<String> imagePaths;
       try {
-        prepared = _mergeTransferCandidate(library, merge.candidate, githubDestination: githubDestination);
+        prepared = _mergeTransferCandidate(
+          library,
+          candidate,
+          githubDestination: githubDestination,
+          baselineFiles: baselineFiles,
+        );
         prepared.library.validatePaths();
-        eligibleImages = _eligibleTransferImages(merge.candidate);
+        imagePaths = _eligibleTransferImages(candidate);
       } on FormatException {
         return result(
           written: const [],
@@ -284,10 +295,10 @@ class LibraryController extends ChangeNotifier {
       final written = <String>[];
       final affected = <String>{};
       try {
-        for (final path in eligibleImages.keys.toList()..sort()) {
+        for (final path in imagePaths) {
           affected.add(path);
           try {
-            await _attachments.write(path, eligibleImages[path]!);
+            await _attachments.write(path, await candidate.readAttachment(path));
           } on Object {
             return result(
               written: written,
@@ -344,6 +355,7 @@ class LibraryController extends ChangeNotifier {
     CanvasLibrary current,
     TransferImport candidate, {
     GitHubDestination? githubDestination,
+    Map<String, Uint8List> baselineFiles = const {},
   }) {
     current.validatePaths();
     final folderIds = <String, String>{};
@@ -405,7 +417,7 @@ class LibraryController extends ChangeNotifier {
       final document = candidate.canvases[path]!;
       final baseline = githubDestination == null
           ? null
-          : GitHubBaseline.capture(githubDestination, path, document, candidate.attachments);
+          : GitHubBaseline.capture(githubDestination, path, document, baselineFiles);
       if (existingId != null) {
         final index = files.indexWhere((file) => file.id == existingId);
         files[index] = files[index].copyWith(document: document, githubBaseline: baseline);
@@ -426,12 +438,8 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
-  Map<String, Uint8List> _eligibleTransferImages(TransferImport candidate) {
-    for (final entry in candidate.attachments.entries) {
-      validateAttachmentPath(entry.key);
-      validateAttachmentSize(entry.value.length, 'Attachment exceeds 10 MiB: ${entry.key}');
-    }
-
+  List<String> _eligibleTransferImages(TransferImport candidate) {
+    candidate.attachmentPaths.forEach(validateAttachmentPath);
     final referenced = <String>{};
     for (final entry in candidate.canvases.entries) {
       final segments = entry.key.split('/');
@@ -440,10 +448,7 @@ class LibraryController extends ChangeNotifier {
         referenced.add(resolveAttachmentPath(parent, reference));
       }
     }
-    return {
-      for (final entry in candidate.attachments.entries)
-        if (referenced.contains(entry.key)) entry.key: entry.value,
-    };
+    return candidate.attachmentPaths.where(referenced.contains).toList()..sort();
   }
 
   Future<void> _persistHierarchy(CanvasLibrary next) async {
@@ -511,12 +516,12 @@ class LibraryController extends ChangeNotifier {
     final usedIds = library.files.map((file) => file.id).toSet();
     final id = _newLocalId(usedIds);
     final document = demo.canvases['Demo.canvas.json']!;
-    final images = _eligibleTransferImages(demo);
+    final imagePaths = _eligibleTransferImages(demo);
     final attempted = <String>{};
     try {
-      for (final path in images.keys.toList()..sort()) {
+      for (final path in imagePaths) {
         attempted.add(path);
-        await _attachments.write(path, images[path]!);
+        await _attachments.write(path, await demo.readAttachment(path));
       }
       await _persist(
         library.copyWith(

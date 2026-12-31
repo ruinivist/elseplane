@@ -82,7 +82,7 @@ void main() {
     expect(lookups, 0);
   });
 
-  test('writes and reads accept exactly the 10 MiB limit', () async {
+  test('writes and reads accept exactly the size limit', () async {
     final bytes = Uint8List(attachmentMaximumBytes);
     final writeFake = _FakeFileSystem();
     final writeStore = PlatformAttachmentStore(

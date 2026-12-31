@@ -16,15 +16,14 @@ void main() {
     expect(tree.files.clear, throwsUnsupportedError);
     expect(tree.directories.clear, throwsUnsupportedError);
 
-    final image = Uint8List.fromList([4]);
     final candidate = TransferImport(
       canvases: {documentPath: CanvasLibrary.emptyDocument},
-      attachments: {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png': image},
+      attachmentPaths: {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png'},
+      readAttachment: (_) async => Uint8List(0),
       directories: {'Projects'},
       skippedCanvases: const [TransferIssue(path: 'Skipped.canvas.json', reason: 'Invalid JSON')],
     );
-    image[0] = 5;
-    expect(candidate.attachments.values.single, [4]);
+    expect(candidate.attachmentPaths.clear, throwsUnsupportedError);
     expect(candidate.skippedCanvases.clear, throwsUnsupportedError);
 
     final merge = TransferMerge(

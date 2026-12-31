@@ -14,7 +14,7 @@ class FileAttachmentStore implements AttachmentStore {
 
   @override
   Future<void> write(String path, Uint8List bytes) async {
-    validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
+    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
     final file = await _file(path, create: true);
     final temporary = File('${file.path}.${const Uuid().v4()}.tmp');
     await temporary.create(exclusive: true);
@@ -45,7 +45,7 @@ class FileAttachmentStore implements AttachmentStore {
     final reader = await file.open();
     try {
       final length = await reader.length();
-      final message = 'Attachment exceeds 10 MiB: $path';
+      final message = 'Attachment exceeds $attachmentMaximumLabel: $path';
       validateAttachmentSize(length, message);
       final bytes = Uint8List(length);
       var offset = 0;

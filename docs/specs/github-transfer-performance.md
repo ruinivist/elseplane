@@ -20,8 +20,8 @@ commit feedback, and local baselines.
   distinct blob ID once per attempt and preserve all its original paths.
   Validate each successful response against its declared size and Git
   blob ID. Preserve normal HTTP error handling even for zero-byte blobs.
-  Keep existing path, per-entry, attachment, and aggregate byte limits;
-  shared blobs still count once per literal path toward the byte budget.
+  Keep existing path and per-entry limits and the
+  [file size limit](size-limits.md).
   Completion order must not change the merge or skip report.
 - Cancel returns to Sync immediately. Cancellation or a terminal read
   error stops scheduling new reads. Already-started requests may finish,

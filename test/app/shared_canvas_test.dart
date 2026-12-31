@@ -89,7 +89,8 @@ void main() {
     expect(canvas.background, CanvasBackgroundKind.dotGrid);
     expect(canvas.viewport, (offset: const Offset(40, -20), scale: 1.5));
     expect((canvas.elements.single as TextElementData).markdown, contains(_image));
-    expect(exported.attachments, {'Guides/$_extraImage': onePixelPngBytes});
+    expect(exported.attachmentPaths, {'Guides/$_extraImage'});
+    expect(await exported.readAttachment('Guides/$_extraImage'), onePixelPngBytes);
     expect(store.loads, 0);
     expect(store.persisted, isNull);
     expect(persistentImages.files, isEmpty);

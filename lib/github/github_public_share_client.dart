@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/github/github_share_link.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/github/transfer_timeout.dart';
 import 'package:http/http.dart' as http;
 
 final class GitHubShareFailure implements Exception {
@@ -21,8 +21,8 @@ final class GitHubPublicShareClient {
   GitHubPublicShareClient(this._client);
 
   static const int _documentMaximumBytes = 32 * 1024 * 1024;
+  static const int _canvasMaximumBytes = 250 * 1000 * 1000;
   static const _attachmentConcurrency = 8;
-  static const _deadline = Duration(seconds: 15);
   static const GitHubShareFailure _canceled = GitHubShareFailure('The shared canvas request was canceled.');
 
   final http.Client _client;
@@ -75,13 +75,12 @@ final class GitHubPublicShareClient {
       if (!canceled.isCompleted) canceled.complete(_canceled);
     }
 
-    final timer = Timer(_deadline, () {
-      if (!canceled.isCompleted) {
-        canceled.complete(const GitHubShareFailure('The shared canvas request timed out.'));
-      }
-    });
-    _active.add(cancel);
     final output = BytesBuilder(copy: false);
+    Timer startTimer() => Timer(stalledAfter, () {
+      if (!canceled.isCompleted) canceled.complete(const GitHubShareFailure('The shared canvas request timed out.'));
+    });
+    var timer = startTimer();
+    _active.add(cancel);
     StreamSubscription<List<int>>? subscription;
     var complete = false;
     try {
@@ -107,10 +106,12 @@ final class GitHubPublicShareClient {
       subscription = response.stream.listen(
         (chunk) {
           if (body.isCompleted || canceled.isCompleted) return;
+          timer.cancel();
+          timer = startTimer();
           if (chunk.length > maximumBytes - output.length) {
             body.completeError(fileTooLarge);
-          } else if (chunk.length > canvasTransferMaximumBytes - _totalBytes) {
-            body.completeError(const GitHubShareFailure('The shared canvas exceeds the 140 MiB download size limit.'));
+          } else if (chunk.length > _canvasMaximumBytes - _totalBytes) {
+            body.completeError(const GitHubShareFailure('The shared canvas exceeds the 250 MB download size limit.'));
           } else {
             output.add(chunk);
             _totalBytes += chunk.length;

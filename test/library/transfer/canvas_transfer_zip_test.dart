@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,9 +44,15 @@ void main() {
       final bytes = _zip({
         'README': Uint8List.fromList([1, 2, 3, 4]),
       }, compression: compression);
-      final entries = await ZipTransferSource(bytes).entries();
-      expect(entries.single.path, 'README');
-      expect(entries.single.size, 4);
+      final source = ZipTransferSource(bytes);
+      expect((await source.entries()).single.size, 4);
+      for (final attempt in ['check', 'save']) {
+        expect(await source.read('README'), [1, 2, 3, 4], reason: attempt);
+      }
+      await expectLater(
+        ZipTransferSource(_corruptFirstCrc(bytes)).read('README'),
+        throwsFormatExceptionWith('Damaged ZIP entry: README'),
+      );
     });
   }
 
@@ -82,14 +89,34 @@ void main() {
     );
   });
 
-  test('validates integrity of ignored regular files before source preparation succeeds', () async {
-    final bytes = _zip({
-      'README': Uint8List.fromList([1, 2, 3]),
-    });
-    await expectLater(
-      ZipTransferSource(_corruptFirstCrc(bytes)).entries(),
-      throwsFormatExceptionWith('Damaged ZIP entry: README'),
+  test('import rejects a damaged attachment it needs and never unpacks files it ignores', () async {
+    const image = 'attachments/123e4567-e89b-42d3-a456-426614174000.png';
+    final document = CanvasDocument(
+      background: CanvasBackgroundKind.plain,
+      elements: [MediaElementData(id: 'image', position: Offset.zero, width: 300, url: image)],
     );
+    Uint8List damagedFirst(String first) => _corruptFirstCrc(
+      _zip({
+        first: Uint8List.fromList([1, 2, 3]),
+        'Map.canvas.json': utf8.encode(jsonEncode(document.toJson())),
+      }),
+    );
+
+    await expectLater(
+      decodeTransfer(ZipTransferSource(damagedFirst(image))),
+      throwsFormatExceptionWith('Damaged ZIP entry: $image'),
+    );
+    for (final ignored in ['README', '.git/objects/pack', image.replaceFirst('000.png', '001.png')]) {
+      final decoded = await decodeTransfer(ZipTransferSource(damagedFirst(ignored)));
+      expect(decoded.canvases.keys, ['Map.canvas.json'], reason: ignored);
+      expect(decoded.attachmentPaths, isEmpty, reason: ignored);
+    }
+  });
+
+  test('reads back an export with more entries than the original ZIP format allows', () async {
+    final folders = {for (var index = 0; index <= 0xffff; index++) 'Folder $index'};
+    final bytes = encodeTransferZip(TransferTree(files: {}, directories: folders));
+    expect(await ZipTransferSource(bytes).entries(), hasLength(folders.length));
   });
 
   test('uses the central directory path when the local filename disagrees', () async {
@@ -146,14 +173,10 @@ void main() {
     }
   });
 
-  test('rejects declared overages and stops inflation at an understated entry size', () async {
+  test('stops inflation at an understated entry size', () async {
     final bytes = _zip({'README': Uint8List.fromList(List.filled(1024 * 1024, 0x41))});
     await expectLater(
-      ZipTransferSource(_setFirstUncompressedSize(bytes, canvasTransferMaximumBytes + 1)).entries(),
-      throwsFormatExceptionWith('Transfer exceeds 140 MiB'),
-    );
-    await expectLater(
-      ZipTransferSource(_setFirstUncompressedSize(bytes, 32)).entries(),
+      ZipTransferSource(_setFirstUncompressedSize(bytes, 32)).read('README'),
       throwsFormatExceptionWith('Damaged ZIP entry: README'),
     );
   });

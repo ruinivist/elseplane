@@ -9,12 +9,17 @@ export 'attachment_reference.dart';
 
 // ---------- Limits ----------
 
-const int attachmentMaximumBytes = 10 * 1024 * 1024;
+/// Stays below the size where GitHub's blob API rejects uploads. See docs/specs/size-limits.md.
+const int attachmentMaximumBytes = 40 * 1000 * 1000;
+const String attachmentMaximumLabel = '40 MB';
+
+/// Tells an oversized file apart from an invalid one, so the user can be told the limit.
+final class AttachmentTooLarge extends FormatException {
+  const AttachmentTooLarge(super.message);
+}
 
 void validateAttachmentSize(int byteLength, String errorMessage) {
-  if (byteLength > attachmentMaximumBytes) {
-    throw FormatException(errorMessage);
-  }
+  if (byteLength > attachmentMaximumBytes) throw AttachmentTooLarge(errorMessage);
 }
 
 // ---------- Storage contract ----------
@@ -53,7 +58,7 @@ Future<List<String>> copyAttachmentPaths(
     if (sourceBytes.containsKey(pair.key)) continue;
     final bytes = await store.readIfExists(pair.key);
     if (bytes != null) {
-      validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: ${pair.key}');
+      validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: ${pair.key}');
       sourceBytes[pair.key] = bytes;
     }
   }
@@ -71,7 +76,7 @@ Future<List<String>> copyAttachmentPaths(
   final destinationBytes = <String, Uint8List?>{};
   for (final path in expectedByDestination.keys.toList()..sort()) {
     final bytes = await store.readIfExists(path);
-    if (bytes != null) validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
+    if (bytes != null) validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
     destinationBytes[path] = bytes;
   }
   for (final entry in expectedByDestination.entries) {

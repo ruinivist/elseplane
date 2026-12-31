@@ -92,16 +92,16 @@ void main() {
     }
   });
 
-  test('only mirror bypasses aggregate limit; both enforce individual image limit', () async {
-    final images = List.generate(15, (i) => _image.replaceFirst('123', i.toString().padLeft(3, '0')));
+  test('mirror and export limit each file but not the library total', () async {
+    final images = List.generate(4, (i) => _image.replaceFirst('123', i.toString().padLeft(3, '0')));
     final library = _library(images);
     final bytes = Uint8List(attachmentMaximumBytes);
     for (final image in images) {
       store.data['École/$image'] = bytes;
     }
     await source.prepare(library, {});
-    expect(source.files, hasLength(17));
-    await expectLater(encodeTransfer(library, store, TransferScope.wholeLibrary), throwsFormatException);
+    expect(source.files, hasLength(6));
+    expect((await encodeTransfer(library, store, TransferScope.wholeLibrary)).files, hasLength(6));
     final key = 'École/${images.first}';
     store.data[key] = Uint8List(attachmentMaximumBytes + 1);
     await expectLater(source.prepare(library, {key}), throwsFormatException);

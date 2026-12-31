@@ -10,6 +10,9 @@ ADR remains authoritative for separating document JSON from media bytes,
 canvas-relative references, rejecting base64 canvas documents, and its
 trust-boundary validation rationale.
 
+Current limits are in [size limits](../specs/size-limits.md). Numbers below are
+the ones in force when this was decided.
+
 ## Context
 
 A canvas contains structured values and may reference local image bytes. A

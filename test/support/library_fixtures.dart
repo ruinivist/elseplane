@@ -13,6 +13,7 @@ import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
+import 'package:elseplane/library/transfer/canvas_transfer.dart';
 
 const testGitHubDestination = GitHubDestination(
   accountId: 1,
@@ -29,6 +30,19 @@ GitHubBaseline legacyGitHubBaseline(String path, CanvasDocument document) => Git
   'document': sha256.convert(utf8.encode(jsonEncode(document.toJson()))).toString(),
   'attachments': <String, Object?>{},
 });
+
+/// An import whose attachments are already in memory.
+TransferImport testTransferImport({
+  required Map<String, CanvasDocument> canvases,
+  Map<String, Uint8List> attachments = const {},
+  Set<String> directories = const {},
+}) => TransferImport(
+  canvases: canvases,
+  attachmentPaths: attachments.keys.toSet(),
+  readAttachment: (path) async => attachments[path]!,
+  directories: directories,
+  skippedCanvases: const [],
+);
 
 /// One call held open by a test. Wait for [started], then complete [release].
 class PausedCall {

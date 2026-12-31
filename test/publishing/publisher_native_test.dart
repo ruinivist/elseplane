@@ -10,13 +10,12 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../canvas/test_helpers.dart';
 import '../support/git_fixture.dart';
+import '../support/library_fixtures.dart';
 
 class _Images extends TestAttachmentStore {
   final reading = Completer<void>();
@@ -148,13 +147,11 @@ void main() {
     final file = File('$root/Elseplane/Map.canvas.json');
     final saved = file.readAsStringSync();
     final merge = await library.previewTransferImport(
-      TransferImport(
+      testTransferImport(
         canvases: {'Map.canvas.json': document, 'New.canvas.json': document},
         attachments: {
           key: Uint8List.fromList([2]),
         },
-        directories: {},
-        skippedCanvases: [],
       ),
     );
     store.failSaves = true;

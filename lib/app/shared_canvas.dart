@@ -261,7 +261,7 @@ class _TemporaryAttachments implements AttachmentStore {
   @override
   Future<void> write(String path, Uint8List bytes) async {
     validateAttachmentPath(path);
-    validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB.');
+    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel.');
     _local.add(path);
     _bytes[path] = Uint8List.fromList(bytes);
   }

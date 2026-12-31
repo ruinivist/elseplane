@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
@@ -116,6 +117,28 @@ GitHubApi _api(Future<http.Response> Function(http.Request) github) => GitHubApi
   }),
   githubClient: MockClient(github),
 );
+
+/// Streams the response to the request whose path ends with [path], and answers the rest from [_snapshot].
+({GitHubApi api, StreamController<List<int>> body, bool Function() aborted}) _streamingApi(
+  String path,
+  List<Map<String, Object?>> tree,
+) {
+  final body = StreamController<List<int>>();
+  var aborted = false;
+  final api = GitHubApi(
+    mediatorUrl: Uri.parse(_mediatorUrl),
+    mediatorClient: MockClient((request) async => _token(request)),
+    githubClient: MockClient.streaming((request, _) async {
+      if (request.url.path.endsWith(path)) {
+        unawaited((request as http.AbortableRequest).abortTrigger!.then((_) => aborted = true));
+        return http.StreamedResponse(body.stream, 200);
+      }
+      final response = _snapshot(http.Request(request.method, request.url), tree);
+      return http.StreamedResponse(Stream.value(response.bodyBytes), response.statusCode, headers: response.headers);
+    }),
+  );
+  return (api: api, body: body, aborted: () => aborted);
+}
 
 /// Answers the account, branch and tree lookups that start every transfer.
 http.Response _snapshot(http.Request request, [List<Map<String, Object?>> tree = const []]) {
@@ -428,7 +451,7 @@ void main() {
           r'Folder\Map.canvas.json',
         ])
           _blobEntry(path, _documentSha, 1),
-        _blobEntry(_imagePath, _imageSha, 10 * 1024 * 1024 + 1),
+        _blobEntry(_imagePath, _imageSha, attachmentMaximumBytes + 1),
       ]) {
         var blobReads = 0;
         final api = _api((request) async {
@@ -441,7 +464,7 @@ void main() {
       }
     });
 
-    test('rejects truncated, unsupported, and over-budget tree metadata before blob reads', () async {
+    test('rejects truncated and unsupported tree metadata before blob reads', () async {
       for (final body in [
         {'truncated': false, 'tree': <Object?>[]},
         {'sha': _treeSha, 'truncated': true, 'tree': <Map<String, Object?>>[]},
@@ -450,14 +473,6 @@ void main() {
           'truncated': false,
           'tree': _entries([
             (path: 'link.canvas.json', sha: _documentSha, type: 'blob', mode: '120000', size: 1),
-          ]),
-        },
-        {
-          'sha': _treeSha,
-          'truncated': false,
-          'tree': _entries([
-            (path: 'README.md', sha: _documentSha, type: 'blob', mode: '100644', size: 100 * 1024 * 1024),
-            (path: 'LICENSE', sha: _imageSha, type: 'blob', mode: '100644', size: 41 * 1024 * 1024),
           ]),
         },
       ]) {
@@ -471,9 +486,68 @@ void main() {
         expect(blobReads, 0);
       }
     });
+
+    test('accepts a repository far larger than any single file', () async {
+      final api = _api(
+        (request) async => _snapshot(request, [
+          for (var index = 0; index < 20; index++)
+            _blobEntry('archive-$index.bin', index.toRadixString(16).padLeft(40, '0'), 90 * 1000 * 1000),
+        ]),
+      );
+      final source = await api.readRepository(_destination());
+      expect(await source.entries(), hasLength(20));
+    });
+  });
+
+  group('GitHub download timeouts', () {
+    for (final (label, path) in [('tree listing', '/git/trees/$_headSha'), ('file', '/git/blobs/$_imageSha')]) {
+      testWidgets('a slow $label may take longer than 15 seconds until it stalls', (tester) async {
+        final (:api, :body, :aborted) = _streamingApi(path, [_blobEntry(_imagePath, _imageSha, 1000)]);
+        Object? failure;
+        unawaited(
+          api
+              .readRepository(_destination())
+              .then((source) => source.read(_imagePath))
+              .then<void>((_) {}, onError: (Object error) => failure = error),
+        );
+        for (var index = 0; index < 4; index++) {
+          await tester.pump();
+          body.add([32]);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 14));
+          expect(failure, isNull);
+          expect(aborted(), isFalse);
+        }
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(failure, isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.network));
+        expect(aborted(), isTrue);
+        unawaited(body.close());
+      });
+    }
   });
 
   group('GitHub transfer commit', () {
+    testWidgets('gives a large upload longer than a stalled small request', (tester) async {
+      Future<GitHubCommitResult?> commit(int imageBytes) => _api((request) async {
+        if (request.method == 'GET') return _snapshot(request);
+        if (request.url.path.endsWith('/git/blobs')) await Future<void>.delayed(const Duration(seconds: 30));
+        return _json({'sha': _commitSha});
+      }).commitTransfer(_destination(), TransferTree(files: {_imagePath: Uint8List(imageBytes)}), message: 'save');
+
+      GitHubCommitResult? result;
+      unawaited(commit(3 * 1000 * 1000).then((value) => result = value));
+      Object? failure;
+      unawaited(commit(10).then<void>((_) {}, onError: (Object error) => failure = error));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 16));
+      expect(failure, isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.network));
+      expect(result, isNull);
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(result, isNotNull);
+    });
+
     const documentBlobId = 'aed2973e4b8a7ff1b30ff5c4751e5a2b38989e74';
     const imageBlobId = '1ccd5817b2e1e7c3adefd77769a761a207e1bc91';
 

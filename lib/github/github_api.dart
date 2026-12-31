@@ -7,11 +7,11 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/github/github_share_link.dart' show isValidGitHubBranch, isValidGitHubRepositoryName;
+import 'package:elseplane/github/transfer_timeout.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:http/http.dart' as http;
 
-const Duration _requestTimeout = Duration(seconds: 15);
 const Duration _discoveryTimeout = Duration(seconds: 60);
 const int _pageSize = 100;
 const int _maximumJsonResponseBytes = 32 * 1024 * 1024;
@@ -974,7 +974,6 @@ final class GitHubApi {
   List<TransferEntry> _transferEntries(GitHubSnapshot snapshot) {
     final result = <TransferEntry>[];
     final declaredSizesBySha = <String, int>{};
-    var declaredTotal = 0;
     for (final entry in snapshot.entries.values) {
       if (!_isSafeRepoPath(entry.path)) _invalid('Invalid GitHub tree path');
       try {
@@ -995,7 +994,7 @@ final class GitHubApi {
       if (size != null) {
         if (size > _maximumGitHubBlobBytes) _invalid("File exceeds GitHub's 100 MiB blob limit: ${entry.path}");
         if (_isRepositoryAttachmentPath(entry.path) && size > attachmentMaximumBytes) {
-          _invalid('Attachment exceeds 10 MiB: ${entry.path}');
+          _invalid('Attachment exceeds $attachmentMaximumLabel: ${entry.path}');
         }
         final sha = entry.sha.toLowerCase();
         final previousSize = declaredSizesBySha[sha];
@@ -1003,8 +1002,6 @@ final class GitHubApi {
           _invalid('GitHub returned inconsistent sizes for the same blob');
         }
         declaredSizesBySha[sha] = size;
-        if (size > canvasTransferMaximumBytes - declaredTotal) _invalid('Repository exceeds 140 MiB');
-        declaredTotal += size;
       }
       result.add(TransferEntry(path: entry.path, kind: TransferEntryKind.regularFile, size: size));
     }
@@ -1051,7 +1048,6 @@ final class GitHubApi {
       _invalid('Reserved transfer directory');
     }
 
-    var total = 0;
     for (final entry in tree.files.entries) {
       final path = entry.key;
       final isDocument = _isTransferDocumentPath(path);
@@ -1060,13 +1056,11 @@ final class GitHubApi {
         _invalid('Unsupported transfer output path: $path');
       }
       if (isImage && entry.value.length > attachmentMaximumBytes) {
-        _invalid('Attachment exceeds 10 MiB: $path');
+        _invalid('Attachment exceeds $attachmentMaximumLabel: $path');
       }
       if (entry.value.length > _maximumGitHubBlobBytes) {
         _invalid("File exceeds GitHub's 100 MiB blob limit: $path");
       }
-      if (entry.value.length > canvasTransferMaximumBytes - total) _invalid('Transfer exceeds 140 MiB');
-      total += entry.value.length;
     }
   }
 
@@ -1117,15 +1111,14 @@ final class GitHubApi {
     final uri = _mediatorUrl.replace(path: path);
     late final http.Response response;
     try {
-      final abort = deadline == null ? null : Completer<void>();
-      final request =
-          (abort == null ? http.Request('POST', uri) : http.AbortableRequest('POST', uri, abortTrigger: abort.future))
-            ..headers.addAll(const {
-              'Content-Type': 'application/json',
-              'X-OAuth-Bridge': '1',
-              'Accept': 'application/json',
-            })
-            ..body = '{}';
+      final abort = Completer<void>();
+      final request = http.AbortableRequest('POST', uri, abortTrigger: abort.future)
+        ..headers.addAll(const {
+          'Content-Type': 'application/json',
+          'X-OAuth-Bridge': '1',
+          'Accept': 'application/json',
+        })
+        ..body = '{}';
       response = await _sendBounded(_mediatorClient, request, 64 * 1024, deadline: deadline, abort: abort);
     } on _DiscoveryDeadlineExceeded {
       rethrow;
@@ -1156,16 +1149,13 @@ final class GitHubApi {
     final target = query == null ? uri : uri.replace(queryParameters: query);
     late final http.Response response;
     try {
-      final abort = deadline == null ? null : Completer<void>();
-      final request =
-          (abort == null
-                ? http.Request(method, target)
-                : http.AbortableRequest(method, target, abortTrigger: abort.future))
-            ..headers.addAll({
-              'Accept': rawResponse ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
-              'Authorization': 'Bearer $token',
-              'X-GitHub-Api-Version': _githubApiVersion,
-            });
+      final abort = Completer<void>();
+      final request = http.AbortableRequest(method, target, abortTrigger: abort.future)
+        ..headers.addAll({
+          'Accept': rawResponse ? 'application/vnd.github.raw+json' : 'application/vnd.github+json',
+          'Authorization': 'Bearer $token',
+          'X-GitHub-Api-Version': _githubApiVersion,
+        });
       if (rawResponse) request.followRedirects = false;
       if (body != null) {
         request
@@ -1304,12 +1294,15 @@ final class GitHubApi {
     http.Client client,
     http.BaseRequest request,
     int maximumBytes, {
+    required Completer<void> abort,
     bool rawResponse = false,
     _DiscoveryDeadline? deadline,
-    Completer<void>? abort,
   }) async {
     try {
-      final streamed = await _withRequestTimeout(client.send(request), deadline);
+      final streamed = await _withDeadline(
+        client.send(request).timeout(uploadTimeout(request.contentLength ?? 0)),
+        deadline,
+      );
       if (rawResponse && (streamed.statusCode < 200 || streamed.statusCode >= 300)) {
         _cancelUnread(streamed.stream);
         return http.Response.bytes(
@@ -1320,7 +1313,7 @@ final class GitHubApi {
           reasonPhrase: streamed.reasonPhrase,
         );
       }
-      final responseBytes = await _withRequestTimeout(_readBounded(streamed.stream, maximumBytes), deadline);
+      final responseBytes = await _withDeadline(_readBounded(streamed.stream, maximumBytes), deadline);
       return http.Response.bytes(
         responseBytes,
         streamed.statusCode,
@@ -1328,11 +1321,8 @@ final class GitHubApi {
         headers: streamed.headers,
         reasonPhrase: streamed.reasonPhrase,
       );
-    } on _DiscoveryDeadlineExceeded {
-      if (abort != null && !abort.isCompleted) abort.complete();
-      rethrow;
-    } on TimeoutException {
-      if (abort != null && !abort.isCompleted) abort.complete();
+    } on Object {
+      if (!abort.isCompleted) abort.complete();
       rethrow;
     }
   }
@@ -1349,27 +1339,39 @@ final class GitHubApi {
     }
   }
 
-  Future<T> _withRequestTimeout<T>(Future<T> future, _DiscoveryDeadline? deadline) {
-    if (deadline == null) return future.timeout(_requestTimeout);
-    deadline.check();
-    final remaining = deadline.remaining;
-    final timeout = remaining < _requestTimeout ? remaining : _requestTimeout;
-    return future.timeout(
-      timeout,
-      onTimeout: () {
-        if (deadline.expired) throw const _DiscoveryDeadlineExceeded();
-        throw TimeoutException('GitHub request timed out');
-      },
-    );
-  }
+  Future<T> _withDeadline<T>(Future<T> future, _DiscoveryDeadline? deadline) => deadline == null
+      ? future
+      : future.timeout(deadline.remaining, onTimeout: () => throw const _DiscoveryDeadlineExceeded());
 
   Future<Uint8List> _readBounded(Stream<List<int>> stream, int maximumBytes) async {
     final output = BytesBuilder(copy: false);
-    await for (final chunk in stream) {
-      if (chunk.length > maximumBytes - output.length) throw const _ResponseTooLarge();
-      output.add(chunk);
+    final done = Completer<void>();
+    Timer startTimer() => Timer(stalledAfter, () {
+      if (!done.isCompleted) done.completeError(TimeoutException('GitHub download stalled'));
+    });
+    var timer = startTimer();
+    final subscription = stream.listen(
+      (chunk) {
+        if (done.isCompleted) return;
+        timer.cancel();
+        if (chunk.length > maximumBytes - output.length) return done.completeError(const _ResponseTooLarge());
+        timer = startTimer();
+        output.add(chunk);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!done.isCompleted) done.completeError(error, stack);
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+    );
+    try {
+      await done.future;
+      return output.takeBytes();
+    } finally {
+      timer.cancel();
+      unawaited(subscription.cancel().catchError((Object _) {}));
     }
-    return output.takeBytes();
   }
 
   String _parentPath(String path) => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
@@ -1484,6 +1486,9 @@ final class _GitHubTransferSource implements TransferSource {
   final List<TransferEntry> _entries;
   final Future<Uint8List> Function(String path) _read;
   final void Function() _check;
+
+  @override
+  bool get canReadAgain => false;
 
   @override
   Future<List<TransferEntry>> entries() async {

@@ -33,7 +33,7 @@ Private or internal repository sharing, pinned links, folder sharing, saving a c
 
 ### Validation and failures
 
-- Use bounded streaming reads: 32 MiB for the document, 10 MiB per attachment, and 140 MiB across the document and distinct attachments, including concurrent reads. Apply a 15-second deadline per request, including the response body. Reject redirects and never send authorization or cookies to the raw host.
+- Use bounded streaming reads: apply the [document, file and shared canvas limits](size-limits.md), counting concurrent reads. Apply the [download timeout](size-limits.md#timeouts) per request. Reject redirects and never send authorization or cookies to the raw host.
 - For a failed document load, show a sanitized error, **Retry**, and **Open my library**. Distinguish not found, rate limits, invalid document or limit failures, and network or timeout errors.
 - A missing image shows a placeholder. For other attachment failures, keep the editor usable, stop starting new attachment reads for that attempt, and offer a manual retry for failed or unscheduled images. Do not retry automatically.
 - Cancel share requests on exit. Ignore late results from a canceled or replaced session. A late remote image must not overwrite an attachment added by the editor.

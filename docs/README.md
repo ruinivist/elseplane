@@ -40,6 +40,8 @@ then read the authority relevant to the work. Do not create a separate
   [principles](specs/interaction-model.md#principles) and what was
   [decided against](specs/interaction-model.md#decided-against). The
   [completed plan](archive/canvas-consistency.md) records the change.
+- [Size limits](specs/size-limits.md) sets the file and shared canvas limits and
+  the transfer timeouts. Link to it instead of repeating the numbers.
 - [GitHub sync UX](specs/github-sync-ux.md) covers Sync settings and
   the canvas title's uncommitted-changes marker and commit action.
 - **Linux Milestone 1 verified:** [Desktop support](specs/desktop-support.md)

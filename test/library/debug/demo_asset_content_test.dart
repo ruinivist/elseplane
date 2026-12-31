@@ -21,7 +21,7 @@ void main() {
     expect(transfer.canvases.keys, {'Demo.canvas.json'});
     final references = canvasAttachmentPaths(transfer.canvases.values.single.elements);
     expect(references, isNotEmpty);
-    expect(transfer.attachments.keys, unorderedEquals(references));
+    expect(transfer.attachmentPaths, unorderedEquals(references));
   });
 
   test('the canvas linked from the README opens with every referenced image', () async {

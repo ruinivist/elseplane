@@ -8,14 +8,10 @@ import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 
-const int canvasTransferMaximumBytes = 140 * 1024 * 1024;
 const _canvasDocumentSuffix = '.canvas.json';
 
-void validateCanvasTransferSize(int byteLength) {
-  if (byteLength > canvasTransferMaximumBytes) {
-    throw const FormatException('Transfer exceeds 140 MiB');
-  }
-}
+/// GitHub's own limit for one file. See docs/specs/size-limits.md.
+const int canvasDocumentMaximumBytes = 100 * 1024 * 1024;
 
 enum TransferScope { currentCanvas, wholeLibrary }
 
@@ -48,6 +44,9 @@ final class TransferEntry {
 abstract interface class TransferSource {
   Future<List<TransferEntry>> entries();
 
+  /// Whether [read] is local and repeatable, so an import need not keep every file in memory.
+  bool get canReadAgain;
+
   Future<Uint8List> read(String path);
 }
 
@@ -55,10 +54,13 @@ abstract interface class TransferSource {
 final class StandaloneCanvasTransferSource implements TransferSource {
   StandaloneCanvasTransferSource({required String name, required Uint8List bytes})
     : _path = _canvasPathFromName(name),
-      _bytes = _boundedTransferCopy(bytes);
+      _bytes = _immutableBytes(bytes);
 
   final String _path;
   final Uint8List _bytes;
+
+  @override
+  bool get canReadAgain => true;
 
   @override
   Future<List<TransferEntry>> entries() async => [
@@ -75,24 +77,28 @@ final class StandaloneCanvasTransferSource implements TransferSource {
 final class TransferImport {
   TransferImport({
     required Map<String, CanvasDocument> canvases,
-    required Map<String, Uint8List> attachments,
+    required Set<String> attachmentPaths,
+    required this.readAttachment,
     required Set<String> directories,
     required List<TransferIssue> skippedCanvases,
   }) : canvases = Map.unmodifiable(canvases),
-       attachments = Map.unmodifiable({
-         for (final entry in attachments.entries) entry.key: _immutableBytes(entry.value),
-       }),
+       attachmentPaths = Set.unmodifiable(attachmentPaths),
        directories = Set.unmodifiable(directories),
        skippedCanvases = List.unmodifiable(skippedCanvases) {
     validateTransferEntries([
       for (final path in this.canvases.keys) TransferEntry(path: path, kind: TransferEntryKind.regularFile),
-      for (final path in this.attachments.keys) TransferEntry(path: path, kind: TransferEntryKind.regularFile),
+      for (final path in this.attachmentPaths) TransferEntry(path: path, kind: TransferEntryKind.regularFile),
       for (final path in this.directories) TransferEntry(path: path, kind: TransferEntryKind.directory),
     ]);
   }
 
   final Map<String, CanvasDocument> canvases;
-  final Map<String, Uint8List> attachments;
+
+  /// Available attachments that [canvases] refer to, already checked for size and damage.
+  final Set<String> attachmentPaths;
+
+  /// Reads one of [attachmentPaths]. Callers should hold one file at a time.
+  final Future<Uint8List> Function(String path) readAttachment;
   final Set<String> directories;
   final List<TransferIssue> skippedCanvases;
 }
@@ -186,7 +192,7 @@ Set<String> transferImagePaths(String documentPath, CanvasDocument document) {
 
 Future<Uint8List?> readTransferImage(AttachmentStore attachments, String path) async {
   final bytes = await attachments.readIfExists(path);
-  if (bytes != null) validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
+  if (bytes != null) validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
   return bytes;
 }
 
@@ -199,27 +205,23 @@ Future<TransferTree> encodeTransfer(
   final paths = transferPaths(captured, scope);
   final files = <String, Uint8List>{};
   final imagePaths = <String>{};
-  var totalBytes = 0;
   for (final entry in paths.documents.entries) {
-    final documentBytes = encodeTransferDocument(entry.value);
-    totalBytes += documentBytes.length;
-    validateCanvasTransferSize(totalBytes);
-    files[entry.key] = documentBytes;
+    final document = encodeTransferDocument(entry.value);
+    _validateDocumentSize(document.length, entry.key);
+    files[entry.key] = document;
     imagePaths.addAll(transferImagePaths(entry.key, entry.value));
   }
 
   for (final path in imagePaths.toList()..sort()) {
     final bytes = await readTransferImage(attachments, path);
     if (bytes == null) continue;
-    totalBytes += bytes.length;
-    validateCanvasTransferSize(totalBytes);
     files[path] = bytes;
   }
 
   return TransferTree(files: files, directories: paths.directories);
 }
 
-/// Validates a complete source and decodes its supported canvas documents.
+/// Validates a source, decodes its supported canvases and checks the attachments they use.
 Future<TransferImport> decodeTransfer(
   TransferSource source, {
   int maxConcurrentReads = 1,
@@ -238,7 +240,6 @@ Future<TransferImport> decodeTransfer(
   }
   final directories = validateTransferEntries(sourceEntries);
   final entriesByPath = {for (final entry in sourceEntries) entry.path: entry};
-  var declaredTotal = 0;
   final imagePaths = <String>{};
   final documentPaths = <String>[];
   for (final entry in sourceEntries) {
@@ -254,17 +255,13 @@ Future<TransferImport> decodeTransfer(
     if (size == null && (_insideGitMetadata(entry.path) || (!isDocument && !isImage))) {
       throw FormatException('Missing transfer entry size: ${entry.path}');
     }
-    if (size != null) {
-      declaredTotal += size;
-      validateCanvasTransferSize(declaredTotal);
-    }
     if (isImage) {
       validateAttachmentPath(entry.path);
       final segments = entry.path.split('/');
       if (segments.take(segments.length - 2).any((segment) => segment == 'attachments')) {
         throw FormatException('Invalid attachment path: ${entry.path}');
       }
-      if (size != null) validateAttachmentSize(size, 'Attachment exceeds 10 MiB: ${entry.path}');
+      if (size != null) validateAttachmentSize(size, 'Attachment exceeds $attachmentMaximumLabel: ${entry.path}');
     }
     if (_insideGitMetadata(entry.path)) continue;
     if (isDocument) {
@@ -274,87 +271,91 @@ Future<TransferImport> decodeTransfer(
       final fileName = entry.path.split('/').last;
       final name = fileName.substring(0, fileName.length - _canvasDocumentSuffix.length);
       if (name.isEmpty || name.trim().isEmpty) throw FormatException('Invalid canvas path: ${entry.path}');
+      if (size != null) _validateDocumentSize(size, entry.path);
       documentPaths.add(entry.path);
     } else if (isImage) {
       imagePaths.add(entry.path);
     }
   }
 
-  final pathsToRead = [...documentPaths, ...imagePaths]..sort();
-  final payloads = <String, Uint8List>{};
-  var actualTotal = 0;
-  var nextPathIndex = 0;
-  var stopped = false;
-
-  Future<void> readWorker() async {
-    try {
-      while (true) {
-        if (stopped) return;
-        if (!_isTransferDecodeCurrent(isCurrent)) throw const _TransferDecodeCancelled();
-        if (nextPathIndex == pathsToRead.length) return;
-
-        final path = pathsToRead[nextPathIndex++];
-        final bytes = await source.read(path);
-        if (!_isTransferDecodeCurrent(isCurrent)) throw const _TransferDecodeCancelled();
-        if (stopped) return;
-
-        final declaredSize = entriesByPath[path]!.size;
-        if (declaredSize != null && bytes.length != declaredSize) {
-          throw FormatException('Transfer entry size mismatch: $path');
-        }
-        if (imagePaths.contains(path)) validateAttachmentSize(bytes.length, 'Attachment exceeds 10 MiB: $path');
-        actualTotal += bytes.length;
-        validateCanvasTransferSize(actualTotal);
-        payloads[path] = bytes;
-      }
-    } on Object {
-      stopped = true;
-      rethrow;
+  Future<Uint8List> read(String path) async {
+    final bytes = await source.read(path);
+    final declaredSize = entriesByPath[path]!.size;
+    if (declaredSize != null && bytes.length != declaredSize) {
+      throw FormatException('Transfer entry size mismatch: $path');
     }
+    if (imagePaths.contains(path)) {
+      validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
+    } else {
+      _validateDocumentSize(bytes.length, path);
+    }
+    return bytes;
   }
 
-  final workerCount = pathsToRead.length < maxConcurrentReads ? pathsToRead.length : maxConcurrentReads;
-  await Future.wait<void>(
-    [for (var index = 0; index < workerCount; index++) readWorker()],
-    eagerError: true,
-  );
-  _checkTransferDecodeCurrent(isCurrent);
+  Future<void> readEach(Iterable<String> paths, void Function(String path, Uint8List bytes) onRead) async {
+    final pending = paths.toList()..sort();
+    var next = 0;
+    var stopped = false;
 
+    Future<void> worker() async {
+      try {
+        while (!stopped) {
+          _checkTransferDecodeCurrent(isCurrent);
+          if (next == pending.length) return;
+          final path = pending[next++];
+          final bytes = await read(path);
+          _checkTransferDecodeCurrent(isCurrent);
+          if (!stopped) onRead(path, bytes);
+        }
+      } on Object {
+        stopped = true;
+        rethrow;
+      }
+    }
+
+    final workerCount = pending.length < maxConcurrentReads ? pending.length : maxConcurrentReads;
+    await Future.wait<void>([for (var index = 0; index < workerCount; index++) worker()], eagerError: true);
+    _checkTransferDecodeCurrent(isCurrent);
+  }
+
+  final decoded = <String, ({CanvasDocument? document, TransferIssue? issue})>{};
+  await readEach(documentPaths, (path, bytes) => decoded[path] = _decodeCanvas(path, bytes));
   final canvases = <String, CanvasDocument>{};
   final skipped = <TransferIssue>[];
   for (final path in documentPaths) {
-    final decoded = _decodeCanvas(path, payloads[path]!);
-    if (decoded.document != null) {
-      canvases[path] = decoded.document!;
+    final (:document, :issue) = decoded[path]!;
+    if (document != null) {
+      canvases[path] = document;
     } else {
-      skipped.add(decoded.issue!);
+      skipped.add(issue!);
     }
   }
 
-  final referencedImages = <String>{};
-  for (final entry in canvases.entries) {
-    referencedImages.addAll(transferImagePaths(entry.key, entry.value));
-  }
-  final attachments = <String, Uint8List>{};
-  for (final path in referencedImages) {
-    final bytes = payloads[path];
-    if (bytes != null) attachments[path] = bytes;
-  }
+  final attachmentPaths = {
+    for (final entry in canvases.entries) ...transferImagePaths(entry.key, entry.value),
+  }.intersection(imagePaths);
+  final held = <String, Uint8List>{};
+  await readEach(attachmentPaths, (path, bytes) {
+    if (!source.canReadAgain) held[path] = bytes;
+  });
   final explorerDirectories = directories.where(
     (path) => !_insideGitMetadata(path) && !_insideAttachmentNamespace(path),
   );
   return TransferImport(
     canvases: canvases,
-    attachments: attachments,
+    attachmentPaths: attachmentPaths,
+    readAttachment: source.canReadAgain ? read : (path) async => held[path]!,
     directories: explorerDirectories.toSet(),
     skippedCanvases: skipped,
   );
 }
 
-bool _isTransferDecodeCurrent(bool Function()? isCurrent) => isCurrent == null || isCurrent();
-
 void _checkTransferDecodeCurrent(bool Function()? isCurrent) {
-  if (!_isTransferDecodeCurrent(isCurrent)) throw const _TransferDecodeCancelled();
+  if (isCurrent != null && !isCurrent()) throw const _TransferDecodeCancelled();
+}
+
+void _validateDocumentSize(int byteLength, String path) {
+  if (byteLength > canvasDocumentMaximumBytes) throw FormatException('Canvas exceeds 100 MiB: $path');
 }
 
 final class _TransferDecodeCancelled implements Exception {
@@ -439,8 +440,3 @@ Set<String> validateTransferEntries(Iterable<TransferEntry> entries) {
 }
 
 Uint8List _immutableBytes(Uint8List bytes) => Uint8List.fromList(bytes).asUnmodifiableView();
-
-Uint8List _boundedTransferCopy(Uint8List bytes) {
-  validateCanvasTransferSize(bytes.length);
-  return Uint8List.fromList(bytes).asUnmodifiableView();
-}

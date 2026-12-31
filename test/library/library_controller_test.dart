@@ -253,11 +253,8 @@ void main() {
     await controller.rename(id, 'Renamed');
     expect(controller.documentToken, same(originalToken));
 
-    final candidate = TransferImport(
+    final candidate = testTransferImport(
       canvases: {'Renamed.canvas.json': _document(CanvasBackgroundKind.dotGrid)},
-      attachments: const {},
-      directories: const {},
-      skippedCanvases: const [],
     );
     var merge = await controller.previewTransferImport(candidate);
     store.failSaves = true;

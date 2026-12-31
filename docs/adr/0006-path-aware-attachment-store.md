@@ -11,6 +11,9 @@ The accepted [folder-based canvas transfer specification](../specs/folder-based-
 caller adoption. Caller adoption is implemented; this ADR remains limited to
 the byte-store foundation.
 
+Current limits are in [size limits](../specs/size-limits.md). Numbers below are
+the ones in force when this was decided.
+
 ## Context
 
 Before this decision, the [`AttachmentStore`](../../lib/attachments/attachment_store.dart)

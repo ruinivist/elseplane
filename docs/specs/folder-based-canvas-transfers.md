@@ -8,7 +8,7 @@ and [architecture design](../arch/folder-based-canvas-transfers-design.md).
 ## PDF attachments
 
 All local image transfer rules below also apply to referenced
-[PDFs](interaction-model.md#pdf-viewing). This includes discovery, byte budgets, missing files, shared-file
+[PDFs](interaction-model.md#pdf-viewing). This includes discovery, size limits, missing files, shared-file
 warnings, partial failures, invalidation, folder moves, clipboard and GitHub
 checkpoints. Preserve PDF bytes without opening them during transfer. Keep
 inline Markdown image discovery image-only. Include the title and reading
@@ -37,14 +37,14 @@ and add recognized content to the local library.
   `library.elseplane.zip` for current-canvas and whole-library scope,
   respectively, and use the `application/zip` media type.
 - Before import writes, validate all paths, entry kinds, exact duplicate paths,
-  prefix collisions, local hierarchy conflicts, and finite byte budgets. Paths
-  differing only by case remain distinct. ZIP input must pass bounded inflation,
-  declared and actual size checks, and
+  prefix collisions, local hierarchy conflicts, and [size limits](size-limits.md).
+  Paths differing only by case remain distinct. Canvases and the attachments
+  they use must pass bounded inflation, declared and actual size checks, and
   checksums. Source read, network, archive, path, and size failures reject the
   candidate before import writes.
 - Skip an individual canvas with invalid UTF-8, JSON, or document schema only
   after its path, size, and archive integrity checks pass. Report its path and a
-  sanitized reason. Never use a broad parse catch to hide source or budget
+  sanitized reason. Never use a broad parse catch to hide source or size
   failures, and never load skipped document state.
 - Check image paths and byte limits without decoding or sniffing image content.
   Write available bytes only for references in valid imported canvases, once per
@@ -205,8 +205,8 @@ For each supported canvas path, remove exactly one final `.canvas.json` suffix
 to get its full library name and parent path. Keep spaces and Unicode spelling;
 do not URL-decode or silently sanitize names. Validate all entries, full paths,
 exact duplicate paths, path-prefix conflicts, local hierarchy conflicts,
-and byte budgets before asking for confirmation or writing. ZIP entries must
-also pass bounded inflation and checksum checks. Validate every recognized
+and size limits before asking for confirmation or writing. Every ZIP entry a
+canvas uses must also pass bounded inflation and checksum checks. Validate every recognized
 image's path and size, but do not decode its bytes. Missing referenced images
 are allowed: preserve the reference, use existing destination bytes if present,
 and otherwise show a missing image.
@@ -218,10 +218,9 @@ canvas for a skipped source document. Keep read, network, size, path, and archiv
 integrity failures outside the document-parser catch: those fail preparation and
 cause zero import writes. Unknown document schema versions are skipped.
 
-The codec may read and integrity-check recognized attachment entries that will
-not be stored. Only bytes referenced by valid imported documents are eligible
-for local writes. Ignore unrelated regular files after validating their entry
-paths, kinds, and budgets. Reserve literal case-sensitive `attachments` and
+Only bytes referenced by valid imported documents are eligible for local writes.
+Never read other attachments or unrelated regular files. Validate only their
+entry paths and kinds, and the declared sizes of attachments. Reserve literal case-sensitive `attachments` and
 `.git` folder segments: they cannot become explorer folders. Exclude `.git`
 metadata from discovery without treating ordinary Git metadata as an error.
 
@@ -310,8 +309,8 @@ absence. Copy corrupt but available bytes unchanged without image decoding.
 When the destination is absent, copy the bytes. When it contains identical
 bytes, reuse it without rewriting. When it contains different bytes, stop and
 report the conflicting full path; do not rename, overwrite, or ask for a
-conflict-resolution choice. Compare bytes directly, within the existing 10 MiB
-limit, without hashing or a new dependency. Deduplicate source/destination pairs.
+conflict-resolution choice. Compare bytes directly, within the
+[file size limit](size-limits.md), without hashing or a new dependency. Deduplicate source/destination pairs.
 
 Preflight all known destination-byte conflicts before writing. A later write
 failure may leave newly copied bytes, but the hierarchy change or pasted
@@ -444,15 +443,15 @@ client cooldown. Portable data never contains credentials.
   integrity, and byte sizes, but do not decode images as a transfer prerequisite.
   Preserve unresolved image references; do not create a missing-node document
   type. Image upload validation outside transfers is unchanged.
-- Keep the current 140 MiB maximum for compressed ZIP input/output and total
-  uncompressed transfer content, the 10 MiB attachment limit, and the 100 MiB
-  GitHub blob limit. Enforce declared metadata limits before allocation and
-  actual byte limits after reads, counting shared files once per tree path.
-  Keep existing bounded GitHub JSON/tree responses and 15-second request
-  timeout. Do not promise streaming or lower peak memory use.
+- Apply the [file size limit](size-limits.md) and the 100 MiB GitHub blob limit.
+  Do not limit the total size of a transfer. Check declared sizes before
+  allocation and actual sizes after reads. Keep existing bounded GitHub
+  JSON/tree responses and the [request timeouts](size-limits.md#timeouts). ZIP import
+  [unpacks one file at a time](size-limits.md#memory). Other transfers hold their
+  files in memory.
 - Unsafe paths, unsupported entry kinds, exact duplicate paths,
   local structural conflicts, bad archive integrity, source read or network
-  errors, and budget overages reject preparation before confirmation or import
+  errors, and oversized files reject preparation before confirmation or import
   writes. Invalid document bytes or schema skip only their canvas after those
   checks. Corrupt image content is not decoded or rejected. Local image writes
   and metadata saves can fail after some image paths have changed; reports do not

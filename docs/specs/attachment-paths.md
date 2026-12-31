@@ -12,7 +12,7 @@ specification remains limited to the byte-store foundation.
 
 For [PDF viewing](interaction-model.md#pdf-viewing), web and Linux accept
 lowercase `.pdf` in both grammars below. The same
-10 MiB per-file checks apply. Only Media may use PDF references. Inline
+[file size limit](size-limits.md) applies. Only Media may use PDF references. Inline
 Markdown images retain their image-only allowlist.
 
 ## Scope
@@ -109,8 +109,7 @@ errors propagate. `delete` is idempotent for a missing file and removes only
 the exact leaf. It never recursively deletes directories or tries a basename
 fallback. Empty parent directories may remain.
 
-The 10 MiB attachment limit remains in force and applies at the byte-store boundary
-as well as image import validation: reject an oversized write before creating
+The [file size limit](size-limits.md) applies at the byte-store boundary as well as image import validation: reject an oversized write before creating
 directories, check file metadata before reading its bytes, and check the actual
 read length afterward. Keep image decoding and format validation at the
 existing consuming import or upload boundary; the byte store does not add an

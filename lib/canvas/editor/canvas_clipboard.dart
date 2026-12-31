@@ -128,9 +128,9 @@ Future<MediaFile?> readCanvasFile(DataReader? reader, Map<FileFormat, String> ty
     format,
     (file) async {
       try {
-        validateAttachmentSize(file.fileSize ?? 0, 'File exceeds 10 MiB');
+        validateAttachmentSize(file.fileSize ?? 0, 'File exceeds $attachmentMaximumLabel');
         final bytes = await file.readAll();
-        validateAttachmentSize(bytes.length, 'File exceeds 10 MiB');
+        validateAttachmentSize(bytes.length, 'File exceeds $attachmentMaximumLabel');
         if (!result.isCompleted) result.complete((bytes: bytes, extension: types[format]!, name: file.fileName));
       } on Object catch (error, stackTrace) {
         if (!result.isCompleted) result.completeError(error, stackTrace);
@@ -298,9 +298,11 @@ class CanvasClipboard {
       _lastPastedPayload = payload;
       _pointerReference = (payload, pointer);
       _insert([for (final value in pasted) moveElement(value, _pasteOffset)]);
-    } on Object {
+    } on Object catch (error) {
       if (!session.isLive) return;
-      onError('Could not paste canvas elements');
+      onError(
+        error is AttachmentTooLarge ? 'File exceeds $attachmentMaximumLabel' : 'Could not paste canvas elements',
+      );
     }
   }
 
@@ -360,6 +362,7 @@ class CanvasClipboard {
     final placed = <MediaElementData>[];
     bool live() => session.isLive && attached();
     var failed = false;
+    var tooLarge = false;
     for (final read in readers) {
       if (!live()) break;
       try {
@@ -372,6 +375,8 @@ class CanvasClipboard {
         final media = await _importMedia(file, directory, live);
         if (media == null) break;
         placed.add(media);
+      } on AttachmentTooLarge {
+        tooLarge = true;
       } on Object {
         failed = true;
       }
@@ -389,7 +394,11 @@ class CanvasClipboard {
     if (placed.isNotEmpty) {
       _insert([for (final (i, media) in placed.indexed) _centerAt(media, position + step * i.toDouble())]);
     }
-    if (failed) onError('Some files could not be added');
+    if (tooLarge) {
+      onError('Some files could not be added. The limit is $attachmentMaximumLabel per file.');
+    } else if (failed) {
+      onError('Some files could not be added');
+    }
   }
 
   MediaElementData _newMediaData(String url, {double? aspectRatio}) => MediaElementData(

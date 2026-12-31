@@ -63,9 +63,8 @@ Elseplane/
 ```
 
 Keep the hierarchy, empty directories, literal names and relative attachment
-references. Apply export's path, missing-attachment, read-error and 10 MiB
-per-attachment rules. The 140 MiB aggregate transfer limit does not apply to
-mirroring. ZIP and import limits remain unchanged. Do not add placeholders
+references. Apply export's path, missing-attachment, read-error and
+[file size](size-limits.md) rules. Do not add placeholders
 for empty directories in Git. Do not copy unreferenced media, local IDs,
 preferences, publishing records or
 database files. A mirror is a portable export, not a full application backup.
@@ -165,7 +164,6 @@ repository browser, conflict editor or native share routes are included.
   content. Compare files and empty directories with the unpacked ZIP.
 - A failed metadata save publishes no failed edits, but a replacement image
   already referenced by the saved document refreshes in both modes.
-  A library above 140 MiB mirrors without changing ZIP limits.
 - A disconnected destination, interrupted copy or rejected push does not
   prevent saving or reopening.
 - External edits and unexpected files survive automatic refresh and prevent

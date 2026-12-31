@@ -65,7 +65,7 @@ void main() {
     final reimported = await decodeTransfer(ZipTransferSource(encodeTransferZip(current)));
     expect(reimported.skippedCanvases, isEmpty);
     expect(reimported.canvases['B/Map.canvas.json'], b);
-    expect(reimported.attachments[imageB], [2]);
+    expect(await reimported.readAttachment(imageB), [2]);
 
     final whole = await encodeTransfer(library, store, TransferScope.wholeLibrary);
     expect(whole.files.keys, {'A/Map.canvas.json', imageA, 'B/Map.canvas.json', imageB});
@@ -96,7 +96,7 @@ void main() {
     final tree = await encodeTransfer(library, store, TransferScope.currentCanvas);
     final restored = await decodeTransfer(ZipTransferSource(encodeTransferZip(tree)));
     expect(restored.canvases['Work/Notes.canvas.json'], document);
-    expect(restored.attachments['Work/$path'], [1, 2, 3]);
+    expect(await restored.readAttachment('Work/$path'), [1, 2, 3]);
   });
 
   test('missing attachments remain references and storage failures propagate', () async {
@@ -140,14 +140,14 @@ void main() {
     final decoded = await decodeTransfer(source);
     expect(decoded.canvases.keys, {'Projects/Map.canvas.json', 'Unused.canvas.json'});
     expect(decoded.canvases['Projects/Map.canvas.json'], valid);
-    expect(decoded.attachments.keys, {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png'});
-    expect(decoded.attachments.values.single, [1, 2, 3]);
+    expect(decoded.attachmentPaths, {'Projects/$imageReference'});
+    expect(await decoded.readAttachment('Projects/$imageReference'), [1, 2, 3]);
     expect(decoded.directories, {'Projects', 'Projects/Empty'});
     expect(decoded.skippedCanvases.map((issue) => (issue.path, issue.reason)), [
       ('Projects/Broken.canvas.json', 'Invalid UTF-8'),
       ('Projects/Unsupported.canvas.json', 'Unsupported canvas schema'),
     ]);
-    expect(source.reads, contains('Projects/attachments/123e4567-e89b-42d3-a456-426614174001.png'));
+    expect(source.reads, isNot(contains('Projects/attachments/123e4567-e89b-42d3-a456-426614174001.png')));
     expect(source.reads, isNot(contains('.git/config')));
     expect(source.reads, isNot(contains('README')));
   });
@@ -181,7 +181,7 @@ void main() {
       decoded.canvases['Canvas.canvas.json']!.elements.whereType<MediaElementData>().map((element) => element.url),
       rawSources,
     );
-    expect(decoded.attachments[imageReference], corruptImageBytes);
+    expect(await decoded.readAttachment(imageReference), corruptImageBytes);
   });
 
   test('skips malformed JSON and schemas with fixed reasons', () async {
@@ -227,22 +227,25 @@ void main() {
     );
     expect(nestedCanvasLocation.reads, isEmpty);
 
-    final oversized = _MemorySource(
-      files: {'Map.canvas.json': Uint8List(1)},
-      declaredSizes: {'Map.canvas.json': canvasTransferMaximumBytes + 1},
-    );
-    await expectLater(decodeTransfer(oversized), throwsFormatExceptionWith('Transfer exceeds 140 MiB'));
-    expect(oversized.reads, isEmpty);
-
     final oversizedImage = _MemorySource(
       files: {'attachments/123e4567-e89b-42d3-a456-426614174000.png': Uint8List(1)},
       declaredSizes: {'attachments/123e4567-e89b-42d3-a456-426614174000.png': attachmentMaximumBytes + 1},
     );
     await expectLater(
       decodeTransfer(oversizedImage),
-      throwsFormatExceptionWith('Attachment exceeds 10 MiB: $imageReference'),
+      throwsFormatExceptionWith('Attachment exceeds 40 MB: $imageReference'),
     );
     expect(oversizedImage.reads, isEmpty);
+
+    final oversizedDocument = _MemorySource(
+      files: {'Map.canvas.json': Uint8List(1)},
+      declaredSizes: {'Map.canvas.json': canvasDocumentMaximumBytes + 1},
+    );
+    await expectLater(
+      decodeTransfer(oversizedDocument),
+      throwsFormatExceptionWith('Canvas exceeds 100 MiB: Map.canvas.json'),
+    );
+    expect(oversizedDocument.reads, isEmpty);
 
     final invalidImagePath = _MemorySource(files: {'attachments/not-an-image.png': Uint8List(0)});
     await expectLater(decodeTransfer(invalidImagePath), throwsFormatExceptionWith('Invalid attachment path'));
@@ -252,6 +255,33 @@ void main() {
     await expectLater(decodeTransfer(missingSize), throwsFormatExceptionWith('Missing transfer entry size: README'));
     expect(missingSize.reads, isEmpty);
   });
+
+  for (final canReadAgain in [true, false]) {
+    test('checks files with no total limit and ${canReadAgain ? 'rereads' : 'keeps'} them for saving', () async {
+      final largest = Uint8List(attachmentMaximumBytes);
+      final references = [
+        for (var index = 0; index < 4; index++) imageReference.replaceFirst('000.png', '00$index.png'),
+      ];
+      final document = CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [
+          for (final (index, url) in references.indexed)
+            MediaElementData(id: '$index', position: Offset.zero, width: 300, url: url),
+        ],
+      );
+      final source = _MemorySource(
+        files: {'Map.canvas.json': _json(document.toJson()), for (final path in references) path: largest},
+        canReadAgain: canReadAgain,
+      );
+      final decoded = await decodeTransfer(source);
+      expect(decoded.attachmentPaths, references.toSet());
+      expect(source.reads, ['Map.canvas.json', ...references]);
+
+      source.reads.clear();
+      expect(await decoded.readAttachment(references.last), same(largest));
+      expect(source.reads, canReadAgain ? [references.last] : isEmpty);
+    });
+  }
 
   test('source read and declared-size failures are not skipped documents', () async {
     final sourceFailure = _MemorySource(
@@ -404,7 +434,11 @@ class _MemorySource implements TransferSource {
     this.directories = const {},
     this.declaredSizes = const {},
     this.omitSizes = false,
+    this.canReadAgain = false,
   });
+
+  @override
+  final bool canReadAgain;
 
   final Map<String, Uint8List> files;
   final Set<String> directories;
@@ -434,6 +468,9 @@ class _MemorySource implements TransferSource {
 
 class _ControlledSource implements TransferSource {
   _ControlledSource(this.files);
+
+  @override
+  bool get canReadAgain => false;
 
   final Map<String, Uint8List> files;
   final List<String> startedPaths = [];

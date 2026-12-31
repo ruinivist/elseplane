@@ -131,12 +131,14 @@ final class TransferEntry {
 
 abstract interface class TransferSource {
   Future<List<TransferEntry>> entries();
+  bool get canReadAgain; // local sources: imports reread files instead of holding them
   Future<Uint8List> read(String path);
 }
 
 final class TransferImport {
   final Map<String, CanvasDocument> canvases; // keyed by document root path
-  final Map<String, Uint8List> attachments;  // keyed by image root path; bytes are not image-decoded
+  final Set<String> attachmentPaths; // available, checked and used by canvases
+  final Future<Uint8List> Function(String path) readAttachment; // bytes are not image-decoded
   final Set<String> directories; // explorer folders, excluding attachment/metadata directories
   final List<TransferIssue> skippedCanvases;
 }
@@ -239,8 +241,8 @@ unchanged after path and byte-limit checks. Upload validation remains unchanged
 outside transfers.
 
 Before any import write, validate all source entry paths and kinds, exact
-duplicate paths, file/directory prefixes, local hierarchy conflicts, and finite
-byte budgets. Paths differing only by case remain distinct. ZIP input must pass
+duplicate paths, file/directory prefixes, local hierarchy conflicts, and
+[size limits](../specs/size-limits.md). Paths differing only by case remain distinct. ZIP input must pass
 declared and actual size checks, CRCs, and bounded inflation. Read or network
 failures are not document parse errors and must fail preparation rather than
 becoming skipped canvases. Decode every supported canvas before writes. Skip
@@ -339,7 +341,7 @@ final class TransferMerge {
 ```
 
 Codec preparation validates all source paths, kinds, exact duplicate and
-prefix conflicts, finite byte budgets, and ZIP integrity before any import
+prefix conflicts, size limits, and the integrity of every ZIP entry a canvas uses before any import
 write. It reads data separately from document parsing so source read, network,
 archive, size, and path failures fail preparation rather than becoming skipped
 canvases. These errors remain ordinary validation, I/O, or network errors at the
@@ -496,7 +498,7 @@ document references and UUID filenames unchanged. Deduplicate identical
 source-to-destination pairs and retain source bytes; other canvases, history,
 and clipboard payloads may still need them.
 
-Validate all keys and the existing 10 MiB byte limit before writing. If source
+Validate all keys and the [file size limit](../specs/size-limits.md) before writing. If source
 bytes are missing, keep the reference unchanged and do not delete destination
 bytes; pre-existing bytes at the resulting full key may still resolve it.
 Propagate source I/O errors. Copy corrupt but available bytes unchanged. For an
@@ -604,8 +606,8 @@ helpers private; never follow an arbitrary response URL with credentials. Valida
 page envelopes and fields, use provider pagination metadata, deduplicate
 repositories by ID, and sort by full name. Publish only a complete fresh result;
 a failed page or the 60-second overall deadline leaves the previous selectable
-state intact and offers explicit retry. Keep the existing 15-second
-per-request timeout and finite response bounds. Keep installation IDs transient.
+state intact and offers explicit retry. Keep the
+[per-request timeout](../specs/size-limits.md#timeouts) and finite response bounds. Keep installation IDs transient.
 
 `GitHubApi` shares an in-flight token fetch and verifies each new token with
 `GET /user`. Restore publishes that account before discovery finishes and uses
@@ -724,14 +726,14 @@ after merging, and a later checkpoint never reuses the import head or tree.
 
 Keep the mediator's cookie-enabled browser client separate from the GitHub
 client. Access tokens stay in memory. Preserve selection checks,
-sanitized errors, 15-second request timeout, bounded 32 MiB metadata JSON
+sanitized errors, [request timeouts](../specs/size-limits.md#timeouts), bounded 32 MiB metadata JSON
 responses, exact-size raw blob bounds, and the 100 MiB GitHub blob limit.
 Use raw read error status and headers without consuming the body. Report
-rate limits without an automatic retry or shared cooldown. A prepared tree and a
-decoded candidate remain within the 140 MiB total transfer budget; images
-remain capped at 10 MiB. ZIP compressed and expanded totals retain their
-existing 140 MiB limits. Enforce metadata size before allocating, then check
-actual bytes. These budgets do not imply streaming or lower peak memory use.
+rate limits without an automatic retry or shared cooldown. Apply the
+[file size limit](../specs/size-limits.md) to images and PDFs, with no limit on
+the total. Check declared sizes before allocating, then check actual bytes.
+ZIP import [unpacks one file at a time](../specs/size-limits.md#memory). Other
+transfers hold their files in memory.
 
 ## Platform boundary and settled product rules
 

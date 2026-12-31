@@ -109,8 +109,8 @@ not canvas contents. Do not duplicate the hierarchy in another table or file.
 
 Implement `AttachmentStore` in `lib/attachments/attachment_store_native.dart`.
 Resolve validated [root-relative keys](../specs/attachment-paths.md) under
-`media/` without following symlinks outside the store. Check the 10 MiB
-limit before creating directories and before buffering reads; bound reads
+`media/` without following symlinks outside the store. Check the
+[file size limit](../specs/size-limits.md) before creating directories and before buffering reads; bound reads
 and check actual length. Write a temporary sibling, flush and close it,
 then rename over the destination. Clean up failed temporary writes without
 discarding the original error. Only genuine absence permits a null

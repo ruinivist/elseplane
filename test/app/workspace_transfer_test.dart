@@ -45,7 +45,7 @@ void main() {
     expect(files.savedMime, 'application/zip');
     expect(transfer.canvases.keys, ['Current.canvas.json']);
     expect(transfer.canvases.values.single.viewport, (offset: const Offset(60, 20), scale: 1.5));
-    expect(transfer.attachments.keys, [_path0]);
+    expect(transfer.attachmentPaths, {_path0});
     expect(
       find.descendant(of: find.byType(SettingsDialog), matching: find.text('Canvas exported')),
       findsOneWidget,
@@ -350,7 +350,7 @@ void main() {
     final transfer = await decodeTransfer(ZipTransferSource(files.saved!));
 
     expect(transfer.canvases.keys, ['Work/Map.canvas.json']);
-    expect(transfer.attachments.keys, ['Work/$_path0']);
+    expect(transfer.attachmentPaths, {'Work/$_path0'});
   });
 
   testWidgets('moving the active canvas while the picker is open updates only its directory context', (tester) async {

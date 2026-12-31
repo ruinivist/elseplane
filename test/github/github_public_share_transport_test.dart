@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import '../canvas/frame_fixture.dart';
 
 const int _mib = 1024 * 1024;
+const int _mb = 1000 * 1000;
 final _link = GitHubShareLink(
   owner: 'Owner',
   repository: 'repo',
@@ -147,31 +148,31 @@ void main() {
     );
     await expectLater(largeDocument, throwsA(_failure));
 
-    final tenMib = Uint8List(10 * _mib);
-    for (var index = 0; index < 13; index++) {
-      final attachment = client.loadAttachments(_link, [
-        _path(index),
-      ], (_, bytes) => expect(bytes, hasLength(tenMib.length)));
-      httpClient.requests.last.reply(200, [tenMib]);
-      await attachment;
-    }
-
+    final largest = Uint8List(40 * _mb);
     final tooBig = client.loadAttachments(_link, [_path(13)], (_, _) => fail('Oversized body produced a result'));
     httpClient.requests.last.reply(200, [
-      tenMib,
+      largest,
       [1],
     ]);
     await expectLater(tooBig, throwsA(_failure.having((error) => error.message, 'message', contains('file'))));
 
+    for (var index = 0; index < 6; index++) {
+      final attachment = client.loadAttachments(_link, [
+        _path(index),
+      ], (_, bytes) => expect(bytes, hasLength(largest.length)));
+      httpClient.requests.last.reply(200, [largest]);
+      await attachment;
+    }
+
     final received = <String>[];
     final pair = client.loadAttachments(_link, [_path(13), _path(14)], (path, _) => received.add(path));
     final pending = httpClient.requests[httpClient.requests.length - 2].openBody()
-      ..add(Uint8List.sublistView(tenMib, 0, 6 * _mib));
+      ..add(Uint8List.sublistView(largest, 0, 6 * _mb));
     await Future<void>.delayed(Duration.zero);
-    httpClient.requests.last.reply(200, [Uint8List.sublistView(tenMib, 0, 5 * _mib)]);
+    httpClient.requests.last.reply(200, [Uint8List.sublistView(largest, 0, 5 * _mb)]);
     final exceeded = expectLater(
       pair,
-      throwsA(_failure.having((error) => error.message, 'message', contains('140 MiB'))),
+      throwsA(_failure.having((error) => error.message, 'message', contains('250 MB'))),
     );
     await Future<void>.delayed(Duration.zero);
     await pending.close();
@@ -179,22 +180,23 @@ void main() {
     expect(received, [_path(13)]);
   });
 
-  testWidgets('deadline covers stalled bodies and aborts only the timed out request', (tester) async {
+  testWidgets('a download may take any time until it stalls, which aborts only that request', (tester) async {
     final httpClient = _TestClient();
     final client = GitHubPublicShareClient(httpClient);
     addTearDown(client.dispose);
-    final attempt = client.loadDocument(_link);
-    var settled = false;
-    final rejected = expectLater(
-      attempt,
-      throwsA(_failure.having((error) => error.message, 'message', contains('timed out'))),
-    ).then((_) => settled = true);
-    await tester.pump(const Duration(seconds: 10));
-    final pending = httpClient.requests.single.openBody()..add([42]);
+    Object? failure;
+    unawaited(client.loadDocument(_link).then<void>((_) {}, onError: (Object error) => failure = error));
+    await tester.pump(const Duration(seconds: 14));
+    final pending = httpClient.requests.single.openBody();
+    for (var index = 0; index < 5; index++) {
+      pending.add(Uint8List(_mb));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 14));
+      expect(failure, isNull);
+    }
+    await tester.pump(const Duration(seconds: 1));
     await tester.pump();
-    await tester.pump(const Duration(seconds: 5));
-    expect(settled, isTrue);
-    await rejected;
+    expect(failure, _failure.having((error) => error.message, 'message', contains('timed out')));
     expect(httpClient.requests.single.aborted, isTrue);
     expect(httpClient.closed, isFalse);
     unawaited(pending.close());

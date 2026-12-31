@@ -57,7 +57,7 @@ void main() {
     final token = controller.documentToken;
     store.writes.clear();
 
-    final candidate = _candidate(
+    final candidate = testTransferImport(
       canvases: {
         'Local/Map.canvas.json': _imageDocument([_referenceA]),
         'Archive/Guide.canvas.json': _imageDocument([_referenceB]),
@@ -96,7 +96,7 @@ void main() {
   });
 
   test('wrong confirmation and stale preview return preparation failures before import writes', () async {
-    final candidate = _candidate(
+    final candidate = testTransferImport(
       canvases: {
         'Imported.canvas.json': _imageDocument([_referenceA]),
       },
@@ -122,7 +122,7 @@ void main() {
   });
 
   test('image failure stops in sorted order and reports only closed writes', () async {
-    final candidate = _candidate(
+    final candidate = testTransferImport(
       canvases: {
         'Imported.canvas.json': _imageDocument([_referenceC, _referenceA, _referenceB]),
       },
@@ -150,7 +150,7 @@ void main() {
   });
 
   test('a pending edit during image writes invalidates before metadata save', () async {
-    final candidate = _candidate(
+    final candidate = testTransferImport(
       canvases: {
         'Imported.canvas.json': _imageDocument([_referenceA]),
       },
@@ -182,7 +182,7 @@ void main() {
   test('edits during a failed metadata save remain pending for retry', () async {
     final currentId = controller.library.currentId;
     final originalToken = controller.documentToken;
-    final candidate = _candidate(
+    final candidate = testTransferImport(
       canvases: {
         'Untitled.canvas.json': _imageDocument([_referenceA]),
       },
@@ -256,13 +256,13 @@ void main() {
     final current = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(current.canvases.keys.toSet(), {'Projects/Map.canvas.json'});
     expect(current.directories, {'Projects'});
-    expect(current.attachments.keys, {'Projects/$_referenceA'});
+    expect(current.attachmentPaths, {'Projects/$_referenceA'});
 
     expect(await controller.exportLibrary(), isFalse);
     expect(files.saved?.name, 'library.elseplane.zip');
     final whole = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(whole.canvases.keys.toSet(), {'Untitled.canvas.json', 'Projects/Map.canvas.json'});
-    expect(whole.attachments.keys, {'Projects/$_referenceA'});
+    expect(whole.attachmentPaths, {'Projects/$_referenceA'});
   });
 
   test('folder rename keeps source bytes and invalidates attempted copies after save failure', () async {
@@ -301,17 +301,6 @@ void main() {
     expect(attachmentNotifications, isEmpty);
   });
 }
-
-TransferImport _candidate({
-  required Map<String, CanvasDocument> canvases,
-  Map<String, Uint8List> attachments = const {},
-  Set<String> directories = const {},
-}) => TransferImport(
-  canvases: canvases,
-  attachments: attachments,
-  directories: directories,
-  skippedCanvases: const [],
-);
 
 CanvasDocument _document([CanvasBackgroundKind background = CanvasBackgroundKind.plain]) =>
     CanvasDocument(background: background, elements: []);

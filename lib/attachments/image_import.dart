@@ -24,7 +24,7 @@ Future<({String reference, Size size})?> importCanvasImage(
 }
 
 Future<PdfDocument> openCanvasPdf(Uint8List bytes) async {
-  validateAttachmentSize(bytes.length, 'PDF exceeds 10 MiB');
+  validateAttachmentSize(bytes.length, 'PDF exceeds $attachmentMaximumLabel');
   await pdfrxFlutterInitialize();
   final document = await PdfDocument.openData(bytes);
   if (document.isEncrypted ||
@@ -79,7 +79,7 @@ Future<bool> _store(
 /// Decodes the first frame to validate and measure an image on every supported platform.
 /// Used by attachment validation and clipboard/device image placement.
 Future<Size> readCanvasImageSize(Uint8List bytes) async {
-  validateAttachmentSize(bytes.length, 'Image exceeds 10 MiB');
+  validateAttachmentSize(bytes.length, 'Image exceeds $attachmentMaximumLabel');
   Codec? codec;
   FrameInfo? frame;
   try {

@@ -58,7 +58,7 @@ void main() {
     expect(controller.library.current.document!.elements.whereType<MediaElementData>().single.url, _demoImagePath);
 
     final source = await loadDemoCanvas();
-    expect(attachments.files[_demoImagePath], source.attachments[_demoImagePath]);
+    expect(attachments.files[_demoImagePath], await source.readAttachment(_demoImagePath));
   });
 
   test('failed image close keeps library unpublished and invalidates attempted key', () async {
@@ -73,7 +73,7 @@ void main() {
     expect(invalidations, [
       {_demoImagePath},
     ]);
-    expect((await loadDemoCanvas()).attachments[_demoImagePath], _demoImageBytes);
+    expect(await (await loadDemoCanvas()).readAttachment(_demoImagePath), _demoImageBytes);
   });
 
   test('failed metadata save leaves demo bytes but does not publish the canvas', () async {

@@ -158,9 +158,11 @@ class _MediaElementViewState extends State<MediaElementView> {
   Future<void> _paste(Future<ClipboardReader> readerFuture) async {
     try {
       await widget.resources.paste(readerFuture);
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
-      context.read<NotificationController>().showError('Could not paste image');
+      context.read<NotificationController>().showError(
+        error is AttachmentTooLarge ? 'File exceeds $attachmentMaximumLabel' : 'Could not paste image',
+      );
     }
   }
 
@@ -191,7 +193,7 @@ class _MediaElementViewState extends State<MediaElementView> {
       if (separator < 0) throw const FormatException('Missing file type');
       final length = await file.length();
       if (!model.attached) return;
-      validateAttachmentSize(length, 'File exceeds 10 MiB');
+      validateAttachmentSize(length, 'File exceeds $attachmentMaximumLabel');
       final bytes = await file.readAsBytes();
       if (!model.attached) return;
       final extension = file.name.substring(separator + 1).toLowerCase();
@@ -201,14 +203,8 @@ class _MediaElementViewState extends State<MediaElementView> {
       );
     } on FormatException catch (error) {
       if (!mounted || !model.attached) return;
-      final message = switch (error.message) {
-        'File exceeds 10 MiB' ||
-        'PDF exceeds 10 MiB' ||
-        'Image exceeds 10 MiB' ||
-        'Invalid or encrypted PDF' => error.message,
-        _ => 'Could not open media',
-      };
-      context.read<NotificationController>().showError(message);
+      final explained = error is AttachmentTooLarge || error.message == 'Invalid or encrypted PDF';
+      context.read<NotificationController>().showError(explained ? error.message : 'Could not open media');
     } on Object {
       if (!mounted || !model.attached) return;
       context.read<NotificationController>().showError('Could not open media');
