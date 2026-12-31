@@ -41,6 +41,7 @@ class ThemeDefinition {
     this.pressed,
     this.current,
     this.currentHover,
+    this.logoAsset = 'assets/brand/elseplane-logo.svg',
   });
 
   /// Saved as the chosen theme and matched by the web loader, so it never changes.
@@ -68,6 +69,9 @@ class ThemeDefinition {
 
   /// Null picks the shared palette for [brightness].
   final CanvasPalette? canvasPalette;
+
+  /// Brand mark shown in Settings → About.
+  final String logoAsset;
 
   // ---------- Overrides ----------
 

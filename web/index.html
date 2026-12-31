@@ -34,18 +34,22 @@
   <link rel="manifest" href="manifest.json">
 
   <style>
-    /* Copies the brightness, canvas and secondary colors of each theme listed in lib/theme/themes.dart,
+    /* Copies the brightness, canvas, secondary and logo colors of each theme listed in lib/theme/themes.dart,
        because Dart has not loaded yet. test/theme/startup_colors_test.dart fails when they differ. */
     :root {
       color-scheme: dark;
       --canvas: #16191e;
       --secondary: #a3a3a3;
+      --logo-tile: #16191e;
+      --logo-stroke: #b8b8b8;
       background: var(--canvas);
     }
     :root[data-theme="starless-light"] {
       color-scheme: light;
       --canvas: #fbf9f7;
       --secondary: #655a53;
+      --logo-tile: #f7f3f0;
+      --logo-stroke: #433b36;
     }
 
     body {
@@ -66,6 +70,9 @@
       color: var(--secondary);
       font: 14px monospace;
     }
+
+    #startup-loader rect { fill: var(--logo-tile); }
+    #startup-loader path { stroke: var(--logo-stroke); }
 
     .loading-dots {
       display: inline-block;
@@ -110,13 +117,12 @@
 </head>
 <body>
   <div id="startup-loader" role="status" aria-label="Loading">
-    <!-- Inlined from assets/brand/elseplane-logo.svg to show immediately without an extra request. -->
+    <!-- Inlined from assets/brand/elseplane-logo.svg and elseplane-logo-light.svg to show immediately without an extra request. -->
     <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
       <g id="logo-artwork">
-        <rect x="120" y="120" width="784" height="784" rx="184" fill="#16191E" />
+        <rect x="120" y="120" width="784" height="784" rx="184" />
         <path
           fill="none"
-          stroke="#B8B8B8"
           stroke-width="42"
           stroke-linecap="round"
           stroke-linejoin="round"

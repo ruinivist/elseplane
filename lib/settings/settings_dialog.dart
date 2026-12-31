@@ -60,7 +60,6 @@ enum _SettingsSection { about, appearance, canvas, sync }
 
 class _SettingsDialogState extends State<SettingsDialog> {
   static const _contentPadding = EdgeInsets.fromLTRB(16, 24, 16, 16);
-  static const _aboutLogo = SvgAssetLoader('assets/brand/elseplane-logo.svg');
   static const _repositoryUrl = 'https://github.com/ruinivist/elseplane';
 
   // ---------- State ----------
@@ -80,7 +79,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    unawaited(_aboutLogo.loadBytes(context));
+    unawaited(SvgAssetLoader(BTheme.of(context).logoAsset).loadBytes(context));
   }
 
   // ---------- Theme selection ----------
@@ -282,8 +281,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SvgPicture(
-          _aboutLogo,
+        SvgPicture.asset(
+          theme.logoAsset,
           width: 80,
           height: 80,
           semanticsLabel: 'elseplane logo',

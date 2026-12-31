@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="logo-title logo-description">
+  <title id="logo-title">elseplane logo</title>
+  <desc id="logo-description">A thin, continuous warm-umber stroke draws a handwritten lowercase e and its rounded-square outer border enclosing a warm inset-paper tile.</desc>
+  <g id="logo-artwork">
+    <rect x="120" y="120" width="784" height="784" rx="184" fill="#F7F3F0" />
+    <path
+      fill="none"
+      stroke="#433B36"
+      stroke-width="42"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      d="M 350,536
+         C 466,530 626,476 658,408
+         C 684,352 618,310 552,330
+         C 432,366 338,480 330,570
+         C 318,670 408,726 510,686
+         C 628,640 712,518 790,540
+         C 858,558 904,606 904,670
+         V 720
+         C 904,822 822,904 720,904
+         H 304
+         C 202,904 120,822 120,720
+         V 304
+         C 120,202 202,120 304,120
+         H 720
+         C 822,120 904,202 904,304
+         V 670"
+    />
+  </g>
+</svg>

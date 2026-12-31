@@ -1,4 +1,9 @@
-<h1><img src="assets/brand/elseplane-wordmark.svg" alt="Elseplane" width="409"></h1>
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/elseplane-wordmark-light.svg">
+    <img src="assets/brand/elseplane-wordmark.svg" alt="Elseplane" width="409">
+  </picture>
+</h1>
 
 [![Open Elseplane](https://img.shields.io/badge/try-elseplane-5c86d6)](https://elseplane.ruiny.de/)
 [![Test and deploy](https://github.com/ruinivist/elseplane/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/ruinivist/elseplane/actions/workflows/deploy.yml)

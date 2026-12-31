@@ -22,6 +22,13 @@ void main() {
       expect(rule, contains('color-scheme: ${theme.brightness.name};'), reason: theme.name);
       expect(rule, contains('--canvas: ${_hex(theme.canvas)};'), reason: theme.name);
       expect(rule, contains('--secondary: ${_hex(theme.secondary)};'), reason: theme.name);
+      final logo = File(theme.logoAsset).readAsStringSync();
+      final tile = RegExp(r'<rect\b[^>]*\bfill="([^"]+)"').firstMatch(logo)?.group(1)?.toLowerCase();
+      final stroke = RegExp(r'<path\b[^>]*\bstroke="([^"]+)"').firstMatch(logo)?.group(1)?.toLowerCase();
+      expect(tile, isNotNull, reason: '${theme.logoAsset} has no <rect fill>');
+      expect(stroke, isNotNull, reason: '${theme.logoAsset} has no <path stroke>');
+      expect(rule, contains('--logo-tile: $tile;'), reason: theme.name);
+      expect(rule, contains('--logo-stroke: $stroke;'), reason: theme.name);
     }
   });
 

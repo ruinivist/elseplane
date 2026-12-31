@@ -248,15 +248,17 @@ preview and add it here.
 People see one flat list of named themes. A light and a dark version are two themes.
 
 1. Define a `ThemeDefinition` in `lib/theme`, in the file of its family or a new one. Set the
-   `brightness`, the six main colors, `glassOpacity` and `syntax`. `glassOpacity` goes from 0 to 1.
+   `brightness`, the six main colors, `glassOpacity`, `syntax` and (if it differs from the default
+   dark mark) `logoAsset`. `glassOpacity` goes from 0 to 1.
    Lower lets more show through, but makes icons harder to see over pictures. At 1 panels are solid
    and skip the blur. The `id` is saved on people's devices, so it never changes. The `name` is what
    Settings shows, and it can.
 2. Add it to `themes` in `lib/theme/themes.dart`. Settings, the previews and the contrast test read
    that list. Name it under Appearance in the
    [interaction model](../specs/interaction-model.md#appearance) too.
-3. Add its brightness, `canvas` and `secondary` to the styles at the top of `web/index.html`, in a
-   rule like the one for `starless-light`. The page needs them before Dart loads.
+3. Add its brightness, `canvas`, `secondary`, `--logo-tile` and `--logo-stroke` (matching its
+   `logoAsset`) to the styles at the top of `web/index.html`, in a rule like the one for
+   `starless-light`. The page needs them before Dart loads.
 4. Run `flutter test test/theme`. It names each color pair that is hard to read, and fails if step 3
    is missing or differs.
 5. Run `make preview` and look at **Theme** and **Controls** in your theme. Add an override only

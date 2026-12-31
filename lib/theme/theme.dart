@@ -126,11 +126,15 @@ class BTypo {
 /// Carries the roles and text styles in Material's theme. Create one with buildThemeData.
 @immutable
 class BTheme extends ThemeExtension<BTheme> {
-  BTheme(ThemeDefinition theme) : colors = BColors(theme), syntaxTheme = theme.syntax.styles;
+  BTheme(ThemeDefinition theme)
+    : colors = BColors(theme),
+      syntaxTheme = theme.syntax.styles,
+      logoAsset = theme.logoAsset;
 
   final BColors colors;
   late final BTypo typo = BTypo(colors);
   final Map<String, TextStyle> syntaxTheme;
+  final String logoAsset;
 
   static BTheme of(BuildContext context) {
     final theme = Theme.of(context).extension<BTheme>();

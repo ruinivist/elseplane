@@ -60,6 +60,7 @@ const starlessLight = ThemeDefinition(
   inset: Color(0xfff7f3f0),
   divider: Color(0xffeae3de),
   shadow: Color(0x1f302a27),
+  logoAsset: 'assets/brand/elseplane-logo-light.svg',
   syntax: SyntaxColors(
     comment: Color(0xff6b6c74),
     keyword: Color(0xffa626a4),
