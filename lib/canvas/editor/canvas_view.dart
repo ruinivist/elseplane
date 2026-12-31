@@ -1393,7 +1393,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final media = resource is MediaResources && value is MediaElementData && resource.data.url == value.url
         ? resource
         : null;
-    final glass = background == BlockBackgroundKind.glass || (media != null && !media.hasImage);
+    final pdf = value is MediaElementData && value.pdf != null;
+    final glass = background == BlockBackgroundKind.glass || (media != null && !media.hasImage && !pdf);
     final bounds = switch (value) {
       MediaElementData(pdf: != null) => _bounds(value),
       MediaElementData(:final position) =>
@@ -1408,7 +1409,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final paintOutset = switch (value) {
       // Default miter joins can extend to four times the stroke's half-width.
       ShapeElementData(:final strokeWidth) => 2 * strokeWidth,
-      _ when glass || background == BlockBackgroundKind.card => _glassHaloOutset,
+      _ when glass || pdf || background == BlockBackgroundKind.card => _glassHaloOutset,
       _ => 0.0,
     };
     return (

@@ -382,34 +382,37 @@ class _MediaBodyState extends State<_MediaBody> {
       child: model.imageFailed ? Center(child: Icon(LucideIcons.imageOff, color: colors.secondary)) : null,
     );
     final content = pdf != null
-        ? ClipRRect(
-            clipper: const _InsidePdfBorder(),
-            child: PdfReader(
-              key: ObjectKey(model.pdfDocument),
-              resources: model,
-              showControls: widget.showControls,
-              onControlPointerDown: widget.onControlPointerDown,
+        ? Surface(
+            // PDF paper hides what is behind it, so the title and the space around the pages do too.
+            blurEnabled: false,
+            borderRadius: BGeo.radiusMedium,
+            child: ClipRRect(
+              clipper: const _InsidePdfBorder(),
+              child: PdfReader(
+                key: ObjectKey(model.pdfDocument),
+                resources: model,
+                showControls: widget.showControls,
+                onControlPointerDown: widget.onControlPointerDown,
+              ),
             ),
           )
         : model.hasImage
-        ? Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BGeo.radiusSmall,
-              clipBehavior: Clip.antiAliasWithSaveLayer,
-              child: switch (model.image) {
-                final image? => Image(
-                  key: const ValueKey('media-image'),
-                  image: image,
-                  fit: BoxFit.cover,
-                  frameBuilder: (_, child, frame, _) => frame == null ? placeholder : child,
-                  errorBuilder: (_, _, _) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) => model.failImage(image));
-                    return placeholder;
-                  },
-                ),
-                null => placeholder,
-              },
-            ),
+        ? ClipRRect(
+            borderRadius: BGeo.radiusSmall,
+            clipBehavior: Clip.antiAliasWithSaveLayer,
+            child: switch (model.image) {
+              final image? => Image(
+                key: const ValueKey('media-image'),
+                image: image,
+                fit: BoxFit.cover,
+                frameBuilder: (_, child, frame, _) => frame == null ? placeholder : child,
+                errorBuilder: (_, _, _) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) => model.failImage(image));
+                  return placeholder;
+                },
+              ),
+              null => placeholder,
+            },
           )
         : MouseRegion(
             key: const ValueKey('media-link-body-cursor'),
@@ -446,25 +449,7 @@ class _MediaBodyState extends State<_MediaBody> {
     );
     Widget body = SizedBox.fromSize(
       size: model.canvasSize,
-      child: gestures(
-        Stack(
-          fit: StackFit.expand,
-          children: [
-            content,
-            if (pdf != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BGeo.radiusMedium,
-                      border: Border.all(color: colors.divider),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+      child: gestures(content),
     );
     if (model.isLink) {
       final title = model.linkMetadata?.title ?? resolveMediaUri(model.data.url)?.host ?? 'Link card';
@@ -521,7 +506,7 @@ class _MediaBodyState extends State<_MediaBody> {
             SizedBox(
               height: elementTitleHeight,
               child: BlockTitleBlur(
-                enabled: widget.blurEnabled,
+                enabled: false,
                 child: editing
                     ? title
                     : !showTitle

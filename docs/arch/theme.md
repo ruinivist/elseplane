@@ -33,7 +33,7 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 | --- | --- |
 | `canvas` | The canvas |
 | `grid` | Canvas dots and lines |
-| `surface` | The base of the Glass fill, and solid areas such as PDF pages and image placeholders. For blocks on the canvas use `Surface` |
+| `surface` | The base of the Glass fill, and image placeholders. For blocks on the canvas use `Surface` |
 | `raised` | The thumb of a switch that is on, color picker handles, the button that opens the custom color picker, the value bubble of a slider and drag previews. For panels use `Surface` |
 | `inset` | Quotes, code fences and disabled filled buttons |
 | `backdrop` | The dimming behind a dialog |
@@ -65,9 +65,9 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 - There are no success, warning or info colors. Say it in words, with a `secondary` icon.
 - `Surface` draws the Glass fill, blur, edge and shadow of panels and blocks. Do not read those colors yourself.
   The fill is `surface`, made see-through by the `glassOpacity` that every theme sets.
-- **Card is solid Glass.** Text and code blocks set to Card use `Surface` with `blurEnabled: false`. On an
-  empty canvas they look the same as Glass. Over other content they hide it. Never give them their own fill,
-  edge or shadow.
+- **Card is solid Glass.** Text and code blocks set to Card, and PDFs, use `Surface` with
+  `blurEnabled: false`. On an empty canvas they look the same as Glass. Over other content they hide it.
+  Never give them their own fill, edge or shadow.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
   pictures of color itself, such as the hue bar. Rule 3 says how to mark one.
 
@@ -180,7 +180,7 @@ them colors, corners or text styles. The rest live in `lib/ui/common`.
 
 | You need | Use |
 | --- | --- |
-| The background of a panel or menu, or of a Glass or Card block | `Surface` |
+| The background of a panel or menu, or of a Glass, Card or PDF block | `Surface` |
 | A dialog | `showScaleDialog` with `SurfaceDialog`. Never Flutter's `showDialog` |
 | A yes or no question | `showConfirmation`. Pass `danger: true` if yes loses something |
 | A form or other content with buttons below it | `showScaleDialog` with `SurfaceConfirmationDialog` |

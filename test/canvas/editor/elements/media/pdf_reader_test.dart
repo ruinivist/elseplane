@@ -186,6 +186,24 @@ void main() {
     expect(model.data.url, _path);
   });
 
+  testWidgets('a PDF and its title hide what is behind them', (tester) async {
+    final behind = ShapeElementData(
+      id: 'behind',
+      kind: ShapeKind.rectangle,
+      position: const Offset(100, 80),
+      size: const Size(500, 400),
+      strokeColor: const ExactColor(0xff000000),
+      fillColor: null,
+      strokeWidth: 2,
+    );
+    await pumpCanvas(tester, TestLibraryStore(mediaDocument().copyWith(elements: [behind, _block()])));
+    await tester.pumpAndSettle();
+    final filters = tester.widgetList<BackdropFilter>(
+      find.descendant(of: find.byType(MediaElementView), matching: find.byType(BackdropFilter)),
+    );
+    expect(filters.map((filter) => filter.enabled), [false, false]);
+  });
+
   testWidgets('wheel scrolls the reader, then pans the canvas at its edge', (tester) async {
     final store = TestLibraryStore(mediaDocument(_block()));
     await pumpCanvas(tester, store, attachmentStore: TestAttachmentStore({_path: samplePdf()}));

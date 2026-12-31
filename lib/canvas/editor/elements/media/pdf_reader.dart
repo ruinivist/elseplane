@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
-import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,21 +16,18 @@ class PdfReader extends StatelessWidget {
   final PointerDownEventListener? onControlPointerDown;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: BTheme.of(context).colors.surface,
-    child: PdfDocumentViewBuilder(
-      documentRef: resources.pdfDocument!,
-      loadingBuilder: (_) => const Center(child: CircularProgressIndicator()),
-      errorBuilder: (_, _, _) => const Center(child: Text('PDF missing or unreadable')),
-      builder: (_, document) => _Pages(
-        document: document!,
-        data: resources.data,
-        showControls: showControls,
-        onControlPointerDown: onControlPointerDown,
-        onPosition: (position) {
-          if (resources.attached) resources.session.setPdfPosition(resources.data.id, position);
-        },
-      ),
+  Widget build(BuildContext context) => PdfDocumentViewBuilder(
+    documentRef: resources.pdfDocument!,
+    loadingBuilder: (_) => const Center(child: CircularProgressIndicator()),
+    errorBuilder: (_, _, _) => const Center(child: Text('PDF missing or unreadable')),
+    builder: (_, document) => _Pages(
+      document: document!,
+      data: resources.data,
+      showControls: showControls,
+      onControlPointerDown: onControlPointerDown,
+      onPosition: (position) {
+        if (resources.attached) resources.session.setPdfPosition(resources.data.id, position);
+      },
     ),
   );
 }

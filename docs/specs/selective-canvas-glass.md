@@ -59,5 +59,6 @@ Exclude frames entirely from backdrop detection, including their tabs and border
   clear canvas. An inline URL card wrapped to three lines still blurs content
   behind its lower edge and counts as earlier paint for cards above it.
   The floating URL editor keeps live blur.
-- Unknown bounds retain blur. Card always uses the opaque fill, whatever is
-  behind it. Transparent backgrounds and other glass surfaces remain unchanged.
+- Unknown bounds retain blur. Card and PDF blocks always use the opaque fill,
+  whatever is behind them. Transparent backgrounds and other glass surfaces
+  remain unchanged.
