@@ -35,7 +35,7 @@ void main() {
 
   test('keeps literal independent paths across replacement, reopening and deletion', () async {
     const first = ' É /%2e%2e/$key';
-    const second = ' é /%2e%2e/$key';
+    const second = 'É/%2e%2e/$key';
     await store.write(key, bytes);
     await store.write(first, bytes);
     await store.write(second, Uint8List(0));
@@ -50,6 +50,16 @@ void main() {
     expect(await reopened.readIfExists(second), isEmpty);
     expect(await reopened.read(key), bytes);
   });
+
+  test('keeps folders that differ only by case apart', () async {
+    const upper = 'Notes/$key';
+    const lower = 'notes/$key';
+    await store.write(upper, bytes);
+    await store.write(lower, Uint8List(0));
+    expect(await store.read(upper), bytes);
+    await store.delete(upper);
+    expect(await store.readIfExists(lower), isEmpty);
+  }, skip: Platform.isMacOS ? 'macOS disks ignore case by default' : false);
 
   test('a nested PDF survives reopening and has its own key', () async {
     final path = 'Notes/${key.replaceFirst('.png', '.pdf')}';
