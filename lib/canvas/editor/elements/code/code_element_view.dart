@@ -62,6 +62,8 @@ class CodeElementView extends StatefulWidget {
 }
 
 class _CodeElementViewState extends State<CodeElementView> {
+  // Moves the open editor to its new background. re_editor 0.10.0 throws if it is recreated while typing.
+  final GlobalKey _bodyKey = GlobalKey();
   int? _previewPointer;
   CanvasInputTarget? _previewPress;
   Offset? _previewPointerStart;
@@ -176,9 +178,8 @@ class _CodeElementViewState extends State<CodeElementView> {
         final theme = BTheme.of(context);
         final colors = theme.colors;
         final codeStyle = theme.typo.code.copyWith(color: colors.text);
-        final background = _codeSurfaceColor(colors, widget.data);
         final transparent = widget.data.background == BlockBackgroundKind.transparent;
-        final card = widget.data.background == BlockBackgroundKind.card;
+        final blurEnabled = widget.data.background == BlockBackgroundKind.glass && widget.blurEnabled;
         final editing = model.openField == EditorField.source;
         final border = _codeSurfaceBorder(colors, widget.data, editing: model.editing);
         final showTitle = widget.showControls || widget.data.title.trim().isNotEmpty;
@@ -188,13 +189,14 @@ class _CodeElementViewState extends State<CodeElementView> {
           controller: model.titleController,
           focusNode: model.titleFocusNode,
           size: widget.data.size,
-          color: widget.data.background == BlockBackgroundKind.glass ? null : background,
+          transparent: transparent,
           border: border,
           editing: model.openField == EditorField.title,
           finishEditing: model.finishEditing,
           onPaste: () => unawaited(_paste(intoTitle: true)),
         );
         final codeBody = Stack(
+          key: _bodyKey,
           children: [
             Positioned.fill(
               child: CanvasFieldRegion(
@@ -247,18 +249,15 @@ class _CodeElementViewState extends State<CodeElementView> {
                       codeTheme: widget.data.language.theme(theme.syntaxTheme),
                     ),
                     indicatorBuilder: widget.data.showLineNumbers
-                        ? (context, controller, chunkController, notifier) => ColoredBox(
+                        ? (context, controller, chunkController, notifier) => Padding(
                             key: const ValueKey('code-line-numbers'),
-                            color: card ? colors.inset : Colors.transparent,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              child: DefaultCodeLineNumber(
-                                controller: controller,
-                                notifier: notifier,
-                                minNumberCount: 1,
-                                textStyle: codeStyle.copyWith(color: colors.secondary),
-                                focusedTextStyle: codeStyle.copyWith(color: colors.strong),
-                              ),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: DefaultCodeLineNumber(
+                              controller: controller,
+                              notifier: notifier,
+                              minNumberCount: 1,
+                              textStyle: codeStyle.copyWith(color: colors.secondary),
+                              focusedTextStyle: codeStyle.copyWith(color: colors.strong),
                             ),
                           )
                         : null,
@@ -328,7 +327,7 @@ class _CodeElementViewState extends State<CodeElementView> {
                     child: IgnorePointer(
                       ignoring: !showTitle,
                       child: BlockTitleBlur(
-                        enabled: widget.blurEnabled,
+                        enabled: blurEnabled,
                         child: AnimatedSwitcher(
                           duration: widget.data.title.trim().isEmpty ? BMotion.quick : Duration.zero,
                           switchInCurve: Curves.easeOutCubic,
@@ -352,21 +351,18 @@ class _CodeElementViewState extends State<CodeElementView> {
                       clipBehavior: Clip.none,
                       children: [
                         Positioned.fill(
-                          child: widget.data.background == BlockBackgroundKind.glass
+                          child: !transparent
                               ? Surface(
                                   key: const ValueKey('code-block-surface'),
-                                  blurEnabled: widget.blurEnabled,
+                                  blurEnabled: blurEnabled,
                                   borderRadius: BGeo.radiusMedium,
                                   child: codeBody,
                                 )
                               : Material(
-                                  // Material would fade its edge and shadow into a new theme.
+                                  // Material would fade its edge into a new theme.
                                   animationDuration: Duration.zero,
                                   key: const ValueKey('code-block-surface'),
-                                  type: transparent ? MaterialType.transparency : MaterialType.canvas,
-                                  color: transparent ? null : background,
-                                  elevation: card ? BGeo.elevationLow : 0,
-                                  shadowColor: colors.shadow,
+                                  type: MaterialType.transparency,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BGeo.radiusMedium,
                                     side: border,
@@ -427,10 +423,6 @@ class _CodeShortcuts extends DefaultCodeShortcutsActivatorsBuilder {
 }
 
 // ---------- Backgrounds ----------
-
-Color _codeSurfaceColor(BColors colors, CodeElementData data) {
-  return data.background == BlockBackgroundKind.transparent ? Colors.transparent : colors.surface;
-}
 
 BorderSide _codeSurfaceBorder(BColors colors, CodeElementData data, {required bool editing}) {
   if (data.background == BlockBackgroundKind.transparent && !editing) return BorderSide.none;

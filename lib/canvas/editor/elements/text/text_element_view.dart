@@ -53,6 +53,8 @@ class TextElementView extends StatefulWidget {
 }
 
 class _TextElementViewState extends State<TextElementView> {
+  // Moves open text to its new background with its undo history.
+  final GlobalKey _bodyKey = GlobalKey();
   Offset? _dragPosition;
 
   @override
@@ -124,6 +126,7 @@ class _TextElementViewState extends State<TextElementView> {
             child: body,
           );
           final surfaceBody = SizedBox.fromSize(
+            key: _bodyKey,
             size: data.size,
             child: Scrollbar(
               controller: model.field.scrollController,
@@ -131,32 +134,28 @@ class _TextElementViewState extends State<TextElementView> {
               child: configuredBody,
             ),
           );
-          final surface = Material(
-            // Material would fade its edge and shadow into a new theme.
-            animationDuration: Duration.zero,
-            key: const ValueKey('text-block-surface'),
-            type: transparent ? MaterialType.transparency : MaterialType.canvas,
-            color: transparent ? null : colors.surface,
-            elevation: transparent ? 0 : BGeo.elevationLow,
-            shadowColor: colors.shadow,
-            shape: RoundedRectangleBorder(
-              borderRadius: BGeo.radiusLarge,
-              side: transparent && !model.editing ? BorderSide.none : BorderSide(color: colors.divider),
-            ),
-            child: surfaceBody,
-          );
           return Semantics(
             container: true,
             selected: selected,
             child: SelectionRing(
               outline: selected ? (size) => Path()..addRRect(BGeo.radiusLarge.toRRect(Offset.zero & size)) : null,
-              child: glass
+              child: !transparent
                   ? Surface(
                       key: const ValueKey('text-block-surface'),
-                      blurEnabled: widget.blurEnabled,
+                      blurEnabled: glass && widget.blurEnabled,
                       child: surfaceBody,
                     )
-                  : surface,
+                  : Material(
+                      // Material would fade its edge into a new theme.
+                      animationDuration: Duration.zero,
+                      key: const ValueKey('text-block-surface'),
+                      type: MaterialType.transparency,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BGeo.radiusLarge,
+                        side: model.editing ? BorderSide(color: colors.divider) : BorderSide.none,
+                      ),
+                      child: surfaceBody,
+                    ),
             ),
           );
         },

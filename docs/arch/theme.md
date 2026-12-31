@@ -33,11 +33,11 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 | --- | --- |
 | `canvas` | The canvas |
 | `grid` | Canvas dots and lines |
-| `surface` | Blocks on the canvas |
+| `surface` | The base of the Glass fill, and solid areas such as PDF pages and image placeholders. For blocks on the canvas use `Surface` |
 | `raised` | The thumb of a switch that is on, color picker handles, the button that opens the custom color picker, the value bubble of a slider and drag previews. For panels use `Surface` |
-| `inset` | Quotes, code fences, line number columns, and disabled filled buttons |
+| `inset` | Quotes, code fences and disabled filled buttons |
 | `backdrop` | The dimming behind a dialog |
-| `shadow` | The shadow of cards, drag previews and color picker handles. The shadow of `Surface` is the same in every theme |
+| `shadow` | The shadow of drag previews and color picker handles. The shadow of `Surface` is the same in every theme |
 | `text` | Body text and menu rows |
 | `strong` | Headings, titles and labels |
 | `secondary` | Ordinary icons, hints, shortcuts and supporting text |
@@ -65,6 +65,9 @@ Drawings and text on the canvas use [canvas colors](#canvas-colors) instead.
 - There are no success, warning or info colors. Say it in words, with a `secondary` icon.
 - `Surface` draws the Glass fill, blur, edge and shadow of panels and blocks. Do not read those colors yourself.
   The fill is `surface`, made see-through by the `glassOpacity` that every theme sets.
+- **Card is solid Glass.** Text and code blocks set to Card use `Surface` with `blurEnabled: false`. On an
+  empty canvas they look the same as Glass. Over other content they hide it. Never give them their own fill,
+  edge or shadow.
 - Some colors never come from the theme: ones the user picks, images, PDF pages, logos, and
   pictures of color itself, such as the hue bar. Rule 3 says how to mark one.
 
@@ -140,7 +143,7 @@ Use a style from `BTheme.of(context).typo`. Change only its color, or underline 
 
 Text written on the canvas uses the font and size the user chose instead. Code colors come from
 `BTheme.of(context).syntaxTheme`. A theme names eight of them, and other code uses `text`. Each one
-must reach a contrast of 4.5 on `surface`, `inset`, `canvas` and Glass over the canvas.
+must reach a contrast of 4.5 on `inset`, `canvas` and Glass over the canvas.
 
 ## Sizes
 
@@ -177,7 +180,7 @@ them colors, corners or text styles. The rest live in `lib/ui/common`.
 
 | You need | Use |
 | --- | --- |
-| A panel, menu or Glass block background | `Surface` |
+| The background of a panel or menu, or of a Glass or Card block | `Surface` |
 | A dialog | `showScaleDialog` with `SurfaceDialog`. Never Flutter's `showDialog` |
 | A yes or no question | `showConfirmation`. Pass `danger: true` if yes loses something |
 | A form or other content with buttons below it | `showScaleDialog` with `SurfaceConfirmationDialog` |

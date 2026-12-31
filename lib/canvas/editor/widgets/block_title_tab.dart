@@ -97,7 +97,7 @@ class BlockTitleTab extends StatelessWidget {
     required this.border,
     required this.editing,
     required this.finishEditing,
-    this.color,
+    this.transparent = false,
     this.locked = false,
     this.showSurface = true,
     this.fieldKey,
@@ -112,8 +112,8 @@ class BlockTitleTab extends StatelessWidget {
   final FocusNode focusNode;
   final Size size;
 
-  /// The background, or null for Glass.
-  final Color? color;
+  /// Draws only [border], in place of a [Surface].
+  final bool transparent;
   final BorderSide border;
   final bool locked;
   final bool showSurface;
@@ -156,7 +156,7 @@ class BlockTitleTab extends StatelessWidget {
           if (showSurface)
             Positioned.fill(
               bottom: -BGeo.radiusMedium.topLeft.y,
-              child: color == null
+              child: !transparent
                   ? Surface(
                       key: ValueKey(editing ? '$kind-title-input-tab-surface' : '$kind-title-tab-surface'),
                       blurEnabled: context.dependOnInheritedWidgetOfExactType<BlockTitleBlur>()!.enabled,
@@ -173,7 +173,6 @@ class BlockTitleTab extends StatelessWidget {
                       child: Container(
                         key: ValueKey(editing ? '$kind-title-input-tab-surface' : '$kind-title-tab-surface'),
                         decoration: BoxDecoration(
-                          color: color,
                           border: Border(top: border, left: border, right: border),
                           borderRadius: borderRadius,
                         ),

@@ -1408,9 +1408,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final paintOutset = switch (value) {
       // Default miter joins can extend to four times the stroke's half-width.
       ShapeElementData(:final strokeWidth) => 2 * strokeWidth,
-      _ when glass => _glassHaloOutset,
-      // Cards can paint an elevation shadow outside their bounds.
-      _ when background == BlockBackgroundKind.card => math.max(_glassHaloOutset, 48),
+      _ when glass || background == BlockBackgroundKind.card => _glassHaloOutset,
       _ => 0.0,
     };
     return (

@@ -1119,10 +1119,27 @@ x+y
     expect(model.editing, isTrue);
     expectGlass();
 
-    for (final background in [BlockBackgroundKind.card, BlockBackgroundKind.transparent]) {
-      await _chooseBackground(tester, background);
-      expect(filter, findsNothing);
-    }
+    await _chooseBackground(tester, BlockBackgroundKind.card);
+    expect(tester.widget<BackdropFilter>(filter).enabled, isFalse);
+    expect(color().a, 1, reason: 'a card hides what is behind it');
+
+    await _chooseBackground(tester, BlockBackgroundKind.transparent);
+    expect(filter, findsNothing);
+  });
+
+  testWidgets('changing the background keeps the undo history of open text', (tester) async {
+    final model = await _addTextBlock(tester, const Offset(120, 200));
+    await tester.enterText(find.byType(EditableText).last, 'first');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(EditableText).last, 'second');
+    await tester.pump(const Duration(seconds: 1));
+
+    await _chooseBackground(tester, BlockBackgroundKind.transparent);
+    await _chooseBackground(tester, BlockBackgroundKind.card);
+    expect(model.editing, isTrue);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
+    expect(model.data.markdown, 'first');
+    expect(model.data.style.background, BlockBackgroundKind.card);
   });
 
   testWidgets('text editing is cleared by other blocks and empty canvas', (

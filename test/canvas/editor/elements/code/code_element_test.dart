@@ -173,7 +173,7 @@ void main() {
     final bounds = tester.getRect(surface);
 
     BorderSide border() {
-      if (model.background != BlockBackgroundKind.glass) {
+      if (model.background == BlockBackgroundKind.transparent) {
         return (tester.widget<Material>(surface).shape! as RoundedRectangleBorder).side;
       }
       final edge = find.descendant(
@@ -193,6 +193,12 @@ void main() {
         expect(tester.testTextInput.hasAnyClients, editing);
         final borderless = background == BlockBackgroundKind.transparent && !editing;
         expect(border(), borderless ? BorderSide.none : isNot(BorderSide.none));
+        final filters = tester.widgetList<BackdropFilter>(find.byType(BackdropFilter));
+        expect(filters.map((filter) => filter.enabled), switch (background) {
+          BlockBackgroundKind.transparent => isEmpty,
+          BlockBackgroundKind.card => [false, false],
+          BlockBackgroundKind.glass => [true, true],
+        }, reason: 'only Glass shows what is behind the title and body');
       }
     }
     model

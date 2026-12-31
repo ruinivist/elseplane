@@ -17,7 +17,7 @@ void main() {
       final theme = BTheme(definition);
       final colors = theme.colors;
       final panel = colors.simulatedGlass;
-      final backgrounds = {'canvas': colors.canvas, 'card': colors.surface, 'panel': panel};
+      final backgrounds = {'canvas': colors.canvas, 'surface': colors.surface, 'panel': panel};
       final states = {
         'hover': colors.hover,
         'pressed': colors.pressed,
@@ -51,10 +51,10 @@ void main() {
         check('accent marker on $place row', colors.accent, background, 3);
         check('indicator on $place row', colors.indicator, background, 3);
       }
-      check('error on a card', colors.danger, colors.surface, 4.5);
+      check('error on surface', colors.danger, colors.surface, 4.5);
       check('quote and code on inset', colors.text, colors.inset, 4.5);
       check('link in a quote', colors.indicator, colors.inset, 4.5);
-      check('line number on inset', colors.secondary, colors.inset, 4.5);
+      check('icon on inset', colors.secondary, colors.inset, 3);
       check('tooltip', colors.surface, colors.text, 4.5);
       final buttons = {
         'outlined button': controlStyle(theme, filled: true),
@@ -79,11 +79,10 @@ void main() {
       for (final preset in CanvasPreset.values) {
         check('${preset.id} preset on canvas', preset.resolve(colors), colors.canvas, 4.5);
       }
-      // Code sits on a card, on the simulated glass of a block, on the canvas, or in a Markdown fence.
+      // Code sits on the solid Glass fill of a block, on the canvas, or in a Markdown fence.
       final codeBackgrounds = {
-        'surface': colors.surface,
         'inset': colors.inset,
-        'glass block': colors.simulatedGlass,
+        'block': colors.simulatedGlass,
         'canvas': colors.canvas,
       };
       for (final MapEntry(key: place, value: background) in codeBackgrounds.entries) {
