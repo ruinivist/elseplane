@@ -27,6 +27,22 @@ confirmed behavior.
   of a picture or web page and reload without pressing Enter or clicking elsewhere. The
   field saves only when it ends, and hiding the page leaves it open so that typing can go
   on after a look at another tab. Next: save the typed address without ending the field.
+- **Reproduced — typing stops after an open field was scrolled far away:** Write a long
+  Text, pan until the block is out of view and pan back. It is still open, with its
+  cursor, but keys no longer reach it until you click. The same happens in Code. Next:
+  give the field its focus back when its widget returns.
+- **Reproduced — Find drops the first letters:** Press Ctrl+F and type at once. Letters
+  typed in the first few hundred milliseconds are lost in the web build.
+- **Reproduced — Escape keeps a rejected file name open:** In the file picker, create a
+  canvas with a name that exists and press Escape. The field stays open with its error,
+  and a **Rename** chosen next creates a canvas instead.
+- **Reproduced — some held presses act after Escape:** Hold **Open link** with the mouse,
+  or **Delete** with a finger, press Escape and let go: the link opens or the object is
+  deleted. A stylus press on **Delete** during a mouse drag also deletes once both are
+  released. Other buttons ignore such a press.
+- **Reproduced — a frame can keep its drop highlight:** Drag an object by its Move handle
+  into a frame, scroll until both are far out of view, and release. The highlight stays
+  until the next drag.
 - **Seen in code — pictures that arrive after a commit don't offer Commit:** If a
   canvas is committed while a picture is missing and the picture arrives later,
   **Commit** stays hidden until the next edit, so GitHub still lacks the picture.
