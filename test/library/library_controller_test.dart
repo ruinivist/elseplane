@@ -52,9 +52,12 @@ void main() {
 
   test('an edit writes only its canvas, and a file action only the list', () async {
     store.writes.clear();
+    var announced = 0;
+    controller.contentSaved.listen((_) => announced++);
     controller.update(_text('A2'));
     await controller.save();
     await controller.save();
+    expect(announced, 1);
     await controller.rename('a', 'New');
     await controller.move('b', parentId: null);
     expect(store.writes, [
