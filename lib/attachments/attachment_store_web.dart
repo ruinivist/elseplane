@@ -1,6 +1,7 @@
 // Persists attachment bytes in the browser origin-private file system.
 // Selected by app composition for the web workspace.
 
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:typed_data';
 
@@ -9,7 +10,7 @@ import 'package:web/web.dart';
 
 // ---------- Browser storage ----------
 
-class PlatformAttachmentStore implements AttachmentStore {
+class PlatformAttachmentStore extends AttachmentStore {
   PlatformAttachmentStore({
     Future<FileSystemDirectoryHandle> Function()? rootLookup,
   }) : _rootLookup = rootLookup ?? _lookupRoot;
@@ -50,6 +51,18 @@ class PlatformAttachmentStore implements AttachmentStore {
     final bytes = (await file.arrayBuffer().toDart).toDart.asUint8List();
     validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $reference');
     return bytes;
+  }
+
+  @override
+  Future<T> withLock<T>(String reference, Future<T> Function() action) async {
+    final result = Completer<T>();
+    final locked = ((Lock? _) {
+      result.complete(action());
+      // The lock lasts as long as this. The caller hears of errors through [result].
+      return result.future.then((_) {}, onError: (Object _) {}).toJS;
+    }).toJS;
+    await window.navigator.locks.request('elseplane/$reference', locked).toDart;
+    return await result.future;
   }
 
   // ---------- Private helpers ----------

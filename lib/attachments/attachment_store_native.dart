@@ -7,7 +7,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-class FileAttachmentStore implements AttachmentStore {
+class FileAttachmentStore extends AttachmentStore {
   FileAttachmentStore(this._root);
 
   final Directory _root;

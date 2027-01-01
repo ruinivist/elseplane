@@ -62,11 +62,13 @@ class Attachments {
     final done = Completer<void>();
     _writing[reference] = done.future;
     try {
-      final existing = await read(reference);
-      if (existing != null) return listEquals(existing, bytes);
-      await _store.write(reference, bytes);
-      (_held?.add ?? _added.add)(reference);
-      return true;
+      return await _store.withLock(reference, () async {
+        final existing = await read(reference);
+        if (existing != null) return listEquals(existing, bytes);
+        await _store.write(reference, bytes);
+        (_held?.add ?? _added.add)(reference);
+        return true;
+      });
     } finally {
       unawaited(_writing.remove(reference));
       done.complete();

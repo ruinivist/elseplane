@@ -222,7 +222,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
 }
 
 /// Keeps the files of a shared canvas in memory until the page closes.
-class _TemporaryStore implements AttachmentStore {
+class _TemporaryStore extends AttachmentStore {
   final _files = <String, Uint8List>{};
 
   bool holds(String path) => _files.containsKey(path);

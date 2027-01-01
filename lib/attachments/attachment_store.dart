@@ -22,8 +22,11 @@ void validateAttachmentSize(int byteLength, String errorMessage) {
 // ---------- Storage contract ----------
 
 /// Keeps bytes under attachment references. Implemented for each platform, and used only through `Attachments`.
-abstract interface class AttachmentStore {
+abstract class AttachmentStore {
   Future<void> write(String reference, Uint8List bytes);
 
   Future<Uint8List?> readIfExists(String reference);
+
+  /// Runs [action] while no other window runs one for [reference]. Only the browser has several windows.
+  Future<T> withLock<T>(String reference, Future<T> Function() action) => action();
 }

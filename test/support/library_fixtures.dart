@@ -205,7 +205,7 @@ class _TestRecords implements StoreRecords {
   void delete(RecordKind kind, String id) => _change(TestCanvasStore._key(kind, id), null);
 }
 
-class TestAttachmentStore implements AttachmentStore {
+class TestAttachmentStore extends AttachmentStore {
   TestAttachmentStore([Map<String, Uint8List> initial = const {}]) : files = {...initial};
 
   final Map<String, Uint8List> files;

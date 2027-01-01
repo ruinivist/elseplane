@@ -7,7 +7,9 @@ import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachment_store_web.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uuid/uuid.dart';
 import 'package:web/web.dart' as web;
 
 import '../canvas/test_helpers.dart' show onePixelPngBytes;
@@ -41,6 +43,26 @@ void main() {
     final reopened = PlatformAttachmentStore();
     expect(await reopened.readIfExists(reference), onePixelPngBytes);
     expect(await reopened.readIfExists(pdf), pdfBytes);
+  });
+
+  test('two windows that store different files under one reference keep both', () async {
+    await emptyRoot();
+    Uint8List bytes(int value) => Uint8List.fromList(List.filled(100000, value));
+    for (var round = 1; round < 20; round += 2) {
+      final reference = 'attachments/${const Uuid().v4()}.png';
+      final (first, second) = (Attachments(PlatformAttachmentStore()), Attachments(PlatformAttachmentStore()));
+      final (a, b) = await (first.adopt(reference, bytes(round)), second.adopt(reference, bytes(round + 1))).wait;
+      expect({a, b}, hasLength(2));
+      expect(await second.read(a), bytes(round));
+      expect(await first.read(b), bytes(round + 1));
+    }
+  });
+
+  test('a failed action gives the lock back and reports its error', () async {
+    final store = PlatformAttachmentStore();
+    final failed = store.withLock<void>(reference, () async => throw StateError('failed'));
+    await expectLater(failed, throwsStateError);
+    expect(await PlatformAttachmentStore().withLock(reference, () async => 1), 1);
   });
 
   test('accepts only references, before root lookup', () async {
