@@ -1,7 +1,10 @@
-// Checks that real browser events make a window look at the library again.
+// Checks that real browser events make a window save and look at the library again.
 
 @TestOn('browser')
 library;
+
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import 'package:elseplane/app/app_platform_web.dart';
 import 'package:elseplane/attachments/attachments.dart';
@@ -46,9 +49,24 @@ void main() {
     await heard(() => second.state == OpenCanvasState.deleted);
   });
 
-  test('focus and a return to the page look again until the workspace closes', () {
+  test('hiding the page saves, and focus or a return looks again, until the workspace closes', () {
+    var hides = 0;
     var returns = 0;
-    final events = WorkspaceEvents(() {}, () => returns++, () {}, () => throw UnimplementedError());
+    final events = WorkspaceEvents(() => hides++, () => returns++, () {}, () => throw UnimplementedError());
+    void leavePage() {
+      final document = web.document as JSObject;
+      globalContext
+          .getProperty<JSObject>('Object'.toJS)
+          .callMethod(
+            'defineProperty'.toJS,
+            document,
+            'hidden'.toJS,
+            {'value': true, 'configurable': true}.jsify(),
+          );
+      web.document.dispatchEvent(web.Event('visibilitychange'));
+      document.delete('hidden'.toJS);
+    }
+
     void returnToPage() {
       web.window
         ..dispatchEvent(web.Event('focus'))
@@ -56,10 +74,13 @@ void main() {
       web.document.dispatchEvent(web.Event('visibilitychange'));
     }
 
+    leavePage();
+    expect((hides, returns), (1, 0));
     returnToPage();
-    expect(returns, 3);
+    expect((hides, returns), (1, 3));
     events.dispose();
+    leavePage();
     returnToPage();
-    expect(returns, 3);
+    expect((hides, returns), (1, 3));
   });
 }

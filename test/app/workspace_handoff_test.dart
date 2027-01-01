@@ -220,6 +220,16 @@ void main() {
     expect(model.data.source, 'old source');
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('the chosen drawing options stay when another canvas opens', (tester) async {
+    await pumpCanvas(tester, _twoCanvases(CanvasDocument.empty()));
+    final session = canvasSession(tester);
+    final chosen = session.defaults.copyWith(width: session.defaults.width + 2);
+    session.setDrawingDefaults(chosen);
+    await _switchToB(tester);
+    expect(canvasSession(tester), isNot(same(session)));
+    expect(canvasSession(tester).defaults, chosen);
+  });
+
   testWidgets('delayed Cut does not delete after its session is replaced', (tester) async {
     final store = _twoCanvases(_document());
     final write = Completer<void>();
