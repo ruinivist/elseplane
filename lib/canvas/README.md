@@ -9,10 +9,7 @@ The folders build on each other, from plain values up to the screen:
 `elements/`, `view/`. Put code in the earliest folder that can hold it, so
 rules stay usable without a widget.
 
-- `document/` holds saved values and what can be read from them alone, such as
-  links and attachment references.
-- `geometry/` works out where things are. It has no state and loads nothing.
-- The other folders each have a README.
+Each folder has a README.
 
 **Goes elsewhere:** files and folders (`library/`), import and export
 (`project/`), picture and PDF storage (`attachments/`), controls that are not
