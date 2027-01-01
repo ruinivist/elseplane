@@ -3,10 +3,12 @@ import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
+import 'package:elseplane/canvas/search/canvas_search_ranking.dart';
 import 'package:elseplane/canvas/search/canvas_search_service.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/view/canvas_view.dart';
+import 'package:elseplane/canvas/view/element_types.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -69,7 +71,7 @@ void main() {
     CanvasFindChoice? choice;
     var rows = [
       for (var i = 0; i < 200; i++)
-        (element: _shape('$i', Offset.zero), lifetime: Object(), type: 'Shape', title: '', excerpt: 'Label $i'),
+        (element: _shape('$i', Offset.zero), lifetime: Object(), title: '', excerpt: 'Label $i'),
     ];
     await tester.pumpWidget(
       MaterialApp(
@@ -201,7 +203,6 @@ void main() {
               (
                 element: session.element('shape')!,
                 lifetime: lifetime,
-                type: 'Shape',
                 title: '',
                 excerpt: result.hits['shape']!.last,
               ),
@@ -251,10 +252,10 @@ void main() {
     final search = CanvasSearchClient(session, worker: worker)..start();
     addTearDown(search.dispose);
     final rows = [
-      (element: _shape('frame', Offset.zero), lifetime: Object(), type: 'Frame', title: 'Needle', excerpt: ''),
-      (element: _shape('pdf', Offset.zero), lifetime: Object(), type: 'PDF', title: 'Needle', excerpt: ''),
-      (element: _shape('code', Offset.zero), lifetime: Object(), type: 'Code', title: 'Needle', excerpt: ''),
-      (element: _shape('shape', Offset.zero), lifetime: Object(), type: 'Shape', title: '', excerpt: 'Needle'),
+      (element: _frame, lifetime: Object(), title: 'Needle', excerpt: ''),
+      (element: _pdf, lifetime: Object(), title: 'Needle', excerpt: ''),
+      (element: _code, lifetime: Object(), title: 'Needle', excerpt: ''),
+      (element: _shape('shape', Offset.zero), lifetime: Object(), title: '', excerpt: 'Needle'),
     ];
     await tester.pumpWidget(
       MaterialApp(
@@ -282,31 +283,7 @@ void main() {
   testWidgets('Control+F ranks offscreen hits and centers a rotated block without changing zoom or selection', (
     tester,
   ) async {
-    final code = CodeElementData(
-      id: 'far',
-      position: const Offset(14000, 15000),
-      size: const Size(480, 320),
-      rotation: 0.5,
-      title: 'Needle',
-      source: '',
-      language: CodeLanguage.plainText,
-      showLineNumbers: false,
-    );
-    const frame = FrameElementData(
-      id: 'frame',
-      position: Offset(600, 400),
-      size: Size(500, 300),
-      color: ExactColor(0xff000000),
-      name: 'Needle',
-    );
-    final pdf = MediaElementData(
-      id: 'pdf',
-      position: const Offset(2000, 1500),
-      width: 480,
-      url: 'attachments/11111111-1111-4111-8111-111111111111.pdf',
-      pdf: newPdfView('Needle.pdf'),
-    );
-    final session = _session([code, frame, pdf, _shape('near', const Offset(40, 40))])..setSelection(['near']);
+    final session = _session([_code, _frame, _pdf, _shape('near', const Offset(40, 40))])..setSelection(['near']);
     final document = session.document;
     List<String>? ids;
     List<String>? types;
@@ -325,7 +302,7 @@ void main() {
           },
         ));
         ids = rows.map((row) => row.element.id).toList();
-        types = rows.map((row) => row.type).toList();
+        types = rows.map((row) => elementFindLabel(row.element)).toList();
         return (row: rows.firstWhere((row) => row.element.id == pickId), query: 'Needle');
       },
     );
@@ -347,7 +324,7 @@ void main() {
     pickId = 'frame';
     await pressCommand(tester, LogicalKeyboardKey.keyF);
     await tester.pumpAndSettle();
-    final frameCenter = (frame.position & frame.size).center;
+    final frameCenter = (_frame.position & _frame.size).center;
     expect((grid.offset + grid.canvasSize.center(Offset.zero) / zoom - frameCenter).distance, lessThan(0.01));
     expect(grid.scale, zoom);
     expect(session.selectedIds, {'near'});
@@ -476,3 +453,28 @@ final class _Worker extends CanvasSearchServiceWorker {
   @override
   void terminate([TaskTerminatedException? ex]) {}
 }
+
+final _code = CodeElementData(
+  id: 'far',
+  position: const Offset(14000, 15000),
+  size: const Size(480, 320),
+  rotation: 0.5,
+  title: 'Needle',
+  source: '',
+  language: CodeLanguage.plainText,
+  showLineNumbers: false,
+);
+const _frame = FrameElementData(
+  id: 'frame',
+  position: Offset(600, 400),
+  size: Size(500, 300),
+  color: ExactColor(0xff000000),
+  name: 'Needle',
+);
+final _pdf = MediaElementData(
+  id: 'pdf',
+  position: const Offset(2000, 1500),
+  width: 480,
+  url: 'attachments/11111111-1111-4111-8111-111111111111.pdf',
+  pdf: newPdfView('Needle.pdf'),
+);

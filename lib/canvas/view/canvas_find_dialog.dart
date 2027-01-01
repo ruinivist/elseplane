@@ -1,8 +1,9 @@
 import 'dart:async';
 
-import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
+import 'package:elseplane/canvas/search/canvas_search_ranking.dart';
+import 'package:elseplane/canvas/view/element_types.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/reveal_row.dart';
@@ -10,13 +11,6 @@ import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-typedef CanvasFindRow = ({
-  CanvasElementData element,
-  Object lifetime,
-  String type,
-  String title,
-  String excerpt,
-});
 typedef CanvasFindChoice = ({CanvasFindRow row, String query});
 
 class CanvasFindDialog extends StatefulWidget {
@@ -210,7 +204,9 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
                             return _row(
                               theme,
                               key: ObjectKey(row.lifetime),
-                              title: row.title.isEmpty ? row.type : '${row.type} · ${row.title}',
+                              title: row.title.isEmpty
+                                  ? elementFindLabel(row.element)
+                                  : '${elementFindLabel(row.element)} · ${row.title}',
                               excerpt: row.excerpt,
                               current: identical(row.lifetime, _highlight),
                               onPressed: hits == null ? null : () => _choose(row, hits),

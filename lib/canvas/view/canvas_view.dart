@@ -21,6 +21,7 @@ import 'package:elseplane/canvas/input/gestures/arrow_end_drag.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/marquee_gesture.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
+import 'package:elseplane/canvas/search/canvas_search_ranking.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_background.dart';
 import 'package:elseplane/canvas/view/canvas_clipboard.dart';
@@ -978,7 +979,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       if (!mounted || !identical(search, _search) || !_documentLoaded || ModalRoute.of(context)?.isCurrent == false) {
         return;
       }
-      choice = await open(search, (results) => _rankFind(session, origin, results));
+      choice = await open(search, (results) => rankCanvasSearch(session, origin, results));
     } finally {
       _findOpen = false;
       search.setQuery('');
@@ -1034,34 +1035,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     } finally {
       if (_activeJump == activeJump) _activeJump = null;
     }
-  }
-
-  List<CanvasFindRow> _rankFind(EditorSession session, Offset origin, CanvasSearchResults results) {
-    if (!mounted || !identical(session, _session) || !session.isLive) return const [];
-    final ranked = <({CanvasFindRow row, double distance, int order})>[];
-    final elements = results.document.elements;
-    for (var i = 0; i < elements.length; i++) {
-      final element = elements[i];
-      final hit = results.hits[element.id];
-      final lifetime = session.elementLifetime(element.id);
-      if (hit == null || lifetime == null) continue;
-      ranked.add((
-        row: (
-          element: element,
-          lifetime: lifetime,
-          type: elementFindLabel(element),
-          title: hit[1],
-          excerpt: hit[2],
-        ),
-        distance: (session.layout.jumpCenter(session.element(element.id)!) - origin).distanceSquared,
-        order: i,
-      ));
-    }
-    ranked.sort((a, b) {
-      final nearby = a.distance.compareTo(b.distance);
-      return nearby == 0 ? a.order.compareTo(b.order) : nearby;
-    });
-    return [for (final item in ranked) item.row];
   }
 
   // ---------- Rendering ----------
