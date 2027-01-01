@@ -45,7 +45,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
   EditorSession? _editor;
   String? _documentError;
   VoidCallback? _closeImageWarning;
-  bool _exporting = false;
+  Future<bool>? _export;
 
   @override
   void initState() {
@@ -121,9 +121,11 @@ class _SharedCanvasState extends State<SharedCanvas> {
     widget.openLibrary();
   }
 
+  /// Exporting again while an export still waits for its pictures gives the same result.
+  Future<bool> _exportCanvas() => _export ??= _saveExport().whenComplete(() => _export = null);
+
   /// Waits for the pictures it needs, and fails if one of them could not be downloaded.
-  Future<bool> _exportCanvas() async {
-    setState(() => _exporting = true);
+  Future<bool> _saveExport() async {
     try {
       final tree = await encodeTransfer(singleTransferCanvas(_link.canvasPath, _editor!.document), _attachments);
       if (!mounted || _client == null) return false;
@@ -136,8 +138,6 @@ class _SharedCanvasState extends State<SharedCanvas> {
       if (!mounted || _client == null) return false;
       _offerImageRetry(failure.message);
       rethrow;
-    } finally {
-      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -179,7 +179,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
       child: CanvasPage(
         libraryPath: [link.canvasName],
         onOpenLibrary: _showExplorer,
-        onExportCanvas: _exporting ? null : _exportCanvas,
+        onExportCanvas: _exportCanvas,
       ),
     );
   }

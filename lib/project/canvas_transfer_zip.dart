@@ -56,7 +56,7 @@ final class ZipTransferSource implements TransferSource {
         ZipFile.zipCompressionStore => CompressionType.none,
         ZipFile.zipCompressionDeflate => CompressionType.deflate,
         ZipFile.zipCompressionBZip2 => CompressionType.bzip2,
-        _ => throw FormatException('Unsupported ZIP compression: $name'),
+        _ => null,
       };
       final ZipFile? file;
       try {
@@ -70,8 +70,7 @@ final class ZipTransferSource implements TransferSource {
       final isDirectory = !isLink && (name.endsWith('/') || unixKind == 4);
       final path = name.endsWith('/') ? name.substring(0, name.length - 1) : name;
       if (file == null ||
-          file.unsupportedMethod != null ||
-          file.compressionMethod != compression ||
+          (compression != null && (file.unsupportedMethod != null || file.compressionMethod != compression)) ||
           header.generalPurposeBitFlag != file.flags ||
           header.crc32 != file.crc32 ||
           (header.generalPurposeBitFlag & (0x1 | 0x40 | 0x2000)) != 0 ||
@@ -89,14 +88,14 @@ final class ZipTransferSource implements TransferSource {
           (file.compressedSize != header.compressedSize || file.uncompressedSize != header.uncompressedSize)) {
         throw FormatException('Invalid ZIP entry: $name');
       }
-      if (isDirectory && (header.compressedSize != 0 || header.uncompressedSize != 0 || header.crc32 != 0)) {
+      if (isDirectory && (header.uncompressedSize != 0 || header.crc32 != 0)) {
         throw FormatException('Invalid ZIP directory: $path');
       }
 
-      final kind = isLink
-          ? TransferEntryKind.unsupported
-          : isDirectory
+      final kind = isDirectory
           ? TransferEntryKind.directory
+          : isLink || compression == null
+          ? TransferEntryKind.unsupported
           : TransferEntryKind.regularFile;
       if (kind == TransferEntryKind.regularFile) files[path] = header;
       entries.add(TransferEntry(path: path, kind: kind, size: isDirectory ? 0 : header.uncompressedSize));

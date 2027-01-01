@@ -57,18 +57,22 @@ void main() {
   }
 
   for (final compression in [ZipFile.zipCompressionZstd, ZipFile.zipCompressionLzma, ZipFile.zipCompressionXz]) {
-    test('ZIP input rejects unsupported $compression compression', () async {
+    test('ZIP input lists an entry with $compression compression for the import to skip', () async {
       final bytes = _zip({
         'README': Uint8List.fromList([1, 2, 3]),
       });
       _writeUint16(bytes, _localHeaderOffset(bytes) + 8, compression);
       _writeUint16(bytes, _centralHeaderOffset(bytes) + 10, compression);
-      await expectLater(
-        ZipTransferSource(bytes).entries(),
-        throwsFormatExceptionWith('Unsupported ZIP compression: README'),
-      );
+      expect((await ZipTransferSource(bytes).entries()).single.kind, TransferEntryKind.unsupported);
     });
   }
+
+  test('ZIP input accepts an empty folder that was compressed', () async {
+    // What Python writes for `writestr('A/', '', ZIP_DEFLATED)`.
+    final archive = Archive()..add(ArchiveFile.bytes('A/', Uint8List(0))..compression = CompressionType.deflate);
+    final entry = (await ZipTransferSource(ZipEncoder().encodeBytes(archive)).entries()).single;
+    expect((entry.path, entry.kind), ('A', TransferEntryKind.directory));
+  });
 
   test('ZIP import rejects duplicate names and encryption, and tells links apart', () async {
     await expectLater(

@@ -180,10 +180,11 @@ Skip these and list them under **Skipped:** in the result:
 
 - a name or path that Elseplane can't use, such as `Plan: B.canvas.json`, `..` or a
   backslash
-- a file in an `attachments` folder whose name isn't an attachment name, and a canvas
-  inside one
+- a file in an `attachments` folder whose name isn't an attachment name or that is in
+  a subfolder, and a canvas inside one
 - a canvas or attachment over its [size limit](size-limits.md)
-- a link, a submodule or anything else that is no ordinary file
+- a link, a submodule, a file with an unknown ZIP compression or anything else that
+  Elseplane can't read
 - a canvas and a folder with the same name, or a folder called like the file of a
   canvas. Within the import the folder wins and the canvas is skipped. In the library
   the local one wins.
@@ -339,14 +340,12 @@ client cooldown. Portable data never contains credentials.
 
 ### Validation and failure boundaries
 
-- Reject absolute paths, empty, `.` or `..` segments, backslashes, control
-  characters, exact duplicate paths, file/directory prefix
-  conflicts, symbolic links, and unsupported Git objects.
-- Preserve names literally and case-sensitively. A structural collision between
-  a serialized canvas path and another file or folder fails with its path; do
-  not rename either side. Literal folder segments `attachments` and `.git` are
-  reserved: reject them when creating, renaming, or moving a library folder and
-  in an input tree when applicable. A real library folder with either name
+- An import [skips](#skipped-files) absolute paths, empty, `.` or `..` segments,
+  backslashes, control characters, name clashes, links and unsupported Git objects. An
+  export or commit never writes them. Exact duplicate paths stop the import.
+- Preserve names literally and case-sensitively, and never rename either side of a
+  clash. Literal folder segments `attachments` and `.git` are
+  reserved: reject them when creating, renaming, or moving a library folder. A real library folder with either name
   makes export fail with its path. Exclude `.git` metadata from input discovery;
   ordinary Git metadata is not an error and neither reserved folder becomes an
   explorer folder. Case variants such as `Attachments` remain valid. A canvas
@@ -364,11 +363,9 @@ client cooldown. Portable data never contains credentials.
   JSON/tree responses and the [request timeouts](size-limits.md#timeouts). ZIP import
   [unpacks one file at a time](size-limits.md#memory). Other transfers hold their
   files in memory.
-- Unsafe paths, unsupported entry kinds, exact duplicate paths,
-  local structural conflicts, bad archive integrity, source read or network
-  errors, and oversized files reject preparation before confirmation or import
-  writes. Invalid document bytes or schema skip only their canvas after those
-  checks. Corrupt image content is not decoded or rejected. Image writes and
+- Exact duplicate paths, bad archive integrity, and source read or network errors
+  reject preparation before confirmation or import writes. An oversized file, or
+  invalid document bytes or schema, skip only that file. Corrupt image content is not decoded or rejected. Image writes and
   metadata saves can fail after some new files are stored. Those files stay
   unused, and files already stored never change.
 

@@ -201,6 +201,7 @@ void main() {
     (r'attachments\photo.png', 'Elseplane cannot use this name'),
     ('attachments/../../photo.png', 'Elseplane cannot use this name'),
     ('attachments/photo.png', 'This is not a picture or PDF that Elseplane saved'),
+    ('attachments/A/${imageReference.split('/').last}', 'This is not a picture or PDF that Elseplane saved'),
     ('attachments/A/$imageReference', 'This is not a picture or PDF that Elseplane saved'),
     ('attachments/Map.canvas.json', 'A canvas cannot be in an attachments folder'),
     ('attachments/A/Map.canvas.json', 'A canvas cannot be in an attachments folder'),
@@ -243,8 +244,8 @@ void main() {
     expect(decoded.skipped.map((issue) => (issue.path, issue.reason)), [
       ('Large.canvas.json', 'This file is larger than 100 MiB'),
       (largeImage, 'This file is larger than 40 MB'),
-      ('Link.canvas.json', 'This is a link, not a file'),
-      (imageReference, 'This is a link, not a file'),
+      ('Link.canvas.json', 'Elseplane cannot read this kind of file'),
+      (imageReference, 'Elseplane cannot read this kind of file'),
     ]);
     expect(source.reads, ['Map.canvas.json']);
   });

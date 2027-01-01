@@ -143,7 +143,7 @@ Future<ImportPlan> applyImport(
       return LibraryChange(
         merged,
         documents: canvases.map((path, id) => MapEntry(id, documents[path]!)),
-        expected: {for (final path in replaced) canvases[path]!: ?library.seenText(canvases[path]!, seen)},
+        expected: {for (final path in replaced) canvases[path]!: _seenText(canvases[path]!, seen)},
         // The baseline keeps the document as GitHub has it.
         committed: {
           if (destination != null)
@@ -154,6 +154,12 @@ Future<ImportPlan> applyImport(
     });
     return applied;
   });
+}
+
+/// The stored text that the person saw. An untouched first canvas is not stored yet.
+String _seenText(String id, SeenLibrary seen) {
+  final stored = seen.stored;
+  return stored != null && stored.library.hasCanvas(id) ? stored.text(id) : encodeStoredCanvas(CanvasDocument.empty());
 }
 
 Future<void> _save(LibraryController library) async {

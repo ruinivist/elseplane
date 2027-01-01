@@ -56,9 +56,7 @@ class CanvasPage extends StatefulWidget {
   final List<String> libraryPath;
   final Future<void> Function() onOpenLibrary;
   final Future<bool> Function()? onImport;
-
-  /// Null while an export is running.
-  final Future<bool> Function()? onExportCanvas;
+  final Future<bool> Function() onExportCanvas;
   final Future<bool> Function()? onExportLibrary;
   final bool blocked;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;

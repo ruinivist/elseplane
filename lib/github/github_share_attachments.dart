@@ -74,7 +74,10 @@ class GitHubShareAttachments extends AttachmentStore {
     try {
       final path = joinPath(parentPath(_link.canvasPath), file.reference);
       file.result.complete(await _client.loadAttachment(_link, path));
-    } on GitHubShareFailure catch (failure) {
+    } on Object catch (error) {
+      final failure = error is GitHubShareFailure
+          ? error
+          : const GitHubShareFailure('GitHub could not serve the shared file.');
       final isFirst = _failed.isEmpty;
       // The files still waiting would likely fail too, so they wait for the retry as well.
       for (final (:reference, :result) in [file, ..._waiting]) {

@@ -36,7 +36,7 @@ enum TransferEntryKind {
   regularFile,
   directory,
 
-  /// Anything else, such as a link or a Git submodule.
+  /// Anything else, such as a link, a Git submodule or an unknown compression.
   unsupported,
 }
 
@@ -259,16 +259,14 @@ Future<TransferImport> decodeTransfer(
 
 /// Why an import leaves out the canvas or attachment at [path], or null if it can use it.
 String? _skipReason(String path, TransferEntryKind kind, int? size) {
-  if (kind == TransferEntryKind.unsupported) return 'This is a link, not a file';
+  if (kind == TransferEntryKind.unsupported) return 'Elseplane cannot read this kind of file';
   final isCanvas = path.endsWith(canvasFileSuffix);
   final folders = path.split('/');
   final file = folders.removeLast();
   if (![...folders, if (isCanvas) canvasNameFromPath(path) else file].every(isUsableName)) {
     return 'Elseplane cannot use this name';
   }
-  try {
-    portableFileKind(path);
-  } on FormatException {
+  if (!_isUsable(path)) {
     return isCanvas
         ? 'A canvas cannot be in an attachments folder'
         : 'This is not a picture or PDF that Elseplane saved';
@@ -277,6 +275,14 @@ String? _skipReason(String path, TransferEntryKind kind, int? size) {
       ? (canvasDocumentMaximumBytes, '100 MiB')
       : (attachmentMaximumBytes, attachmentMaximumLabel);
   return size! > limit ? 'This file is larger than $label' : null;
+}
+
+bool _isUsable(String path) {
+  try {
+    return portableFileKind(path) != PortableFileKind.other;
+  } on FormatException {
+    return false;
+  }
 }
 
 void _checkTransferDecodeCurrent(bool Function()? isCurrent) {

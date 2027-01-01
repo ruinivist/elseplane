@@ -162,7 +162,7 @@ flowchart LR
   Tree --> Transport[ZIP / GitHub transport]
 ```
 
-This shows value flow, not adapter imports: sources feed decoding, the library
+This shows value flow, not adapter imports: sources feed decoding, the
 library plans and applies decoded candidates, and captured library values
 encode to a tree for the selected transport.
 

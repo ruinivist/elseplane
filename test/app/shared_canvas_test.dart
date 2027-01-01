@@ -73,9 +73,8 @@ void main() {
     expect(canvasProvided<AppearanceController?>(tester), isNull);
     canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
 
-    final failedExport = expectLater(page.onExportCanvas!(), throwsA(isA<GitHubShareFailure>()));
+    final failedExport = expectLater(page.onExportCanvas(), throwsA(isA<GitHubShareFailure>()));
     await tester.pumpAndSettle();
-    expect(currentPage().onExportCanvas, isNull);
     images.single.complete(http.Response('failed', 503));
     await tester.pumpAndSettle();
     await failedExport;
@@ -83,7 +82,7 @@ void main() {
     expect(files.saved, isNull);
 
     canvasSession(tester).setMarkdown('text', '![image]($_image)\n\n![added]($_extraImage)\n\n![gone]($_goneImage)');
-    await expectLater(currentPage().onExportCanvas!(), throwsA(isA<GitHubShareFailure>()));
+    await expectLater(currentPage().onExportCanvas(), throwsA(isA<GitHubShareFailure>()));
     await tester.pumpAndSettle();
     expect(images, hasLength(1));
     expect(find.text('Retry missing images'), findsOneWidget);
@@ -93,12 +92,14 @@ void main() {
     expect(find.text('Retry missing images'), findsNothing);
 
     grid.scrollBy(const Offset(15, 0));
-    final export = currentPage().onExportCanvas!();
+    final export = currentPage().onExportCanvas();
+    final again = currentPage().onExportCanvas();
     await tester.pumpAndSettle();
     expect(files.saved, isNull);
     images.last.complete(http.Response.bytes(onePixelPngBytes, 200));
     await tester.pumpAndSettle();
-    expect(await export, isTrue);
+    expect(await Future.wait([export, again]), [true, true]);
+    expect(files.saves, 1);
     expect(find.byWidgetPredicate((widget) => widget is Image && widget.image is MemoryImage), findsNWidgets(2));
     expect(files.saved!.name, 'canvas.elseplane.zip');
     expect(files.saved!.mimeType, 'application/zip');
@@ -226,8 +227,11 @@ class _CountingStore extends TestCanvasStore {
 }
 
 class _ExportFiles extends TestProjectFiles {
+  int saves = 0;
+
   @override
   Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async {
+    saves++;
     await super.save(bytes, suggestedName: suggestedName, mimeType: mimeType);
     return true;
   }

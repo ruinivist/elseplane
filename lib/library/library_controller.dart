@@ -384,14 +384,14 @@ class LibraryController extends ChangeNotifier {
       documents: {?blank?.id: CanvasDocument.empty()},
       expected: {
         for (final canvas in library.canvases)
-          if (deleted.contains(canvas.id)) canvas.id: ?seenText(canvas.id, seen),
+          if (deleted.contains(canvas.id)) canvas.id: ?_seenText(canvas.id, seen),
       },
       open: deleted.contains(_openId) ? open : null,
     );
   }
 
   /// The stored text that the person saw. As long as this window has kept its canvas, that is what it stored last.
-  String? seenText(String id, SeenLibrary seen) {
+  String? _seenText(String id, SeenLibrary seen) {
     if (id == _openId && _state == OpenCanvasState.open && _claim == seen.claim) return encodeStoredCanvas(_stored!);
     final stored = seen.stored;
     return stored != null && stored.library.hasCanvas(id) ? stored.text(id) : null;

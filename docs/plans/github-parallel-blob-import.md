@@ -47,8 +47,8 @@ This proves access, not full-import behavior or concurrency.
    source. A retry initiated by the user starts with a new source and no
    reused reads. Expose the same literal `TransferEntry` list.
 3. **Scheduling:** Give `decodeTransfer` an optional read limit defaulting
-   to one and an optional attempt-current callback. In
-   `Workspace._prepareGitHubImport`, pass eight and the existing `isCurrent`.
+   to one and an optional attempt-current callback. For a GitHub
+   import, pass eight and the existing `isCurrent`.
    Keep local call sites sequential. After manifest validation, drain the
    existing sorted paths with at most eight read slots; don't create a
    future for every path up front. Count each literal path in the byte

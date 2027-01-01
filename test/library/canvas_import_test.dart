@@ -181,22 +181,19 @@ void main() {
     expect(store.saved, saved);
   });
 
-  test('a picture measured in the open canvas after the question does not refuse the import', () async {
-    await createCanvas(controller, 'map', 'Map', document: _imageDocument([_referenceA]));
-    await importCanvases(
-      controller,
-      testTransferImport(canvases: {'Map.canvas.json': _document()}),
-      meanwhile: () async => controller.update(
-        controller.document.copyWith(
-          elements: [
-            for (final media in controller.document.elements.cast<MediaElementData>()) media.copyWith(aspectRatio: 2),
-          ],
-        ),
-      ),
-    );
-    expect(store.document('map'), _document());
-    expect(controller.document, _document());
-  });
+  for (final (name, first) in [('the open canvas', false), ('an untouched first canvas', true)]) {
+    test('work that arrives in $name after the question is not replaced', () async {
+      if (!first) await createCanvas(controller, 'map', 'Map', document: _imageDocument([_referenceA]));
+      final importing = importCanvases(
+        controller,
+        testTransferImport(canvases: {controller.openPath: _document()}),
+        meanwhile: () async => controller.update(_imageDocument([_referenceB])),
+      );
+      await expectLater(importing, throwsA(isA<CanvasChanged>()));
+      expect(controller.document, _imageDocument([_referenceB]));
+      expect(store.document(controller.openId), _imageDocument([_referenceB]));
+    });
+  }
 
   test('image failure stops in sorted order and leaves the library alone', () async {
     final candidate = testTransferImport(
