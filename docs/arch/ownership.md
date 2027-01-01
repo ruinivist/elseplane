@@ -154,7 +154,7 @@ also say when the person returns to the page.
 
 Workspace holds at most one [`Sync`](../../lib/sync/sync.dart) and doesn't know which one.
 It creates and starts it after the library has loaded, and keeps it across Settings opens and
-canvas switches. A `Sync` has a settings widget. GitHub also has a title action and share
+canvas switches. If that fails, a notification says so and the canvas opens anyway. A `Sync` has a settings widget. GitHub also has a title action and share
 links. `SyncHost` is everything a sync may use: the library, attachments, notifications, the
 input block, and the import dialog. A sync follows the open canvas through
 `LibraryController`. In each folder a setup file joins the workflow with its settings widget,

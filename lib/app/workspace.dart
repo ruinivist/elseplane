@@ -110,14 +110,18 @@ class _WorkspaceState extends State<Workspace> {
   Future<void> _load() async {
     try {
       await _library.load();
-      if (!mounted) return;
-      _replaceEditor();
-      _startSync();
     } on Object {
-      if (_editor == null) unawaited(platform.closeLibrary(widget.services.library, startupFailed: true));
-      if (mounted) {
-        _notifications.showError('Could not load saved canvas');
-      }
+      unawaited(platform.closeLibrary(widget.services.library, startupFailed: true));
+      if (mounted) _notifications.showError('Could not load saved canvas');
+      return;
+    }
+    if (!mounted) return;
+    _replaceEditor();
+    try {
+      _startSync();
+    } on Object catch (error) {
+      debugPrint('Could not start Sync: $error');
+      _notifications.showError('Could not start Sync. Your canvases still open and save.');
     }
   }
 

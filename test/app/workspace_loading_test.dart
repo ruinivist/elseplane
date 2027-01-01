@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 
+import 'package:elseplane/app/app.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/elements/code/code_element_view.dart';
@@ -63,6 +64,21 @@ void main() {
     await pumpPastSave(tester);
     expect(find.byType(TextElementView), findsNothing);
     expect(store.writeCalls, 1, reason: 'Only the failed load may ask to write.');
+  });
+
+  testWidgets('a sync that cannot start says so, and the canvas still opens and saves', (tester) async {
+    final store = TestCanvasStore();
+    await tester.pumpWidget(
+      ElseplaneApp(
+        services: testServices(library: store, createSync: (_) => throw ArgumentError('Invalid setup')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Could not start Sync. Your canvases still open and save.'), findsOneWidget);
+    expect(find.text('Could not load saved canvas'), findsNothing);
+    canvasSession(tester).setBackground(CanvasBackgroundKind.plain);
+    await pumpPastSave(tester);
+    expect(store.persisted!.background, CanvasBackgroundKind.plain);
   });
 
   testWidgets('a continuing save failure shows one card until a save succeeds', (tester) async {
