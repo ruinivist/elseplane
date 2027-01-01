@@ -108,7 +108,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   Future<void> _closeAfterTransfer(Future<bool> Function()? callback) async {
     final completed = await _runTransfer(callback);
-    if (mounted && completed == true) Navigator.of(context).pop();
+    if (!mounted || completed != true) return;
+    final route = ModalRoute.of(context)!;
+    // Another dialog may have opened on top meanwhile.
+    route.isCurrent ? Navigator.of(context).pop() : Navigator.of(context).removeRoute(route);
   }
 
   Future<void> _export(Future<bool> Function()? callback, {required String success, required String failure}) async {

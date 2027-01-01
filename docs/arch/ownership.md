@@ -9,6 +9,7 @@ lib/
     app.dart                         # Compose dependencies, theme, and root UI
     workspace.dart                   # Connect editor, library, settings lifetimes
     canvas_page.dart                 # Compose the canvas, title, controls and dialogs
+    canvas_cover.dart                # Covers a canvas that another window has or deleted
     canvas_chrome.dart               # Place the floating controls
   github/                             # GitHub UI, API, session, and browser boundary
   canvas/
@@ -132,8 +133,13 @@ overwrite. Settings preferences are
 independent of document history, and changing the theme never rewrites saved
 content. Library durability details are in [persistence](persistence.md).
 
+`LibraryController` alone knows whether this window still has its canvas, and decides what
+happens to unsaved work when it does not. Workspace only shows that state: it covers the
+canvas and keeps the file picker in front of the cover.
+
 `app/app_platform.dart` selects web or native composition at compile time.
-Platform-specific workspace events own pointer and visibility subscriptions.
+Platform-specific workspace events own pointer and visibility subscriptions. On web they
+also say when the person returns to the page.
 Linux supplies a `PublisherFactory` bound to the private support directory.
 Workspace creates one publisher after load and supplies the transfer interlock
 and Settings slot. `lib/publishing/`

@@ -83,12 +83,12 @@ flowchart TB
 
 | Folder | Lines | Job | Start reading at |
 | --- | ---: | --- | --- |
-| `app/` | 1,400 | Creates everything, connects the features and lays out the page | [workspace.dart](../lib/app/workspace.dart) |
+| `app/` | 1,500 | Creates everything, connects the features and lays out the page | [workspace.dart](../lib/app/workspace.dart) |
 | `canvas/`, other than the next two | 13,700 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/session/editor_session.dart) |
 | `canvas/document/` | 2,000 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
 | `canvas/geometry/` | 800 | Pure math on document values | [canvas_layout.dart](../lib/canvas/geometry/canvas_layout.dart) |
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
-| `library/` | 2,100 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
+| `library/` | 2,300 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
 | `attachments/` | 400 | Stores media bytes by reference | [attachments.dart](../lib/attachments/attachments.dart) |
 | `github/` | 2,900 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
 | `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/publishing/publisher_native.dart) |
@@ -119,6 +119,7 @@ flowchart TB
     pub["NativePublisher<br/>Linux"]:::logic
     notes["NotificationController"]:::logic
     page["CanvasPage<br/>title, toolbar, options, dialogs"]:::view
+    cover["CanvasCover<br/>while another window has the canvas"]:::view
     view["<b>CanvasView</b><br/>draws the canvas"]:::view
     grid["LazyCanvasController<br/>pan, zoom, culling"]:::view
     menu["ObjectMenuController<br/>the open context menu"]:::view
@@ -146,6 +147,7 @@ flowchart TB
   workspace --> pub
   workspace --> notes
   workspace --> page
+  workspace --> cover
   workspace --> session
   page --> view
   view --> grid
@@ -507,6 +509,10 @@ flowchart TB
 - [`CanvasStore`](../lib/library/canvas_store.dart) keeps one claim per open canvas,
   so that only the newest window can save it. A file action changes the latest list in
   one transaction.
+- After a message from another window, on focus and when the picker opens, the controller
+  looks at the list and its claim again. If another window has the canvas or deleted it,
+  unsaved work continues as a copy. Otherwise `Workspace` shows `CanvasCover`. See
+  [several windows](arch/persistence.md#several-windows).
 - A failed save is tried again every 5 seconds. Opening another canvas, every file
   action and closing first save the open canvas, and stop if that fails.
 - Pan and zoom changes wait 300 ms in `Workspace`, then go through

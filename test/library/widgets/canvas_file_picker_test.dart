@@ -114,8 +114,8 @@ void main() {
     debugPrint = originalDebugPrint;
   });
 
-  testWidgets('failed outgoing flush keeps the editor open and retries its latest content', (tester) async {
-    final store = TestCanvasStore();
+  testWidgets('the picker opens while saving fails, but another canvas waits for the save', (tester) async {
+    final store = _withNext();
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.tapAt(const Offset(100, 180), kind: PointerDeviceKind.mouse);
@@ -123,13 +123,49 @@ void main() {
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText('Unsaved');
     store.failSaves = true;
     await _open(tester);
-    expect(find.byType(CanvasFilePicker), findsNothing);
+    expect(find.byType(CanvasFilePicker), findsOneWidget);
+    final next = find.byKey(const ValueKey('file-tree-node-next'));
+    await tester.tap(next);
+    await tester.pumpAndSettle();
     expect(find.text('Could not open canvas. Your current canvas is still open.'), findsOneWidget);
     expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.data.markdown, 'Unsaved');
     store.failSaves = false;
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.byType(CanvasFilePicker), findsNothing);
+    expect(store.document('only').elements.whereType<TextElementData>().single.markdown, 'Unsaved');
+  });
+
+  testWidgets('renaming a canvas that another window deleted says so and does not bring it back', (tester) async {
+    final store = _withNext();
+    await pumpCanvas(tester, store);
+    final other = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
+    addTearDown(other.dispose);
+    await other.load();
     await _open(tester);
-    expect(find.byType(CanvasFilePicker), findsOneWidget);
-    expect(store.document().elements.whereType<TextElementData>().single.markdown, 'Unsaved');
+    for (final announced in [false, true]) {
+      await other.create(testCanvas('gone', 'Gone').entry, open: false);
+      store.announce();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('file-tree-node-gone')), buttons: kSecondaryMouseButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rename'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'New name');
+      await other.delete('gone', seen: other.library);
+      if (announced) store.announce();
+      await tester.pump();
+      await tester.tapAt(const Offset(790, 590));
+      await tester.pumpAndSettle();
+      expect(find.text('This no longer exists.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('file-tree-node-gone')), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(store.library.hasCanvas('gone'), isFalse);
+    }
   });
 
   testWidgets('switching identical documents still resets tool choice and undo', (tester) async {

@@ -140,6 +140,9 @@ class TestCanvasStore extends CanvasStore {
 
   /// The records of every attempt to change more than claims, including failed ones: `list`, `documents/a` and so on.
   final writes = <Set<String>>[];
+
+  /// Every record that was read, by the same names.
+  final reads = <String>{};
   bool failSaves = false;
 
   /// Creates the error for each failed save. Real stores never reuse one.
@@ -151,7 +154,7 @@ class TestCanvasStore extends CanvasStore {
   @override
   Future<T> transaction<T>(Future<T> Function(StoreRecords records) action, {required bool write}) {
     final result = _last.then((_) async {
-      final records = _TestRecords({..._records});
+      final records = _TestRecords({..._records}, reads);
       final value = await action(records);
       if (!write) return value;
       if (records.written.isNotEmpty) {
@@ -169,8 +172,13 @@ class TestCanvasStore extends CanvasStore {
     return result;
   }
 
+  final _messages = StreamController<void>.broadcast();
+
+  /// Tells every window to look again. Without it, a test shows what happens when the message is missing.
+  void announce() => _messages.add(null);
+
   @override
-  Stream<void> get changedElsewhere => const Stream.empty();
+  Stream<void> get changedElsewhere => _messages.stream;
   @override
   String? get lastOpened => null;
   @override
@@ -178,10 +186,16 @@ class TestCanvasStore extends CanvasStore {
 }
 
 class _TestRecords implements StoreRecords {
-  _TestRecords(this.values);
+  _TestRecords(this.values, this._reads);
 
   final Map<String, String> values;
+  final Set<String> _reads;
   final written = <String>{};
+
+  String? _read(String key) {
+    _reads.add(key);
+    return values[key];
+  }
 
   void _change(String key, String? text) {
     text == null ? values.remove(key) : values[key] = text;
@@ -189,11 +203,11 @@ class _TestRecords implements StoreRecords {
   }
 
   @override
-  Future<String?> readList() async => values[TestCanvasStore._list];
+  Future<String?> readList() async => _read(TestCanvasStore._list);
   @override
   void writeList(String text) => _change(TestCanvasStore._list, text);
   @override
-  Future<String?> read(RecordKind kind, String id) async => values[TestCanvasStore._key(kind, id)];
+  Future<String?> read(RecordKind kind, String id) async => _read(TestCanvasStore._key(kind, id));
   @override
   Future<Map<String, String>> readAll(RecordKind kind) async => {
     for (final MapEntry(:key, :value) in values.entries)

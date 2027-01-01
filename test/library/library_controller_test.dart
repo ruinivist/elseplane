@@ -146,28 +146,6 @@ void main() {
     expect(store.writes, hasLength(2));
   });
 
-  test('a window that lost its canvas keeps its work and never writes it', () async {
-    final newer = await _open(store);
-    newer.update(_text('newer'));
-    await newer.save();
-
-    final late = _text('late');
-    controller.update(late);
-    final refused = throwsStateErrorWith('Could not save canvas');
-    await expectLater(controller.save(), refused);
-    final saved = store.saved;
-    await expectLater(controller.rename('b', 'New'), refused);
-    await expectLater(controller.openCanvas('b'), refused);
-    await controller.autosave();
-    expect(controller.saveError, isNotNull);
-    expect((controller.openId, controller.document), ('a', late));
-
-    newer.update(_text('newest'));
-    await newer.save();
-    expect(store.saved, {...saved, 'documents/a': isNot(saved['documents/a'])});
-    expect(store.document('a'), _text('newest'));
-  });
-
   // ---------- The first canvas ----------
 
   test('moving around an untouched first canvas stores nothing, but its view is stored with it', () async {
@@ -275,7 +253,7 @@ void main() {
     await controller.create(const LibraryEntry(id: 'new', name: 'New', isFolder: true));
     await controller.move('a', parentId: 'new');
     final paused = store.pauseNextSave();
-    final deleting = controller.delete('folder');
+    final deleting = controller.delete('folder', seen: controller.library);
     await paused.started.future;
     final later = _text('typed later');
     controller.update(later);
@@ -324,16 +302,16 @@ void main() {
 
   test('deleting the folder of the open canvas opens one that is left', () async {
     await controller.openCanvas('b');
-    await controller.delete('folder');
+    await controller.delete('folder', seen: controller.library);
     expect((controller.openId, controller.document), ('a', _text('A1')));
     expect(store.saved.keys, ['list', 'documents/a']);
   });
 
   test('deleting the last canvas opens an empty one under a free name', () async {
     await controller.create(const LibraryEntry(id: 'untitled', name: 'untitled', isFolder: true));
-    await controller.delete('folder');
+    await controller.delete('folder', seen: controller.library);
     final paused = store.pauseNextSave();
-    final deleting = controller.delete('a');
+    final deleting = controller.delete('a', seen: controller.library);
     await paused.started.future;
     controller.update(_text('too late'));
     paused.release.complete();
@@ -360,7 +338,7 @@ void main() {
     expect(reopened.committed, committed);
     expect(reopened.library.file('a').githubBaseline!.path, baseline.path);
 
-    await controller.delete('b');
+    await controller.delete('b', seen: controller.library);
     final saved = store.saved;
     await controller.saveGitHubBaseline('b', baseline, committed);
     expect(store.saved, saved);

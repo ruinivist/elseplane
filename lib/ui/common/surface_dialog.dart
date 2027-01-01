@@ -11,19 +11,24 @@ Future<T?> showScaleDialog<T>({
   required WidgetBuilder builder,
   bool dimmed = true,
   bool barrierDismissible = true,
-}) {
-  final navigator = Navigator.of(context, rootNavigator: true);
-  return navigator.push(
-    _ScaleDialogRoute<T>(
-      context: context,
-      builder: builder,
-      barrierColor: dimmed ? BTheme.of(context).colors.backdrop : Colors.transparent,
-      barrierDismissible: barrierDismissible,
-      themes: InheritedTheme.capture(from: context, to: navigator.context),
-      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
-    ),
-  );
-}
+}) => Navigator.of(context, rootNavigator: true).push(
+  scaleDialogRoute(context: context, builder: builder, dimmed: dimmed, barrierDismissible: barrierDismissible),
+);
+
+/// The route of [showScaleDialog], for a dialog that the app itself removes again. Belongs on the root navigator.
+Route<T> scaleDialogRoute<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool dimmed = true,
+  bool barrierDismissible = true,
+}) => _ScaleDialogRoute<T>(
+  context: context,
+  builder: builder,
+  barrierColor: dimmed ? BTheme.of(context).colors.backdrop : Colors.transparent,
+  barrierDismissible: barrierDismissible,
+  themes: InheritedTheme.capture(from: context, to: Navigator.of(context, rootNavigator: true).context),
+  traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+);
 
 class _ScaleDialogRoute<T> extends DialogRoute<T> {
   _ScaleDialogRoute({
@@ -109,12 +114,12 @@ Future<bool> showConfirmation(
     ) ??
     false;
 
-/// A title and content above a row of buttons.
+/// A title, and content if there is any, above a row of buttons.
 class SurfaceConfirmationDialog extends StatelessWidget {
   const SurfaceConfirmationDialog({
     required this.title,
-    required this.content,
     required this.actions,
+    this.content,
     this.focusesContent = false,
     super.key,
   });
@@ -125,10 +130,10 @@ class SurfaceConfirmationDialog extends StatelessWidget {
   static const double maxContentWidth = _maxWidth - 2 * BSpacing.dialog;
 
   final Widget title;
-  final Widget content;
+  final Widget? content;
   final List<Widget> actions;
 
-  /// Whether the content takes focus itself. Otherwise the dialog does, so Enter chooses nothing yet.
+  /// Whether the content or a button takes focus itself. Otherwise the dialog does, so Enter chooses nothing yet.
   final bool focusesContent;
 
   @override
@@ -161,8 +166,10 @@ class SurfaceConfirmationDialog extends StatelessWidget {
                           namesRoute: true,
                           child: DefaultTextStyle(style: theme.typo.label, child: title),
                         ),
-                        const SizedBox(height: BSpacing.group),
-                        DefaultTextStyle(style: theme.typo.body, child: content),
+                        if (content case final content?) ...[
+                          const SizedBox(height: BSpacing.group),
+                          DefaultTextStyle(style: theme.typo.body, child: content),
+                        ],
                       ],
                     ),
                   ),

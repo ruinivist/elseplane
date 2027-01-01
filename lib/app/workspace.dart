@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:elseplane/app/app_platform.dart' as platform;
+import 'package:elseplane/app/canvas_cover.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachments.dart';
@@ -73,6 +74,9 @@ class _WorkspaceState extends State<Workspace> {
     store: widget.libraryStore,
     attachments: _attachments,
     files: widget.projectFiles,
+    endField: _endField,
+    // Stays until it is closed, because the person may be in the other window.
+    report: (message) => _notifications.show(message, severity: NotificationSeverity.warning),
   );
   late final _notifications = NotificationController();
   Publisher? _publisher;
@@ -103,11 +107,13 @@ class _WorkspaceState extends State<Workspace> {
   var _blocked = false;
   var _transferActive = false;
   var _returnToSync = false;
+  Route<void>? _cover;
+  var _pickerOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _events = platform.WorkspaceEvents(_autosave, () => setState(() {}), _requestExit);
+    _events = platform.WorkspaceEvents(_autosave, _library.look, () => setState(() {}), _requestExit);
     _library.addListener(_libraryChanged);
     unawaited(_load());
   }
@@ -189,6 +195,24 @@ class _WorkspaceState extends State<Workspace> {
       _closeSaveError ??= _notifications.showError('Could not save canvas');
     }
     _github?.updateCanvas();
+    _updateCover();
+  }
+
+  /// Covers the canvas while this window does not have it. An open file picker stays in front until it closes.
+  void _updateCover() {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final cover = _cover;
+    if (_library.state == OpenCanvasState.open) {
+      if (cover != null) navigator.removeRoute(cover);
+      _cover = null;
+    } else if (cover == null && !_pickerOpen) {
+      final route = _cover = scaleDialogRoute<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => CanvasCover(library: _library, onChooseCanvas: _showPicker),
+      );
+      navigator.push(route);
+    }
   }
 
   /// What the title shows about uncommitted work.
@@ -214,7 +238,14 @@ class _WorkspaceState extends State<Workspace> {
     _viewportSaveTimer = null;
     final view = _pendingViewport;
     _pendingViewport = null;
-    if (view != null) _editor?.setViewport(view);
+    if (view != null && _library.state == OpenCanvasState.open) _editor?.setViewport(view);
+  }
+
+  void _endField() {
+    _flushViewport();
+    _editor
+      ?..finishOperation()
+      ..endTyping();
   }
 
   void _replaceEditor() => setState(() {
@@ -261,25 +292,27 @@ class _WorkspaceState extends State<Workspace> {
     setState(() => _blocked = true);
     try {
       _flushViewport();
-      await _library.save();
-      if (!mounted) return;
-      final github = _github;
-      await showScaleDialog<void>(
-        context: context,
-        dimmed: false,
-        builder: (_) {
-          if (github == null) return CanvasFilePicker(controller: _library);
-          return ListenableBuilder(
-            listenable: github,
-            builder: (_, _) => CanvasFilePicker(controller: _library, copyLinkFor: _copyLinkFor),
-          );
-        },
-      );
-    } on Object {
-      _notifications.showError('Could not open canvas. Your current canvas is still open.');
+      await _showPicker();
     } finally {
       if (mounted) setState(() => _blocked = false);
     }
+  }
+
+  Future<void> _showPicker() async {
+    if (_pickerOpen) return;
+    _pickerOpen = true;
+    await _library.look();
+    if (!mounted) return;
+    await showScaleDialog<void>(
+      context: context,
+      dimmed: false,
+      builder: (_) => ListenableBuilder(
+        listenable: Listenable.merge([_library, _github]),
+        builder: (_, _) => CanvasFilePicker(controller: _library, copyLinkFor: _github == null ? null : _copyLinkFor),
+      ),
+    );
+    _pickerOpen = false;
+    if (mounted) _updateCover();
   }
 
   VoidCallback? _copyLinkFor(String fileId) =>
@@ -464,10 +497,11 @@ class _WorkspaceState extends State<Workspace> {
   Widget _buildPage(BuildContext context) {
     final github = _github;
     final openPath = context.select<LibraryController, String>((controller) => controller.openPath);
+    final covered = context.select<LibraryController, bool>((library) => library.state != OpenCanvasState.open);
     final (:uncommitted, :canCommit) = context.select(_commitState);
     return CanvasPage(
       onViewportChanged: _viewportChanged,
-      blocked: _blocked,
+      blocked: _blocked || covered,
       libraryPath: openPath.substring(0, openPath.length - canvasFileSuffix.length).split('/'),
       onOpenLibrary: _showLibrary,
       onImport: _import,

@@ -107,16 +107,15 @@ void main() {
     store.failSaves = true;
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();
-    expect(find.byType(CanvasFilePicker), findsNothing);
-    expect(model.data.markdown, contains('![pasted image]'));
     expect(
-      find.descendant(
-        of: find.byType(NotificationHost),
-        matching: find.text('Could not open canvas. Your current canvas is still open.'),
-      ),
+      find.descendant(of: find.byType(NotificationHost), matching: find.text('Could not save canvas')),
       findsOneWidget,
     );
+    expect(model.data.markdown, contains('![pasted image]'));
+    expect(canvasAttachmentPaths(store.document('a').elements), isEmpty);
     store.failSaves = false;
+    await tester.tap(find.byKey(const ValueKey('file-tree-close')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CanvasTitle));
     await tester.pump();
     final picker = find.byType(CanvasFilePicker);

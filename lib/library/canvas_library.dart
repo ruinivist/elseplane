@@ -1,5 +1,7 @@
 // The saved file tree, its rules and its stored form. The store keeps the contents of the canvases.
 
+import 'dart:convert';
+
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/portable_paths.dart';
 import 'package:uuid/uuid.dart';
@@ -97,7 +99,12 @@ final class CanvasLibrary {
 
   Iterable<LibraryEntry> get canvases => files.where((file) => !file.isFolder);
   bool hasCanvas(String id) => canvases.any((file) => file.id == id);
-  LibraryEntry file(String id) => files.firstWhere((file) => file.id == id);
+  LibraryEntry? find(String id) => files.where((file) => file.id == id).firstOrNull;
+
+  /// Throws if another window deleted it.
+  LibraryEntry file(String id) => find(id) ?? (throw const FormatException('This no longer exists.'));
+
+  bool isSameAs(CanvasLibrary other) => jsonEncode(toJson()) == jsonEncode(other.toJson());
 
   // ---------- Paths ----------
 
@@ -106,6 +113,12 @@ final class CanvasLibrary {
     final entry = file(id);
     return [if (entry.parentId != null) ...path(entry.parentId!), entry];
   }
+
+  /// The IDs of a file and of everything in it, or nothing if it is gone.
+  Set<String> idsWithin(String id) => {
+    for (final entry in files)
+      if (path(entry.id).any((part) => part.id == id)) entry.id,
+  };
 
   /// Where an export holds the canvas.
   String canvasPath(String id) => '${_namePath(id)}$canvasFileSuffix';
@@ -192,11 +205,12 @@ final class CanvasLibrary {
     }
   }
 
-  /// [name], or else `name 2`, `name 3` and so on, whichever nothing outside a folder has.
-  String freeName(String name) {
+  /// [name], or else `name 2`, `name 3` and so on, whichever nothing in this folder has.
+  String freeName(String name, [String? parentId]) {
     var free = name;
     // A folder may also be called `name.canvas.json`, which is the path of the canvas.
-    bool isTaken(LibraryEntry file) => file.parentId == null && {free, '$free$canvasFileSuffix'}.contains(file.name);
+    bool isTaken(LibraryEntry file) =>
+        file.parentId == parentId && {free, '$free$canvasFileSuffix'}.contains(file.name);
     for (var suffix = 2; files.any(isTaken); suffix++) {
       free = '$name $suffix';
     }

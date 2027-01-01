@@ -131,7 +131,7 @@ class GitHubSync extends ChangeNotifier {
     final saved = destination;
     final repo = _readableRepository;
     if (saved == null || repo == null || repo.isPrivate || repo.visibility != 'public') return null;
-    final baseline = library.library.files.where((file) => file.id == fileId).firstOrNull?.githubBaseline;
+    final baseline = library.library.find(fileId)?.githubBaseline;
     if (baseline == null || !baseline.destination.isSameBranch(saved)) return null;
     try {
       return GitHubShareLink(
@@ -378,10 +378,10 @@ class GitHubSync extends ChangeNotifier {
       'Committing canvas…',
       () async {
         await library.save();
-        if (_disposed || !context.mounted || !canCommit) return;
+        if (_disposed || !context.mounted || !canCommit || library.state != OpenCanvasState.open) return;
         final repo = _readableRepository!;
         final saved = destination!;
-        final (id, path, document) = (library.openId, library.openPath, library.document);
+        final (id, path) = (library.openId, library.openPath);
         final message = await showGitHubCommitDialog(
           context,
           repository: repo.fullName,
@@ -389,6 +389,10 @@ class GitHubSync extends ChangeNotifier {
           newPath: path,
         );
         if (_disposed || message == null) return;
+        // Another window may have taken the canvas since, and would hold newer work.
+        await library.look();
+        if (_disposed || library.state != OpenCanvasState.open || library.openId != id) return;
+        final document = library.document;
         final progress = notification = notifications.begin('Committing canvas…');
         final tree = await encodeTransfer(singleTransferCanvas(path, document), attachments);
         if (_disposed) return;
@@ -493,7 +497,7 @@ class GitHubSync extends ChangeNotifier {
       _setUncommitted(false);
       return;
     }
-    final baseline = library.library.files.where((file) => file.id == library.openId).firstOrNull?.githubBaseline;
+    final baseline = library.library.find(library.openId)?.githubBaseline;
     final committed = library.committed;
     // A reference never gets different bytes, so equal documents show the same pictures.
     _setUncommitted(

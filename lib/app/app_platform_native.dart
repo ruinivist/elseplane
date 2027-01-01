@@ -59,7 +59,7 @@ void showPageTheme(String _) {}
 const syncNotice = Text('GitHub Sync is not supported on Linux yet.');
 
 class WorkspaceEvents {
-  WorkspaceEvents(VoidCallback onHide, VoidCallback _, AppExitRequestCallback onExit)
+  WorkspaceEvents(VoidCallback onHide, VoidCallback _, VoidCallback _, AppExitRequestCallback onExit)
     : _listener = AppLifecycleListener(onHide: onHide, onExitRequested: onExit);
   final AppLifecycleListener _listener;
   bool get touchOnly => false;

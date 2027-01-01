@@ -17,12 +17,25 @@ import 'package:elseplane/project/portable_paths.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+/// Whether this window still has the canvas it shows.
+enum OpenCanvasState {
+  open,
+
+  /// Another window opened the canvas later.
+  taken,
+
+  /// Another window deleted the canvas.
+  deleted,
+}
+
 /// The open canvas is the only thing that may be unsaved. The store decides whether this window may still save it.
 class LibraryController extends ChangeNotifier {
   LibraryController({
     required CanvasStore store,
     required Attachments attachments,
     required CanvasProjectFiles files,
+    VoidCallback? endField,
+    ValueChanged<String>? report,
   }) : // Public names cannot use private initializing formals.
        // Public named parameters must stay separate from private fields.
        // ignore: prefer_initializing_formals
@@ -32,13 +45,25 @@ class LibraryController extends ChangeNotifier {
        _attachments = attachments,
        // Public names cannot use private initializing formals.
        // ignore: prefer_initializing_formals
-       _files = files {
+       _files = files,
+       // Public names cannot use private initializing formals.
+       // ignore: prefer_initializing_formals
+       _endField = endField,
+       // Public names cannot use private initializing formals.
+       // ignore: prefer_initializing_formals
+       _report = report {
     _stored = _document;
+    _changedElsewhere = _store.changedElsewhere.listen((_) => unawaited(look()));
   }
 
   final CanvasStore _store;
   final Attachments _attachments;
   final CanvasProjectFiles _files;
+
+  /// Passes on what the open field or a moving view still holds back.
+  final VoidCallback? _endField;
+  final ValueChanged<String>? _report;
+  late final StreamSubscription<void> _changedElsewhere;
 
   // ---------- State ----------
 
@@ -52,10 +77,12 @@ class LibraryController extends ChangeNotifier {
   CanvasDocument? _stored;
   CanvasDocument? _committed;
 
-  /// Null until the open canvas is stored for the first time.
+  /// The canvas that this window opened last. The open canvas is another one until it is stored for the first time.
   Claim? _claim;
+  bool get _isStored => _claim?.canvasId == _openId;
+  OpenCanvasState _state = OpenCanvasState.open;
 
-  Future<void>? _saving;
+  Future<void> _lastTurn = Future.value();
   Timer? _saveTimer;
   Object? _saveError;
   var _disposed = false;
@@ -70,6 +97,9 @@ class LibraryController extends ChangeNotifier {
 
   /// The open canvas with everything that is not saved yet.
   CanvasDocument get document => _document;
+
+  /// Once the canvas is taken or deleted, it holds no unsaved work and ignores edits.
+  OpenCanvasState get state => _state;
 
   /// The open canvas as GitHub has it. Null without a GitHub baseline.
   CanvasDocument? get committed => _committed;
@@ -86,41 +116,131 @@ class LibraryController extends ChangeNotifier {
   // ---------- Opening ----------
 
   /// Opens the canvas this window had last. If nothing is saved yet, continues with an empty one.
-  Future<void> load() async {
+  Future<void> load() => _inTurn(() async {
     if (await _store.open(null) case final opened?) _show(opened.library, opened.canvas);
     _notify();
-  }
+  });
 
-  /// Saves the open canvas and opens another one. If either fails, the open one stays.
-  Future<void> openCanvas(String id) async {
-    await save();
-    if (id == _openId) return;
+  /// Saves the open canvas and opens another one. If either fails, the open one stays. Takes a canvas back that another
+  /// window opened.
+  Future<void> openCanvas(String id) => _inTurn(() async {
+    await _saveAll();
+    if (id == _openId && _state == OpenCanvasState.open) return;
     final opened = await _store.open(id, leaving: _claim);
-    if (opened == null) throw StateError('This canvas no longer exists.');
-    _show(opened.library, opened.canvas);
+    if (opened == null) {
+      await _look();
+      throw const LibraryRefusal('This no longer exists.');
+    }
+    _show(opened.library, opened.canvas, keepEqual: true);
     _notify();
-  }
+  });
 
-  void _show(CanvasLibrary library, OpenedCanvas canvas) {
+  /// With [keepEqual], the same canvas with the same content keeps its document object, and so its editor and Undo.
+  void _show(CanvasLibrary library, OpenedCanvas canvas, {bool keepEqual = false}) {
+    final keep = keepEqual && canvas.claim.canvasId == _openId && canvas.document.hasSameContentAs(_document);
     _claim = canvas.claim;
     _openId = canvas.claim.canvasId;
-    _document = _stored = canvas.document;
+    _state = OpenCanvasState.open;
+    if (!keep) _document = canvas.document;
+    _stored = _document;
     _committed = canvas.committed;
     _updateLibrary(library);
   }
 
-  void _updateLibrary(CanvasLibrary library) {
-    _library = library;
+  void _updateLibrary(CanvasLibrary latest) {
+    _library = _isStored ? latest : _withOpen(latest);
     // Another window may have deleted the open canvas. It keeps its last path.
-    if (library.hasCanvas(_openId)) _openPath = library.canvasPath(_openId);
+    if (_library.hasCanvas(_openId)) _openPath = _library.canvasPath(_openId);
+  }
+
+  /// Adds the open canvas under a name that is still free, outside all folders if its own is gone.
+  CanvasLibrary _withOpen(CanvasLibrary latest) {
+    final folder = latest.folderPaths[parentPath(_openPath)];
+    final name = latest.freeName(canvasNameFromPath(_openPath), folder);
+    return latest.add(LibraryEntry(id: _openId, name: name, isFolder: false, parentId: folder));
+  }
+
+  // ---------- Other windows ----------
+
+  /// Reads the list again and checks whether this window still has its canvas. Never fails: a missed change shows with
+  /// the next look or save.
+  Future<void> look() async {
+    try {
+      await _inTurn(_look);
+    } on Object catch (error) {
+      debugPrint('Could not look at the library again: $error');
+    }
+    if (!identical(_document, _stored)) await autosave();
+  }
+
+  Future<void> _look() async {
+    final seen = await _store.look(_claim);
+    if (seen == null) {
+      if (_claim == null) return;
+      throw StateError('The library no longer exists');
+    }
+    final (:library, :state) = seen;
+    if (!_isStored || state == ClaimState.mine) {
+      final before = _library;
+      final known = before.find(_openId)?.githubBaseline;
+      _updateLibrary(library);
+      if (_library.isSameAs(before)) return;
+      final latest = _library.find(_openId)?.githubBaseline;
+      if (latest != null &&
+          !(known != null && known.path == latest.path && known.destination.isSameBranch(latest.destination))) {
+        _committed = await _store.readCommitted(_openId);
+      }
+      return _notify();
+    }
+
+    // Free means that the other window moved on, or that an import replaced the canvas.
+    final back = state == ClaimState.free ? await _store.open(_openId, onlyIfFree: true) : null;
+
+    // Nothing waits from here on, so an edit is either part of the unsaved work or comes too late.
+    _endField?.call();
+    final replaced = back != null && !back.canvas.document.hasSameContentAs(_stored!);
+    final reason = state == ClaimState.deleted
+        ? 'deleted'
+        : replaced
+        ? 'replaced'
+        : 'opened';
+    _updateLibrary(library);
+    if (!_document.hasSameContentAs(_stored!)) {
+      // Storing the copy lets go of the original.
+      if (back != null) _claim = back.canvas.claim;
+      _continueInCopy(library);
+      _report?.call(
+        'This canvas was $reason in another window. Your unsaved changes are in “${_library.file(_openId).name}”.',
+      );
+    } else if (back != null) {
+      final wasOpen = _state == OpenCanvasState.open;
+      _show(back.library, back.canvas, keepEqual: true);
+      if (replaced && wasOpen) _report?.call('This canvas was replaced in another window.');
+    } else {
+      _state = state == ClaimState.deleted ? OpenCanvasState.deleted : OpenCanvasState.taken;
+      // Only the view may have moved, which is not worth a copy.
+      _stored = _document;
+      _saveError = null;
+    }
+    _notify();
+  }
+
+  /// Turns the unsaved work into a new canvas beside the one that this window lost. Saving stores it like a first canvas.
+  void _continueInCopy(CanvasLibrary library) {
+    _openId = const Uuid().v4();
+    _openPath = joinPath(parentPath(_openPath), '${canvasNameFromPath(_openPath)} copy$canvasFileSuffix');
+    // Another object, so that the editor starts afresh.
+    _document = _document.copyWith();
+    _stored = _committed = null;
+    _updateLibrary(library);
   }
 
   // ---------- Saving ----------
 
   /// Takes each change of the open canvas and saves it 0.3 seconds after the last one.
   void update(CanvasDocument next) {
-    if (_disposed) return;
-    final untouched = _claim == null && identical(_document, _stored) && next.hasSameContentAs(_document);
+    if (_disposed || _state != OpenCanvasState.open) return;
+    final untouched = !_isStored && identical(_document, _stored) && next.hasSameContentAs(_document);
     _document = next;
     if (untouched) {
       // Moving around a canvas that was never stored is no reason to store it.
@@ -149,20 +269,29 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Returns when nothing is unsaved, including edits made meanwhile. After a failure, tries again in 5 seconds.
-  Future<void> save() => _saving ??= Future.microtask(_saveAll);
+  Future<void> save() => _inTurn(_saveAll);
+
+  /// Runs one operation at a time, so that none meets a canvas that another one is just opening or losing.
+  Future<void> _inTurn(Future<void> Function() operation) {
+    final turn = _lastTurn.then((_) => operation());
+    _lastTurn = turn.then((_) {}, onError: (Object _) {});
+    return turn;
+  }
 
   Future<void> _saveAll() async {
     _saveTimer?.cancel();
     _saveTimer = null;
     try {
       while (!identical(_document, _stored)) {
-        final (claim, document) = (_claim, _document);
-        if (claim == null) {
+        final document = _document;
+        if (!_isStored) {
           await _storeFirst(document);
-        } else if (await _store.saveDocument(claim, document)) {
-          if (claim == _claim) _stored = document;
-        } else if (claim == _claim) {
-          throw StateError('Could not save canvas');
+        } else if (await _store.saveDocument(_claim!, document)) {
+          _stored = document;
+        } else {
+          // Continues with a copy, or with nothing left to save.
+          await _look();
+          continue;
         }
         _contentSaved.add(null);
       }
@@ -170,8 +299,6 @@ class LibraryController extends ChangeNotifier {
       // A newer edit may already have its own, earlier save waiting.
       if (!_disposed && _saveTimer == null) _saveAfter(const Duration(seconds: 5));
       rethrow;
-    } finally {
-      _saving = null;
     }
     _saveTimer?.cancel();
     _saveTimer = null;
@@ -179,17 +306,15 @@ class LibraryController extends ChangeNotifier {
     _notify();
   }
 
-  /// Adds the open canvas to the library, under a name that is still free.
   Future<void> _storeFirst(CanvasDocument document) async {
     final id = _openId;
     final (:library, :opened) = await _store.change(
       (latest) => LibraryChange(
-        latest == null
-            ? _library
-            : latest.add(LibraryEntry(id: id, name: latest.freeName(_library.file(id).name), isFolder: false)),
+        latest == null ? _library : _withOpen(latest),
         documents: {id: document},
         open: id,
       ),
+      leaving: _claim,
     );
     _claim = opened!.claim;
     _stored = document;
@@ -217,11 +342,14 @@ class LibraryController extends ChangeNotifier {
   Future<void> move(String id, {required String? parentId, String? beforeId}) =>
       _change((library) => LibraryChange(library.move(id, parentId: parentId, beforeId: beforeId)));
 
-  /// Deletes a canvas or a folder with everything in it. If the open canvas goes too, opens the first one left, or a
-  /// new one.
-  Future<void> delete(String id) => _change((library) {
-    final files = library.files.where((entry) => !library.path(entry.id).any((part) => part.id == id)).toList();
-    var remaining = library.copyWith(files: files);
+  /// Deletes a canvas or a folder with everything in it, unless another window added something that [seen] lacks. If the
+  /// open canvas goes too, opens the first one left, or a new one.
+  Future<void> delete(String id, {required CanvasLibrary seen}) => _change((library) {
+    final deleted = library.idsWithin(library.file(id).id);
+    if (!seen.idsWithin(id).containsAll(deleted)) {
+      throw const FormatException('This folder changed in another window. Check it and delete it again.');
+    }
+    var remaining = library.copyWith(files: library.files.where((file) => !deleted.contains(file.id)).toList());
     final blank = remaining.canvases.isEmpty
         ? LibraryEntry(id: const Uuid().v4(), name: remaining.freeName('Untitled'), isFolder: false)
         : null;
@@ -230,7 +358,7 @@ class LibraryController extends ChangeNotifier {
     return LibraryChange(
       remaining.hasCanvas(remaining.currentId) ? remaining : remaining.copyWith(currentId: open),
       documents: {?blank?.id: CanvasDocument.empty()},
-      open: open == _openId ? null : open,
+      open: deleted.contains(_openId) ? open : null,
     );
   });
 
@@ -251,25 +379,38 @@ class LibraryController extends ChangeNotifier {
     );
   });
 
-  /// Runs one file action on the latest list, after saving the open canvas. If either fails, nothing changes.
-  Future<void> _change(LibraryChange Function(CanvasLibrary library) apply) async {
-    if (_claim == null) _stored = null;
-    await save();
+  /// Runs one file action on the latest list, after saving the open canvas. If either fails, nothing changes. Throws a
+  /// [LibraryRefusal] if [apply] throws a [FormatException].
+  Future<void> _change(LibraryChange Function(CanvasLibrary library) apply) => _inTurn(() async {
+    if (!_isStored) _stored = null;
+    await _saveAll();
     late LibraryChange change;
-    final (:library, :opened) = await _store.change(
-      (latest) => change = apply(latest ?? (throw StateError('The library no longer exists'))),
-      leaving: _claim,
-    );
-    if (opened != null) {
-      _show(library, opened);
+    final ({CanvasLibrary library, OpenedCanvas? opened}) result;
+    try {
+      result = await _store.change((latest) {
+        if (latest == null) throw StateError('The library no longer exists');
+        try {
+          return change = apply(latest);
+        } on FormatException catch (error) {
+          throw LibraryRefusal(error.message);
+        }
+      }, leaving: _claim);
+    } on LibraryRefusal catch (error, stackTrace) {
+      // Another window may have changed what the person sees.
+      await _look();
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    if (result.opened case final opened?) {
+      _show(result.library, opened);
     } else {
-      _updateLibrary(library);
+      _updateLibrary(result.library);
       _committed = change.committed[_openId] ?? _committed;
+      if (!_library.hasCanvas(_openId)) await _look();
     }
     // At once: until the editor is replaced, it would report its edits for the canvas that just opened.
     _notify();
     _contentSaved.add(null);
-  }
+  });
 
   // ---------- Transfers ----------
 
@@ -279,6 +420,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<TransferMerge> previewTransferImport(TransferImport candidate) async {
+    await look();
     await save();
     return TransferMerge(candidate: candidate, overwrites: _merge(_library, candidate).overwrites);
   }
@@ -300,6 +442,8 @@ class LibraryController extends ChangeNotifier {
     return await _attachments.holdAdded(() async {
       try {
         final documents = await _storeAttachments(candidate);
+        // Another window may have taken the open canvas meanwhile. The import must not take it back.
+        await look();
         await _change((library) {
           final (:change, :overwrites) = _merge(
             library,
@@ -412,7 +556,7 @@ class LibraryController extends ChangeNotifier {
         library,
         documents: imported,
         committed: committed,
-        open: imported.containsKey(_openId) ? _openId : null,
+        open: _state == OpenCanvasState.open && imported.containsKey(_openId) ? _openId : null,
       ),
       overwrites: overwrites,
     );
@@ -460,9 +604,15 @@ class LibraryController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _saveTimer?.cancel();
+    unawaited(_changedElsewhere.cancel());
     unawaited(save().catchError((Object error) => debugPrint('Could not save canvas on disposal: $error')));
     super.dispose();
   }
+}
+
+/// A file action that the latest list does not allow. The person reads [message].
+final class LibraryRefusal extends FormatException {
+  const LibraryRefusal(super.message);
 }
 
 /// Another window added a canvas where the import would put one.

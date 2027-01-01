@@ -82,6 +82,10 @@ abstract class CanvasStore {
     return (library: library, state: state);
   }, write: false);
 
+  /// The canvas as GitHub has it. Null without a GitHub baseline.
+  Future<CanvasDocument?> readCommitted(String id) =>
+      transaction((records) => _readCommitted(records, id), write: false);
+
   /// Takes the canvas for this window, lets go of [leaving] and makes it the canvas that a new window opens.
   ///
   /// Without an [id], opens the canvas this window had last, or else the library's current one. Returns null if there is
@@ -216,11 +220,7 @@ Future<CanvasLibrary?> _readList(StoreRecords records) async {
 Future<OpenedCanvas> _open(StoreRecords records, String id, {required Claim? leaving, LibraryChange? change}) async {
   final document =
       change?.documents[id] ?? decodeStoredCanvas(await records.read(RecordKind.documents, id) ?? (throw _missing(id)));
-  var committed = change?.committed[id];
-  if (committed == null) {
-    final text = await records.read(RecordKind.committed, id);
-    if (text != null) committed = decodeStoredCanvas(text);
-  }
+  final committed = change?.committed[id] ?? await _readCommitted(records, id);
 
   if (leaving != null && await records.read(RecordKind.claims, leaving.canvasId) == leaving.token) {
     records.delete(RecordKind.claims, leaving.canvasId);
@@ -228,6 +228,11 @@ Future<OpenedCanvas> _open(StoreRecords records, String id, {required Claim? lea
   final claim = (canvasId: id, token: const Uuid().v4());
   records.put(RecordKind.claims, id, claim.token);
   return (claim: claim, document: document, committed: committed);
+}
+
+Future<CanvasDocument?> _readCommitted(StoreRecords records, String id) async {
+  final text = await records.read(RecordKind.committed, id);
+  return text == null ? null : decodeStoredCanvas(text);
 }
 
 Set<String> _canvasIds(CanvasLibrary? library) => {...?library?.canvases.map((file) => file.id)};

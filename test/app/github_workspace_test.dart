@@ -1066,6 +1066,19 @@ void main() {
     expect(store.current.githubBaseline, isNull);
   });
 
+  testWidgets('a canvas opened in another window during the commit dialog is not committed', (tester) async {
+    final store = _savedStore();
+    final server = _CommitServer();
+    await _pumpWorkspace(tester, store, server.api);
+    await _openCommitDialog(tester);
+    await store.open('local');
+    await _submitCommitMessage(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('This canvas was opened in another window.'), findsOneWidget);
+    expect(server.requests.where((request) => !request.startsWith('GET')), isEmpty);
+    expect(store.current.githubBaseline, isNull);
+  });
+
   testWidgets('an unreadable attachment stops the commit before any upload', (tester) async {
     final store = _savedStore(document: _imageDocument);
     final attachments = _FailingReadAttachmentStore();

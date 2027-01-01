@@ -56,8 +56,8 @@ only supply transactions, and every function of the store is one of them.
   function and is never replaced.
 - In the browser, records are in IndexedDB. Claims are records in version 3 of the
   database. A commit that changes claims sends an empty `BroadcastChannel` message,
-  after which other windows read their claim again. Session storage remembers the
-  canvas that a window opened last.
+  after which other windows [look again](#several-windows). Session storage
+  remembers the canvas that a window opened last.
 - On Linux, records are in SQLite and claims end with the process. An unsupported
   or damaged database is refused instead of reset. See
   [ADR 0013](../adr/0013-desktop-sqlite-persistence.md).
@@ -74,8 +74,8 @@ Unknown names are rejected. Old `localStorage` libraries are not migrated.
   before every file action and on close. A save ends only when nothing is unsaved,
   including edits made while it ran.
 - A failed save keeps the document and tries again after 5 seconds, or earlier when
-  there is a new edit. A window that lost its claim keeps its document and reports
-  the same error, but never writes.
+  there is a new edit.
+- Saves, file actions, opening a canvas and looking again run one at a time.
 - A file action that fails changes nothing. Opening another canvas keeps the current
   one if either step fails.
 - The first canvas is stored with the first edit or file action. Moving around it
@@ -89,6 +89,43 @@ Unknown names are rejected. Old `localStorage` libraries are not migrated.
 - Workspace checkpoints the active view through the same editor and library
   save path as other document values. ZIP exports and GitHub commits use that
   document. See the [viewport restoration specification](../specs/canvas-viewport-restoration.md).
+
+### Several windows
+
+Only the claim in storage decides which window has a canvas. A message from another
+window, focus, a return from the browser's back/forward cache and opening the file
+picker only tell `LibraryController` to look again, and any of them may be missing.
+Looking reads the file list and the claim, never a canvas that did not change. On
+Linux only the picker and imports look.
+
+- **The list changed:** the title, picker and GitHub state follow. The document as
+  GitHub has it is read again only when its baseline changed.
+- **The canvas is lost with unsaved work:** the open field ends first. The work then
+  becomes a new canvas beside the original, named “Plan copy”, or at the top level if
+  the folder is gone. It is stored like a first canvas and has its own Undo. A
+  notification names it. A moved view alone is not unsaved work.
+- **The canvas is lost with everything saved:** the controller's state becomes `taken`
+  or `deleted`, and Workspace covers the canvas. A covered window ignores edits, saves
+  nothing and cannot commit to GitHub.
+- **The canvas is free again,** because the other window moved on or replaced it with an
+  import: this window opens it again, unless another one is faster. It says so if the
+  content was replaced.
+
+Opening a covered canvas again keeps the editor and its Undo if the stored content is
+what the editor shows. File actions check the latest list, and the picker shows why one
+was refused. Deleting a folder is refused if it holds something that was not in the list
+when the person confirmed. An import that finishes in a covered window is kept, but does
+not take its canvas back.
+
+Known limits:
+
+- Closing the other window does not uncover this one.
+- Messages announce only changes of claims. A rename or a GitHub commit in another
+  window shows at the next look.
+- A repeated commit to the same branch and path does not change the list, so the other
+  window shows the canvas as changed until it opens it again.
+
+### View position
 
 For [PDF viewing](../specs/interaction-model.md#pdf-viewing), update the
 reading position as the user scrolls. The existing autosave delay groups
