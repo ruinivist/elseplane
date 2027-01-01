@@ -13,11 +13,6 @@ import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:material_ui/material_ui.dart';
 
-// ---------- Creation defaults ----------
-
-const textNodeDefaultWidth = 420.0;
-const textNodeDefaultHeight = 220.0;
-
 const _padding = EdgeInsets.all(24);
 
 // ---------- Text tool ----------

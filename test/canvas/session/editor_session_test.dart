@@ -58,6 +58,24 @@ EditorSession _session(List<CanvasElementData> elements) {
 
 void main() {
   const f = FrameElementData(id: 'f', position: Offset.zero, size: Size(300, 250), color: ExactColor(0xff000000));
+  test('a new block joins the frame that was pressed, wherever its center is', () {
+    final session = _session([f])..addText(const Offset(250, 200), fontFamily: 'Inter');
+    expect(session.members('f').single.id, session.editing!.id);
+    session.addText(const Offset(-50, -50), fontFamily: 'Inter');
+    expect(session.members('f'), hasLength(1));
+  });
+
+  test('a new code block fits the view, between its minimum and default size', () {
+    for (final (view, scale, size) in const [
+      (Size(800, 600), 0.5, Size(600, 400)),
+      (Size(800, 600), 1.5, Size(512, 568 / 1.5)),
+      (Size(400, 300), 2.0, codeBlockMinimumSize),
+    ]) {
+      final session = _session([])..addCode(Offset.zero, viewSize: view, scale: scale);
+      expect((session.document.elements.single as CodeElementData).size, size);
+    }
+  });
+
   test('frontmost unlocked frame wins placement, drop and enabling Auto', () {
     final session = _session([f, f.copyWith(id: 'front'), f.copyWith(id: 'locked', locked: true)]);
     expect(session.frameAt(const Offset(50, 50)), 'front');

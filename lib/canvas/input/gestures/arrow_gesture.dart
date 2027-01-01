@@ -15,7 +15,6 @@ class ArrowGesture extends CanvasGesture with ChangeNotifier {
     this._down, {
     required this.session,
     required this.viewport,
-    required this.onArrow,
   }) : defaults = session.defaults,
        _startSnap = session.layout.snapArrow(_down.canvas, scale: viewport.scale),
        super(_down.event.pointer);
@@ -23,7 +22,6 @@ class ArrowGesture extends CanvasGesture with ChangeNotifier {
   final EditorSession session;
   final CanvasInputViewport viewport;
   final DrawingDefaults defaults;
-  final ValueChanged<ArrowElementData> onArrow;
   final PointerSample _down;
   final ArrowSnap? _startSnap;
   final _bends = <Offset>[];
@@ -78,19 +76,18 @@ class ArrowGesture extends CanvasGesture with ChangeNotifier {
     final snap = _snap(sample.canvas);
     final end = snap?.position ?? sample.canvas;
     if ((end - start).distance < arrowMinimumLength) return;
-    onArrow(
-      ArrowElementData(
-        id: const Uuid().v4(),
-        start: start,
-        controls: _controls(start, end),
-        end: end,
-        startAttachment: _startSnap?.attachment,
-        endAttachment: snap?.attachment,
-        color: defaults.arrowColor,
-        strokeStyle: defaults.arrowStyle,
-        strokeWidth: defaults.arrowWidth,
-      ),
+    final arrow = ArrowElementData(
+      id: const Uuid().v4(),
+      start: start,
+      controls: _controls(start, end),
+      end: end,
+      startAttachment: _startSnap?.attachment,
+      endAttachment: snap?.attachment,
+      color: defaults.arrowColor,
+      strokeStyle: defaults.arrowStyle,
+      strokeWidth: defaults.arrowWidth,
     );
+    session.placeMember(arrow, result: Selection([arrow.id]));
   }
 
   List<Offset> _controls(Offset start, Offset end) =>

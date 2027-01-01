@@ -9,6 +9,9 @@ import 'package:flutter/gestures.dart' show Velocity;
 /// Implemented by the document-to-grid projection.
 abstract interface class CanvasInputViewport {
   double get scale;
+
+  /// The size of the view in pixels.
+  Size get viewSize;
   Offset globalToScreen(Offset globalPosition);
   void stopAnimation();
   Offset screenToCanvas(Offset screenPosition);

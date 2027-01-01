@@ -55,7 +55,8 @@ double-click may happen at all.
 
 ## Consequences
 
-A new drag needs one class and one line in the tool switch. A canceled gesture
+A new drag needs one class and one line in the tool switch. A drawing gesture adds
+its element through the session, so the view takes no part in it. A canceled gesture
 cannot leak state into the next one. Previews listen to the gesture, so samples
 do not notify every widget that watches `CanvasInput`.
 

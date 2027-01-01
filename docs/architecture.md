@@ -256,7 +256,7 @@ imports the input, session, search, geometry and document files directly.
 flowchart TB
   subgraph SHELL["view/"]
     parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
-    view["<b>canvas_view.dart</b><br/>2,200 lines, 49 project imports"]:::view
+    view["<b>canvas_view.dart</b><br/>1,800 lines, 50 project imports"]:::view
     panels["toolbar, outline, zoom,<br/>Find dialog, group popup"]:::view
     clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
   end
@@ -306,9 +306,9 @@ flowchart TB
   session --> geometry
   geometry --> document
 
-  keys -.->|"20 callbacks"| view
-  input -.->|"17 callbacks"| view
-  clip -.->|"14 callbacks"| view
+  keys -.->|"14 callbacks"| view
+  input -.->|"7 callbacks"| view
+  clip -.->|"10 callbacks"| view
 
   linkStyle 24,25,26 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
@@ -330,7 +330,6 @@ callbacks are what tie the layers back together.
 | Build context menus | 290 |
 | Create and connect input, clipboard, shortcuts and search | 210 |
 | Rank find results and jump to elements | 155 |
-| Create blocks | 55 |
 | Decide which glass cards can skip blur | 80 |
 | Move keyboard focus and end editing | 50 |
 
@@ -582,7 +581,7 @@ These are observations to discuss, not decisions. The largest come first.
 | # | What the code does today | Question for us |
 | --- | --- | --- |
 | 1 | `CanvasView` is the hub. It draws, wires, builds menus and ranks search results. | Which jobs can become plain logic with no widget? |
-| 2 | `CanvasView` passes about 35 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
+| 2 | `CanvasView` passes about 30 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
 | 3 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 4 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
 | 5 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |

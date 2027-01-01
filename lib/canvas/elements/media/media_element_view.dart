@@ -43,10 +43,6 @@ const _mediaTypes = XTypeGroup(
   ],
 );
 
-// ---------- Creation defaults ----------
-
-const mediaNodeDefaultWidth = 480.0;
-
 // ---------- Media tool ----------
 
 /// Renders a media element or its URL entry panel.

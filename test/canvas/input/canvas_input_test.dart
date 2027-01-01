@@ -26,16 +26,14 @@ void main() {
   late EditorSession session;
   late CanvasInput input;
   late TestInputViewport viewport;
-  late List<Offset> addedText;
-  late List<PenElementData> strokes;
-  late List<ArrowElementData> arrows;
-  late List<ShapeElementData> shapes;
-  late List<Rect> frames;
   late List<Offset> menus;
-  late List<Offset> placed;
   var openFieldPressed = false;
   var enabled = true;
   var inputDisposed = false;
+
+  // What the gestures added to the two shapes that are there from the start.
+  List<T> added<T extends CanvasElementData>() =>
+      session.document.elements.whereType<T>().where((value) => value.id != 'a' && value.id != 'b').toList();
 
   setUp(() {
     session = EditorSession(
@@ -64,30 +62,19 @@ void main() {
       ),
     );
     viewport = TestInputViewport();
-    addedText = [];
-    strokes = [];
-    arrows = [];
-    shapes = [];
-    frames = [];
     menus = [];
-    placed = [];
     openFieldPressed = false;
     enabled = true;
     inputDisposed = false;
     input = CanvasInput(
       session: session,
       viewport: viewport,
+      fontFamily: 'Inter',
       enabled: () => enabled && session.isLive,
       panSlop: (_) => 10,
       onCloseMenu: () {},
       onOpenMenu: (_, position) => menus.add(position),
-      onPlace: placed.add,
-      onAddText: addedText.add,
       isOpenFieldAt: (_) => openFieldPressed,
-      onStroke: strokes.add,
-      onArrow: arrows.add,
-      onShape: shapes.add,
-      onFrame: frames.add,
       onMarquee: () {},
       onArrowEnd: () {},
     );
@@ -109,35 +96,37 @@ void main() {
     input.pointerMove(pointer.move(const Offset(210, 100)));
     expect(end(), const Offset(100, 50));
     input.pointerUp(pointer.up());
-    expect(arrows.single.start, const Offset(200, 50));
-    expect(arrows.single.startAttachment, const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left));
-    expect(arrows.single.endAttachment, const ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.right));
+    expect(added<ArrowElementData>().single.start, const Offset(200, 50));
+    expect(
+      added<ArrowElementData>().single.startAttachment,
+      const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left),
+    );
+    expect(
+      added<ArrowElementData>().single.endAttachment,
+      const ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.right),
+    );
   });
 
   group('drawing gestures', () {
     const start = Offset(500, 300);
     const middle = Offset(600, 400);
     const last = Offset(700, 480);
-    int results() => strokes.length + arrows.length + shapes.length + frames.length;
     void expectDrawnTo(CanvasTool tool, Offset end) {
-      expect(results(), 1);
+      expect(added(), hasLength(1));
       switch (tool) {
         case CanvasTool.pen:
-          expect(strokes.single.position + strokes.single.points.last.position, end);
+          expect(added<PenElementData>().single.position + added<PenElementData>().single.points.last.position, end);
         case CanvasTool.arrow:
-          expect(arrows.single.end, end);
+          expect(added<ArrowElementData>().single.end, end);
         case CanvasTool.shape:
-          expect(shapes.single.position & shapes.single.size, Rect.fromPoints(start, end));
+          expect(
+            added<ShapeElementData>().single.position & added<ShapeElementData>().single.size,
+            Rect.fromPoints(start, end),
+          );
         case _:
-          expect(frames.single, Rect.fromPoints(start, end));
+          final frame = added<FrameElementData>().single;
+          expect(frame.position & frame.size, Rect.fromPoints(start, end));
       }
-    }
-
-    void clearResults() {
-      strokes.clear();
-      arrows.clear();
-      shapes.clear();
-      frames.clear();
     }
 
     for (final tool in [CanvasTool.pen, CanvasTool.arrow, CanvasTool.shape, CanvasTool.frame]) {
@@ -161,7 +150,7 @@ void main() {
               ..pointerMove(pointer.move(last))
               ..pointerUp(pointer.up());
           }
-          expect(results(), 0);
+          expect(added(), isEmpty);
 
           if (!session.isLive) return;
           expect(input.gesture, isNull);
@@ -181,7 +170,7 @@ void main() {
           ..pointerDown(pointer.down(start))
           ..pointerMove(pointer.move(middle))
           ..pointerMove(pointer.move(middle, buttons: kPrimaryButton | kSecondaryButton));
-        expect(results(), 0);
+        expect(added(), isEmpty);
         input.pointerMove(pointer.move(last, buttons: kSecondaryButton));
         expect(input.gesture, isNull);
         expectDrawnTo(tool, last);
@@ -190,8 +179,10 @@ void main() {
           ..pointerUp(pointer.up());
         expectDrawnTo(tool, last);
 
-        clearResults();
+        session.undo();
+        expect(added(), isEmpty, reason: 'drawing is one undo step');
         input
+          ..chooseTool(tool)
           ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
           ..pointerMove(pointer.move(last))
           ..pointerUp(pointer.up());
@@ -206,7 +197,7 @@ void main() {
           ..pointerMove(pointer.move(last))
           ..pointerUp(pointer.up());
         expect(input.gesture, isNull);
-        expect(results(), 0);
+        expect(added(), isEmpty);
 
         final other = TestPointer(2, PointerDeviceKind.stylus);
         input
@@ -214,7 +205,7 @@ void main() {
           ..pointerDown(other.down(middle))
           ..pointerMove(other.move(const Offset(900, 600)))
           ..pointerUp(other.up());
-        expect(results(), 0);
+        expect(added(), isEmpty);
         input
           ..pointerMove(pointer.move(last))
           ..pointerUp(pointer.up());
@@ -233,27 +224,55 @@ void main() {
           ..pointerMove(pointer.move(last))
           ..pointerUp(pointer.up());
         expect(gesture, isNotNull);
-        expect(seen, [gesture, null], reason: 'samples notify the gesture, not the whole canvas');
+        expect(seen.last, isNull);
+        expect(seen.nonNulls, [gesture], reason: 'samples notify the gesture, not the whole canvas');
       });
     }
 
-    testWidgets('placing happens on the press and starts no gesture', (tester) async {
-      viewport.zoom = 2;
-      for (final tool in [CanvasTool.text, CanvasTool.code, CanvasTool.media]) {
+    for (final (tool, field, matches) in [
+      (
+        CanvasTool.text,
+        EditorField.markdown,
+        isA<TextElementData>()
+            .having((a) => a.position, 'position', start / 2)
+            .having((a) => a.size, 'size', const Size(420, 220))
+            .having((a) => a.style.fontFamily, 'font', 'Inter')
+            .having((a) => a.style.background, 'background', BlockBackgroundKind.glass),
+      ),
+      (
+        CanvasTool.code,
+        EditorField.source,
+        isA<CodeElementData>()
+            .having((a) => a.position, 'position', start / 2)
+            .having((a) => a.size, 'size that fits the view', const Size(384, 284))
+            .having((a) => a.background, 'background', BlockBackgroundKind.glass),
+      ),
+      (
+        CanvasTool.media,
+        EditorField.mediaUrl,
+        isA<MediaElementData>().having((a) => a.position, 'position', start / 2).having((a) => a.width, 'width', 480),
+      ),
+    ]) {
+      testWidgets('${tool.name} is placed on the press, open for typing and without a gesture', (tester) async {
+        viewport.zoom = 2;
         input.chooseTool(tool);
         final pointer = TestPointer(1, PointerDeviceKind.mouse);
         input
           ..pointerDown(pointer.down(start, buttons: kSecondaryButton))
           ..pointerUp(pointer.up());
-        expect(placed, isEmpty);
+        expect(added(), isEmpty);
         input.pointerDown(pointer.down(start, buttons: kPrimaryButton));
-        expect(placed, [start / 2]);
+        final placed = added().single;
+        expect(placed, matches);
+        expect(session.editing, (id: placed.id, field: field));
+        expect(session.tool, CanvasTool.select);
         expect(input.gesture, isNull);
         input.pointerUp(pointer.up());
-        expect(placed, hasLength(1));
-        placed.clear();
-      }
-    });
+        expect(added(), [placed]);
+        session.undo();
+        expect(added(), isEmpty);
+      });
+    }
 
     test('a stylus draws with its side button held', () {
       input.chooseTool(CanvasTool.pen);
@@ -283,14 +302,14 @@ void main() {
             ..exit(const PointerExitEvent(pointer: 1, kind: PointerDeviceKind.mouse, position: start))
             ..pointerUp(pointer.up());
           expectDrawnTo(tool, last);
-          clearResults();
+          session.undo();
           input
             ..pointerDown(pointer.down(start))
             ..pointerUp(pointer.up());
           expectDrawnTo(tool, start);
-          clearResults();
+          session.undo();
         } else {
-          expect(results(), 0);
+          expect(added(), isEmpty);
           input
             ..pointerMove(pointer.move(last))
             ..pointerUp(pointer.up());
@@ -311,20 +330,20 @@ void main() {
           ..pointerMove(pointer.move(middle));
         if (canceled) {
           input.pointerCancel(pointer.cancel());
-          expect(strokes, isEmpty);
+          expect(added<PenElementData>(), isEmpty);
         } else {
           input.pointerUp(pointer.up());
-          expect(strokes.single.color, initial.color);
-          expect(strokes.single.width, initial.width);
-          expect(strokes.single.streamline, initial.streamline);
+          expect(added<PenElementData>().single.color, initial.color);
+          expect(added<PenElementData>().single.width, initial.width);
+          expect(added<PenElementData>().single.streamline, initial.streamline);
         }
         input
           ..pointerDown(pointer.down(start))
           ..pointerUp(pointer.up());
-        expect(strokes, hasLength(canceled ? 1 : 2));
-        expect(strokes.last.color, const ExactColor(0xfff44336));
-        expect(strokes.last.width, 8);
-        expect(strokes.last.streamline, 1);
+        expect(added<PenElementData>(), hasLength(canceled ? 1 : 2));
+        expect(added<PenElementData>().last.color, const ExactColor(0xfff44336));
+        expect(added<PenElementData>().last.width, 8);
+        expect(added<PenElementData>().last.streamline, 1);
       });
     }
 
@@ -345,28 +364,32 @@ void main() {
       move(const Offset(70, 180), kPrimaryButton | kSecondaryButton);
       expect(preview().geometry.controls, snapshot.controls);
       move(const Offset(70, 180), kPrimaryButton);
-      expect(arrows, isEmpty);
+      expect(added<ArrowElementData>(), isEmpty);
       move(const Offset(70, 180), kPrimaryButton | kSecondaryButton);
       expect(preview().geometry.controls, const [Offset(50, 105), Offset(70, 180)]);
       expect(snapshot.controls, const [Offset(50, 105)]);
       move(const Offset(250, 108), kSecondaryButton);
       expect(input.gesture, isNull);
-      expect(arrows, hasLength(1));
-      expect(arrows.single.end, const Offset(250, 100));
-      expect(arrows.single.endAttachment, const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.bottom));
-      expect(arrows.single.controls, const [Offset(50, 105), Offset(70, 180)]);
+      expect(added<ArrowElementData>(), hasLength(1));
+      expect(added<ArrowElementData>().single.end, const Offset(250, 100));
+      expect(
+        added<ArrowElementData>().single.endAttachment,
+        const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.bottom),
+      );
+      expect(added<ArrowElementData>().single.controls, const [Offset(50, 105), Offset(70, 180)]);
       move(const Offset(250, 150), kSecondaryButton);
       input.pointerUp(pointer.up());
-      expect(arrows, hasLength(1));
-      expect(arrows.single.end, const Offset(250, 100));
+      expect(added<ArrowElementData>(), hasLength(1));
+      expect(added<ArrowElementData>().single.end, const Offset(250, 100));
 
       // The next arrow starts without the bends of the last one.
       input
+        ..chooseTool(CanvasTool.arrow)
         ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
         ..pointerMove(pointer.move(const Offset(0, 300)));
       expect(preview().showControls, isFalse);
       input.pointerUp(pointer.up());
-      expect(arrows.last.controls, [arrowControlPoint(start: start, end: const Offset(0, 300))]);
+      expect(added<ArrowElementData>().last.controls, [arrowControlPoint(start: start, end: const Offset(0, 300))]);
     });
   });
 
@@ -389,7 +412,7 @@ void main() {
         input.pointerUp(next.up());
         expect(input.gesture, isNull);
       }
-      expect(strokes, hasLength(1));
+      expect(added<PenElementData>(), hasLength(1));
     });
 
     test('by a release while the canvas was blocked commits nothing and gives way', () {
@@ -401,12 +424,12 @@ void main() {
       enabled = false;
       input.pointerUp(pointer.up());
       enabled = true;
-      expect(shapes, isEmpty);
+      expect(added<ShapeElementData>(), isEmpty);
       input
         ..pointerDown(pointer.down(const Offset(700, 300)))
         ..pointerMove(pointer.move(const Offset(800, 400)))
         ..pointerUp(pointer.up());
-      expect(shapes.single.position, const Offset(700, 300));
+      expect(added<ShapeElementData>().single.position, const Offset(700, 300));
     });
   });
 
@@ -599,7 +622,7 @@ void main() {
       input
         ..pointerDown(pointer.down(secondPosition, timeStamp: Duration(milliseconds: time)))
         ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
-      expect(addedText, rejection == null ? [position] : isEmpty);
+      expect(added<TextElementData>().map((value) => value.position), rejection == null ? [position] : isEmpty);
     });
   }
 
@@ -611,7 +634,10 @@ void main() {
         ..pointerDown(pointer.down(position, timeStamp: Duration(milliseconds: time)))
         ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
     }
-    expect(addedText, [const Offset(260, 155)]);
+    final text = added<TextElementData>().single;
+    expect(text.position, const Offset(260, 155));
+    expect(text.style.background, BlockBackgroundKind.transparent);
+    expect(session.editing, (id: text.id, field: EditorField.markdown));
   });
 
   for (final surface in ['empty', 'shape', 'text', 'code', 'media', 'arrow', 'pen']) {
@@ -1483,7 +1509,7 @@ void main() {
       ..pointerUp(touch.up())
       ..pointerUp(stylus.up());
     expect(input.gesture, isNull);
-    expect(strokes, hasLength(1));
+    expect(added<PenElementData>(), hasLength(1));
   });
 
   testWidgets('finger gestures leave canvas edits to Grid navigation', (tester) async {

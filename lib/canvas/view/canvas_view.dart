@@ -2,7 +2,6 @@
 // Used by CanvasPage beneath page chrome and application dialogs.
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
@@ -64,7 +63,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart' show DropOperation, DropRegion, PerformDropEvent;
-import 'package:uuid/uuid.dart';
 
 /// How far from its visible line an element can be pressed, in screen pixels.
 const _clickMargin = 8.0;
@@ -247,22 +245,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _input = CanvasInput(
       session: _session,
       viewport: this,
+      fontFamily: defaultFontFamily,
       enabled: () => _documentLoaded,
       panSlop: (kind) => computePanSlop(kind, MediaQuery.maybeGestureSettingsOf(context)),
       onCloseMenu: _closeContextMenu,
       onOpenMenu: (id, position) => _openCanvasContextMenu(_element(id), position),
-      onPlace: (position) => switch (_session.tool) {
-        CanvasTool.text => _addTextBlock(position),
-        CanvasTool.code => _addCodeBlock(position),
-        CanvasTool.media => _addMedia(position),
-        _ => null,
-      },
-      onAddText: (position) => _addTextBlock(position, background: BlockBackgroundKind.transparent),
       isOpenFieldAt: _isOpenFieldAt,
-      onStroke: _addStroke,
-      onArrow: _addArrow,
-      onShape: _addShape,
-      onFrame: _session.createFrame,
       onMarquee: _publishElementRenderStates,
       onArrowEnd: _syncDraggedArrow,
     )..addListener(_inputChanged);
@@ -281,8 +269,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       pointerPosition: () => _canvasPointerPosition.value,
       scale: () => _canvasController.scale,
       screenToCanvas: _screenToCanvas,
-      viewportSize: () => _canvasController.canvasSize,
-      mediaWidth: mediaNodeDefaultWidth,
+      viewSize: () => viewSize,
+      fontFamily: defaultFontFamily,
       onError: _showCanvasError,
       readClipboard: widget.readClipboard,
       writeClipboardText: widget.writeClipboardText,
@@ -305,7 +293,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       paste: () {
         final position = _objectMenu.value?.position;
         _input.runCommand(() {
-          if (_canPasteDirectly) unawaited(_pasteSelection(null, position: position));
+          if (_canPasteDirectly) unawaited(_clipboard.paste(null, position: position));
         });
       },
       escape: () {
@@ -632,7 +620,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           focusNode: frame == null && (targets.isEmpty || !_canCopyDirectly) && _canPasteDirectly
               ? _contextMenuFocusNode
               : null,
-          onPressed: _canPasteDirectly ? run(() => unawaited(_pasteSelection(null, position: position))) : null,
+          onPressed: _canPasteDirectly ? run(() => unawaited(_clipboard.paste(null, position: position))) : null,
         ),
       ],
       if (targets.isNotEmpty) ...[
@@ -744,40 +732,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     return renderObject.localToGlobal(center);
   }
 
-  // ---------- Element creation ----------
-
-  TextElementData _newTextBlock(
-    Offset position,
-    String markdown, {
-    BlockBackgroundKind background = BlockBackgroundKind.glass,
-  }) => TextElementData(
-    id: const Uuid().v4(),
-    position: position,
-    size: const Size(textNodeDefaultWidth, textNodeDefaultHeight),
-    markdown: markdown,
-    style: TextNodeStyle(
-      fontFamily: defaultFontFamily,
-      color: defaultCanvasColor,
-      background: background,
-    ),
-  );
-
-  void _addTextBlock(Offset position, {BlockBackgroundKind background = BlockBackgroundKind.glass}) {
-    if (!_documentLoaded) return;
-    _insertOpen(_newTextBlock(position, '', background: background), position, EditorField.markdown);
-  }
-
-  void _addMedia(Offset position) {
-    if (!_documentLoaded) return;
-    _insertOpen(_newMediaData('').copyWith(position: position), position, EditorField.mediaUrl);
-  }
-
-  /// Adds a block that opens for typing.
-  void _insertOpen(FrameMemberData value, Offset position, EditorField field) {
-    _session.insert([
-      value.copyWith(frameId: _session.frameAt(position)),
-    ], result: Typing((id: value.id, field: field)));
-  }
+  // ---------- Element mounting ----------
 
   ElementResources? _createResources(CanvasElementData value) => switch (value) {
     final FrameElementData a => FrameEditorResources(_session, a),
@@ -1063,72 +1018,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _declaredSizes[value.id] = bounds.size;
   }
 
-  // ---------- Drawing tools ----------
+  // ---------- Pointer events ----------
 
   void _handleCanvasPointerExit(PointerExitEvent event) => _input.exit(event);
 
   void _handleCanvasPointerHover(PointerHoverEvent event) => _input.hover(event);
-
-  CodeElementData _newCodeBlock(
-    Offset position,
-    Size size,
-    String source,
-    CodeLanguage language,
-  ) => CodeElementData(
-    id: const Uuid().v4(),
-    position: position,
-    size: size,
-    language: language,
-    source: source,
-    title: '',
-    showLineNumbers: true,
-    background: BlockBackgroundKind.glass,
-  );
-
-  void _addCodeBlock(Offset position) {
-    if (!_documentLoaded) return;
-    final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
-    _insertOpen(
-      _newCodeBlock(position, size, '', CodeLanguage.plainText),
-      position,
-      EditorField.source,
-    );
-  }
-
-  Size _fittedBlockSize(Size preferred, Size minimum) {
-    final scale = _canvasController.scale;
-    final viewport = _canvasController.canvasSize;
-    return Size(
-      math.max(
-        minimum.width,
-        math.min(preferred.width, (viewport.width - 32) / scale),
-      ),
-      math.max(
-        minimum.height,
-        math.min(preferred.height, (viewport.height - 32) / scale),
-      ),
-    );
-  }
-
-  void _addStroke(PenElementData value) {
-    if (!_documentLoaded) return;
-    _session.placeMember(value);
-  }
-
-  void _addArrow(ArrowElementData value) {
-    if (!_documentLoaded) return;
-    for (final attachment in [value.startAttachment, value.endAttachment]) {
-      if (attachment == null) continue;
-      final target = _session.element(attachment.targetId);
-      if (target == null || !isArrowAttachmentTarget(target)) return;
-    }
-    _session.placeMember(value, result: Selection([value.id]));
-  }
-
-  void _addShape(ShapeElementData value) {
-    if (!_documentLoaded) return;
-    _session.placeMember(value, result: Selection([value.id]));
-  }
 
   // ---------- Editing commands ----------
 
@@ -1188,20 +1082,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (_filePickerOpen) return;
     if (ModalRoute.of(context)?.isCurrent == false || _editingElement) return;
     final position = _objectMenu.value?.position;
-    _input.runCommand(() => unawaited(_pasteSelection(event.getClipboardReader(), position: position)));
+    _input.runCommand(() => unawaited(_clipboard.paste(event.getClipboardReader(), position: position)));
   }
-
-  Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) {
-    final size = _fittedBlockSize(const Size(600, 400), codeBlockMinimumSize);
-    return _clipboard.paste(
-      reader,
-      position: position,
-      newCodeBlock: (source, language) => _newCodeBlock(Offset.zero, size, source, language),
-      newTextBlock: (markdown) => _newTextBlock(Offset.zero, markdown),
-    );
-  }
-
-  MediaElementData _newMediaData(String url) => _clipboard.newMedia(url);
 
   void _detachModels(List<CanvasElementData> values) {
     if (values.isEmpty) return;
@@ -1712,6 +1594,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void stopAnimation() => _canvasController.stopAnimation();
   @override
   double get scale => _canvasController.scale;
+  @override
+  Size get viewSize => _canvasController.canvasSize;
   @override
   Offset screenToCanvas(Offset screenPosition) => _canvasController.offset + screenPosition / scale;
   @override

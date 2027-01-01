@@ -18,13 +18,16 @@ part 'document_codec.dart';
 
 // ---------- Constants ----------
 
+const textNodeDefaultSize = Size(420, 220);
 const textNodeMinimumWidth = 160.0;
 const textNodeMinimumHeight = 52.0;
 const canvasFontSizes = <double>[12, 13, 14, 16, 18, 24, 32, 48];
 const defaultTextFontSize = 14.0;
 const defaultShapeLabelFontSize = 13.0;
 
+const codeBlockDefaultSize = Size(600, 400);
 const codeBlockMinimumSize = Size(280, 240);
+const mediaNodeDefaultWidth = 480.0;
 const mediaNodeMinimumWidth = 120.0;
 const pdfDefaultSize = Size(480, 640);
 const pdfMinimumSize = Size(280, 160);

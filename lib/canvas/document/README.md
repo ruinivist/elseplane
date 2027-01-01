@@ -3,8 +3,9 @@
 What a saved canvas contains: its elements, outline, background and view, and
 how they turn into JSON. Values never change; an edit makes a new document.
 
-**Belongs here:** saved fields, the rules every valid document follows, and what
-can be read from a document alone, such as its links and attachments.
+**Belongs here:** saved fields, default and minimum sizes, the rules every valid
+document follows, and what can be read from a document alone, such as its links
+and attachments.
 
 **Goes elsewhere:**
 

@@ -531,7 +531,7 @@ void main() {
       await tester.pump();
 
       final originalWidth = model.data.size.width;
-      expect(model.data.size.height, textNodeDefaultHeight);
+      expect(model.data.size.height, textNodeDefaultSize.height);
       expect(scrollbars, findsOneWidget);
       final resizeHandle = find.byKey(
         const ValueKey('text-block-resize-handle'),

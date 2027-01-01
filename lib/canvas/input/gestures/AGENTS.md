@@ -15,7 +15,7 @@ behavior.
 | A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../../widgets/canvas_press.dart`. It moves the element itself, so the view only says what a click opens. `onDrag` replaces the move, as for the points of an arrow |
 | A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)`. Releasing a control ends typing, and a button whose press was interrupted does nothing if its command goes through `runCommand`, so a plain button needs nothing else |
 | An option in the top-right panel, including a slider or color field | `CanvasInput.editOption`. `OptionsGesture` covers any press on the panel, so the control needs no start or end callback |
-| A tool that acts on one click | A function in the tool switch, like `_place` |
+| A tool that acts on one click | A session command in the tool switch, run by `_place` |
 | A text field inside an element | Add it to `fields` in the element's resources, then put `CanvasFieldRegion` from the same file around the whole area that counts as the field |
 | A double-click | An action passed with the press: `CanvasInputTarget.pointerDown(event, onDoubleClick: ...)`. `DoubleClick` recognizes it |
 | A shortcut | A key in `CanvasKeys`, which `CanvasShortcuts` matches and menus and tooltips show |
@@ -72,7 +72,8 @@ behavior.
   to it. For a marquee that includes the rings of the elements it would select.
   `CanvasInput` notifies when a gesture starts or ends, not on samples. A
   `WidgetGesture` notifies only for a dragged arrow end.
-- Gestures report results through callbacks. Add no widgets, theme lookup,
+- A drawing gesture hands its result to the session, which adds it as one undo step.
+  Add no callbacks that only forward an edit. Add no widgets, theme lookup,
   storage or browser APIs here. Previews belong in `../../elements/`, shared
   calculations in `../../geometry/`.
 - Dragging existing elements or their copies, and the undo step of that drag,

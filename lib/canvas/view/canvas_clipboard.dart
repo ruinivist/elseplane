@@ -15,8 +15,8 @@ import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/session/code_fence.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/session/element_cloning.dart';
+import 'package:elseplane/canvas/session/element_creation.dart';
 import 'package:super_clipboard/super_clipboard.dart';
-import 'package:uuid/uuid.dart';
 
 // ---------- Clipboard format ----------
 
@@ -75,8 +75,8 @@ class CanvasClipboard {
     required this.pointerPosition,
     required this.scale,
     required this.screenToCanvas,
-    required this.viewportSize,
-    required this.mediaWidth,
+    required this.viewSize,
+    required this.fontFamily,
     required this.onError,
     this.readClipboard,
     this.writeClipboardText,
@@ -89,8 +89,10 @@ class CanvasClipboard {
   final Offset? Function() pointerPosition;
   final double Function() scale;
   final Offset Function(Offset) screenToCanvas;
-  final Size Function() viewportSize;
-  final double mediaWidth;
+  final Size Function() viewSize;
+
+  /// The font of a new Text.
+  final String fontFamily;
   final void Function(String) onError;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
   final Future<void> Function(String)? writeClipboardText;
@@ -99,7 +101,6 @@ class CanvasClipboard {
   Offset _pasteOffset = Offset.zero;
   (String, Offset?)? _pointerReference;
 
-  MediaElementData newMedia(String url) => _newMediaData(url);
   Future<void> copy(ClipboardWriter? writer, {bool cut = false}) async {
     if (!enabled() || editing()) return;
     final ids = session.selectedIds;
@@ -137,18 +138,14 @@ class CanvasClipboard {
     }
   }
 
-  Future<void> paste(
-    Future<ClipboardReader>? readerFuture, {
-    Offset? position,
-    TextElementData Function(String markdown)? newTextBlock,
-    CodeElementData Function(String source, CodeLanguage language)? newCodeBlock,
-  }) async {
+  Future<void> paste(Future<ClipboardReader>? readerFuture, {Offset? position}) async {
     if (!enabled()) return;
     session.chooseTool(CanvasTool.select);
     final pointer = this.pointerPosition();
     final scale = this.scale();
+    final viewSize = this.viewSize();
     final pointerPosition = pointer == null ? null : screenToCanvas(pointer);
-    final pastePosition = position ?? pointerPosition ?? screenToCanvas(viewportSize().center(Offset.zero));
+    final pastePosition = position ?? pointerPosition ?? screenToCanvas(viewSize.center(Offset.zero));
     try {
       final read = readClipboard;
       final clipboard = read != null
@@ -162,12 +159,17 @@ class CanvasClipboard {
         if (clipboard.file case final file?) {
           block = await _importMedia(file, () => session.isLive);
         } else if (text case final source? when isCanvasLinkPasteCandidate(source)) {
-          block = _newMediaData(source);
+          block = newMedia(url: source);
         } else if (text != null && text.trim().isNotEmpty) {
           final code = parseSingleFencedCodeBlock(text);
-          block = code != null && newCodeBlock != null
-              ? newCodeBlock(code.source, code.language)
-              : newTextBlock?.call(text);
+          block = code == null
+              ? newText(fontFamily: fontFamily, markdown: text)
+              : newCode(
+                  viewSize: viewSize,
+                  scale: scale,
+                  source: code.source,
+                  language: code.language,
+                );
         }
         if (block != null && session.isLive) _insert([_centerAt(block, pastePosition)]);
         return;
@@ -199,7 +201,7 @@ class CanvasClipboard {
     if (file.extension == 'pdf') {
       final reference = await importCanvasPdf(file.bytes, attachments, isLive: isLive);
       if (reference == null) return null;
-      return _newMediaData(reference).copyWith(width: pdfDefaultSize.width, pdf: newPdfView(file.name ?? ''));
+      return newMedia(url: reference).copyWith(width: pdfDefaultSize.width, pdf: newPdfView(file.name ?? ''));
     }
     final imported = await importCanvasImage(
       file.bytes,
@@ -208,7 +210,7 @@ class CanvasClipboard {
       isLive: isLive,
     );
     if (imported == null) return null;
-    return _newMediaData(imported.reference, aspectRatio: imported.size.aspectRatio);
+    return newMedia(url: imported.reference, aspectRatio: imported.size.aspectRatio);
   }
 
   Future<void> dropMedia(
@@ -251,14 +253,6 @@ class CanvasClipboard {
       onError('Some files could not be added');
     }
   }
-
-  MediaElementData _newMediaData(String url, {double? aspectRatio}) => MediaElementData(
-    id: const Uuid().v4(),
-    position: Offset.zero,
-    width: mediaWidth,
-    url: url,
-    aspectRatio: aspectRatio,
-  );
 
   /// What a paste centers at the pointer. Only a frame leaves out its title.
   Rect _pasteBounds(CanvasElementData value) =>

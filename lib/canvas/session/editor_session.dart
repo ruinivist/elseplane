@@ -12,6 +12,7 @@ import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/canvas/session/code_fence.dart';
 import 'package:elseplane/canvas/session/editor_history.dart';
 import 'package:elseplane/canvas/session/element_cloning.dart';
+import 'package:elseplane/canvas/session/element_creation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -339,6 +340,28 @@ class EditorSession extends ChangeNotifier {
     if (!_live || values.isEmpty) return;
     _commit(_withInserted(values), result: result);
   }
+
+  /// Adds an empty Text and opens it for typing.
+  void addText(
+    Offset position, {
+    required String fontFamily,
+    BlockBackgroundKind background = BlockBackgroundKind.glass,
+  }) => _addOpen(
+    newText(position: position, fontFamily: fontFamily, background: background),
+    position,
+    EditorField.markdown,
+  );
+
+  /// Adds an empty Code block that fits a view of [viewSize] pixels at [scale], and opens it for typing.
+  void addCode(Offset position, {required Size viewSize, required double scale}) =>
+      _addOpen(newCode(position: position, viewSize: viewSize, scale: scale), position, EditorField.source);
+
+  /// Adds an empty media element and opens its link field.
+  void addMedia(Offset position) => _addOpen(newMedia(position: position), position, EditorField.mediaUrl);
+
+  /// The pressed [position] decides the frame, not the center of [value].
+  void _addOpen(FrameMemberData value, Offset position, EditorField field) =>
+      insert([value.copyWith(frameId: frameAt(position))], result: Typing((id: value.id, field: field)));
 
   CanvasDocument _withInserted(List<CanvasElementData> values) {
     final next = document.copyWith(

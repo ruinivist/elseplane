@@ -25,7 +25,6 @@ import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_tool_options.dart';
 import 'package:elseplane/canvas/widgets/canvas_actions.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/theme/fonts.dart';
@@ -385,9 +384,6 @@ Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) asy
   );
 }
 
-/// The drawing options of a new session.
-DrawingDefaults testDrawingDefaults() => testSession(CanvasLibrary.emptyDocument).defaults;
-
 /// A raw event for driving a gesture directly, on a canvas that is neither panned nor zoomed unless [canvas] differs.
 PointerSample testSample(PointerEvent event, [Offset? canvas]) => PointerSample(event, canvas ?? event.localPosition);
 
@@ -400,6 +396,8 @@ class TestInputViewport implements CanvasInputViewport {
   Offset offset = Offset.zero;
   @override
   double get scale => zoom;
+  @override
+  Size get viewSize => const Size(800, 600);
   @override
   Offset screenToCanvas(Offset position) => offset + position / zoom;
   @override
@@ -423,17 +421,12 @@ Widget testPress(EditorSession session, String id, {required Widget child}) {
   final input = CanvasInput(
     session: session,
     viewport: TestInputViewport(),
+    fontFamily: defaultFontFamily,
     enabled: () => true,
     panSlop: (kind) => computePanSlop(kind, null),
     onCloseMenu: () {},
     onOpenMenu: (_, _) {},
-    onPlace: (_) {},
-    onAddText: (_) {},
     isOpenFieldAt: (_) => false,
-    onStroke: (_) {},
-    onArrow: (_) {},
-    onShape: (_) {},
-    onFrame: (_) {},
     onMarquee: () {},
     onArrowEnd: () {},
   );

@@ -13,6 +13,9 @@ import '../../test_helpers.dart';
 EditorSession _session([List<CanvasElementData> elements = const []]) =>
     testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements));
 
+List<ArrowElementData> _arrows(EditorSession session) =>
+    session.document.elements.whereType<ArrowElementData>().toList();
+
 ShapeElementData _box(String id, Rect rect) => ShapeElementData(
   id: id,
   kind: ShapeKind.rectangle,
@@ -61,17 +64,16 @@ void main() {
   });
 
   test('arrow previews, commits on release, and discards tiny drags', () {
-    final committed = <ArrowElementData>[];
-    final session = _session()
-      ..setDrawingDefaults(
-        testDrawingDefaults().copyWith(
-          arrowColor: const ExactColor(0xffd85b5b),
-          arrowStyle: ArrowStrokeStyle.dashed,
-          arrowWidth: 3,
-        ),
-      );
+    final session = _session();
+    session.setDrawingDefaults(
+      session.defaults.copyWith(
+        arrowColor: const ExactColor(0xffd85b5b),
+        arrowStyle: ArrowStrokeStyle.dashed,
+        arrowWidth: 3,
+      ),
+    );
     ArrowGesture press(PointerDownEvent down) =>
-        ArrowGesture(testSample(down), session: session, viewport: TestInputViewport(), onArrow: committed.add);
+        ArrowGesture(testSample(down), session: session, viewport: TestInputViewport());
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
 
     final gesture = press(pointer.down(const Offset(10, 20)));
@@ -88,35 +90,34 @@ void main() {
     expect(preview.geometry.controls, [
       arrowControlPoint(start: const Offset(10, 20), end: const Offset(120, 80)),
     ]);
-    expect(committed, isEmpty);
+    expect(_arrows(session), isEmpty);
 
     gesture.end(testSample(pointer.up()));
-    expect(committed, hasLength(1));
-    expect(committed.single.start, const Offset(10, 20));
-    expect(committed.single.end, const Offset(120, 80));
-    expect(committed.single.color, const ExactColor(0xffd85b5b));
-    expect(committed.single.strokeStyle, ArrowStrokeStyle.dashed);
-    expect(committed.single.strokeWidth, 3);
-    expect(committed.single.controls, preview.geometry.controls);
+    expect(_arrows(session), hasLength(1));
+    expect(_arrows(session).single.start, const Offset(10, 20));
+    expect(_arrows(session).single.end, const Offset(120, 80));
+    expect(_arrows(session).single.color, const ExactColor(0xffd85b5b));
+    expect(_arrows(session).single.strokeStyle, ArrowStrokeStyle.dashed);
+    expect(_arrows(session).single.strokeWidth, 3);
+    expect(_arrows(session).single.controls, preview.geometry.controls);
 
     final tinyPointer = TestPointer(2, PointerDeviceKind.mouse);
     press(tinyPointer.down(const Offset(200, 200))).end(testSample(tinyPointer.up(), const Offset(202, 201)));
-    expect(committed, hasLength(1));
+    expect(_arrows(session), hasLength(1));
   });
 
   test('snaps endpoints, keeping the start fixed and previewing the automatic bend', () {
     const start = (attachment: ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.right), position: Offset(10, 0));
     const end = (attachment: ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left), position: Offset(90, 0));
-    final committed = <ArrowElementData>[];
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    final session = _session([
+      _box('a', const Offset(-90, -50) & const Size(100, 100)),
+      _box('b', const Offset(90, -50) & const Size(100, 100)),
+    ]);
     final gesture = ArrowGesture(
       testSample(pointer.down(Offset.zero)),
-      session: _session([
-        _box('a', const Offset(-90, -50) & const Size(100, 100)),
-        _box('b', const Offset(90, -50) & const Size(100, 100)),
-      ]),
+      session: session,
       viewport: TestInputViewport(),
-      onArrow: committed.add,
     );
     expect(gesture.preview.snapPoints, [start.position]);
     gesture.move(testSample(pointer.move(const Offset(15, 0))));
@@ -130,15 +131,14 @@ void main() {
     expect(preview.snapPoints, [end.position]);
     expect(preview.geometry.controls, [arrowControlPoint(start: start.position, end: end.position)]);
     gesture.end(testSample(pointer.up()));
-    expect(committed.single.start, start.position);
-    expect(committed.single.startAttachment, start.attachment);
-    expect(committed.single.end, end.position);
-    expect(committed.single.endAttachment, end.attachment);
-    expect(committed.single.controls, preview.geometry.controls);
+    expect(_arrows(session).single.start, start.position);
+    expect(_arrows(session).single.startAttachment, start.attachment);
+    expect(_arrows(session).single.end, end.position);
+    expect(_arrows(session).single.endAttachment, end.attachment);
+    expect(_arrows(session).single.controls, preview.geometry.controls);
   });
 
   test('snapped arrows still require both raw displacement and resolved length', () {
-    final committed = <ArrowElementData>[];
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     final session = _session([
       _box('a', const Offset(-100, -50) & const Size(100, 100)),
@@ -149,7 +149,6 @@ void main() {
         testSample(pointer.down(start)),
         session: session,
         viewport: TestInputViewport(),
-        onArrow: committed.add,
       )..move(testSample(pointer.move(end)));
       expect(gesture.preview.snapPoints, [const Offset(20, 0)]);
       gesture.end(testSample(pointer.up()));
@@ -158,7 +157,7 @@ void main() {
     // From the right of a to the left of b, then from the left of b back to it.
     drag(const Offset(9, 0), const Offset(11, 0));
     drag(const Offset(30, 0), const Offset(90, 0));
-    expect(committed, isEmpty);
+    expect(_arrows(session), isEmpty);
   });
 
   test('the drawing preview and saved bend use live anchors after layout and viewport changes', () {
@@ -168,14 +167,12 @@ void main() {
       _box('b', const Offset(140, 0) & const Size(40, 100)),
     ]);
     final viewport = TestInputViewport();
-    final committed = <ArrowElementData>[];
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     const cursor = Offset(145, 50);
     final gesture = ArrowGesture(
       testSample(pointer.down(const Offset(30, 30))),
       session: session,
       viewport: viewport,
-      onArrow: committed.add,
     )..move(testSample(pointer.move(cursor)));
     expect(gesture.preview.snapPoints, const [Offset(140, 50)]);
     session.move(['a'], const Offset(0, 40));
@@ -185,25 +182,24 @@ void main() {
     expect(preview.geometry.start, const Offset(30, 80));
     expect(preview.geometry.end, cursor + viewport.offset);
     gesture.end(testSample(pointer.up(), cursor + viewport.offset));
-    expect(committed.single.startAttachment, start);
-    expect(committed.single.start, preview.geometry.start);
-    expect(committed.single.endAttachment, isNull);
-    expect(committed.single.end, preview.geometry.end);
-    expect(committed.single.controls, preview.geometry.controls);
+    expect(_arrows(session).single.startAttachment, start);
+    expect(_arrows(session).single.start, preview.geometry.start);
+    expect(_arrows(session).single.endAttachment, isNull);
+    expect(_arrows(session).single.end, preview.geometry.end);
+    expect(_arrows(session).single.controls, preview.geometry.controls);
   });
 
   test('panning alone does not turn a click into an arrow', () {
-    final committed = <ArrowElementData>[];
+    final session = _session();
     final viewport = TestInputViewport();
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     final gesture = ArrowGesture(
       testSample(pointer.down(Offset.zero)),
-      session: _session(),
+      session: session,
       viewport: viewport,
-      onArrow: committed.add,
     );
     viewport.offset = const Offset(200, 0);
     gesture.end(testSample(pointer.up(), viewport.offset));
-    expect(committed, isEmpty);
+    expect(_arrows(session), isEmpty);
   });
 }

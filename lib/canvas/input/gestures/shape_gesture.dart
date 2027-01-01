@@ -9,13 +9,14 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 class ShapeGesture extends CanvasGesture with ChangeNotifier {
-  ShapeGesture(PointerSample down, {required this.defaults, required this.onShape})
-    : _start = down.canvas,
+  ShapeGesture(PointerSample down, {required this.session})
+    : defaults = session.defaults,
+      _start = down.canvas,
       _end = down.canvas,
       super(down.event.pointer);
 
+  final EditorSession session;
   final DrawingDefaults defaults;
-  final ValueChanged<ShapeElementData> onShape;
   final Offset _start;
   Offset _end;
 
@@ -38,17 +39,16 @@ class ShapeGesture extends CanvasGesture with ChangeNotifier {
     _end = sample.canvas;
     final (:kind, :rect, :strokeColor, :fillColor, :strokeWidth) = preview;
     if (rect.width < shapeMinimumSize.width || rect.height < shapeMinimumSize.height) return;
-    onShape(
-      ShapeElementData(
-        id: const Uuid().v4(),
-        kind: kind,
-        position: rect.topLeft,
-        size: rect.size,
-        strokeColor: strokeColor,
-        fillColor: fillColor,
-        strokeWidth: strokeWidth,
-      ),
+    final shape = ShapeElementData(
+      id: const Uuid().v4(),
+      kind: kind,
+      position: rect.topLeft,
+      size: rect.size,
+      strokeColor: strokeColor,
+      fillColor: fillColor,
+      strokeWidth: strokeWidth,
     );
+    session.placeMember(shape, result: Selection([shape.id]));
   }
 }
 

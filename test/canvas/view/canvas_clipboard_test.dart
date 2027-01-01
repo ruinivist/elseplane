@@ -170,7 +170,6 @@ void main() {
         enabled: () => !blocked,
         editing: () => true,
         scale: () => zoom,
-        mediaWidth: 200,
         onError: errors.add,
       );
     });
@@ -214,7 +213,7 @@ void main() {
         final placed = session.document.elements.cast<MediaElementData>();
         expect(placed, hasLength(count));
         for (final (index, element) in placed.indexed) {
-          expect(element.position, const Offset(200, 100) + const Offset(12, 12) * index.toDouble());
+          expect(element.position, point - const Offset(240, 240) + const Offset(12, 12) * index.toDouble());
           expect(store.files, contains(element.url));
         }
         expect(session.selectedIds, unorderedEquals(placed.map((element) => element.id)));
@@ -239,8 +238,8 @@ void main() {
         attached: () => true,
       );
       expect(session.document.elements.map((value) => (value as MediaElementData).position), [
-        const Offset(200, 100),
-        const Offset(212, 112),
+        const Offset(60, -40),
+        const Offset(72, -28),
       ]);
       expect(store.files, hasLength(2));
       expect(errors, ['Some files could not be added. The limit is 40 MB per file.']);
@@ -1366,7 +1365,7 @@ void main() {
       (data) {
         final block = data as TextElementData;
         expect(block.markdown, '  # Heading\n\n**body**  \n');
-        expect(block.size, const Size(textNodeDefaultWidth, textNodeDefaultHeight));
+        expect(block.size, textNodeDefaultSize);
         expect(block.style.fontFamily, defaultFontFamily);
         expect(block.style.color, defaultCanvasColor);
         expect(block.style.background, BlockBackgroundKind.glass);
@@ -1565,7 +1564,6 @@ CanvasClipboard _clipboard(
   bool Function()? editing,
   bool Function()? pressing,
   double Function()? scale,
-  double mediaWidth = 100,
   void Function(String)? onError,
   Future<CanvasClipboardSnapshot> Function()? readClipboard,
   Future<void> Function(String)? writeClipboardText,
@@ -1578,8 +1576,8 @@ CanvasClipboard _clipboard(
   pointerPosition: () => null,
   scale: scale ?? () => 1,
   screenToCanvas: (position) => position,
-  viewportSize: () => const Size(800, 600),
-  mediaWidth: mediaWidth,
+  viewSize: () => const Size(800, 600),
+  fontFamily: defaultFontFamily,
   onError: onError ?? fail,
   readClipboard: readClipboard,
   writeClipboardText: writeClipboardText,

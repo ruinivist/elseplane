@@ -9,15 +9,16 @@ import 'package:flutter/gestures.dart';
 import 'package:uuid/uuid.dart';
 
 class PenGesture extends CanvasGesture with ChangeNotifier {
-  PenGesture(PointerSample down, {required this.defaults, required this.onStroke})
-    : points = [_point(down)],
+  PenGesture(PointerSample down, {required this.session})
+    : defaults = session.defaults,
+      points = [_point(down)],
       _lastScreen = down.screen,
       super(down.event.pointer);
 
   static const _minimumPointDistanceSquared = 4.0;
 
+  final EditorSession session;
   final DrawingDefaults defaults;
-  final ValueChanged<PenElementData> onStroke;
 
   /// The stroke so far, on the canvas. It grows while it is drawn.
   final List<PenPointData> points;
@@ -33,7 +34,7 @@ class PenGesture extends CanvasGesture with ChangeNotifier {
   void end(PointerSample sample) {
     _add(sample);
     final position = penBounds(points, 0).topLeft;
-    onStroke(
+    session.placeMember(
       PenElementData(
         id: const Uuid().v4(),
         position: position,

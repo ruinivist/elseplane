@@ -37,17 +37,12 @@ class CanvasInput extends ChangeNotifier {
   CanvasInput({
     required this.session,
     required this.viewport,
+    required this.fontFamily,
     required this.enabled,
     required this.panSlop,
     required this.onCloseMenu,
     required this.onOpenMenu,
-    required this.onPlace,
-    required this.onAddText,
     required this.isOpenFieldAt,
-    required this.onStroke,
-    required this.onArrow,
-    required this.onShape,
-    required this.onFrame,
     required this.onMarquee,
     required this.onArrowEnd,
   }) {
@@ -61,17 +56,14 @@ class CanvasInput extends ChangeNotifier {
 
   final EditorSession session;
   final CanvasInputViewport viewport;
+
+  /// The font of a new Text.
+  final String fontFamily;
   final bool Function() enabled;
   final double Function(PointerDeviceKind) panSlop;
   final VoidCallback onCloseMenu;
   final void Function(String? id, Offset globalPosition) onOpenMenu;
-  final ValueChanged<Offset> onPlace;
-  final ValueChanged<Offset> onAddText;
   final bool Function(Offset globalPosition) isOpenFieldAt;
-  final ValueChanged<PenElementData> onStroke;
-  final ValueChanged<ArrowElementData> onArrow;
-  final ValueChanged<ShapeElementData> onShape;
-  final ValueChanged<Rect> onFrame;
 
   /// Runs when a marquee changes which elements it would select.
   final VoidCallback onMarquee;
@@ -341,7 +333,7 @@ class CanvasInput extends ChangeNotifier {
   void _addText(PointerDownEvent press) {
     final position = viewport.screenToCanvas(viewport.globalToScreen(press.position));
     endInteraction();
-    onAddText(position);
+    session.addText(position, fontFamily: fontFamily, background: BlockBackgroundKind.transparent);
   }
 
   void pointerDown(PointerDownEvent event) {
@@ -394,14 +386,14 @@ class CanvasInput extends ChangeNotifier {
                 toggle: modifierPressed.value,
               )..addListener(onMarquee))
             : null,
-      CanvasTool.text || CanvasTool.code || CanvasTool.media => primary ? _place(down) : null,
-      CanvasTool.frame => primary ? FrameGesture(down, onFrame: onFrame) : null,
-      CanvasTool.shape => primary ? ShapeGesture(down, defaults: session.defaults, onShape: onShape) : null,
-      CanvasTool.arrow => primary ? ArrowGesture(down, session: session, viewport: viewport, onArrow: onArrow) : null,
-      CanvasTool.pen =>
-        stylus || event.buttons & kPrimaryButton != 0
-            ? PenGesture(down, defaults: session.defaults, onStroke: onStroke)
-            : null,
+      CanvasTool.text => primary ? _place(() => session.addText(down.canvas, fontFamily: fontFamily)) : null,
+      CanvasTool.code =>
+        primary ? _place(() => session.addCode(down.canvas, viewSize: viewport.viewSize, scale: viewport.scale)) : null,
+      CanvasTool.media => primary ? _place(() => session.addMedia(down.canvas)) : null,
+      CanvasTool.frame => primary ? FrameGesture(down, session: session) : null,
+      CanvasTool.shape => primary ? ShapeGesture(down, session: session) : null,
+      CanvasTool.arrow => primary ? ArrowGesture(down, session: session, viewport: viewport) : null,
+      CanvasTool.pen => stylus || event.buttons & kPrimaryButton != 0 ? PenGesture(down, session: session) : null,
       // The press itself already erases what is below it.
       CanvasTool.eraser =>
         stylus || primary ? (EraserGesture(event.pointer, session: session, viewport: viewport)..move(down)) : null,
@@ -409,8 +401,8 @@ class CanvasInput extends ChangeNotifier {
   }
 
   // Placing is a single click. If it ever needs more than that, give it a gesture class.
-  CanvasGesture? _place(PointerSample down) {
-    onPlace(down.canvas);
+  CanvasGesture? _place(VoidCallback add) {
+    add();
     return null;
   }
 
