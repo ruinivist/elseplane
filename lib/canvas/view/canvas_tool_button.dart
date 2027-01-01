@@ -2,7 +2,7 @@
 // Used by CanvasPage; each button follows only its own selected state.
 
 import 'package:elseplane/canvas/input/canvas_input.dart';
-import 'package:elseplane/canvas/input/canvas_shortcuts.dart';
+import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/widgets/toolbar_button.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -21,7 +21,7 @@ List<Widget> canvasToolButtons({required bool enabled, required bool compact}) =
     (CanvasTool.arrow, 'arrow', 'Draw an arrow', LucideIcons.arrowUpRight, 'Arrow'),
   ])
     Tooltip(
-      message: '$message (${CanvasShortcuts.toolKeys[tool]!.keyLabel})',
+      message: '$message (${CanvasKeys.tools[tool]!.keyLabel})',
       child: _CanvasToolButton(
         tool: tool,
         buttonKey: ValueKey('toolbar-$key'),

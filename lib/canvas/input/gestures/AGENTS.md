@@ -18,6 +18,7 @@ behavior.
 | A tool that acts on one click | A function in the tool switch, like `_place` |
 | A text field inside an element | Add it to `fields` in the element's resources, then put `CanvasFieldRegion` from the same file around the whole area that counts as the field |
 | A double-click | An action passed with the press: `CanvasInputTarget.pointerDown(event, onDoubleClick: ...)`. `DoubleClick` recognizes it |
+| A shortcut | A key in `CanvasKeys`, which `CanvasShortcuts` matches and menus and tooltips show |
 | A key that changes a drag, like Shift to lock an axis | The shared move code in `CanvasInput._move` |
 
 ## Rules

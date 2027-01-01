@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
+import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show SingleActivator;
@@ -14,7 +15,7 @@ import 'package:flutter/widgets.dart' show SingleActivator;
 class CanvasShortcuts {
   CanvasShortcuts({
     required this.input,
-    required this.macOS,
+    required this.keys,
     required this.enabled,
     required this.blocked,
     required this.currentRoute,
@@ -31,19 +32,8 @@ class CanvasShortcuts {
     required this.selectAll,
   });
 
-  static const Map<CanvasTool, LogicalKeyboardKey> toolKeys = {
-    CanvasTool.text: LogicalKeyboardKey.keyT,
-    CanvasTool.code: LogicalKeyboardKey.keyC,
-    CanvasTool.media: LogicalKeyboardKey.keyM,
-    CanvasTool.frame: LogicalKeyboardKey.keyF,
-    CanvasTool.shape: LogicalKeyboardKey.keyS,
-    CanvasTool.pen: LogicalKeyboardKey.keyP,
-    CanvasTool.eraser: LogicalKeyboardKey.keyE,
-    CanvasTool.arrow: LogicalKeyboardKey.keyA,
-  };
-
   final CanvasInput input;
-  final bool Function() macOS;
+  final CanvasKeys Function() keys;
   final bool Function() enabled;
   final bool Function() blocked;
   final bool Function() currentRoute;
@@ -60,13 +50,7 @@ class CanvasShortcuts {
   final VoidCallback selectAll;
 
   bool find(KeyEvent event) {
-    if (!SingleActivator(
-      LogicalKeyboardKey.keyF,
-      meta: macOS(),
-      control: !macOS(),
-    ).accepts(event, HardwareKeyboard.instance)) {
-      return false;
-    }
+    if (!keys().find.accepts(event, HardwareKeyboard.instance)) return false;
     if (blocked() || !enabled() || !currentRoute() || menuOpen() || foreignMenuOpen()) return false;
     return input.pressing || event is! KeyDownEvent || openFind();
   }
@@ -74,13 +58,15 @@ class CanvasShortcuts {
   bool handle(KeyEvent event) {
     final session = input.session;
     final keyboard = HardwareKeyboard.instance;
-    final mac = macOS();
+    final keys = this.keys();
+    final down = event is KeyDownEvent || event is KeyRepeatEvent;
+    bool pressed(SingleActivator key) => key.accepts(event, keyboard);
     // A release must count even when a menu, dialog or field owns the keyboard.
-    if (event is KeyUpEvent && event.logicalKey == LogicalKeyboardKey.space) input.spaceHeld = false;
+    if (event is KeyUpEvent && event.logicalKey == CanvasKeys.pan) input.spaceHeld = false;
     if (keyboard.isAltPressed) input.cancelDoubleClick();
-    input.modifierPressed.value = mac ? keyboard.isMetaPressed : keyboard.isControlPressed;
-    final picker = SingleActivator(LogicalKeyboardKey.keyP, meta: mac, control: !mac).accepts(event, keyboard);
-    if (blocked()) return picker;
+    input.modifierPressed.value = keys.macOS ? keyboard.isMetaPressed : keyboard.isControlPressed;
+    final library = pressed(keys.library);
+    if (blocked()) return library;
     if (!enabled() || !currentRoute()) return false;
     final plain =
         event is KeyDownEvent &&
@@ -91,115 +77,89 @@ class CanvasShortcuts {
     if (!menuOpen() && foreignMenuOpen()) return false;
     if (input.pressing) {
       // Alt or Ctrl may be held for the drag itself.
-      if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) input.cancelGesture();
+      if (event is KeyDownEvent && event.logicalKey == CanvasKeys.cancel) input.cancelGesture();
       return event is! KeyUpEvent;
     }
-    if (picker) {
+    if (library) {
       if (event is KeyDownEvent) unawaited(openLibrary());
       return true;
     }
-    final command = mac
-        ? keyboard.isMetaPressed && !keyboard.isControlPressed
-        : keyboard.isControlPressed && !keyboard.isMetaPressed;
-    final plainCommand = command && !keyboard.isAltPressed && !keyboard.isShiftPressed;
-    final down = event is KeyDownEvent || event is KeyRepeatEvent;
-    if ((!editing() || menuOpen()) && down && command && !keyboard.isAltPressed) {
-      final run = switch (event.logicalKey) {
-        LogicalKeyboardKey.keyG => keyboard.isShiftPressed ? session.ungroup : session.wrapInFrame,
-        LogicalKeyboardKey.keyL when keyboard.isShiftPressed => session.toggleLock,
-        _ => null,
-      };
+    if (!editing() || menuOpen()) {
+      final run = pressed(keys.wrapInFrame)
+          ? session.wrapInFrame
+          : pressed(keys.ungroup)
+          ? session.ungroup
+          : pressed(keys.lock)
+          ? session.toggleLock
+          : null;
       if (run != null) {
         if (event is KeyDownEvent) input.runCommand(() => run(session.selectedIds));
         return true;
       }
-      final right =
-          event.logicalKey == LogicalKeyboardKey.bracketRight ||
-          keyboard.isShiftPressed && event.logicalKey == LogicalKeyboardKey.braceRight;
-      final left =
-          event.logicalKey == LogicalKeyboardKey.bracketLeft ||
-          keyboard.isShiftPressed && event.logicalKey == LogicalKeyboardKey.braceLeft;
-      if (right || left) {
-        final action = switch (keyboard.isShiftPressed) {
-          true => right ? ArrangeAction.front : ArrangeAction.back,
-          false => right ? ArrangeAction.forward : ArrangeAction.backward,
-        };
+      for (final action in ArrangeAction.values) {
+        if (!keys.arrange(action).any(pressed)) continue;
         // The Arrange menu stays open for repeated use.
         if (input.canRunCommand) session.arrange(session.selectedIds, action);
         return true;
       }
     }
+    final cut = event is KeyDownEvent && pressed(keys.cut);
+    final copies = cut || event is KeyDownEvent && pressed(keys.copy);
+    final pastes = event is KeyDownEvent && pressed(keys.paste);
     if (menuOpen()) {
-      if (event is KeyDownEvent && plainCommand) {
-        final key = event.logicalKey;
-        if (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX || key == LogicalKeyboardKey.keyV) {
-          if (nativeClipboard()) return false;
-          if (key == LogicalKeyboardKey.keyV) {
-            paste();
-          } else {
-            copy(cut: key == LogicalKeyboardKey.keyX);
-          }
-          return true;
-        }
+      if (copies || pastes) {
+        if (nativeClipboard()) return false;
+        pastes ? paste() : copy(cut: cut);
+        return true;
       }
-      if (plain &&
-          (event.logicalKey == LogicalKeyboardKey.delete || event.logicalKey == LogicalKeyboardKey.backspace)) {
+      if (event is KeyDownEvent && keys.delete.any(pressed)) {
         input.runCommand(() => session.delete(session.selectedIds));
         return true;
       }
-      if (plain && event.logicalKey == LogicalKeyboardKey.escape) closeMenu();
+      if (plain && event.logicalKey == CanvasKeys.cancel) closeMenu();
       return false;
     }
-    if (plain && event.logicalKey == LogicalKeyboardKey.escape) {
+    if (plain && event.logicalKey == CanvasKeys.cancel) {
       escape();
       return true;
     }
     if (editing()) return false;
-    if (down && command && !keyboard.isAltPressed && event.logicalKey == LogicalKeyboardKey.keyZ) {
-      if (keyboard.isShiftPressed) {
-        input.redo();
-      } else {
-        input.undo();
-      }
+    if (pressed(keys.undo)) {
+      input.undo();
       return true;
     }
-    if (const SingleActivator(LogicalKeyboardKey.keyY, control: true).accepts(event, keyboard)) {
+    if (keys.redo.any(pressed)) {
       input.redo();
       return true;
     }
-    if (event is KeyDownEvent && plainCommand && event.logicalKey == LogicalKeyboardKey.keyD) {
+    if (event is KeyDownEvent && pressed(keys.duplicate)) {
       // Without a target, the browser keeps the key.
       if (session.selectedIds.isEmpty) return false;
       input.runCommand(() => session.duplicate(session.selectedIds, scale: input.viewport.scale));
       return true;
     }
-    if (event is KeyDownEvent && plainCommand && !nativeClipboard()) {
-      if (event.logicalKey == LogicalKeyboardKey.keyC || event.logicalKey == LogicalKeyboardKey.keyX) {
-        if (session.selectedIds.isEmpty) return false;
-        copy(cut: event.logicalKey == LogicalKeyboardKey.keyX);
-        return true;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.keyV) {
-        paste();
-        return true;
-      }
+    if ((copies || pastes) && !nativeClipboard()) {
+      if (copies && session.selectedIds.isEmpty) return false;
+      pastes ? paste() : copy(cut: cut);
+      return true;
     }
-    if (event is KeyDownEvent && plainCommand && event.logicalKey == LogicalKeyboardKey.keyA) {
+    if (event is KeyDownEvent && pressed(keys.selectAll)) {
       selectAll();
       return true;
     }
     if (plain) {
-      for (final tool in toolKeys.entries) {
+      for (final tool in CanvasKeys.tools.entries) {
         if (tool.value != event.logicalKey) continue;
         input.toggleTool(tool.key);
         return true;
       }
     }
-    if (down && (event.logicalKey == LogicalKeyboardKey.delete || event.logicalKey == LogicalKeyboardKey.backspace)) {
+    // Delete works with any modifier held.
+    if (down && keys.delete.any((key) => key.trigger == event.logicalKey)) {
       input.runCommand(() => session.delete(session.selectedIds));
       return true;
     }
-    if (event.logicalKey != LogicalKeyboardKey.space) return false;
+    if (event.logicalKey != CanvasKeys.pan) return false;
     if (down) input.spaceHeld = true;
     // In Select, Space keeps its normal use, such as pressing a focused button.
     return session.tool != CanvasTool.select;

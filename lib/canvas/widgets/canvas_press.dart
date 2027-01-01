@@ -1,10 +1,10 @@
 // Connects Flutter recognizers to the CanvasInput press they recognize.
 
 import 'package:elseplane/canvas/input/canvas_input.dart';
+import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 
@@ -38,7 +38,7 @@ class CanvasFieldRegion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final macOS = Theme.of(context).platform == TargetPlatform.macOS;
+    final keys = CanvasKeys(Theme.of(context).platform);
     const undo = UndoTextIntent(SelectionChangedCause.keyboard);
     const redo = RedoTextIntent(SelectionChangedCause.keyboard);
     return TapRegionSurface(
@@ -49,9 +49,8 @@ class CanvasFieldRegion extends StatelessWidget {
           // Flutter Web's default bindings defer these keys to the browser.
           child: Shortcuts(
             shortcuts: {
-              SingleActivator(LogicalKeyboardKey.keyZ, control: !macOS, meta: macOS): undo,
-              SingleActivator(LogicalKeyboardKey.keyZ, control: !macOS, meta: macOS, shift: true): redo,
-              const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
+              keys.undo: undo,
+              for (final key in keys.redo) key: redo,
             },
             child: Actions(
               actions: {

@@ -237,7 +237,7 @@ alongside `TextElementData` IDs:
 
 ### Shortcuts and toolbar
 
-Currently used plain tool keys in `CanvasShortcuts.toolKeys`: `T, C, M, S, P, E, A`.
+Currently used plain tool keys in `CanvasKeys.tools`: `T, C, M, S, P, E, A`.
 `Ctrl/Cmd+F` opens Find. New bindings:
 
 - `F` — Frame tool (drag to draw an empty frame).

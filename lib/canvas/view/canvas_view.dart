@@ -31,6 +31,7 @@ import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/geometry/transforms.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
+import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/input/canvas_shortcuts.dart';
 import 'package:elseplane/canvas/input/gestures/marquee_gesture.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
@@ -297,7 +298,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     );
     _shortcuts = CanvasShortcuts(
       input: _input,
-      macOS: () => Theme.of(context).platform == TargetPlatform.macOS,
+      keys: () => _keys,
       enabled: () => _documentLoaded,
       blocked: () => widget.libraryOpen,
       currentRoute: () => ModalRoute.of(context)?.isCurrent != false,
@@ -553,7 +554,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   List<List<ContextMenuAction>> _arrangeContextMenuActions({bool standalone = false}) {
     final targets = _selectedInStackingOrder;
-    final macOS = Theme.of(context).platform == TargetPlatform.macOS;
     final members = targets.where((value) => value is! FrameElementData);
     final auto = members.isNotEmpty && members.every((model) => model.autoArrange);
     var needsFocus = standalone && members.isEmpty;
@@ -571,14 +571,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               }
             : null,
         closeOnActivate: false,
-        shortcut: SingleActivator(
-          action == ArrangeAction.forward || action == ArrangeAction.front
-              ? LogicalKeyboardKey.bracketRight
-              : LogicalKeyboardKey.bracketLeft,
-          meta: macOS,
-          control: !macOS,
-          shift: action == ArrangeAction.front || action == ArrangeAction.back,
-        ),
+        shortcut: _keys.arrange(action).first,
       );
     }
 
@@ -611,9 +604,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   List<List<ContextMenuAction>> _objectContextMenuActions() {
     final targets = _selectedInStackingOrder;
     final position = _objectMenu.value?.position;
-    final macOS = Theme.of(context).platform == TargetPlatform.macOS;
-    SingleActivator shortcut(LogicalKeyboardKey key, {bool shift = false}) =>
-        SingleActivator(key, meta: macOS, control: !macOS, shift: shift);
+    final keys = _keys;
     final ids = targets.map((v) => v.id).toSet();
     final frame = targets.length == 1 && targets.first is FrameElementData ? targets.first as FrameElementData : null;
     final members = targets.whereType<FrameMemberData>().toList();
@@ -642,21 +633,21 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           ContextMenuAction(
             label: 'Cut',
             icon: LucideIcons.scissors,
-            shortcut: shortcut(LogicalKeyboardKey.keyX),
+            shortcut: keys.cut,
             focusNode: frame == null && _canCopyDirectly ? _contextMenuFocusNode : null,
             onPressed: _canCopyDirectly ? run(() => unawaited(_clipboard.copy(null, cut: true))) : null,
           ),
           ContextMenuAction(
             label: 'Copy',
             icon: LucideIcons.copy,
-            shortcut: shortcut(LogicalKeyboardKey.keyC),
+            shortcut: keys.copy,
             onPressed: _canCopyDirectly ? run(() => unawaited(_clipboard.copy(null))) : null,
           ),
         ],
         ContextMenuAction(
           label: 'Paste',
           icon: LucideIcons.clipboardPaste,
-          shortcut: shortcut(LogicalKeyboardKey.keyV),
+          shortcut: keys.paste,
           focusNode: frame == null && (targets.isEmpty || !_canCopyDirectly) && _canPasteDirectly
               ? _contextMenuFocusNode
               : null,
@@ -681,7 +672,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             ContextMenuAction(
               label: 'Frame selection',
               icon: LucideIcons.frame,
-              shortcut: shortcut(LogicalKeyboardKey.keyG),
+              shortcut: keys.wrapInFrame,
               onPressed: transfer ? run(() => _session.wrapInFrame(ids)) : null,
             ),
             ContextMenuAction(
@@ -723,7 +714,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           ContextMenuAction(
             label: lock.lock ? 'Lock' : 'Unlock',
             icon: lock.lock ? LucideIcons.lock : LucideIcons.lockOpen,
-            shortcut: shortcut(LogicalKeyboardKey.keyL, shift: true),
+            shortcut: keys.lock,
             onPressed: lock.ids.isEmpty ? null : run(() => _session.toggleLock(ids)),
           ),
           if (targets.every((value) => value is TextElementData))
@@ -744,14 +735,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             ContextMenuAction(
               label: 'Ungroup',
               icon: LucideIcons.ungroup,
-              shortcut: shortcut(LogicalKeyboardKey.keyG, shift: true),
+              shortcut: keys.ungroup,
               onPressed: run(() => _session.ungroup(ids)),
             ),
           ContextMenuAction(
             label: 'Delete',
             icon: BIcons.delete,
             destructive: true,
-            shortcut: SingleActivator(macOS ? LogicalKeyboardKey.backspace : LogicalKeyboardKey.delete),
+            shortcut: keys.delete.first,
             onPressed: run(() => _session.delete(ids)),
           ),
         ],
@@ -1386,6 +1377,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   // ---------- Keyboard commands ----------
+
+  CanvasKeys get _keys => CanvasKeys(Theme.of(context).platform);
 
   bool _handleKeyEvent(KeyEvent event) => _shortcuts.find(event) || _shortcuts.handle(event);
 

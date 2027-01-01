@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
@@ -105,10 +106,7 @@ class _CanvasFindDialogState extends State<CanvasFindDialog> {
     if (_closing || ModalRoute.of(context)?.isCurrent != true || event is KeyUpEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final keyboard = HardwareKeyboard.instance;
-    final mac = Theme.of(context).platform == TargetPlatform.macOS;
-    if (SingleActivator(LogicalKeyboardKey.keyF, meta: mac, control: !mac).accepts(event, keyboard)) {
-      return KeyEventResult.handled;
-    }
+    if (CanvasKeys(Theme.of(context).platform).find.accepts(event, keyboard)) return KeyEventResult.handled;
     final escape = key == LogicalKeyboardKey.escape;
     final enter = key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter;
     final up = key == LogicalKeyboardKey.arrowUp;

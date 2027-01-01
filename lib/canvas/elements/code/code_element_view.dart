@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/elements/code/code_editor_resources.dart';
 import 'package:elseplane/canvas/elements/code_language.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
+import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
@@ -417,9 +418,8 @@ class _CodeShortcuts extends DefaultCodeShortcutsActivatorsBuilder {
   const _CodeShortcuts();
 
   @override
-  List<ShortcutActivator>? build(CodeShortcutType type) => type == CodeShortcutType.redo
-      ? [...?super.build(type), const SingleActivator(LogicalKeyboardKey.keyY, control: true)]
-      : super.build(type);
+  List<ShortcutActivator>? build(CodeShortcutType type) =>
+      type == CodeShortcutType.redo ? [...?super.build(type), CanvasKeys.redoAlternative] : super.build(type);
 }
 
 // ---------- Backgrounds ----------
