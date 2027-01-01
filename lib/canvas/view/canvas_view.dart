@@ -12,7 +12,6 @@ import 'package:elseplane/canvas/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/canvas_layout.dart';
-import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
@@ -29,10 +28,10 @@ import 'package:elseplane/canvas/view/canvas_draft_layers.dart';
 import 'package:elseplane/canvas/view/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/view/canvas_jumps.dart';
 import 'package:elseplane/canvas/view/canvas_outline_panel.dart';
-import 'package:elseplane/canvas/view/element_controls.dart';
 import 'package:elseplane/canvas/view/element_types.dart';
 import 'package:elseplane/canvas/view/glass_backdrops.dart';
 import 'package:elseplane/canvas/view/mounted_element.dart';
+import 'package:elseplane/canvas/view/mounted_element_view.dart';
 import 'package:elseplane/canvas/view/object_menu.dart';
 import 'package:elseplane/canvas/view/selection_popup.dart';
 import 'package:elseplane/canvas/view/zoom_control.dart';
@@ -41,7 +40,6 @@ import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -50,9 +48,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart' show DropOperation, DropRegion, PerformDropEvent;
-
-/// How far from its visible line an element can be pressed, in screen pixels.
-const _clickMargin = 8.0;
 
 /// The element being typed in, painted above the others. Frames stay below their members.
 String? _foregroundIdOf(EditorSession session) => switch (session.editing?.id) {
@@ -128,12 +123,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   /// The last element that showed its controls, which hosts them while they animate away.
   final ValueNotifier<String?> _controlsAnchorId = ValueNotifier(null);
-  final GlobalKey _controlsPortalKey = GlobalKey();
   late CanvasInput _input;
 
   List<CanvasElementData> get _elements => _projectedLayout?.elements ?? const [];
 
-  ValueNotifier<bool> get _selectionModifierPressed => _input.modifierPressed;
   ValueNotifier<Offset?> get _canvasPointerPosition => _input.pointerPosition;
   bool get _canvasInputBlocked => _input.blocked;
   @override
@@ -404,37 +397,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final element = _mounted[value.id] = MountedElement(value.id, resources, size: bounds.size);
     _canvasController.addChild(
       bounds.topLeft,
-      _ClickMargin(
-        key: element.key,
-        closest: (position) => _closestInMargin(value.id, position),
-        child: RepaintBoundary(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              ValueListenableBuilder(
-                valueListenable: element.state,
-                builder: (context, state, _) => state == null ? const SizedBox.shrink() : _buildElement(element, state),
-              ),
-              Positioned.fill(
-                child: ValueListenableBuilder(
-                  valueListenable: _controlsAnchorId,
-                  builder: (context, anchorId, _) {
-                    if (anchorId != value.id) return const SizedBox.shrink();
-                    return ListenableBuilder(
-                      listenable: Listenable.merge([element.state, ?resources]),
-                      builder: (context, _) {
-                        return element.state.value == null
-                            ? const SizedBox.shrink()
-                            : ElementControlsPortal(key: _controlsPortalKey, element: element);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      MountedElementView(element: element, controlsAnchorId: _controlsAnchorId),
       id: value.id,
       childSize: bounds.size,
       rotation: _rotation(value),
@@ -467,21 +430,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     }
   }
 
-  Widget _buildElement(MountedElement element, ElementRenderState state) {
-    final target = element.target(_input);
-    final actions = elementActions(state.data, element.resources, target);
-    return _CanvasElementHost(
-      session: _session,
-      modifierPressed: _selectionModifierPressed,
-      onPointerDown: (event) => target.pointerDown(event, onDoubleClick: actions.onDoubleClick),
-      child: CanvasPressScope(
-        entry: target,
-        onSemanticTap: actions.onSemanticTap,
-        child: buildElement(state, resources: element.resources, target: target, session: _session),
-      ),
-    );
-  }
-
   ArrowEndDrag? get _arrowEnd => switch (_input.gesture) {
     WidgetGesture(:final arrowEnd) => arrowEnd,
     _ => null,
@@ -495,19 +443,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   Rect _shownBounds(CanvasElementData value) =>
       value is ArrowElementData ? _shownArrow(value.id).bounds(value.strokeWidth) : _session.layout.bounds(value);
-
-  /// The closest point of the element's visible line, or null if [position] is outside its click margin.
-  Offset? _closestInMargin(String id, Offset position) {
-    final element = _mounted[id];
-    final state = element?.state.value;
-    if (element == null || state == null) return null;
-    final line = elementLine(context, state, element.resources);
-    if (line == null) return null;
-    final reach = _clickMargin / scale + line.width / 2;
-    if (!(Offset.zero & element.size).inflate(reach).contains(position)) return null;
-    final point = closestPoint(position, line.points());
-    return (point - position).distance <= reach ? point : null;
-  }
 
   /// Shows an arrow where its end is dragged, or as it is saved once the drag is over.
   void _syncDraggedArrow() {
@@ -975,80 +910,4 @@ class _DropHighlight extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Presses its child at the [closest] point of its line when a press just misses it.
-class _ClickMargin extends SingleChildRenderObjectWidget {
-  const _ClickMargin({required this.closest, super.child, super.key});
-
-  final Offset? Function(Offset position) closest;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderClickMargin(closest);
-}
-
-class _RenderClickMargin extends RenderProxyBox {
-  _RenderClickMargin(this.closest);
-
-  final Offset? Function(Offset position) closest;
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    if (super.hitTest(result, position: position)) return true;
-    final point = closest(position);
-    if (point == null) return false;
-    // A box does not count its own right and bottom edge.
-    final inside = Offset(point.dx.clamp(0, size.width - 1e-6), point.dy.clamp(0, size.height - 1e-6));
-    return super.hitTest(result, position: inside);
-  }
-}
-
-class _CanvasElementHost extends StatelessWidget {
-  const _CanvasElementHost({
-    required this.session,
-    required this.modifierPressed,
-    required this.onPointerDown,
-    required this.child,
-  });
-
-  final EditorSession session;
-  final ValueListenable<bool> modifierPressed;
-  final ValueChanged<PointerDownEvent> onPointerDown;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (event) {
-        if (session.tool == CanvasTool.select) {
-          onPointerDown(event);
-        }
-      },
-      child: ListenableBuilder(
-        listenable: Listenable.merge([session.toolListenable, modifierPressed]),
-        builder: (context, child) => _ShapedAbsorbPointer(
-          absorbing: session.tool != CanvasTool.select || modifierPressed.value,
-          child: child,
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-/// Absorbs pointers only where [child] actually hits, instead of its whole box.
-class _ShapedAbsorbPointer extends AbsorbPointer {
-  const _ShapedAbsorbPointer({required super.absorbing, super.child});
-
-  @override
-  RenderAbsorbPointer createRenderObject(BuildContext context) => _RenderShapedAbsorbPointer(absorbing: absorbing);
-}
-
-class _RenderShapedAbsorbPointer extends RenderAbsorbPointer {
-  _RenderShapedAbsorbPointer({super.absorbing});
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) => absorbing
-      ? child?.hitTest(BoxHitTestResult(), position: position) ?? false
-      : super.hitTest(result, position: position);
 }
