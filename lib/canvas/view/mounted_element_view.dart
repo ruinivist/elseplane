@@ -42,13 +42,8 @@ class MountedElementView extends StatelessWidget {
               valueListenable: controlsAnchorId,
               builder: (context, anchorId, _) => anchorId != element.id
                   ? const SizedBox.shrink()
-                  : ListenableBuilder(
-                      listenable: Listenable.merge([element.state, ?element.resources]),
-                      builder: (context, _) => element.state.value == null
-                          ? const SizedBox.shrink()
-                          // One key per canvas, so the controls animate from one element to the next.
-                          : ElementControlsPortal(key: GlobalObjectKey(controlsAnchorId), element: element),
-                    ),
+                  // One key per canvas, so the controls animate from one element to the next.
+                  : ElementControlsPortal(key: GlobalObjectKey(controlsAnchorId), element: element),
             ),
           ),
         ],

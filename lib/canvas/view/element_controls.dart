@@ -15,7 +15,6 @@ import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Rebuild it when the element's state or resources change.
 class ElementControlsPortal extends StatefulWidget {
   const ElementControlsPortal({required this.element, super.key});
 
@@ -32,11 +31,16 @@ class _ElementControlsPortalState extends State<ElementControlsPortal> {
   @override
   Widget build(BuildContext context) {
     final element = widget.element;
-    final state = element.state.value!;
-    return OverlayPortal.overlayChildLayoutBuilder(
-      controller: _controller,
-      overlayChildBuilder: (context, layout) => _buildControls(context, layout.childPaintTransform, element, state),
-      child: const SizedBox.shrink(),
+    return ListenableBuilder(
+      listenable: Listenable.merge([element.state, ?element.resources]),
+      builder: (context, _) => switch (element.state.value) {
+        null => const SizedBox.shrink(),
+        final state => OverlayPortal.overlayChildLayoutBuilder(
+          controller: _controller,
+          overlayChildBuilder: (context, layout) => _buildControls(context, layout.childPaintTransform, element, state),
+          child: const SizedBox.shrink(),
+        ),
+      },
     );
   }
 

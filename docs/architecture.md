@@ -85,7 +85,7 @@ flowchart TB
 | --- | ---: | --- | --- |
 | `app/` | 1,500 | Creates everything, connects the features and lays out the page | [workspace.dart](../lib/app/workspace.dart) |
 | `canvas/`, other than the next two | 13,700 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/session/editor_session.dart) |
-| `canvas/document/` | 1,800 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
+| `canvas/document/` | 2,000 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
 | `canvas/geometry/` | 800 | Pure math on document values | [canvas_layout.dart](../lib/canvas/geometry/canvas_layout.dart) |
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
 | `library/` | 2,500 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
@@ -353,8 +353,8 @@ callbacks are what tie the layers back together.
 | Place the group popup | 45 |
 | Move keyboard focus | 30 |
 
-The rest is construction and small adapters. The other jobs have files of their own, and
-none of them takes more than two callbacks from the view.
+The rest is construction and small adapters. The menu, mounted elements, arrow handles and jumps
+have files of their own. Only jumps take callbacks from the view, two of them.
 
 ## 5. How an edit happens
 

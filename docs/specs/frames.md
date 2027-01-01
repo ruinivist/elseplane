@@ -180,7 +180,7 @@ alongside `TextElementData` IDs:
   (within the existing `canvasOutlineMaxDepth = 3` limit) or ordered freely.
 - Activating a frame row mirrors Text blocks in
   [canvas outline](canvas-outline.md#jump-to-a-block): it keeps the panel open
-  and centers the frame at the current zoom (reusing `_jumpToElement`,
+  and centers the frame at the current zoom (reusing `CanvasJumps.jump`,
   including reduced motion, interruption by pan or zoom, and stale-target
   checks). It does not select, edit, or promote the frame, create an
   undo step, or change zoom.
