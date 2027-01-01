@@ -18,7 +18,7 @@ void main() {
     expect(tree.directories.clear, throwsUnsupportedError);
 
     final candidate = TransferImport(
-      canvases: {documentPath: CanvasDocument.empty},
+      canvases: {documentPath: CanvasDocument.empty()},
       attachmentPaths: {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png'},
       readAttachment: (_) async => Uint8List(0),
       directories: {'Projects'},
@@ -29,9 +29,9 @@ void main() {
 
     final merge = TransferMerge(
       candidate: candidate,
-      overwritePaths: {'Projects/Map.canvas.json'},
+      overwrites: {'Projects/Map.canvas.json': 'map'},
     );
-    expect(merge.overwritePaths.clear, throwsUnsupportedError);
+    expect(merge.overwrites.clear, throwsUnsupportedError);
     final result = TransferImportResult(
       skippedCanvases: candidate.skippedCanvases,
       metadataSaved: false,

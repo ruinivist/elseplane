@@ -46,7 +46,7 @@ void main() {
     );
     expect(merge.candidate.skippedCanvases, isEmpty);
     expect(merge.candidate.attachmentPaths, hasLength(3));
-    expect((await library.importTransfer(merge, confirmedOverwritePaths: const {})).metadataSaved, isTrue);
+    expect((await library.importTransfer(merge)).metadataSaved, isTrue);
 
     await library.openCanvas(library.library.files.singleWhere((file) => file.parentId != null).id);
     await library.exportCanvas();

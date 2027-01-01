@@ -87,7 +87,7 @@ TestCanvasStore _library() => TestCanvasStore.holding(
   currentId: 'canvas',
   [
     testFolder('folder', 'Projects'),
-    testCanvas('other', 'Notes', document: CanvasDocument.empty),
+    testCanvas('other', 'Notes', document: CanvasDocument.empty()),
     testCanvas(
       'canvas',
       'Draft',

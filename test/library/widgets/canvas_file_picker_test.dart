@@ -147,6 +147,26 @@ void main() {
     expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-draw'))).selected, isFalse);
   });
 
+  testWidgets('Redo cannot bring back work of a blank canvas in the next one', (tester) async {
+    final store = TestCanvasStore.empty();
+    await pumpCanvas(tester, store);
+    canvasSession(tester)
+      ..insert(_textDocument('First').elements)
+      ..undo();
+    await tester.pumpAndSettle();
+
+    await _open(tester);
+    await tester.tap(find.byTooltip('New canvas'));
+    await tester.pumpAndSettle();
+    await _name(tester, 'Second');
+    expect(find.byType(CanvasFilePicker), findsNothing);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextElementView), findsNothing);
+    expect(store.current.name, 'Second');
+    expect(store.document().elements, isEmpty);
+  });
+
   testWidgets('name editing keeps arrows and returns tree focus after Escape', (tester) async {
     final store = TestCanvasStore();
     await pumpCanvas(tester, store);
@@ -323,8 +343,8 @@ void main() {
 
   testWidgets('drag moves save and failed moves keep the original tree', (tester) async {
     final store = TestCanvasStore.holding([
-      testCanvas('a', 'A', document: CanvasDocument.empty),
-      testCanvas('b', 'B', document: CanvasDocument.empty),
+      testCanvas('a', 'A', document: CanvasDocument.empty()),
+      testCanvas('b', 'B', document: CanvasDocument.empty()),
       testFolder('folder', 'Folder'),
     ]);
     final controller = LibraryController(

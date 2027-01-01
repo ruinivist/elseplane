@@ -159,8 +159,8 @@ TestCanvasStore _savedLibrary({
   CanvasViewport first = defaultCanvasViewport,
   CanvasViewport second = defaultCanvasViewport,
 }) => TestCanvasStore.holding([
-  testCanvas(_a, 'First', document: CanvasDocument.empty.copyWith(viewport: first)),
-  testCanvas(_b, 'Second', document: CanvasDocument.empty.copyWith(viewport: second)),
+  testCanvas(_a, 'First', document: CanvasDocument.empty().copyWith(viewport: first)),
+  testCanvas(_b, 'Second', document: CanvasDocument.empty().copyWith(viewport: second)),
 ]);
 
 void _expectView(WidgetTester tester, Offset offset, double scale) {

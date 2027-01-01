@@ -14,7 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('shape normalizes drags and rejects undersized shapes', () {
-    final session = testSession(CanvasDocument.empty);
+    final session = testSession(CanvasDocument.empty());
     session.setDrawingDefaults(
       session.defaults.copyWith(
         shapeKind: ShapeKind.hexagon,

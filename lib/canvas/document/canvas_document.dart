@@ -93,6 +93,9 @@ final class CanvasDocument {
   CanvasDocument._(this.schemaVersion, this.background, this.elements, this.outline, CanvasViewport viewport)
     : viewport = _canonicalViewport(viewport);
 
+  /// What a new canvas holds. Always another object, because the editor of one canvas must not go on in the next.
+  factory CanvasDocument.empty() => CanvasDocument(background: CanvasBackgroundKind.dotGrid, elements: []);
+
   factory CanvasDocument.fromJson(Object? json) {
     final document = _decode(json, 'document', _$CanvasDocumentFromJson);
     validateElementRelationships(document.elements);
@@ -103,9 +106,6 @@ final class CanvasDocument {
   // ---------- Constants ----------
 
   static const version = 15;
-
-  /// What a new canvas holds.
-  static final empty = CanvasDocument(background: CanvasBackgroundKind.dotGrid, elements: []);
 
   static int _readVersion(Object? value) {
     if (_jsonInt(value) != version) {

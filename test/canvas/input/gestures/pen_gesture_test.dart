@@ -10,7 +10,7 @@ import '../../test_helpers.dart';
 
 void main() {
   test('pen normalizes pressure and filters nearby points', () {
-    final session = testSession(CanvasDocument.empty);
+    final session = testSession(CanvasDocument.empty());
     Iterable<PenElementData> strokes() => session.document.elements.cast();
     PenGesture(
         testSample(
@@ -62,7 +62,7 @@ void main() {
   });
 
   test('pen collects canvas points and filters them by their distance on screen', () {
-    final session = testSession(CanvasDocument.empty);
+    final session = testSession(CanvasDocument.empty());
     Iterable<PenElementData> strokes() => session.document.elements.cast();
     const origin = Offset(-100, 50);
     for (final scale in [0.25, 2.0]) {

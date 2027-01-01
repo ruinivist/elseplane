@@ -64,7 +64,6 @@ class GitHubSync extends ChangeNotifier {
   final Future<TransferMerge?> Function(TransferSource source, bool Function() isCurrent) prepareImport;
   final Future<TransferImportResult> Function(
     TransferMerge merge,
-    Set<String> confirmedOverwritePaths,
     GitHubDestination destination,
   )
   applyImport;
@@ -314,7 +313,7 @@ class GitHubSync extends ChangeNotifier {
   Future<void> _applyImport(GitHubImport attempt, TransferMerge merge) async {
     try {
       if (!_isCurrentImport(attempt)) return;
-      final result = await applyImport(merge, merge.overwritePaths, attempt.destination);
+      final result = await applyImport(merge, attempt.destination);
       if (!_isCurrentImport(attempt)) return;
       _setImportResult(
         attempt,

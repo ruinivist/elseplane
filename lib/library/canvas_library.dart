@@ -20,6 +20,7 @@ final class LibraryEntry {
     if (json.keys.any((key) => !const ['id', 'name', 'parentId', 'kind', 'githubBaseline'].contains(key))) {
       throw const FormatException('Invalid library entry fields');
     }
+    if (!json.containsKey('parentId')) throw const FormatException('Library entry without a parent id');
     return LibraryEntry(
       id: _string(json['id'], 'entry id'),
       name: _string(json['name'], 'entry name'),
@@ -194,7 +195,9 @@ final class CanvasLibrary {
   /// [name], or else `name 2`, `name 3` and so on, whichever nothing outside a folder has.
   String freeName(String name) {
     var free = name;
-    for (var suffix = 2; files.any((file) => file.parentId == null && file.name == free); suffix++) {
+    // A folder may also be called `name.canvas.json`, which is the path of the canvas.
+    bool isTaken(LibraryEntry file) => file.parentId == null && {free, '$free$canvasFileSuffix'}.contains(file.name);
+    for (var suffix = 2; files.any(isTaken); suffix++) {
       free = '$name $suffix';
     }
     return free;

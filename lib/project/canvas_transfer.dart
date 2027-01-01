@@ -111,12 +111,16 @@ final class TransferIssue {
   final String reason;
 }
 
+/// An import, and the canvases of the library that it replaces.
 final class TransferMerge {
-  TransferMerge({required this.candidate, required Set<String> overwritePaths})
-    : overwritePaths = Set.unmodifiable(overwritePaths);
+  TransferMerge({required this.candidate, required Map<String, String> overwrites})
+    : overwrites = Map.unmodifiable(overwrites);
 
   final TransferImport candidate;
-  final Set<String> overwritePaths;
+
+  /// The ID of each replaced canvas by its path. By the time the import runs, another canvas may have that path.
+  final Map<String, String> overwrites;
+  Set<String> get overwritePaths => overwrites.keys.toSet();
 }
 
 final class TransferImportResult {

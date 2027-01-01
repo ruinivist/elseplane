@@ -39,6 +39,7 @@ void main() {
       (library([entry('a')], {'entries': null}), 'Library entries must be a list'),
       (library([entry('a')..['unknown'] = false]), 'Invalid library entry fields'),
       (library([entry('a')..remove('name')]), 'Invalid library entry name'),
+      (library([entry('a')..remove('parentId')]), 'Library entry without a parent id'),
       (library([entry('a', kind: 'other')]), 'Invalid library entry kind'),
       (library([entry('a'), entry('a')]), 'Invalid file name or id'),
       (library([entry('a', parentId: 'missing')]), 'Invalid parent folder'),

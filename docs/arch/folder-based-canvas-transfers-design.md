@@ -298,14 +298,11 @@ do not invent `.gitkeep` or other synthetic files.
 ```dart
 Future<TransferMerge> previewTransferImport(TransferImport candidate);
 
-Future<TransferImportResult> importTransfer(
-  TransferMerge merge, {
-  required Set<String> confirmedOverwritePaths,
-});
+Future<TransferImportResult> importTransfer(TransferMerge merge, {GitHubDestination? githubDestination});
 
 final class TransferMerge {
   final TransferImport candidate;
-  final Set<String> overwritePaths; // candidate paths that need confirmation
+  final Map<String, String> overwrites; // canvas IDs by path, which need confirmation
 }
 ```
 
@@ -326,12 +323,12 @@ byte-size checks, not content decoding.
 Preview is read-only and runs after the open canvas is saved. It computes full-path canvas collisions and local hierarchy
 conflicts. A file/folder or path-prefix conflict fails preview with the
 conflicting paths before confirmation. Existing valid canvas collisions are
-returned together in `TransferMerge.overwritePaths`. If the set is nonempty, show
+returned together in `TransferMerge.overwrites`. If there are any, show
 one dialog listing every colliding full path, with **Overwrite and import** and
 **Cancel**. Do not ask per canvas or ask separately about images. With no collisions, do not
-show a dialog. Cancel aborts with zero import writes. Apply takes the
-confirmed paths and merges the candidate again, inside the store change, into the
-latest list. If that would replace a canvas that was not confirmed, it returns a
+show a dialog. Cancel aborts with zero import writes. Apply
+merges the candidate again, inside the store change, into the
+latest list. If that would replace a canvas that was not confirmed, including another one that now has a confirmed path, it returns a
 publication-stage failure and leaves stored files in place; it does not trigger
 cleanup or recalculation of overwrite choices. Other changes since the preview do
 not matter, because the merge keeps them.
@@ -362,7 +359,7 @@ sequenceDiagram
     alt User cancels the dialog
       W-->>W: no apply; zero import writes; retain skipped issues
     else User confirms or no dialog was needed
-      W->>L: importTransfer(preview, confirmed overwrite paths)
+      W->>L: importTransfer(preview)
       L->>L: save the open canvas
       L->>A: store referenced bytes in path order
       A-->>L: references used
@@ -572,7 +569,7 @@ sequenceDiagram
     alt User cancels
       F-->>F: no apply; zero import writes
     else Confirmed or no dialog needed
-      F->>L: apply exact confirmed path set through additive merge
+      F->>L: apply the confirmed preview through additive merge
     end
   else User checkpoints current canvas
     F->>W: finish interaction; acquire interlock and block canvas input; flush and capture canvas

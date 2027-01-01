@@ -24,7 +24,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: testPress(
-              testSession(CanvasDocument.empty),
+              testSession(CanvasDocument.empty()),
               'text',
               child: ElementTransformControls(
                 elementName: 'text',
@@ -66,7 +66,7 @@ void main() {
         theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: testPress(
-            testSession(CanvasDocument.empty),
+            testSession(CanvasDocument.empty()),
             'text',
             child: ElementTransformControls(
               elementName: 'text',

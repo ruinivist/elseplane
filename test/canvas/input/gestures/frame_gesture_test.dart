@@ -10,7 +10,7 @@ import '../../test_helpers.dart';
 
 void main() {
   test('frame normalizes drags and rejects undersized frames', () {
-    final session = testSession(CanvasDocument.empty);
+    final session = testSession(CanvasDocument.empty());
     Iterable<Rect> accepted() =>
         session.document.elements.cast<FrameElementData>().map((frame) => frame.position & frame.size);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);

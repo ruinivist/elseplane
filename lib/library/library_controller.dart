@@ -32,7 +32,9 @@ class LibraryController extends ChangeNotifier {
        _attachments = attachments,
        // Public names cannot use private initializing formals.
        // ignore: prefer_initializing_formals
-       _files = files;
+       _files = files {
+    _stored = _document;
+  }
 
   final CanvasStore _store;
   final Attachments _attachments;
@@ -43,10 +45,11 @@ class LibraryController extends ChangeNotifier {
   CanvasLibrary _library = CanvasLibrary.initial();
   late String _openId = _library.currentId;
   late String _openPath = _library.canvasPath(_openId);
-  CanvasDocument _document = CanvasDocument.empty;
+  CanvasDocument _document = CanvasDocument.empty();
 
-  /// The last stored version of the open canvas. There is unsaved work whenever [_document] is another object.
-  CanvasDocument _stored = CanvasDocument.empty;
+  /// The last stored version of the open canvas. There is unsaved work whenever [_document] is another object. An
+  /// untouched first canvas counts as stored, until a file action needs it in the library.
+  CanvasDocument? _stored;
   CanvasDocument? _committed;
 
   /// Null until the open canvas is stored for the first time.
@@ -84,7 +87,7 @@ class LibraryController extends ChangeNotifier {
 
   /// Opens the canvas this window had last. If nothing is saved yet, continues with an empty one.
   Future<void> load() async {
-    if (await _store.open(null) case final opened?) _show(opened.library, opened.canvas, opened.canvas.document);
+    if (await _store.open(null) case final opened?) _show(opened.library, opened.canvas);
     _notify();
   }
 
@@ -94,15 +97,14 @@ class LibraryController extends ChangeNotifier {
     if (id == _openId) return;
     final opened = await _store.open(id, leaving: _claim);
     if (opened == null) throw StateError('This canvas no longer exists.');
-    _show(opened.library, opened.canvas, opened.canvas.document);
+    _show(opened.library, opened.canvas);
     _notify();
   }
 
-  void _show(CanvasLibrary library, OpenedCanvas canvas, CanvasDocument document) {
+  void _show(CanvasLibrary library, OpenedCanvas canvas) {
     _claim = canvas.claim;
     _openId = canvas.claim.canvasId;
-    _stored = canvas.document;
-    _document = document;
+    _document = _stored = canvas.document;
     _committed = canvas.committed;
     _updateLibrary(library);
   }
@@ -118,19 +120,22 @@ class LibraryController extends ChangeNotifier {
   /// Takes each change of the open canvas and saves it 0.3 seconds after the last one.
   void update(CanvasDocument next) {
     if (_disposed) return;
-    final untouched = _claim == null && identical(_document, _stored) && next.hasSameContentAs(_stored);
+    final untouched = _claim == null && identical(_document, _stored) && next.hasSameContentAs(_document);
     _document = next;
     if (untouched) {
       // Moving around a canvas that was never stored is no reason to store it.
       _stored = next;
     } else {
-      _scheduleSave();
+      _saveAfter(const Duration(milliseconds: 300));
     }
   }
 
-  void _scheduleSave() {
+  void _saveAfter(Duration delay) {
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 300), () => unawaited(autosave()));
+    _saveTimer = Timer(delay, () {
+      _saveTimer = null;
+      unawaited(autosave());
+    });
   }
 
   /// Saves without anyone waiting for the result, and reports a failure in [saveError].
@@ -153,17 +158,17 @@ class LibraryController extends ChangeNotifier {
       while (!identical(_document, _stored)) {
         final (claim, document) = (_claim, _document);
         if (claim == null) {
-          await _write(LibraryChange.new);
+          await _storeFirst(document);
         } else if (await _store.saveDocument(claim, document)) {
           if (claim == _claim) _stored = document;
-          _contentSaved.add(null);
         } else if (claim == _claim) {
           throw StateError('Could not save canvas');
         }
+        _contentSaved.add(null);
       }
     } on Object {
       // A newer edit may already have its own, earlier save waiting.
-      if (!_disposed) _saveTimer ??= Timer(const Duration(seconds: 5), () => unawaited(autosave()));
+      if (!_disposed && _saveTimer == null) _saveAfter(const Duration(seconds: 5));
       rethrow;
     } finally {
       _saving = null;
@@ -174,6 +179,23 @@ class LibraryController extends ChangeNotifier {
     _notify();
   }
 
+  /// Adds the open canvas to the library, under a name that is still free.
+  Future<void> _storeFirst(CanvasDocument document) async {
+    final id = _openId;
+    final (:library, :opened) = await _store.change(
+      (latest) => LibraryChange(
+        latest == null
+            ? _library
+            : latest.add(LibraryEntry(id: id, name: latest.freeName(_library.file(id).name), isFolder: false)),
+        documents: {id: document},
+        open: id,
+      ),
+    );
+    _claim = opened!.claim;
+    _stored = document;
+    _updateLibrary(library);
+  }
+
   // ---------- File actions ----------
 
   /// Opens a new canvas, unless [open] is false.
@@ -181,7 +203,7 @@ class LibraryController extends ChangeNotifier {
     _checkName(library, entry.name, entry.parentId, isFolder: entry.isFolder);
     return LibraryChange(
       library.add(entry.copyWith(name: entry.name.trim())),
-      documents: {if (!entry.isFolder) entry.id: CanvasDocument.empty},
+      documents: {if (!entry.isFolder) entry.id: CanvasDocument.empty()},
       open: open && !entry.isFolder ? entry.id : null,
     );
   });
@@ -207,7 +229,7 @@ class LibraryController extends ChangeNotifier {
     final open = remaining.hasCanvas(_openId) ? _openId : remaining.canvases.first.id;
     return LibraryChange(
       remaining.hasCanvas(remaining.currentId) ? remaining : remaining.copyWith(currentId: open),
-      documents: {?blank?.id: CanvasDocument.empty},
+      documents: {?blank?.id: CanvasDocument.empty()},
       open: open == _openId ? null : open,
     );
   });
@@ -231,34 +253,15 @@ class LibraryController extends ChangeNotifier {
 
   /// Runs one file action on the latest list, after saving the open canvas. If either fails, nothing changes.
   Future<void> _change(LibraryChange Function(CanvasLibrary library) apply) async {
+    if (_claim == null) _stored = null;
     await save();
-    await _write(apply);
-  }
-
-  /// Also stores the open canvas if that has never happened, under a name that is still free.
-  Future<void> _write(LibraryChange Function(CanvasLibrary library) apply) async {
-    final (claim, id, document) = (_claim, _openId, _document);
     late LibraryChange change;
-    final (:library, :opened) = await _store.change((latest) {
-      if (claim != null) return change = apply(latest ?? (throw StateError('The library no longer exists')));
-      change = apply(
-        latest == null
-            ? _library
-            : latest.add(LibraryEntry(id: id, name: latest.freeName(_library.file(id).name), isFolder: false)),
-      );
-      if (!change.library.hasCanvas(id)) return change;
-      return LibraryChange(
-        change.library,
-        documents: {id: document, ...change.documents},
-        committed: change.committed,
-        open: change.open ?? id,
-      );
-    }, leaving: claim);
-
+    final (:library, :opened) = await _store.change(
+      (latest) => change = apply(latest ?? (throw StateError('The library no longer exists'))),
+      leaving: _claim,
+    );
     if (opened != null) {
-      // Edits made while the open canvas was stored for the first time are still unsaved.
-      _show(library, opened, identical(opened.document, document) ? _document : opened.document);
-      if (!identical(_document, _stored)) _scheduleSave();
+      _show(library, opened);
     } else {
       _updateLibrary(library);
       _committed = change.committed[_openId] ?? _committed;
@@ -277,15 +280,11 @@ class LibraryController extends ChangeNotifier {
 
   Future<TransferMerge> previewTransferImport(TransferImport candidate) async {
     await save();
-    return TransferMerge(candidate: candidate, overwritePaths: _merge(_library, candidate).overwritePaths);
+    return TransferMerge(candidate: candidate, overwrites: _merge(_library, candidate).overwrites);
   }
 
-  /// Adds the canvases and folders of [merge] to the library, and replaces the canvases that the user confirmed.
-  Future<TransferImportResult> importTransfer(
-    TransferMerge merge, {
-    required Set<String> confirmedOverwritePaths,
-    GitHubDestination? githubDestination,
-  }) async {
+  /// Adds the canvases and folders of [merge] to the library. It replaces only the canvases that [merge] names.
+  Future<TransferImportResult> importTransfer(TransferMerge merge, {GitHubDestination? githubDestination}) async {
     final candidate = merge.candidate;
     TransferImportResult result({bool saved = false, TransferFailure? failure}) => TransferImportResult(
       skippedCanvases: candidate.skippedCanvases,
@@ -302,13 +301,15 @@ class LibraryController extends ChangeNotifier {
       try {
         final documents = await _storeAttachments(candidate);
         await _change((library) {
-          final (:change, :overwritePaths) = _merge(
+          final (:change, :overwrites) = _merge(
             library,
             candidate,
             documents: documents,
             githubDestination: githubDestination,
           );
-          if (!confirmedOverwritePaths.containsAll(overwritePaths)) throw const _UnconfirmedOverwrite();
+          if (overwrites.entries.any((entry) => merge.overwrites[entry.key] != entry.value)) {
+            throw const _UnconfirmedOverwrite();
+          }
           return change;
         });
         return result(saved: true);
@@ -356,7 +357,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Opens the open canvas again if the import replaces it.
-  ({LibraryChange change, Set<String> overwritePaths}) _merge(
+  ({LibraryChange change, Map<String, String> overwrites}) _merge(
     CanvasLibrary current,
     TransferImport candidate, {
     GitHubDestination? githubDestination,
@@ -364,7 +365,9 @@ class LibraryController extends ChangeNotifier {
   }) {
     final folderIds = current.folderPaths;
     final canvasIds = current.canvasPaths;
-    final overwritePaths = canvasIds.keys.toSet().intersection(candidate.canvases.keys.toSet());
+    final overwrites = {
+      for (final path in candidate.canvases.keys) path: ?canvasIds[path],
+    };
     final directoryPaths = {
       ...candidate.directories,
       for (final path in [...candidate.directories, ...candidate.canvases.keys]) ...foldersAbove(path),
@@ -411,7 +414,7 @@ class LibraryController extends ChangeNotifier {
         committed: committed,
         open: imported.containsKey(_openId) ? _openId : null,
       ),
-      overwritePaths: overwritePaths,
+      overwrites: overwrites,
     );
   }
 

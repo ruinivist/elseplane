@@ -132,7 +132,7 @@ void main() {
   });
 
   testWidgets('a canvas image upload changes no canvas after navigation and never blocks the picker', (tester) async {
-    final store = _twoCanvases(CanvasDocument.empty);
+    final store = _twoCanvases(CanvasDocument.empty());
     final attachments = TestAttachmentStore();
     final write = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
     await pumpCanvas(
@@ -243,7 +243,7 @@ void main() {
         var reads = 0;
         await pumpCanvas(
           tester,
-          _twoCanvases(CanvasDocument.empty),
+          _twoCanvases(CanvasDocument.empty()),
           readClipboard: () {
             reads++;
             return read.future;

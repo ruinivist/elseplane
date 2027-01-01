@@ -34,7 +34,13 @@ final class IndexedDbCanvasStore extends CanvasStore {
   @override
   String? get lastOpened => window.sessionStorage.getItem('$databaseName.open');
   @override
-  void rememberOpened(String id) => window.sessionStorage.setItem('$databaseName.open', id);
+  void rememberOpened(String id) {
+    try {
+      window.sessionStorage.setItem('$databaseName.open', id);
+    } on Object catch (_) {
+      // Without room for it, a refresh opens the library's current canvas. The canvas itself is stored already.
+    }
+  }
 
   // ---------- Transactions ----------
 

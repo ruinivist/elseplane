@@ -366,10 +366,7 @@ class _WorkspaceState extends State<Workspace> {
       }
       if (!mounted) return _transferResult(candidate.skippedCanvases);
 
-      final result = await _library.importTransfer(
-        merge,
-        confirmedOverwritePaths: merge.overwritePaths,
-      );
+      final result = await _library.importTransfer(merge);
       await presentResult(result);
       return result;
     } on Exception {
@@ -391,15 +388,8 @@ class _WorkspaceState extends State<Workspace> {
     return await _library.previewTransferImport(candidate);
   }
 
-  Future<TransferImportResult> _applyGitHubImport(
-    TransferMerge merge,
-    Set<String> confirmedOverwritePaths,
-    GitHubDestination destination,
-  ) => _library.importTransfer(
-    merge,
-    confirmedOverwritePaths: confirmedOverwritePaths,
-    githubDestination: destination,
-  );
+  Future<TransferImportResult> _applyGitHubImport(TransferMerge merge, GitHubDestination destination) =>
+      _library.importTransfer(merge, githubDestination: destination);
 
   TransferImportResult _transferResult(
     List<TransferIssue> skipped, {

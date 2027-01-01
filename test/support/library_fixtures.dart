@@ -60,7 +60,7 @@ TestFile testCanvas(
   CanvasDocument? committed,
 }) => (
   entry: LibraryEntry(id: id, name: name, isFolder: false, parentId: parentId, githubBaseline: githubBaseline),
-  document: document ?? CanvasDocument.empty,
+  document: document ?? CanvasDocument.empty(),
   committed: committed,
 );
 

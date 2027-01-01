@@ -51,6 +51,20 @@ void main() {
     expect(results, {true, false});
   });
 
+  test('a canvas is stored and can be saved when the window has no room to remember it', () async {
+    window.sessionStorage.setItem('x', 'x' * (5 * 1024 * 1024 - 1));
+    final store = openWindow();
+    final changed = await store.change(
+      (_) => LibraryChange(
+        list(const [LibraryEntry(id: 'a', name: 'A', isFolder: false)]),
+        documents: {'a': document('A1')},
+        open: 'a',
+      ),
+    );
+    expect(store.lastOpened, isNull);
+    expect(await store.saveDocument(changed.opened!.claim, document('A2')), isTrue);
+  });
+
   test('changes made at once in two windows build on each other', () async {
     final (first, second) = (openWindow(), openWindow());
     LibraryChange Function(CanvasLibrary?) adding(String id) =>

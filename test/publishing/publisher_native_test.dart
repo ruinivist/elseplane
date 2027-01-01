@@ -155,7 +155,7 @@ void main() {
       ),
     );
     store.failSaves = true;
-    final result = await library.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
+    final result = await library.importTransfer(merge);
     expect(result.failure, isNotNull);
     await _until(publisher, () => !publisher.busy);
     expect(File('$root/Elseplane/$key').readAsBytesSync(), [1]);

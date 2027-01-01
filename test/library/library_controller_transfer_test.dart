@@ -54,7 +54,7 @@ void main() {
     final merge = await controller.previewTransferImport(candidate);
     expect(merge.overwritePaths, {'Local/Map.canvas.json'});
 
-    final result = await controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
+    final result = await controller.importTransfer(merge);
 
     expect(result.failure, isNull);
     expect(result.metadataSaved, isTrue);
@@ -87,13 +87,26 @@ void main() {
     await createCanvas(controller, 'imported', 'Imported', document: _document());
     final saved = store.saved;
 
-    final result = await controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
+    final result = await controller.importTransfer(merge);
 
     expect(result.failure?.stage, TransferFailureStage.publication);
     expect(result.failure?.reason, 'Library changed during import');
     expect(result.metadataSaved, isFalse);
     expect(store.saved, saved);
     expect(controller.document, _document());
+  });
+
+  test('an import never replaces another canvas that took the confirmed path', () async {
+    await createCanvas(controller, 'map', 'Map');
+    final merge = await controller.previewTransferImport(
+      testTransferImport(canvases: {'Map.canvas.json': CanvasDocument.empty()}),
+    );
+    await controller.rename('map', 'Renamed');
+    await createCanvas(controller, 'new', 'Map', document: _document());
+    final saved = store.saved;
+
+    expect((await controller.importTransfer(merge)).failure?.reason, 'Library changed during import');
+    expect(store.saved, saved);
   });
 
   test('image failure stops in sorted order and leaves the library alone', () async {
@@ -110,7 +123,7 @@ void main() {
     final merge = await controller.previewTransferImport(candidate);
     attachments.failWrite = (path) => path == _referenceB;
 
-    final result = await controller.importTransfer(merge, confirmedOverwritePaths: const {});
+    final result = await controller.importTransfer(merge);
 
     expect(attachments.writes, [_referenceA, _referenceB]);
     expect(result.metadataSaved, isFalse);
@@ -133,7 +146,7 @@ void main() {
     );
     final write = attachments.pauseNextWrite();
 
-    final importing = controller.importTransfer(merge, confirmedOverwritePaths: const {});
+    final importing = controller.importTransfer(merge);
     await write.started.future;
     final typed = _document();
     controller.update(typed);
@@ -161,7 +174,7 @@ void main() {
     final save = store.pauseNextSave();
     store.failSaves = true;
 
-    final importing = controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
+    final importing = controller.importTransfer(merge);
     await save.started.future;
     expect(controller.document, same(stored));
     final typed = _document(CanvasBackgroundKind.dotGrid);
@@ -215,7 +228,6 @@ void main() {
         final merge = await controller.previewTransferImport(candidate);
         final result = await controller.importTransfer(
           merge,
-          confirmedOverwritePaths: merge.overwritePaths,
           githubDestination: testGitHubDestination,
         );
         expect(result.metadataSaved, isTrue);

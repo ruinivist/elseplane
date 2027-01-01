@@ -134,7 +134,7 @@ void main() {
         text.setSelected(value: true);
         await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       } else {
-        await replaceTestEditor(tester, CanvasDocument.empty);
+        await replaceTestEditor(tester, CanvasDocument.empty());
       }
       expect(text.disposed, !removal);
       await tester.runAsync(() async {

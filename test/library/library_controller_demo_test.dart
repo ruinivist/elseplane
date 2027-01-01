@@ -42,12 +42,11 @@ void main() {
   test('creates and opens uniquely named demos with exact image keys', () async {
     await controller.createDemo();
     expect(controller.openPath, 'Demo.canvas.json');
-    expect(store.writes, hasLength(1));
     expect(attachments.writes, [_demoImagePath]);
 
     await controller.createDemo();
     expect(controller.openPath, 'Demo 2.canvas.json');
-    expect(store.writes, hasLength(2));
+    expect(store.library.canvases.map((file) => file.name), ['Untitled', 'Demo', 'Demo 2']);
     expect(controller.document.elements.whereType<MediaElementData>().single.url, _demoImagePath);
 
     final source = await loadDemoCanvas();

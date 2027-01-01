@@ -45,7 +45,6 @@ void main() {
       paused.release.complete();
       await saving;
       expect(controller.document, same(second));
-      await controller.save();
       expect(store.document(), second);
       expect(store.writes, hasLength(2));
     });
@@ -111,6 +110,26 @@ void main() {
     expect(store.document(), _text('second'));
   });
 
+  testWidgets('an edit made during a slow save that fails is tried again', (tester) async {
+    final store = TestCanvasStore.empty();
+    final controller = await _open(store);
+    final paused = store.pauseNextSave();
+    controller.update(_text('first'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final second = _text('second');
+    controller.update(second);
+    await tester.pump(const Duration(milliseconds: 300));
+    store.failSaves = true;
+    paused.release.complete();
+    await tester.pump();
+    expect(controller.saveError, isNotNull);
+
+    store.failSaves = false;
+    await tester.pump(const Duration(seconds: 5));
+    expect(store.document(), second);
+    expect(controller.saveError, isNull);
+  });
+
   testWidgets('disposal saves the last edit and ends the retries', (tester) async {
     final store = TestCanvasStore.empty();
     final controller = await _open(store, dispose: false);
@@ -174,6 +193,21 @@ void main() {
       await controller.save();
       expect(store.document(id), _text(id));
     }
+  });
+
+  test('an edit during the first file action is saved too', () async {
+    final store = TestCanvasStore.empty();
+    final controller = await _open(store);
+    final paused = store.pauseNextSave();
+    final renaming = controller.rename(controller.openId, 'Renamed');
+    await paused.started.future;
+    final typed = _text('typed');
+    controller.update(typed);
+    final saving = controller.save();
+    paused.release.complete();
+    await Future.wait([renaming, saving]);
+    expect(store.current.name, 'Renamed');
+    expect(store.document(), typed);
   });
 
   test('two windows that start without a library both keep their first canvas', () async {
@@ -304,7 +338,7 @@ void main() {
     await controller.save();
     expect(store.library.files.map((file) => (file.name, file.isFolder)), [('untitled', true), ('Untitled', false)]);
     expect(controller.openId, store.library.currentId);
-    expect((controller.document, store.document()), (CanvasDocument.empty, CanvasDocument.empty));
+    expect((controller.document, store.document()), (CanvasDocument.empty(), CanvasDocument.empty()));
   });
 
   // ---------- GitHub ----------
