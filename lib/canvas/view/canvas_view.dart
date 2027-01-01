@@ -29,19 +29,17 @@ import 'package:elseplane/canvas/view/canvas_draft_layers.dart';
 import 'package:elseplane/canvas/view/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/view/canvas_jumps.dart';
 import 'package:elseplane/canvas/view/canvas_outline_panel.dart';
-import 'package:elseplane/canvas/view/element_transform_controls.dart';
+import 'package:elseplane/canvas/view/element_controls.dart';
 import 'package:elseplane/canvas/view/element_types.dart';
 import 'package:elseplane/canvas/view/glass_backdrops.dart';
 import 'package:elseplane/canvas/view/mounted_element.dart';
 import 'package:elseplane/canvas/view/object_menu.dart';
-import 'package:elseplane/canvas/view/resize_handle.dart';
 import 'package:elseplane/canvas/view/selection_popup.dart';
 import 'package:elseplane/canvas/view/zoom_control.dart';
 import 'package:elseplane/canvas/widgets/canvas_actions.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -398,15 +396,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     (widget.onViewportChanged ?? _session.setViewport)(viewport);
   }
 
-  // ---------- Element transforms ----------
-
-  /// The middle of the element's body on screen, which its title tab moves by half of [bodyOffset].
-  Offset _elementCenter(MountedElement element, Offset bodyOffset) {
-    final renderObject = element.key.currentContext?.findRenderObject();
-    if (renderObject is! RenderBox) return Offset.zero;
-    return renderObject.localToGlobal(renderObject.size.center(bodyOffset / 2));
-  }
-
   // ---------- Element mounting ----------
 
   void _mountElement(CanvasElementData value) {
@@ -434,8 +423,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                     return ListenableBuilder(
                       listenable: Listenable.merge([element.state, ?resources]),
                       builder: (context, _) {
-                        final state = element.state.value;
-                        return state == null ? const SizedBox.shrink() : _buildControlsPortal(element, state);
+                        return element.state.value == null
+                            ? const SizedBox.shrink()
+                            : ElementControlsPortal(key: _controlsPortalKey, element: element);
                       },
                     );
                   },
@@ -709,121 +699,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void focusCanvas() => _canvasFocus.requestFocus();
 
   // ---------- Rendering ----------
-
-  Widget _buildControlsPortal(MountedElement element, ElementRenderState state) => _ElementControlsPortal(
-    key: _controlsPortalKey,
-    overlayChildBuilder: (_, layout) {
-      final anchor = state.data;
-      final visible = state.showControls;
-      final locked = _session.isLocked(anchor.id);
-      final lock = _session.lockChange({anchor.id});
-      final body = _session.layout.body(anchor).size;
-      // A title tab sits above the body.
-      final bodyOffset = Offset(0, _session.layout.bounds(anchor).height - body.height);
-      final controls = elementControls(anchor, element.resources);
-      final handleSpec = controls.resizeHandle;
-      final target = element.target(_input);
-      return Positioned.fill(
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              child: Transform(
-                transform: layout.childPaintTransform,
-                child: Transform.translate(
-                  offset: bodyOffset - Offset(ElementTransformControls.size.width + 10, 0),
-                  child: AnimatedSwitcher(
-                    layoutBuilder: (current, previous) => Stack(children: [...previous, ?current]),
-                    duration: BMotion.reveal,
-                    reverseDuration: BMotion.dismiss,
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeOutCubic,
-                    transitionBuilder: _textEditingChromeTransition,
-                    child: visible
-                        ? _LiveControls(
-                            key: ValueKey(anchor.id),
-                            id: anchor.id,
-                            target: target,
-                            child: ElementTransformControls(
-                              key: ValueKey(anchor.id),
-                              elementName: anchor.type,
-                              locked: locked,
-                              onLock: lock.ids.isEmpty
-                                  ? null
-                                  : () => _input.runCommand(
-                                      () => _session
-                                        ..endTyping()
-                                        ..toggleLock({anchor.id}),
-                                    ),
-                              rotation: _rotation(anchor),
-                              onMove: target.move,
-                              onArrange: (bounds) => _menu.openArrange(_input, bounds),
-                              onRotate: controls.canRotate
-                                  ? (angle) => target.transform(() => _session.rotate(anchor.id, angle))
-                                  : null,
-                              onDelete: () => _input.runCommand(() => _session.delete([anchor.id])),
-                              onTransformEnd: target.finish,
-                              rotationCenter: () => _elementCenter(element, bodyOffset),
-                            ),
-                          )
-                        : const SizedBox(
-                            key: ValueKey('text-editing-chrome-hidden'),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-            if (handleSpec != null)
-              Positioned(
-                left: 0,
-                top: 0,
-                child: Transform(
-                  transform: layout.childPaintTransform,
-                  child: Transform.translate(
-                    offset: bodyOffset + body.bottomRight(-handleSpec.inset),
-                    child: FractionalTranslation(
-                      translation: const Offset(-1, -1),
-                      child: AnimatedSwitcher(
-                        layoutBuilder: (current, previous) => Stack(
-                          alignment: Alignment.bottomRight,
-                          children: [...previous, ?current],
-                        ),
-                        duration: BMotion.reveal,
-                        reverseDuration: BMotion.dismiss,
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeOutCubic,
-                        transitionBuilder: (child, animation) =>
-                            _textEditingChromeTransition(child, animation, alignment: Alignment.bottomRight),
-                        child: visible && !locked
-                            ? _LiveControls(
-                                key: ValueKey(anchor.id),
-                                id: anchor.id,
-                                target: target,
-                                child: Builder(
-                                  builder: (context) => ResizeHandle(
-                                    key: ValueKey(handleSpec.key),
-                                    semanticLabel: handleSpec.semanticLabel,
-                                    showCornerSurface: handleSpec.showCornerSurface,
-                                    gestures: canvasDragGestures(
-                                      context,
-                                      (_) => CallbackDrag(target.resize, onEnd: target.finish),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : SizedBox(key: ValueKey('${handleSpec.key}-hidden')),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    },
-  );
 
   Widget _buildArrowEditor(BuildContext context) {
     // The lifetime differs when undo restores an equal arrow, whose press target must be renewed.
@@ -1102,30 +977,6 @@ class _DropHighlight extends StatelessWidget {
   }
 }
 
-// ---------- Selection chrome ----------
-
-/// Refuses presses once [id] no longer shows its controls, while they animate away.
-class _LiveControls extends StatelessWidget {
-  const _LiveControls({required this.id, required this.target, required this.child, super.key});
-
-  final String id;
-  final CanvasInputTarget target;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: context.select<EditorSession, bool>((session) => session.controlsId != id),
-    child: Listener(
-      onPointerDown: (event) => target.pointerDown(event, control: true),
-      child: ValueListenableBuilder(
-        valueListenable: context.read<CanvasInput>().modifierPressed,
-        builder: (context, absorbing, child) => AbsorbPointer(absorbing: absorbing, child: child),
-        child: CanvasPressScope(entry: target, child: child),
-      ),
-    ),
-  );
-}
-
 /// Presses its child at the [closest] point of its line when a press just misses it.
 class _ClickMargin extends SingleChildRenderObjectWidget {
   const _ClickMargin({required this.closest, super.child, super.key});
@@ -1200,40 +1051,4 @@ class _RenderShapedAbsorbPointer extends RenderAbsorbPointer {
   bool hitTest(BoxHitTestResult result, {required Offset position}) => absorbing
       ? child?.hitTest(BoxHitTestResult(), position: position) ?? false
       : super.hitTest(result, position: position);
-}
-
-class _ElementControlsPortal extends StatefulWidget {
-  const _ElementControlsPortal({required this.overlayChildBuilder, super.key});
-
-  final Widget Function(BuildContext, OverlayChildLayoutInfo) overlayChildBuilder;
-
-  @override
-  State<_ElementControlsPortal> createState() => _ElementControlsPortalState();
-}
-
-class _ElementControlsPortalState extends State<_ElementControlsPortal> {
-  // Visibility belongs to each mounted portal, including after culling or deletion.
-  final _controller = OverlayPortalController()..show();
-
-  @override
-  Widget build(BuildContext context) => OverlayPortal.overlayChildLayoutBuilder(
-    controller: _controller,
-    overlayChildBuilder: widget.overlayChildBuilder,
-    child: const SizedBox.shrink(),
-  );
-}
-
-Widget _textEditingChromeTransition(
-  Widget child,
-  Animation<double> animation, {
-  Alignment alignment = Alignment.centerLeft,
-}) {
-  return FadeTransition(
-    opacity: animation,
-    child: ScaleTransition(
-      scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-      alignment: alignment,
-      child: child,
-    ),
-  );
 }
