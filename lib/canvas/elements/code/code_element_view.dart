@@ -62,7 +62,18 @@ class _CodeElementViewState extends State<CodeElementView> {
 
   /// The press that the closed preview follows, until it ends or something interrupts it.
   PointerDownEvent? _previewDown;
-  bool _previewDragging = false;
+
+  /// The accepted press, once the preview is being dragged.
+  CanvasInputTarget? _previewDrag;
+
+  /// A dragged block unmounts when it is scrolled away, and then never handles the release.
+  @override
+  void dispose() {
+    _previewDown = null;
+    // Canceling notifies widgets, which is not allowed while the tree is being unmounted.
+    if (_previewDrag case final press?) WidgetsBinding.instance.addPostFrameCallback((_) => press.cancel());
+    super.dispose();
+  }
 
   Future<void> _paste({bool intoTitle = false}) async {
     try {
@@ -80,7 +91,7 @@ class _CodeElementViewState extends State<CodeElementView> {
     // A finger down is not a press for the canvas, so it must not keep the mouse out.
     if (_previewDown case final down? when _bindPreview(down) != null) return;
     _previewDown = event;
-    _previewDragging = false;
+    _previewDrag = null;
   }
 
   void _handlePreviewPointerMove(PointerMoveEvent event) {
@@ -91,10 +102,10 @@ class _CodeElementViewState extends State<CodeElementView> {
       _previewDown = null;
       return;
     }
-    if (!_previewDragging) {
+    if (_previewDrag == null) {
       final slop = computePanSlop(event.kind, MediaQuery.maybeGestureSettingsOf(context));
       if ((event.position - down!.position).distance <= slop) return;
-      _previewDragging = true;
+      _previewDrag = press;
     }
     press.moveTo(event.position);
     // re_editor still performs text-selection drags while read-only.
@@ -110,7 +121,7 @@ class _CodeElementViewState extends State<CodeElementView> {
     _previewDown = null;
     final press = _bindPreview(event);
     if (press == null) return;
-    if (_previewDragging) {
+    if (_previewDrag != null) {
       press.finish();
       widget.resources.controller.cancelSelection();
     } else {

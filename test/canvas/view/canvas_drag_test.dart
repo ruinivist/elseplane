@@ -1,6 +1,7 @@
 // Verifies what the keyboard does while a drag is held: Escape undoes the drag and canvas commands wait.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
@@ -185,31 +186,38 @@ void main() {
     await pumpPastSave(tester);
   });
 
-  testWidgets('a dragged object that scrolls out of view keeps its move as one undo step', (tester) async {
-    final session = await _pump(tester);
-    final input = tester.element(find.byType(CanvasToolOptions)).read<CanvasInput>();
-    Offset position() => (session.element('box')! as ShapeElementData).position;
-    final drag = await tester.startGesture(_boxCenter, kind: PointerDeviceKind.mouse);
-    await drag.moveBy(const Offset(40, 30));
-    await drag.moveBy(const Offset(40, 30));
-    canvasController(tester).scrollBy(const Offset(20000, 0));
-    await tester.pumpAndSettle();
-    expect(find.byType(ShapeElementView), findsNothing);
-    expect(input.gesture, isNull);
-    await drag.moveBy(const Offset(40, 30));
-    await drag.up();
-    canvasController(tester).scrollBy(const Offset(-20000, 0));
-    await tester.pumpAndSettle();
-    expect(position(), _box.position + const Offset(80, 60));
+  // Closed code follows the pointer on its own, because its editor handles pointers itself.
+  for (final (name, id, start, view) in [
+    ('object', 'box', _boxCenter, ShapeElementView),
+    ('closed code block', 'code', _codeCenter, CodeElementView),
+  ]) {
+    testWidgets('a dragged $name that scrolls out of view keeps its move as one undo step', (tester) async {
+      final session = await _pump(tester);
+      final input = tester.element(find.byType(CanvasToolOptions)).read<CanvasInput>();
+      Offset position() => session.layout.body(session.element(id)!).topLeft;
+      final original = position();
+      final drag = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
+      await drag.moveBy(const Offset(40, 30));
+      await drag.moveBy(const Offset(40, 30));
+      canvasController(tester).scrollBy(const Offset(20000, 0));
+      await tester.pumpAndSettle();
+      expect(find.byType(view), findsNothing);
+      expect(input.gesture, isNull);
+      await drag.moveBy(const Offset(40, 30));
+      await drag.up();
+      canvasController(tester).scrollBy(const Offset(-20000, 0));
+      await tester.pumpAndSettle();
+      expect(position(), original + const Offset(80, 60));
 
-    session.undo();
-    await tester.pumpAndSettle();
-    expect(position(), _box.position);
-    await tester.dragFrom(_boxCenter, const Offset(40, 30), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    expect(position(), _box.position + const Offset(40, 30));
-    await pumpPastSave(tester);
-  });
+      session.undo();
+      await tester.pumpAndSettle();
+      expect(position(), original);
+      await tester.dragFrom(start, const Offset(40, 30), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(position(), original + const Offset(40, 30));
+      await pumpPastSave(tester);
+    });
+  }
 
   for (final (name, selected, start, alt) in [
     ('a marquee', 'other', (WidgetTester _) => _empty, false),
@@ -279,6 +287,7 @@ Offset Function(WidgetTester) _handle(String key) =>
 
 const _empty = Offset(230, 160);
 const _boxCenter = Offset(350, 290);
+const _codeCenter = Offset(1190, 600);
 const _boxEdge = Offset(301, 290);
 const PdfPosition _read = (page: 3, offset: 0.5, zoom: 1);
 
@@ -317,6 +326,15 @@ Future<EditorSession> _pump(WidgetTester tester, {VoidCallback? onClipboard}) as
             size: const Size(200, 100),
             markdown: 'text',
             style: const TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff000000)),
+          ),
+          CodeElementData(
+            id: 'code',
+            position: const Offset(1050, 450),
+            size: const Size(280, 240),
+            language: CodeLanguage.dart,
+            source: 'source',
+            title: '',
+            showLineNumbers: false,
           ),
           MediaElementData(
             id: 'pdf',
