@@ -5,11 +5,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:elseplane/publishing/git_repository_native.dart';
+import 'package:elseplane/sync/publishing/git_repository_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/error_matchers.dart';
-import '../support/git_fixture.dart';
+import '../../support/error_matchers.dart';
+import '../../support/git_fixture.dart';
 
 final Matcher _unsupportedRouting = failsWith('Use one remote upstream');
 final Matcher _targetChanged = failsWith('The branch, destination or commit changed');

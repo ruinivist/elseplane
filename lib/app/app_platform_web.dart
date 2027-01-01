@@ -2,19 +2,19 @@ import 'dart:js_interop';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachment_store_web.dart';
-import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_browser.dart';
-import 'package:elseplane/github/github_installation.dart';
-import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/canvas_store_web.dart';
-import 'package:elseplane/publishing/publisher.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_browser.dart';
+import 'package:elseplane/sync/github/github_installation.dart';
+import 'package:elseplane/sync/github/github_share_link.dart';
+import 'package:elseplane/sync/publishing/publisher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 
-export 'package:elseplane/github/github_browser.dart'
+export 'package:elseplane/sync/github/github_browser.dart'
     show consumeGitHubCompletion, leaveGitHubShareRoute, navigateGitHubAuthorization, openGitHubLink;
 
 IndexedDbCanvasStore createCanvasStore() => IndexedDbCanvasStore();

@@ -2,8 +2,8 @@
 
 import 'dart:convert';
 
-import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_installation.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_installation.dart';
 import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;

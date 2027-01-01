@@ -4,8 +4,8 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:elseplane/github/github_browser.dart';
-import 'package:elseplane/github/github_installation.dart';
+import 'package:elseplane/sync/github/github_browser.dart';
+import 'package:elseplane/sync/github/github_installation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';

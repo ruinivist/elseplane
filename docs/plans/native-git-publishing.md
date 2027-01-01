@@ -41,7 +41,7 @@ Keep the [existing dependency direction](../arch/ownership.md). Native app
 composition supplies the publishing feature; web keeps its current GitHub
 client. Workspace connects saves, transfers and the Settings slot. Put the
 desktop publishing UI, mirror writer and Git process boundary together in
-`lib/publishing/`. Neither the editor nor `LibraryController` knows about
+`lib/sync/publishing/`. Neither the editor nor `LibraryController` knows about
 Git, operating systems, paths to checkouts or publishing failures.
 
 ### 1. Deliver saved snapshots

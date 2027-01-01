@@ -6,10 +6,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:elseplane/publishing/mirror_native.dart';
+import 'package:elseplane/sync/publishing/mirror_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/error_matchers.dart';
+import '../../support/error_matchers.dart';
 
 void main() {
   late Directory sandbox;

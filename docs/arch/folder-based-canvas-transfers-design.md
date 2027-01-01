@@ -20,7 +20,7 @@ integration and verification.
 | --- | --- | --- |
 | Canvas project | `document.json` plus root `attachments/...` in a single-canvas ZIP; export and import call `validateCanvasAttachment`, and import requires every referenced attachment. | Historical path: `lib/library/transfer/canvas_project.dart`; [`canvas_project_files.dart`](../../lib/project/canvas_project_files.dart) |
 | Library archive | Wrapper JSON at `library/<encoded name>.json`, root-level attachments, and whole-library replacement on restore. | Historical path: `lib/library/transfer/canvas_library_archive.dart` |
-| GitHub canvas | A separate `.canvas` document codec, stricter complete-attachment validation, and one-canvas import/commit workflow. | Historical path: `lib/library/transfer/canvas_remote_transfer.dart`; [`github_api.dart`](../../lib/github/github_api.dart), `github_workspace_panel.dart` at the recorded revision |
+| GitHub canvas | A separate `.canvas` document codec, stricter complete-attachment validation, and one-canvas import/commit workflow. | Historical path: `lib/library/transfer/canvas_remote_transfer.dart`; [`github_api.dart`](../../lib/sync/github/github_api.dart), `github_workspace_panel.dart` at the recorded revision |
 | GitHub tracking | Per-canvas confirmed baseline, attachment-name mapping, and pending-write guard live in library metadata. | [`github_metadata.dart`](../../lib/library/github_metadata.dart), [`canvas_library.dart`](../../lib/library/canvas_library.dart) |
 | Attachment storage | ADR 0006 implements full root-relative keys, `resolveAttachmentPath`, and path validation. At this baseline, rendering, editing, transfer, and `_stage` callers still use root-level keys, including nested explorer canvases. | [ADR 0006](../adr/0006-path-aware-attachment-store.md), since superseded |
 | Library staging and save | `LibraryController._stage` reserves fresh root-level UUID keys, writes them, persists metadata, and attempts to delete its attempted keys on failure. `LibraryStore.save` promises the prior whole-library snapshot remains on save failure. | [`library_controller.dart`](../../lib/library/library_controller.dart), historical path: `lib/library/library_store.dart` |
@@ -387,10 +387,10 @@ Future<String?> commitTransfer(
 });
 ```
 
-`GitHubApi` is the one object that callers hold. [`github_api.dart`](../../lib/github/github_api.dart)
-signs in and sends requests. [`github_repositories.dart`](../../lib/github/github_repositories.dart)
-and [`github_transfers.dart`](../../lib/github/github_transfers.dart) add their
-operations as extensions. [`bounded_request.dart`](../../lib/github/bounded_request.dart)
+`GitHubApi` is the one object that callers hold. [`github_api.dart`](../../lib/sync/github/github_api.dart)
+signs in and sends requests. [`github_repositories.dart`](../../lib/sync/github/github_repositories.dart)
+and [`github_transfers.dart`](../../lib/sync/github/github_transfers.dart) add their
+operations as extensions. [`bounded_request.dart`](../../lib/sync/github/bounded_request.dart)
 limits the time and size of every request, and shared links use it too.
 
 `discoverRepositories` returns the accessible installations and their

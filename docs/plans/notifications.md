@@ -22,7 +22,7 @@ transfer and persistence rules.
   and suppresses announcements while covered. Follow title wrapping and avoid
   toolbar and tool options without a workspace-root overlay or reserved
   viewport clearance.
-- [x] Replace the commit snackbar in `lib/github/github_sync.dart` with the
+- [x] Replace the commit snackbar in `lib/sync/github/github_sync.dart` with the
   shared reporting path. Workspace supplies it; GitHub owns outcome copy and
   the **Check GitHub** action for an uncertain result. Confirmed success has no
   action; baseline-save warnings remain persistent. After dialog submission,

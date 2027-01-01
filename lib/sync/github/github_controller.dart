@@ -1,7 +1,7 @@
 // Owns the in-memory GitHub account session and discovery state.
 
-import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_repositories.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_repositories.dart';
 import 'package:flutter/foundation.dart';
 
 class GitHubController extends ChangeNotifier {

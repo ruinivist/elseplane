@@ -3,7 +3,7 @@
 
 import 'dart:async';
 
-import 'package:elseplane/github/github_sync.dart';
+import 'package:elseplane/sync/github/github_sync.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/inline_status.dart';
 import 'package:elseplane/ui/common/menu_surface.dart';

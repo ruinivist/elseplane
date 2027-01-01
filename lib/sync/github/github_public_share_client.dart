@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/github/bounded_request.dart';
-import 'package:elseplane/github/github_share_link.dart';
+import 'package:elseplane/sync/github/bounded_request.dart';
+import 'package:elseplane/sync/github/github_share_link.dart';
 import 'package:http/http.dart' as http;
 
 final class GitHubShareFailure implements Exception {

@@ -7,7 +7,7 @@ import 'dart:io';
 
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/publishing/publisher_native.dart';
+import 'package:elseplane/sync/publishing/publisher_native.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';

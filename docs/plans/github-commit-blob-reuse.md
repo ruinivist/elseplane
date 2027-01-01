@@ -12,7 +12,7 @@ Do not change the sync UX, local persistence, or write retry policy.
 
 ## Implementation
 
-1. In `lib/github/github_transfers.dart`, retain authorization, the fresh snapshot,
+1. In `lib/sync/github/github_transfers.dart`, retain authorization, the fresh snapshot,
    and all output-path validation before remote writes. After validation,
    index the normalized IDs of regular blobs in the captured tree, including
    paths outside the canvas's folder. Do not use the local baseline or an
@@ -30,7 +30,7 @@ Do not change the sync UX, local persistence, or write retry policy.
 
 ## Verification
 
-- Extend `test/github/github_transfer_test.dart` for mixed reuse and upload,
+- Extend `test/sync/github/github_transfer_test.dart` for mixed reuse and upload,
   cross-path reuse with no blob POST, a known Git blob ID vector, and a
   same-length modified file. Assert the complete tree mapping and
   `force: false`; retain permission, collision, and uncertain-update tests.

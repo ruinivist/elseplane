@@ -1,7 +1,7 @@
 // Covers commit message validation and repeated dialog use.
 // Exercises the dialog opened by the workspace GitHub workflow.
 
-import 'package:elseplane/github/github_commit_dialog.dart';
+import 'package:elseplane/sync/github/github_commit_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter_test/flutter_test.dart';

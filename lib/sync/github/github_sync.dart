@@ -4,16 +4,16 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachments.dart';
-import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_commit_dialog.dart';
-import 'package:elseplane/github/github_controller.dart';
-import 'package:elseplane/github/github_installation.dart';
-import 'package:elseplane/github/github_repositories.dart';
-import 'package:elseplane/github/github_share_link.dart';
-import 'package:elseplane/github/github_transfers.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_commit_dialog.dart';
+import 'package:elseplane/sync/github/github_controller.dart';
+import 'package:elseplane/sync/github/github_installation.dart';
+import 'package:elseplane/sync/github/github_repositories.dart';
+import 'package:elseplane/sync/github/github_share_link.dart';
+import 'package:elseplane/sync/github/github_transfers.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/widgets.dart';
 

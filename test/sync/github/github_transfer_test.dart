@@ -2,16 +2,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_repositories.dart';
-import 'package:elseplane/github/github_transfers.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_repositories.dart';
+import 'package:elseplane/sync/github/github_transfers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import '../canvas/frame_fixture.dart';
+import '../../canvas/frame_fixture.dart';
 
 const _mediatorUrl = 'https://mediator.example';
 const _headSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';

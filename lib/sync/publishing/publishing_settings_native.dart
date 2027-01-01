@@ -1,7 +1,7 @@
 // The Sync section observes workspace jobs; closing Settings never cancels a push.
-import 'package:elseplane/publishing/git_repository_native.dart';
-import 'package:elseplane/publishing/mirror_native.dart';
-import 'package:elseplane/publishing/publisher_native.dart';
+import 'package:elseplane/sync/publishing/git_repository_native.dart';
+import 'package:elseplane/sync/publishing/mirror_native.dart';
+import 'package:elseplane/sync/publishing/publisher_native.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/inline_status.dart';

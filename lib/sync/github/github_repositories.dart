@@ -2,10 +2,10 @@
 
 import 'dart:async';
 
-import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_share_link.dart' show isValidGitHubBranch, isValidGitHubRepositoryName;
-import 'package:elseplane/github/github_transfers.dart';
 import 'package:elseplane/library/github_metadata.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_share_link.dart' show isValidGitHubBranch, isValidGitHubRepositoryName;
+import 'package:elseplane/sync/github/github_transfers.dart';
 import 'package:http/http.dart' as http;
 
 const Duration _discoveryTimeout = Duration(seconds: 60);

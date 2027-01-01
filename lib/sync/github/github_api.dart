@@ -3,8 +3,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:elseplane/github/bounded_request.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/sync/github/bounded_request.dart';
 import 'package:http/http.dart' as http;
 
 // ---------- Failures ----------

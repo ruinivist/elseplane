@@ -29,7 +29,7 @@ This proves access, not full-import behavior or concurrency.
 
 ## 2. Implement bounded reads
 
-1. **GitHub transport:** In `lib/github/github_transfers.dart`, keep destination
+1. **GitHub transport:** In `lib/sync/github/github_transfers.dart`, keep destination
    verification, `_snapshot`, and `_transferEntries` so all repository
    paths and declared sizes are validated before blob reads. Change only
    import blob requests to use the proven raw response format, with no
@@ -75,14 +75,14 @@ This proves access, not full-import behavior or concurrency.
 
 ## Verification
 
-- In `test/github/github_transfer_test.dart`, assert the raw request and
+- In `test/sync/github/github_transfer_test.dart`, assert the raw request and
   one GET per shared blob ID and distinct output paths. Reject inconsistent
   metadata without any blob GETs. Reject oversized successful bodies,
   short reads, and same-size wrong-content responses. A nonempty `429`
   response for a zero-byte blob must report rate limiting without reading
   the error body, even when stream cancellation throws. Retain
   authorization and snapshot validation checks.
-- In `test/github/github_api_test.dart`, verify rate-limit advice and
+- In `test/sync/github/github_api_test.dart`, verify rate-limit advice and
   that a later explicit request reaches GitHub instead of being rejected
   by the client. Assert an ordinary permission-denied `403` stays distinct.
 - In `test/library/transfer/canvas_transfer_test.dart`, use controlled

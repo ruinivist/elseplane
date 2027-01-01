@@ -76,11 +76,11 @@ and working-tree scope during execution.
 
 | Component | Current behavior | Planned change |
 | --- | --- | --- |
-| `lib/github/github_api.dart` | Requires `repo` scope; fetches typed repository; bounded REST transfer implementation | Accept GitHub App token responses; discover installation repositories; resolve selected repository access and reject empty repositories. Keep existing commit publication. |
-| `lib/github/github_controller.dart` | In-memory account, busy state, reconnect and logout retry | Also own installation/repository discovery state and refresh; clear it on account loss/logout. |
-| `lib/github/github_panel.dart` | Typed repository dialog, fixed-repository commit dialog, panel actions | One searchable setup dropdown, selected-repository display, change/access-management actions. Keep the fixed-repository commit dialog. |
-| `lib/github/github_workspace_panel.dart` | Saves before OAuth; selected destination and transfer orchestration | Compose discovery, selection persistence, confirmations, access navigation, and existing transfer callbacks. |
-| `lib/github/github_browser.dart` | Separate cookie-enabled mediator client; validated OAuth navigation and GitHub links | Preserve those boundaries; open validated installation/access-management links separately from OAuth. |
+| `lib/sync/github/github_api.dart` | Requires `repo` scope; fetches typed repository; bounded REST transfer implementation | Accept GitHub App token responses; discover installation repositories; resolve selected repository access and reject empty repositories. Keep existing commit publication. |
+| `lib/sync/github/github_controller.dart` | In-memory account, busy state, reconnect and logout retry | Also own installation/repository discovery state and refresh; clear it on account loss/logout. |
+| `lib/sync/github/github_panel.dart` | Typed repository dialog, fixed-repository commit dialog, panel actions | One searchable setup dropdown, selected-repository display, change/access-management actions. Keep the fixed-repository commit dialog. |
+| `lib/sync/github/github_workspace_panel.dart` | Saves before OAuth; selected destination and transfer orchestration | Compose discovery, selection persistence, confirmations, access navigation, and existing transfer callbacks. |
+| `lib/sync/github/github_browser.dart` | Separate cookie-enabled mediator client; validated OAuth navigation and GitHub links | Preserve those boundaries; open validated installation/access-management links separately from OAuth. |
 | `lib/app/app.dart`, `lib/app/workspace.dart` | Creates configured GitHub API and passes feature callbacks | Pass one public GitHub App slug through composition; do not move GitHub state into Workspace. |
 | `lib/library/github_metadata.dart`, `library_controller.dart` | Strict non-secret `GitHubDestination` and queued destination save | Reuse unchanged destination shape and save operation; no new persistence fields. |
 | `Makefile` | Passes `GITHUB_MEDIATOR_URL` for run/release/build | Also pass public `GITHUB_APP_SLUG` consistently; preserve local ignored overrides. |
@@ -140,7 +140,7 @@ for hypothetical slow saves. Preserve save-failure handling.
 
 ### API discovery and repository resolution
 
-Keep the following values and operations in `lib/github/github_repositories.dart`:
+Keep the following values and operations in `lib/sync/github/github_repositories.dart`:
 
 - `GitHubInstallation`: installation ID, account login, validated management
   URL, and Contents permission needed for action availability.
@@ -415,7 +415,7 @@ execution requires overlapping writes or isolated build state.
 - [ ] Imports preserve additive merge/collision behavior and never trigger a
   commit. Local canvas capture, transfer interlock, logout retry, response/byte
   limits, and sanitized errors remain covered by existing tests.
-- [x] Run focused Chrome tests under `test/github/` and
+- [x] Run focused Chrome tests under `test/sync/github/` and
   `test/app/github_workspace_test.dart`, then `flutter analyze` and
   `flutter build web` with both configured public defines. Run the full Chrome
   suite once before any feature commit:

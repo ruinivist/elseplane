@@ -90,8 +90,8 @@ flowchart TB
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
 | `library/` | 2,300 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
 | `attachments/` | 400 | Stores media bytes by reference | [attachments.dart](../lib/attachments/attachments.dart) |
-| `github/` | 2,500 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
-| `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/publishing/publisher_native.dart) |
+| `github/` | 2,500 | Commits, imports and share links on web | [github_sync.dart](../lib/sync/github/github_sync.dart) |
+| `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/sync/publishing/publisher_native.dart) |
 | `settings/` | 700 | Settings dialog and theme choice | [settings_dialog.dart](../lib/settings/settings_dialog.dart) |
 | `ui/common/`, `theme/` | 3,800 | Shared widgets and colors | [theme.dart](../lib/theme/theme.dart) |
 
@@ -181,7 +181,7 @@ flowchart TB
 - A GitHub share link opens [`SharedCanvas`](../lib/app/shared_canvas.dart)
   instead of `Workspace`. It reuses `CanvasPage` but provides its own session,
   notifications and attachment store, and never touches the saved library. Its
-  store, [`GitHubShareAttachments`](../lib/github/github_share_attachments.dart),
+  store, [`GitHubShareAttachments`](../lib/sync/github/github_share_attachments.dart),
   downloads each file on first read and keeps it in memory.
 
 ## 3. The saved data

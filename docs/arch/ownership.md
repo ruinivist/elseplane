@@ -144,7 +144,7 @@ canvas and keeps the file picker in front of the cover.
 Platform-specific workspace events own pointer and visibility subscriptions. On web they
 also say when the person returns to the page.
 Linux supplies a `PublisherFactory` bound to the private support directory.
-Workspace creates one publisher after load and supplies the Settings slot. `lib/publishing/`
+Workspace creates one publisher after load and supplies the Settings slot. `lib/sync/publishing/`
 owns the mirror, publishing records, Git subprocesses and native Sync UI.
 There is no native GitHub client or share route.
 `app/app_platform_web.dart` creates the browser GitHub client from an HTTPS mediator URL

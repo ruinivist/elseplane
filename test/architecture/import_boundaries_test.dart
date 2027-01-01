@@ -69,8 +69,8 @@ final Map<String, Set<String>> _mayImport = {
   'library': _library,
   'library/widgets': {..._library, ..._ui},
   'library/previews': {..._library, 'library/widgets', ..._ui, 'ui/previews'},
-  'github': {..._library, ..._ui},
-  'publishing': {..._library, ..._ui},
+  'sync/github': {..._library, ..._ui},
+  'sync/publishing': {..._library, ..._ui},
   'settings': {'canvas/document', ..._ui},
   'app': {'*'},
   'main.dart': {'*'},
@@ -90,7 +90,7 @@ const Set<String> _noPresentation = {'canvas/session', ..._input, _clipboard, _c
 final _presentation = RegExp(r'^package:(material_ui/|infinite_lazy_grid/|flutter/(material|rendering)\.dart)');
 
 final _browser = RegExp(r'^dart:(js|html$)|^package:(web/|http/browser_client\.dart$)|(_web|github_browser)\.dart$');
-final _mayUseBrowser = RegExp(r'_web\.dart$|^github/github_browser\.dart$|^app/app_platform\.dart$');
+final _mayUseBrowser = RegExp(r'_web\.dart$|^sync/github/github_browser\.dart$|^app/app_platform\.dart$');
 final _native = RegExp(r'^dart:io$|^package:sqlite3/|_native\.dart$');
 final _mayUseNative = RegExp(r'_native\.dart$|^app/app_platform\.dart$');
 

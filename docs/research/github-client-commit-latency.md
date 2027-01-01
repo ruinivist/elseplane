@@ -6,9 +6,9 @@ Reviewed: 2026-12-27 (baseline `cbeca8c`; updated after `9e06d43`)
 
 Source and documentation review of Elseplane's browser-to-GitHub sync flow:
 
-- Implementation: [github_api.dart](../../lib/github/github_api.dart),
-  [github_controller.dart](../../lib/github/github_controller.dart),
-  [github_sync.dart](../../lib/github/github_sync.dart),
+- Implementation: [github_api.dart](../../lib/sync/github/github_api.dart),
+  [github_controller.dart](../../lib/sync/github/github_controller.dart),
+  [github_sync.dart](../../lib/sync/github/github_sync.dart),
   [canvas_transfer.dart](../../lib/project/canvas_transfer.dart), and
   [workspace.dart](../../lib/app/workspace.dart).
 - Contracts and decisions:
@@ -91,19 +91,19 @@ Notes on current implementation:
   `proposed`: commits reuse matching regular blobs anywhere in the captured
   tree via local SHA-1, and imports fetch distinct raw blobs with up to 8
   concurrent requests ([workspace.dart:405](../../lib/app/workspace.dart#L405),
-  [github_api.dart:289-292](../../lib/github/github_api.dart#L289-L292),
-  [github_api.dart:316-326](../../lib/github/github_api.dart#L316-L326)).
+  [github_api.dart:289-292](../../lib/sync/github/github_api.dart#L289-L292),
+  [github_api.dart:316-326](../../lib/sync/github/github_api.dart#L316-L326)).
 - **Every transfer repeats a serial preflight:** `_currentToken` hits the
   mediator, then `_verifyTransferDestination` calls `GET /user` and paginates
   `GET /user/installations/{id}/repositories` until it finds the repo
-  ([github_api.dart:816-898](../../lib/github/github_api.dart#L816-L898)).
+  ([github_api.dart:816-898](../../lib/sync/github/github_api.dart#L816-L898)).
 - **`restoreSession` duplicates auth calls:** `account()` and
   `discoverRepositories()` each call `POST /oauth/github/token` and `GET /user`
-  back to back ([github_controller.dart:29-36](../../lib/github/github_controller.dart#L29-L36),
-  [github_api.dart:194-210](../../lib/github/github_api.dart#L194-L210)).
+  back to back ([github_controller.dart:29-36](../../lib/sync/github/github_controller.dart#L29-L36),
+  [github_api.dart:194-210](../../lib/sync/github/github_api.dart#L194-L210)).
 - **Blob uploads are strictly sequential:** `_createBlob` runs inside a `for`
   loop using base64 JSON, and newly returned SHAs are not added back to
-  `existingBlobs` ([github_api.dart:321-326](../../lib/github/github_api.dart#L321-L326)).
+  `existingBlobs` ([github_api.dart:321-326](../../lib/sync/github/github_api.dart#L321-L326)).
   Identical *new* blobs at multiple paths in one commit would be uploaded twice.
 - **Import reads unreferenced attachments:** `decodeTransfer` downloads every
   `.canvas.json` and `attachments/*` file in the repository and filters
@@ -133,7 +133,7 @@ every accepted preflight, conflict, and blob-reuse guarantee:
 1. **Cache the access token in memory (`-1 RTT`, `-2` on restore).**
    `_currentToken` already parses and validates `expires_in` from the mediator
    response and then discards it
-   ([github_api.dart:829](../../lib/github/github_api.dart#L829)). Store
+   ([github_api.dart:829](../../lib/sync/github/github_api.dart#L829)). Store
    `{token, expiresAt}` in memory with a short safety buffer (for example,
    60 s), skip caching when `expires_in` is omitted, clear on `logout()` and
    `401`, and deduplicate concurrent token fetches. The current spec keeps

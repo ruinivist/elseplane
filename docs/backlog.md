@@ -137,7 +137,7 @@ confirmed behavior.
   starts over. Next: remember uploaded blob IDs until the commit succeeds.
 - **Slow Git pushes on desktop:** Every Git command stops after 60 seconds, so a
   large first push can fail on a slow connection. See `_git` in
-  `lib/publishing/git_repository_native.dart`. Next: allow pushes more time
+  `lib/sync/publishing/git_repository_native.dart`. Next: allow pushes more time
   without leaving a stuck one running forever.
 - **Deferred — transfer entry count and depth:** Many zero-byte files or deeply
   nested folders may consume CPU and memory despite the file size limit. No entry-count or

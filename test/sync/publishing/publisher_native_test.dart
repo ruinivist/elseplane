@@ -12,13 +12,13 @@ import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/publishing/publisher_native.dart';
+import 'package:elseplane/sync/publishing/publisher_native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import '../support/git_fixture.dart';
-import '../support/library_fixtures.dart';
+import '../../support/git_fixture.dart';
+import '../../support/library_fixtures.dart';
 
 class _Images extends TestAttachmentStore {
   final reading = Completer<void>();

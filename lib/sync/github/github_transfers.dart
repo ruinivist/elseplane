@@ -6,11 +6,11 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/github/github_share_link.dart' show isValidGitHubBranch, isValidGitHubRepositoryName;
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/portable_paths.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_share_link.dart' show isValidGitHubBranch, isValidGitHubRepositoryName;
 import 'package:http/http.dart' as http;
 
 final class GitHubConflict extends GitHubApiException {

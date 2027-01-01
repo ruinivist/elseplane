@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachment_store_native.dart';
-import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/canvas_store_native.dart';
-import 'package:elseplane/publishing/publisher.dart';
-import 'package:elseplane/publishing/publisher_native.dart';
+import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/publishing/publisher.dart';
+import 'package:elseplane/sync/publishing/publisher_native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';

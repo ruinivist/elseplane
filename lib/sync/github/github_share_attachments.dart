@@ -5,9 +5,9 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/github/github_public_share_client.dart';
-import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/project/portable_paths.dart';
+import 'package:elseplane/sync/github/github_public_share_client.dart';
+import 'package:elseplane/sync/github/github_share_link.dart';
 
 /// Downloads a file the first time it is read, and keeps files in memory as long as the page is open.
 ///

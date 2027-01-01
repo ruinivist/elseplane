@@ -1,7 +1,7 @@
 // Collects and validates the commit message for the current canvas.
 // Opened by the GitHub workflow before publishing the captured canvas.
 
-import 'package:elseplane/github/github_transfers.dart';
+import 'package:elseplane/sync/github/github_transfers.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;

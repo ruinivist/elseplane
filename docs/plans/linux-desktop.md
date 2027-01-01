@@ -16,7 +16,7 @@ launch was attempted. Installed tools do not prove plugin compatibility.
 
 - `lib/app/app.dart` defaults to IndexedDB and OPFS and reads the browser URL
   even when GitHub Sync is off. `lib/main.dart`, `lib/app/workspace.dart` and
-  `lib/github/github_sync.dart` also import `github_browser.dart`.
+  `lib/sync/github/github_sync.dart` also import `github_browser.dart`.
   Workspace uses JavaScript for pointer detection and page visibility.
   Runtime flags alone cannot exclude those imports from a native build.
 - `LibraryController` already queues saves, tracks revisions and debounces

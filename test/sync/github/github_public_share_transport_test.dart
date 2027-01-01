@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/github/github_public_share_client.dart';
-import 'package:elseplane/github/github_share_attachments.dart';
-import 'package:elseplane/github/github_share_link.dart';
+import 'package:elseplane/sync/github/github_public_share_client.dart';
+import 'package:elseplane/sync/github/github_share_attachments.dart';
+import 'package:elseplane/sync/github/github_share_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
-import '../canvas/frame_fixture.dart';
+import '../../canvas/frame_fixture.dart';
 
 const int _mib = 1024 * 1024;
 const int _mb = 1000 * 1000;
