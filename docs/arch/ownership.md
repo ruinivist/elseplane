@@ -4,66 +4,38 @@
 
 ```text
 lib/
-  main.dart                         # Initialise Flutter and start the app
-  app/
-    app.dart                         # Compose dependencies, theme, and root UI
-    platform_services.dart           # What the platform supplies to the app
-    workspace.dart                   # Connect editor, library, settings lifetimes
-    canvas_page.dart                 # Compose the canvas, title, controls and dialogs
-    canvas_cover.dart                # Covers a canvas that another window has or deleted
-    canvas_chrome.dart               # Place the floating controls
-  sync/
-    sync.dart                        # What Workspace knows about a sync, and what it lends one
-    github/                          # GitHub UI, API, session, and browser boundary
-    publishing/                      # Folder mirror, Git and their UI on Linux
+  main.dart            # Initialise Flutter and start the app
+  app/                 # Compose dependencies and the page; the web or native choice
   canvas/
-    document/                        # Saved values, JSON, links, outline edits, attachment discovery
-    geometry/                        # Paths, bounds, hit tests, transforms
-    session/                         # Document writes, interaction state, undo
-    search/                          # Find's text index, its worker and the order of results
-    input/                           # Choose, start, end and cancel gestures; keys
-      gestures/                      # One class per canvas drag, plus double-clicks
-    widgets/                         # Controls and colors elements and the view share
-    elements/                        # What all types share, then one folder per type
-      markdown/                      # The field Text blocks and shape labels share
-      previews/                      # Previews of element options and cards
-    view/                            # Grid, toolbar, menus, outline, clipboard, Find dialog
-  project/                           # Portable file tree: path rules, JSON, ZIP, demo
-  library/
-    canvas_library.dart               # The file tree, its rules and its stored form
-    github_metadata.dart              # Local GitHub destination and baselines
-    library_controller.dart           # The open canvas, saving and file actions
-    canvas_import.dart                # Plans an import and merges it into the library
-    canvas_store.dart                 # Claims, and the rules for reading and saving canvases
-    canvas_store_web.dart             # IndexedDB transactions and messages between windows
-    canvas_store_native.dart          # SQLite transactions
-    widgets/                          # File picker, file tree and import dialog
-    previews/
-  attachments/
-    attachments.dart                  # Store files by reference, never changing their bytes
-    media_files.dart                  # Read dropped, pasted and picked files
-    attachment_store.dart             # Byte-storage contract
-    attachment_reference.dart        # Pure canvas-relative reference validation
-    image_import.dart                 # Validate local images and PDFs before upload
-    attachment_store_web.dart         # Browser implementation
-    attachment_store_native.dart      # Desktop media files
-  settings/                          # Appearance controller and settings UI
-  theme/                             # Semantic theme, concrete styles, font resources
-  ui/
-    common/                          # App-wide Flutter primitives and the canvas title
-    previews/                        # Previews of those primitives
-test/                                # Mirrors the owner of each behavior
+    document/          # Saved values, JSON, links, outline edits, attachment discovery
+    geometry/          # Paths, bounds, hit tests, transforms
+    session/           # Document writes, interaction state, undo
+    search/            # Find's text index, its worker and the order of results
+    input/             # Choose, start, end and cancel gestures; keys
+      gestures/        # One class per canvas drag, plus double-clicks
+    widgets/           # Controls and colors elements and the view share
+    elements/          # What all types share, then one folder per type
+    view/              # Grid, toolbar, menus, outline, clipboard, Find dialog
+  project/             # Portable file tree: path rules, JSON, ZIP, demo
+  library/             # File tree, open canvas, saving, claims between windows, imports
+    widgets/           # File picker, file tree and import dialog
+  sync/                # What Workspace knows about a sync
+    github/            # GitHub UI, API, session and browser boundary
+    publishing/        # Folder mirror, Git and their UI on Linux
+  attachments/         # Files by reference, their byte storage, and image and PDF checks
+  settings/            # Appearance controller and settings UI
+  theme/               # Semantic theme, concrete styles, font resources
+  ui/common/           # App-wide Flutter primitives and the canvas title
+test/                  # Mirrors the owner of each behavior
 ```
 
-Create a file or folder when it has a responsibility; this tree does not require
-empty scaffolding.
-
-Code folders carry a short `README.md` that says what belongs there and what
-goes elsewhere. Keep file lists and allowed imports out of it. The
-[import test](../../test/architecture/import_boundaries_test.dart) holds the
-exact imports.
+Create a folder when it has a responsibility. Code folders carry a short `README.md` that
+says what belongs there and what goes elsewhere. Keep file lists and allowed imports out of it.
 
 ## Allowed dependencies
+
+This table gives the reasons. The [import test](../../test/architecture/import_boundaries_test.dart)
+holds the exact imports.
 
 Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that must run off the UI thread. Build tooling is shared; services and their runtime lifetimes belong to the calling feature. Workers do not own document writes or durability.
 
@@ -118,59 +90,51 @@ document invariants on edits.
 
 ## App and library ownership
 
-`main.dart` initializes Flutter and starts the app. `app/app.dart` constructs
-dependencies. It owns the `AppearanceController` from `settings/`, which holds
-the theme and saves each choice in order. `theme/themes.dart` lists the themes
-and their ids. `web/index.html` picks the saved theme for the loading page
-itself, because Dart has not started yet; afterwards the app keeps that page in
-step. A share route provides no controller, so its Settings omits Appearance
-while the viewer's saved theme still applies.
+`app/app.dart` owns the `AppearanceController` from `settings/`, which holds the theme and
+saves each choice in order. `theme/themes.dart` lists the themes and their ids.
+`web/index.html` picks the saved theme for the loading page itself, because Dart has not
+started yet; afterwards the app keeps that page in step. A share route provides no
+controller, so its Settings omits Appearance while the saved theme still applies. Settings
+preferences are independent of document history, and changing the theme never rewrites
+saved content.
 
-`Workspace` and `SharedCanvas` create and dispose their open session,
-attachment store connection and notifications, and provide them to the page
-below under the [Provider rules](../adr/0015-provider-for-shared-widget-state.md).
-Workspace also provides the library. A shared canvas provides
-only its temporary objects. Never provide the saved attachment store above
-both of them.
+`Workspace` and `SharedCanvas` create and dispose their open session, attachments and
+notifications, and provide them to the page below under the
+[Provider rules](../adr/0015-provider-for-shared-widget-state.md). Workspace also provides
+the library. Never provide the saved attachment store above both of them.
 
-Workspace owns the open editor session and passes its documents to the
-library. It also picks the files to import, opens the import dialog, and owns
-settings transfer callbacks and editor replacement after durable
-overwrite. The open dialog is the import: it holds every phase, and closing it stops
-the work at the next step. It blocks the canvas only while an edit would get lost: while an import is
-stored, and while the canvas is saved before closing the app or leaving for GitHub. Settings preferences are
-independent of document history, and changing the theme never rewrites saved
-content. Library durability details are in [persistence](persistence.md).
+Workspace passes each new document to the library, replaces the editor when the library
+opens or overwrites a canvas, picks the files to import and owns the transfer callbacks of
+Settings. It blocks the canvas only while an edit would get lost: while an import is stored,
+and while the canvas is saved before closing the app or leaving for GitHub. The open import
+dialog is the import: it holds every phase, and closing it stops the work at the next step.
 
 `LibraryController` alone knows whether this window still has its canvas, and decides what
 happens to unsaved work when it does not. Workspace only shows that state: it covers the
-canvas and keeps the file picker in front of the cover.
+canvas and keeps the file picker in front of the cover. Durability is in
+[persistence](persistence.md).
 
 `app/app_platform.dart` selects web or native composition at compile time. At startup it
 builds one `PlatformServices`: the library and attachment stores, file picking, and, where
 they exist, the sync and the share link that the app was opened with. Tests build their own.
-Platform-specific workspace events own pointer and visibility subscriptions. On web they
-also say when the person returns to the page.
+
+### Sync
 
 Workspace holds at most one [`Sync`](../../lib/sync/sync.dart) and doesn't know which one.
 It creates and starts it after the library has loaded, and keeps it across Settings opens and
-canvas switches. If that fails, a notification says so and the canvas opens anyway. A `Sync` has a settings widget. GitHub also has a title action and share
-links. `SyncHost` is everything a sync may use: the library, attachments, notifications, the
-input block, and the import dialog. A sync follows the open canvas through
+canvas switches. If that fails, a notification says so and the canvas opens anyway. A sync
+may use only what `SyncHost` lends it, and it follows the open canvas through
 `LibraryController`. In each folder a setup file joins the workflow with its settings widget,
-so the workflow never imports its UI. CanvasPage and Settings accept generic title actions
-and Sync content.
+so the workflow never imports its UI.
 
 - **Linux** uses the folder mirror, bound to the private support directory. There is no
   native GitHub client or share route.
 - **Web** uses GitHub if the build names an HTTPS mediator and a public GitHub App slug.
-  `github_browser.dart` reads them and supplies the sign-in callbacks. Hosted builds get both
-  from `GITHUB_MEDIATOR_URL` and `GITHUB_APP_SLUG`. The Docker build uses the browser's HTTPS
-  origin and loads the public slug from its own origin at startup.
+  Hosted builds get both from `GITHUB_MEDIATOR_URL` and `GITHUB_APP_SLUG`. The Docker build
+  uses the browser's HTTPS origin and loads the slug from there at startup.
 
-The GitHub feature owns session restoration, repository discovery and validation, baseline
-comparison, and GitHub transport and browser navigation. The library stores destinations and
-baselines. Installation IDs and credentials remain in memory.
+The library stores GitHub destinations and baselines. Installation IDs and credentials
+remain in memory.
 
 ## Design and file rules
 
