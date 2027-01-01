@@ -27,11 +27,12 @@ class PlatformAttachmentStore implements AttachmentStore {
     try {
       await writable.write(Uint8List.fromList(bytes).toJS).toDart;
       await writable.close().toDart;
-    } on Object catch (_) {
+    } on Object catch (error, stackTrace) {
       try {
         await writable.abort().toDart;
       } on Object catch (_) {}
-      rethrow;
+      // In a Wasm build, `rethrow` after an inner `catch` stops the app.
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
