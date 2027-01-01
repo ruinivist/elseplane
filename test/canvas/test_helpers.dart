@@ -44,7 +44,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../support/library_fixtures.dart';
 
-export '../support/library_fixtures.dart' show TestAttachmentStore, TestLibraryStore, TestProjectFiles;
+export '../support/library_fixtures.dart' show PausedCall, TestAttachmentStore, TestLibraryStore, TestProjectFiles;
 
 final onePixelPngBytes = Uint8List.fromList(
   base64Decode(
@@ -115,6 +115,8 @@ Widget testToolOptions({Future<void> Function(String) loadFont = loadTextFont}) 
 );
 
 class _IdleCanvasInput extends Fake with ChangeNotifier implements CanvasInput {
+  @override
+  bool get canRunCommand => true;
   @override
   void optionsPointerDown(PointerDownEvent event) {}
   @override

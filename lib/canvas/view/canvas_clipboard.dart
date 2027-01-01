@@ -124,12 +124,10 @@ class CanvasClipboard {
       _cutPayload = cut ? payload : null;
       _pointerReference = (payload, pointerPosition());
       if (cut) {
-        session.finishOperation();
-        session.remove([
+        session.delete([
           for (final entry in targetLifetimes!.entries)
             if (entry.value != null && identical(entry.value, session.elementLifetime(entry.key))) entry.key,
         ]);
-        session.finishOperation();
       }
     } on Object {
       if (!session.isLive) return;

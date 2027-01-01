@@ -24,16 +24,11 @@ class CanvasShortcuts {
     required this.nativeClipboard,
     required this.openLibrary,
     required this.openFind,
-    required this.arrange,
     required this.copy,
     required this.paste,
-    required this.delete,
     required this.closeMenu,
     required this.escape,
     required this.selectAll,
-    this.wrap,
-    this.ungroup,
-    this.toggleLock,
   });
 
   static const Map<CanvasTool, LogicalKeyboardKey> toolKeys = {
@@ -58,16 +53,11 @@ class CanvasShortcuts {
   final bool Function() nativeClipboard;
   final Future<void> Function() openLibrary;
   final bool Function() openFind;
-  final ValueChanged<ArrangeAction> arrange;
   final void Function({required bool cut}) copy;
   final VoidCallback paste;
-  final VoidCallback delete;
   final VoidCallback closeMenu;
   final VoidCallback escape;
   final VoidCallback selectAll;
-  final VoidCallback? wrap;
-  final VoidCallback? ungroup;
-  final VoidCallback? toggleLock;
 
   bool find(KeyEvent event) {
     if (!SingleActivator(
@@ -82,6 +72,7 @@ class CanvasShortcuts {
   }
 
   bool handle(KeyEvent event) {
+    final session = input.session;
     final keyboard = HardwareKeyboard.instance;
     final mac = macOS();
     // A release must count even when a menu, dialog or field owns the keyboard.
@@ -113,13 +104,13 @@ class CanvasShortcuts {
     final plainCommand = command && !keyboard.isAltPressed && !keyboard.isShiftPressed;
     final down = event is KeyDownEvent || event is KeyRepeatEvent;
     if ((!editing() || menuOpen()) && down && command && !keyboard.isAltPressed) {
-      final action = switch (event.logicalKey) {
-        LogicalKeyboardKey.keyG => keyboard.isShiftPressed ? ungroup : wrap,
-        LogicalKeyboardKey.keyL when keyboard.isShiftPressed => toggleLock,
+      final run = switch (event.logicalKey) {
+        LogicalKeyboardKey.keyG => keyboard.isShiftPressed ? session.ungroup : session.wrapInFrame,
+        LogicalKeyboardKey.keyL when keyboard.isShiftPressed => session.toggleLock,
         _ => null,
       };
-      if (action != null) {
-        if (event is KeyDownEvent) action();
+      if (run != null) {
+        if (event is KeyDownEvent) input.runCommand(() => run(session.selectedIds));
         return true;
       }
       final right =
@@ -129,10 +120,12 @@ class CanvasShortcuts {
           event.logicalKey == LogicalKeyboardKey.bracketLeft ||
           keyboard.isShiftPressed && event.logicalKey == LogicalKeyboardKey.braceLeft;
       if (right || left) {
-        arrange(switch (keyboard.isShiftPressed) {
+        final action = switch (keyboard.isShiftPressed) {
           true => right ? ArrangeAction.front : ArrangeAction.back,
           false => right ? ArrangeAction.forward : ArrangeAction.backward,
-        });
+        };
+        // The Arrange menu stays open for repeated use.
+        if (input.canRunCommand) session.arrange(session.selectedIds, action);
         return true;
       }
     }
@@ -151,7 +144,7 @@ class CanvasShortcuts {
       }
       if (plain &&
           (event.logicalKey == LogicalKeyboardKey.delete || event.logicalKey == LogicalKeyboardKey.backspace)) {
-        delete();
+        input.runCommand(() => session.delete(session.selectedIds));
         return true;
       }
       if (plain && event.logicalKey == LogicalKeyboardKey.escape) closeMenu();
@@ -175,11 +168,14 @@ class CanvasShortcuts {
       return true;
     }
     if (event is KeyDownEvent && plainCommand && event.logicalKey == LogicalKeyboardKey.keyD) {
-      return input.duplicate();
+      // Without a target, the browser keeps the key.
+      if (session.selectedIds.isEmpty) return false;
+      input.runCommand(() => session.duplicate(session.selectedIds, scale: input.viewport.scale));
+      return true;
     }
     if (event is KeyDownEvent && plainCommand && !nativeClipboard()) {
       if (event.logicalKey == LogicalKeyboardKey.keyC || event.logicalKey == LogicalKeyboardKey.keyX) {
-        if (input.session.selectedIds.isEmpty) return false;
+        if (session.selectedIds.isEmpty) return false;
         copy(cut: event.logicalKey == LogicalKeyboardKey.keyX);
         return true;
       }
@@ -200,12 +196,12 @@ class CanvasShortcuts {
       }
     }
     if (down && (event.logicalKey == LogicalKeyboardKey.delete || event.logicalKey == LogicalKeyboardKey.backspace)) {
-      delete();
+      input.runCommand(() => session.delete(session.selectedIds));
       return true;
     }
     if (event.logicalKey != LogicalKeyboardKey.space) return false;
     if (down) input.spaceHeld = true;
     // In Select, Space keeps its normal use, such as pressing a focused button.
-    return input.session.tool != CanvasTool.select;
+    return session.tool != CanvasTool.select;
   }
 }

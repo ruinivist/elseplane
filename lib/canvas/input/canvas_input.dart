@@ -4,7 +4,6 @@
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
@@ -128,11 +127,21 @@ class CanvasInput extends ChangeNotifier {
   /// Follow the samples in between by listening to the gesture itself.
   ActiveGesture? get gesture => _gesture;
 
-  /// Whether a press that has a gesture is still held. Canvas commands wait until it ends.
+  /// Whether a press that has a gesture is still held.
   bool get pressing => switch (_gesture) {
     ActiveGesture(:final pointer) => hasPointer(pointer),
     null => false,
   };
+
+  /// Whether a command may run now: the canvas is live, and no press is held or still ending.
+  bool get canRunCommand => !blocked && !pressing;
+
+  /// Closes the context menu, then runs [command] if one may run now.
+  void runCommand(VoidCallback command) {
+    onCloseMenu();
+    if (canRunCommand) command();
+  }
+
   bool hasPointer(int pointer) => _pointers.containsKey(pointer);
 
   CanvasInputTarget target(String id) => CanvasInputTarget._(this, id);
@@ -179,8 +188,6 @@ class CanvasInput extends ChangeNotifier {
   }
 
   void toggleTool(CanvasTool tool) => chooseTool(session.tool == tool ? CanvasTool.select : tool);
-
-  void finishOperation() => session.finishOperation();
 
   // A session edit (including a delayed paste) can close a drag before release.
   // Known and accepted: a slow paste landing mid-drag ends the drag. It is rare, so don't
@@ -506,25 +513,6 @@ class CanvasInput extends ChangeNotifier {
     return gesture.transforming = true;
   }
 
-  /// Leaves the operation open and returns the ID of each copy by that of its original.
-  Map<String, String> _insertCopies(Iterable<String> targets, Offset offset) {
-    final copies = cloneElements(captureElements(session, targets));
-    session.insert([for (final value in copies.elements) moveElement(value, offset)], finish: false);
-    return copies.ids;
-  }
-
-  bool duplicate() {
-    final targets = session.selectedIds;
-    if (targets.isEmpty) return false;
-    endInteraction();
-    final copies = _insertCopies(targets, const Offset(24, 24) / viewport.scale).values.toSet();
-    session
-      ..drop(copies)
-      ..setSelection(topLevelIds(copies.map(session.element).nonNulls))
-      ..finishOperation();
-    return true;
-  }
-
   void _move(WidgetGesture gesture, Offset screenDelta) {
     if (blocked || session.tool != CanvasTool.select || modifierPressed.value || screenDelta == Offset.zero) return;
     if (session.element(gesture.id) == null) return;
@@ -535,7 +523,7 @@ class CanvasInput extends ChangeNotifier {
         final targets = session.isSelected(gesture.id) ? session.selectedIds : {gesture.id};
         final movable = targets.where((id) => !session.isLocked(id));
         gesture
-          ..copies = _insertCopies(movable, Offset.zero)
+          ..copies = session.insertDragCopies(movable, Offset.zero)
           ..transforming = true;
       }
     } else {
@@ -688,7 +676,7 @@ class CanvasInputTarget {
     if (!current || gesture is! WidgetGesture) return;
     input
       .._finishMove(gesture, commit: commit)
-      ..finishOperation();
+      ..session.finishOperation();
     _sequence = null;
   }
 

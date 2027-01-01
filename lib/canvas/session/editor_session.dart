@@ -9,8 +9,11 @@ import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/media_geometry.dart';
+import 'package:elseplane/canvas/session/code_fence.dart';
 import 'package:elseplane/canvas/session/editor_history.dart';
+import 'package:elseplane/canvas/session/element_cloning.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 // ---------- Context and defaults ----------
 
@@ -301,11 +304,7 @@ class EditorSession extends ChangeNotifier {
     return listEquals(root, next) || !fits(next, 1) ? null : next;
   }
 
-  void _commitOutline(List<CanvasOutlineNode> outline) {
-    finishOperation();
-    _publish(document.copyWith(outline: outline));
-    finishOperation();
-  }
+  void _commitOutline(List<CanvasOutlineNode> outline) => _commit(document.copyWith(outline: outline));
 
   static CanvasOutlineNode? _findOutlineNode(List<CanvasOutlineNode> nodes, String id) {
     for (final node in nodes) {
@@ -336,54 +335,71 @@ class EditorSession extends ChangeNotifier {
   }
 
   /// With a [result], also returns to Select and applies it in the same operation.
-  void insert(List<CanvasElementData> values, {CanvasInteraction? result, bool finish = true}) {
+  void insert(List<CanvasElementData> values, {CanvasInteraction? result}) {
     if (!_live || values.isEmpty) return;
+    _commit(_withInserted(values), result: result);
+  }
+
+  CanvasDocument _withInserted(List<CanvasElementData> values) {
     final next = document.copyWith(
       elements: [...values.whereType<FrameElementData>(), ...document.elements, ...values.whereType<FrameMemberData>()],
     );
     _validateDocument(next);
-    finishOperation();
-    if (result != null) {
-      _tool = CanvasTool.select;
-      _interaction = result;
-    }
-    _publish(next);
-    if (finish) finishOperation();
+    return next;
   }
 
-  void convertElements(Iterable<CanvasElementData> replacements) {
-    if (!_live) return;
-    final converted = <String, CanvasElementData>{};
-    final removedFromOutline = <String>{};
-    for (final value in replacements) {
-      final current = element(value.id);
-      if (converted.containsKey(value.id) ||
-          !(current is TextElementData && value is CodeElementData ||
-              current is CodeElementData && value is TextElementData)) {
-        throw ArgumentError('Expected a unique Text or Code block of the opposite type');
-      }
-      converted[value.id] = value;
-      if (current is TextElementData) removedFromOutline.add(value.id);
-    }
-    if (converted.isEmpty) return;
-    final next = document.copyWith(
-      elements: [for (final value in document.elements) converted[value.id] ?? value],
-      outline: _pruneOutline(document.outline, removedFromOutline),
-    );
-    _validateDocument(next);
+  /// Adds copies of [ids] and selects them. At [scale], they appear at a fixed distance on screen.
+  void duplicate(Set<String> ids, {required double scale}) {
+    if (!_live || ids.isEmpty) return;
+    final copies = insertDragCopies(ids, const Offset(24, 24) / scale).values.toSet();
+    drop(copies);
+    setSelection(topLevelIds(copies.map(element).nonNulls));
     finishOperation();
-    _interaction = Selection(converted.keys);
+  }
+
+  /// Returns the ID of each copy by that of its original. Leaves the undo step open for the drag.
+  Map<String, String> insertDragCopies(Iterable<String> ids, Offset offset) {
+    final copies = cloneElements(captureElements(this, ids));
+    final next = _withInserted([for (final value in copies.elements) moveElement(value, offset)]);
+    finishOperation();
     _publish(next);
+    return copies.ids;
+  }
+
+  /// Turns Text blocks into Code and Code into Text in [fontFamily], and selects the results.
+  void convert(Set<String> ids, {required String fontFamily}) {
+    final converted = {
+      for (final id in ids)
+        if (element(id) case final TextElementData text)
+          id: codeFromText(text)
+        else if (element(id) case final CodeElementData code)
+          id: textFromCode(code, fontFamily: fontFamily),
+    };
+    if (converted.isEmpty) return;
+    _commit(
+      document.copyWith(
+        elements: [for (final value in document.elements) converted[value.id] ?? value],
+        outline: _pruneOutline(document.outline, ids),
+      ),
+      result: Selection(converted.keys),
+    );
+  }
+
+  void delete(Iterable<String> ids) {
+    final removed = ids.toSet();
+    if (!_live || !removed.any((id) => element(id) != null)) return;
     finishOperation();
+    _remove(removed);
+    finishOperation();
+  }
+
+  /// Removes what the eraser touches, except locked elements. Leaves the undo step open for the drag.
+  void erase(Iterable<String> ids) {
+    final removed = ids.where((id) => element(id) != null && !isLocked(id)).toSet();
+    if (removed.isNotEmpty) _remove(removed);
   }
 
   /// Arrows attached to a removed element stay where they are and end freely.
-  void remove(Iterable<String> ids) {
-    if (!_live) return;
-    final removed = ids.toSet();
-    if (removed.any((id) => element(id) != null)) _remove(removed);
-  }
-
   void _remove(Set<String> removed, {Set<String> detach = const {}}) {
     final elements = <CanvasElementData>[];
     for (var value in document.elements) {
@@ -417,7 +433,7 @@ class EditorSession extends ChangeNotifier {
     )..validate();
   }
 
-  void setBackground(CanvasBackgroundKind value) => _publish(document.copyWith(background: value));
+  void setBackground(CanvasBackgroundKind value) => _commit(document.copyWith(background: value));
 
   bool ownerLocked(CanvasElementData? value) => value is FrameMemberData && element(value.frameId)?.locked == true;
   bool isLocked(String id) => element(id)?.locked == true || ownerLocked(element(id));
@@ -441,12 +457,8 @@ class EditorSession extends ChangeNotifier {
   }
 
   void toggleLock(Set<String> ids) {
-    if (!_live) return;
     final change = lockChange(ids);
-    if (change.ids.isEmpty) return;
-    finishOperation();
-    _change(change.ids, (v) => v.copyWith(locked: change.lock));
-    finishOperation();
+    _commit(_changed(document, change.ids, (v) => v.copyWith(locked: change.lock)));
   }
 
   void setFrameName(String id, String name) => _change([id], (v) => (v as FrameElementData).copyWith(name: name));
@@ -462,24 +474,26 @@ class EditorSession extends ChangeNotifier {
   });
 
   void fitFrame(String id) {
-    if (!_live) return;
     final frame = element(id);
     if (frame is! FrameElementData || frame.locked) return;
     final contents = members(id).toList();
     if (contents.isEmpty) return;
     final rect = layout.frameAround(contents);
-    editOption<FrameElementData>(id, (frame) => frame.copyWith(position: rect.topLeft, size: rect.size));
+    _commit(_changed(document, {id}, (_) => frame.copyWith(position: rect.topLeft, size: rect.size)));
   }
 
   bool canTransfer(Set<String> ids) =>
       ids.isNotEmpty && ids.every((id) => element(id) is FrameMemberData && !ownerLocked(element(id)));
 
   void transfer(Set<String> ids, String? owner) {
-    if (!_live) return;
     if (!canTransfer(ids) || owner != null && (element(owner) is! FrameElementData || isLocked(owner))) return;
-    finishOperation();
-    _change(ids, (v) => (v as FrameMemberData).copyWith(frameId: owner, clearFrameId: owner == null, autoFrame: false));
-    finishOperation();
+    _commit(
+      _changed(
+        document,
+        ids,
+        (v) => (v as FrameMemberData).copyWith(frameId: owner, clearFrameId: owner == null, autoFrame: false),
+      ),
+    );
   }
 
   void ungroup(Set<String> ids) {
@@ -570,36 +584,49 @@ class EditorSession extends ChangeNotifier {
   }
 
   void setAutoFrame(Set<String> ids, {required bool enabled}) {
-    if (!_live || !canTransfer(ids)) return;
+    if (!canTransfer(ids)) return;
     final owners = enabled ? resolveFrames(ids.map((id) => element(id)! as FrameMemberData)) : null;
-    finishOperation();
-    _change(
-      ids,
-      (v) => (v as FrameMemberData).copyWith(
-        autoFrame: enabled,
-        frameId: owners?[v.id],
-        clearFrameId: enabled && owners?[v.id] == null,
+    _commit(
+      _changed(
+        document,
+        ids,
+        (v) => (v as FrameMemberData).copyWith(
+          autoFrame: enabled,
+          frameId: owners?[v.id],
+          clearFrameId: enabled && owners?[v.id] == null,
+        ),
       ),
     );
-    finishOperation();
   }
 
-  void createFrame(FrameElementData frame, {Set<String>? wrap}) {
-    if (!_live || wrap != null && !canTransfer(wrap)) return;
-    final adopted =
-        wrap ??
-        resolveFrames(
-          document.elements.whereType<FrameMemberData>().where((v) => v.frameId == null && v.autoFrame),
-          drawn: frame,
-        ).entries.where((e) => e.value != null).map((e) => e.key).toSet();
+  /// Adds a frame at [rect], which takes the free elements inside it.
+  void createFrame(Rect rect) {
+    final frame = _newFrame(rect);
+    final adopted = resolveFrames(
+      document.elements.whereType<FrameMemberData>().where((v) => v.frameId == null && v.autoFrame),
+      drawn: frame,
+    ).entries.where((e) => e.value != null).map((e) => e.key).toSet();
+    _insertFrame(frame, adopted, auto: true);
+  }
+
+  void wrapInFrame(Set<String> ids) {
+    if (!canTransfer(ids)) return;
+    _insertFrame(_newFrame(layout.frameAround(ids.map((id) => element(id)!))), ids, auto: false);
+  }
+
+  static FrameElementData _newFrame(Rect rect) => FrameElementData(
+    id: const Uuid().v4(),
+    position: rect.topLeft,
+    size: rect.size,
+    color: defaultCanvasColor,
+  );
+
+  void _insertFrame(FrameElementData frame, Set<String> adopted, {required bool auto}) {
     final next = document.copyWith(
       elements: [
         frame,
         for (final v in document.elements)
-          if (v is FrameMemberData && adopted.contains(v.id))
-            v.copyWith(frameId: frame.id, autoFrame: wrap == null)
-          else
-            v,
+          if (v is FrameMemberData && adopted.contains(v.id)) v.copyWith(frameId: frame.id, autoFrame: auto) else v,
       ],
       outline: [
         ...document.outline,
@@ -607,11 +634,7 @@ class EditorSession extends ChangeNotifier {
       ],
     );
     _validateDocument(next);
-    finishOperation();
-    _tool = CanvasTool.select;
-    _interaction = Selection([frame.id]);
-    _publish(next);
-    finishOperation();
+    _commit(next, result: Selection([frame.id]));
   }
 
   void _transform(Iterable<String> ids, CanvasElementData Function(CanvasElementData) change, {bool promote = false}) =>
@@ -732,7 +755,7 @@ class EditorSession extends ChangeNotifier {
   void arrange(Set<String> ids, ArrangeAction action) {
     final order = layout.arrangedOrder(ids, action);
     if (order == null) return;
-    _publish(
+    _commit(
       document.copyWith(
         elements: [
           for (final id in order)
@@ -750,10 +773,23 @@ class EditorSession extends ChangeNotifier {
         if (targets.contains(a.id)) a.copyWith(autoArrange: value) else a,
     ];
     final promoted = value ? next.where((a) => targets.contains(a.id)).toList() : <CanvasElementData>[];
-    _publish(document.copyWith(elements: value ? [...next.where((a) => !targets.contains(a.id)), ...promoted] : next));
+    _commit(document.copyWith(elements: value ? [...next.where((a) => !targets.contains(a.id)), ...promoted] : next));
   }
 
   // ---------- Publication and lifetime ----------
+
+  /// Applies [next] as its own undo step. Without a change, the open step, such as typing, goes on.
+  /// With a [result], also returns to Select and applies it.
+  void _commit(CanvasDocument next, {CanvasInteraction? result}) {
+    if (!_live || next == document) return;
+    finishOperation();
+    if (result != null) {
+      _tool = CanvasTool.select;
+      _interaction = result;
+    }
+    _publish(next);
+    finishOperation();
+  }
 
   void _change(Iterable<String> ids, CanvasElementData Function(CanvasElementData) change, {bool promote = false}) {
     if (!_live) return;

@@ -34,7 +34,6 @@ import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/canvas_shortcuts.dart';
 import 'package:elseplane/canvas/input/gestures/marquee_gesture.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
-import 'package:elseplane/canvas/session/code_fence.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_background.dart';
 import 'package:elseplane/canvas/view/canvas_clipboard.dart';
@@ -272,7 +271,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       onStroke: _addStroke,
       onArrow: _addArrow,
       onShape: _addShape,
-      onFrame: _createFrame,
+      onFrame: _session.createFrame,
       onMarquee: _publishElementRenderStates,
     )..addListener(_inputChanged);
     _session.addListener(_project);
@@ -308,20 +307,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       nativeClipboard: () => _clipboardEvents != null,
       openLibrary: () => widget.onOpenLibrary(_input),
       openFind: _openFind,
-      arrange: (action) => _arrange(action, _session.selectedIds),
-      copy: ({required cut}) {
-        _closeContextMenu();
+      copy: ({required cut}) => _input.runCommand(() {
         if (_canCopyDirectly) unawaited(_clipboard.copy(null, cut: cut));
-      },
+      }),
       paste: () {
         final position = _objectMenu.value?.position;
-        _closeContextMenu();
-        if (_canPasteDirectly) unawaited(_pasteSelection(null, position: position));
-      },
-      delete: () {
-        final targets = _selectedInStackingOrder;
-        _closeContextMenu();
-        _removeElements(targets);
+        _input.runCommand(() {
+          if (_canPasteDirectly) unawaited(_pasteSelection(null, position: position));
+        });
       },
       closeMenu: _closeContextMenu,
       escape: () {
@@ -337,9 +330,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         }
       },
       selectAll: _selectAll,
-      wrap: () => _command(_wrap),
-      ungroup: () => _command(_session.ungroup),
-      toggleLock: () => _command(_session.toggleLock),
     );
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     FocusManager.instance.addEarlyKeyEventHandler(_handleFindKey);
@@ -511,7 +501,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   void _showMenu(Offset position, {bool arrangeOnly = false}) {
-    _finishHistoryOperation();
+    _session.finishOperation();
     _dropHovering.value = false;
     // Reopening would otherwise close the old menu after the new menu is stored.
     if (_contextMenuController.isOpen) _closeContextMenu();
@@ -552,20 +542,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   bool _canArrange(ArrangeAction action, Set<String> ids) => _session.layout.arrangedOrder(ids, action) != null;
 
-  void _arrange(ArrangeAction action, Set<String> ids) {
-    if (!_canArrange(action, ids)) return;
-    _finishHistoryOperation();
-    _session.arrange(ids, action);
-    _finishHistoryOperation();
-  }
-
-  void _setAutoArrange(List<CanvasElementData> targets, bool value) {
-    if (targets.isEmpty || targets.any((model) => _session.element(model.id) == null)) return;
-    _finishHistoryOperation();
-    _session.setAutoArrange(targets.map((model) => model.id), value: value);
-    _finishHistoryOperation();
-  }
-
   void _promoteAuto(Iterable<CanvasElementData> targets, {bool contentChanged = false}) {
     if (!_documentLoaded || (!contentChanged && _canvasInputBlocked)) return;
     _session.promoteAuto(targets.where((a) => _session.element(a.id) != null).map((model) => model.id));
@@ -574,11 +550,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   bool get _canCopyDirectly => widget.writeClipboardText != null || SystemClipboard.instance != null;
 
   bool get _canPasteDirectly => widget.readClipboard != null || SystemClipboard.instance != null;
-
-  void _dispatchContextMenuAction(VoidCallback action) {
-    _closeContextMenu();
-    action();
-  }
 
   List<List<ContextMenuAction>> _arrangeContextMenuActions({bool standalone = false}) {
     final targets = _selectedInStackingOrder;
@@ -594,7 +565,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         label: label,
         focusNode: focus ? _contextMenuFocusNode : null,
         icon: icon,
-        onPressed: enabled ? () => _arrange(action, _session.selectedIds) : null,
+        onPressed: enabled
+            ? () {
+                if (_input.canRunCommand) _session.arrange(_session.selectedIds, action);
+              }
+            : null,
         closeOnActivate: false,
         shortcut: SingleActivator(
           action == ArrangeAction.forward || action == ArrangeAction.front
@@ -615,10 +590,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             value: auto,
             focusNode: standalone ? _contextMenuFocusNode : null,
             onPressed: () {
-              final targets = _selectedInStackingOrder;
-              final liveMembers = targets.where((value) => value is! FrameElementData);
-              if (liveMembers.isEmpty) return;
-              _setAutoArrange(targets, !liveMembers.every((model) => model.autoArrange));
+              final live = _selectedInStackingOrder.where((value) => value is! FrameElementData);
+              if (live.isEmpty || !_input.canRunCommand) return;
+              _session.setAutoArrange(_session.selectedIds, value: !live.every((model) => model.autoArrange));
             },
             closeOnActivate: false,
           ),
@@ -653,8 +627,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     }
     final auto = members.every((v) => v.autoFrame);
     final lock = _session.lockChange(ids);
-    VoidCallback run(VoidCallback action) =>
-        () => _dispatchContextMenuAction(action);
+    VoidCallback run(VoidCallback command) =>
+        () => _input.runCommand(command);
     return [
       [
         if (targets.isNotEmpty) ...[
@@ -670,17 +644,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             icon: LucideIcons.scissors,
             shortcut: shortcut(LogicalKeyboardKey.keyX),
             focusNode: frame == null && _canCopyDirectly ? _contextMenuFocusNode : null,
-            onPressed: _canCopyDirectly
-                ? () => _dispatchContextMenuAction(() => unawaited(_clipboard.copy(null, cut: true)))
-                : null,
+            onPressed: _canCopyDirectly ? run(() => unawaited(_clipboard.copy(null, cut: true))) : null,
           ),
           ContextMenuAction(
             label: 'Copy',
             icon: LucideIcons.copy,
             shortcut: shortcut(LogicalKeyboardKey.keyC),
-            onPressed: _canCopyDirectly
-                ? () => _dispatchContextMenuAction(() => unawaited(_clipboard.copy(null)))
-                : null,
+            onPressed: _canCopyDirectly ? run(() => unawaited(_clipboard.copy(null))) : null,
           ),
         ],
         ContextMenuAction(
@@ -690,9 +660,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           focusNode: frame == null && (targets.isEmpty || !_canCopyDirectly) && _canPasteDirectly
               ? _contextMenuFocusNode
               : null,
-          onPressed: _canPasteDirectly
-              ? () => _dispatchContextMenuAction(() => unawaited(_pasteSelection(null, position: position)))
-              : null,
+          onPressed: _canPasteDirectly ? run(() => unawaited(_pasteSelection(null, position: position))) : null,
         ),
       ],
       if (targets.isNotEmpty) ...[
@@ -714,7 +682,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               label: 'Frame selection',
               icon: LucideIcons.frame,
               shortcut: shortcut(LogicalKeyboardKey.keyG),
-              onPressed: transfer ? run(() => _wrap(ids)) : null,
+              onPressed: transfer ? run(() => _session.wrapInFrame(ids)) : null,
             ),
             ContextMenuAction(
               label: 'Frame',
@@ -762,17 +730,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             ContextMenuAction(
               label: 'Convert to code',
               icon: LucideIcons.codeXml,
-              onPressed: () => _dispatchContextMenuAction(
-                () => _session.convertElements(targets.cast<TextElementData>().map(_toCode)),
-              ),
+              onPressed: run(() => _session.convert(ids, fontFamily: defaultFontFamily)),
             ),
           if (targets.every((value) => value is CodeElementData))
             ContextMenuAction(
               label: 'Convert to text',
               icon: LucideIcons.type,
-              onPressed: () => _dispatchContextMenuAction(
-                () => _session.convertElements(targets.cast<CodeElementData>().map(_toText)),
-              ),
+              onPressed: run(() => _session.convert(ids, fontFamily: defaultFontFamily)),
             ),
         ],
         [
@@ -788,7 +752,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
             icon: BIcons.delete,
             destructive: true,
             shortcut: SingleActivator(macOS ? LogicalKeyboardKey.backspace : LogicalKeyboardKey.delete),
-            onPressed: () => _dispatchContextMenuAction(() => _removeElements(targets)),
+            onPressed: run(() => _session.delete(ids)),
           ),
         ],
       ],
@@ -1216,41 +1180,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _handleCanvasPointerHover(PointerHoverEvent event) => _input.hover(event);
 
-  CodeElementData _toCode(TextElementData text) {
-    final code = parseSingleFencedCodeBlock(text.markdown);
-    return CodeElementData(
-      id: text.id,
-      position: text.position,
-      rotation: text.rotation,
-      autoArrange: text.autoArrange,
-      frameId: text.frameId,
-      autoFrame: text.autoFrame,
-      locked: text.locked,
-      background: text.style.background,
-      size: Size(
-        math.max(codeBlockMinimumSize.width, text.size.width),
-        math.max(codeBlockMinimumSize.height, text.size.height),
-      ),
-      language: code?.language ?? CodeLanguage.plainText,
-      source: code?.source ?? text.markdown,
-      title: '',
-      showLineNumbers: true,
-    );
-  }
-
-  TextElementData _toText(CodeElementData code) => TextElementData(
-    id: code.id,
-    position: code.position,
-    rotation: code.rotation,
-    autoArrange: code.autoArrange,
-    frameId: code.frameId,
-    autoFrame: code.autoFrame,
-    locked: code.locked,
-    size: code.size,
-    markdown: formatCodeBlockAsMarkdown(code),
-    style: TextNodeStyle(fontFamily: defaultFontFamily, color: defaultCanvasColor, background: code.background),
-  );
-
   CodeElementData _newCodeBlock(
     Offset position,
     Size size,
@@ -1290,25 +1219,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         math.min(preferred.height, (viewport.height - 32) / scale),
       ),
     );
-  }
-
-  void _createFrame(Rect rect, {Set<String>? wrap}) {
-    if (!_documentLoaded) return;
-    _session.createFrame(
-      FrameElementData(id: const Uuid().v4(), position: rect.topLeft, size: rect.size, color: defaultCanvasColor),
-      wrap: wrap,
-    );
-  }
-
-  void _wrap(Set<String> ids) {
-    if (!_session.canTransfer(ids)) return;
-    _createFrame(_session.layout.frameAround(ids.map((id) => _session.element(id)!)), wrap: ids);
-  }
-
-  void _command(ValueChanged<Set<String>> action) {
-    final ids = _selectedInStackingOrder.map((v) => v.id).toSet();
-    _closeContextMenu();
-    if (ids.isNotEmpty) action(ids);
   }
 
   void _addStroke(PenElementData value) {
@@ -1421,17 +1331,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _handleWebCut(ClipboardWriteEvent event) => _handleWebWrite(event, cut: true);
 
   void _handleWebWrite(ClipboardWriteEvent event, {required bool cut}) {
-    if (_input.pressing) return;
-    _closeContextMenu();
-    unawaited(_clipboard.copy(event, cut: cut));
+    _input.runCommand(() => unawaited(_clipboard.copy(event, cut: cut)));
   }
 
   void _handleWebPaste(ClipboardReadEvent event) {
-    if (!_documentLoaded || _filePickerOpen || _input.pressing) return;
+    if (_filePickerOpen) return;
     if (ModalRoute.of(context)?.isCurrent == false || _editingElement) return;
     final position = _objectMenu.value?.position;
-    _closeContextMenu();
-    unawaited(_pasteSelection(event.getClipboardReader(), position: position));
+    _input.runCommand(() => unawaited(_pasteSelection(event.getClipboardReader(), position: position)));
   }
 
   Future<void> _pasteSelection(Future<ClipboardReader>? reader, {Offset? position}) {
@@ -1445,17 +1352,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   }
 
   MediaElementData _newMediaData(String url) => _clipboard.newMedia(url);
-
-  // ---------- Erasing ----------
-
-  void _removeElements(Iterable<CanvasElementData> models, {bool finishHistory = true}) {
-    if (!_documentLoaded) return;
-    final ids = models.where((a) => _session.element(a.id) != null).map((model) => model.id).toList();
-    if (ids.isEmpty) return;
-    if (finishHistory) _finishHistoryOperation();
-    _session.remove(ids);
-    if (finishHistory) _finishHistoryOperation();
-  }
 
   void _detachModels(List<CanvasElementData> values) {
     if (values.isEmpty) return;
@@ -1622,10 +1518,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     return [for (final item in ranked) item.row];
   }
 
-  // ---------- History ----------
-
-  void _finishHistoryOperation() => _input.finishOperation();
-
   // ---------- Rendering ----------
 
   _ResizeHandleSpec? _resizeHandleSpec(CanvasElementData anchor, Offset bodyOffset) => switch (anchor) {
@@ -1711,16 +1603,16 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                               locked: locked,
                               onLock: lock.ids.isEmpty
                                   ? null
-                                  : () => _session
-                                      ..endTyping()
-                                      ..toggleLock({anchor.id}),
+                                  : () => _input.runCommand(
+                                      () => _session
+                                        ..endTyping()
+                                        ..toggleLock({anchor.id}),
+                                    ),
                               rotation: _rotation(anchor),
                               onMove: (delta) => _moveSelectedChildren(anchor, delta),
                               onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
                               onRotate: _canRotate(anchor) ? (angle) => _rotateElement(anchor, angle) : null,
-                              onDelete: () {
-                                if (!_canvasInputBlocked) _removeElements([anchor]);
-                              },
+                              onDelete: () => _input.runCommand(() => _session.delete([anchor.id])),
                               onTransformEnd: target.finish,
                               rotationCenter: () => _elementCenter(anchor),
                             ),
@@ -1822,14 +1714,16 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         .ids;
     if (ids.length < 2) return const SizedBox.shrink();
     final lock = _session.lockChange(ids);
+    VoidCallback run(VoidCallback command) =>
+        () => _input.runCommand(command);
     final popup = SelectionPopup(
       count: ids.length,
       lock: lock.lock,
       onArrange: (bounds) => _showMenu(_arrangeMenuPosition(bounds), arrangeOnly: true),
-      onLock: lock.ids.isEmpty ? null : () => _session.toggleLock(ids),
-      onFrame: _session.canTransfer(ids) ? () => _wrap(ids) : null,
-      onDuplicate: _input.duplicate,
-      onDelete: () => _removeElements(_selectedInStackingOrder),
+      onLock: lock.ids.isEmpty ? null : run(() => _session.toggleLock(ids)),
+      onFrame: _session.canTransfer(ids) ? run(() => _session.wrapInFrame(ids)) : null,
+      onDuplicate: run(() => _session.duplicate(ids, scale: scale)),
+      onDelete: run(() => _session.delete(ids)),
     );
     return ListenableBuilder(
       listenable: _canvasController,

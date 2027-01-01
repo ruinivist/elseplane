@@ -281,7 +281,7 @@ void main() {
     resources.session.setMediaUrl(first.id, removedUrl);
     resources.loadLinkPreview();
     await Future<void>.delayed(Duration.zero);
-    resources.session.remove([first.id]);
+    resources.session.delete([first.id]);
     responses['https://www.youtube.com/watch?v=9bZkp7q19f0']!.complete(_metadataResponse('Removed'));
     await Future<void>.delayed(Duration.zero);
     expect(resources.linkMetadata, isNull);

@@ -1,6 +1,7 @@
 // Converts between Markdown fences and canvas code blocks.
 
 import 'dart:math' as math;
+import 'dart:ui' show Size;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 
@@ -59,3 +60,38 @@ String formatCodeBlockAsMarkdown(CodeElementData code) {
   final separator = code.source.endsWith('\r') ? '\r\n' : '\n';
   return '$fence${code.language.name}\n${code.source}$separator$fence';
 }
+
+CodeElementData codeFromText(TextElementData text) {
+  final code = parseSingleFencedCodeBlock(text.markdown);
+  return CodeElementData(
+    id: text.id,
+    position: text.position,
+    rotation: text.rotation,
+    autoArrange: text.autoArrange,
+    frameId: text.frameId,
+    autoFrame: text.autoFrame,
+    locked: text.locked,
+    background: text.style.background,
+    size: Size(
+      math.max(codeBlockMinimumSize.width, text.size.width),
+      math.max(codeBlockMinimumSize.height, text.size.height),
+    ),
+    language: code?.language ?? CodeLanguage.plainText,
+    source: code?.source ?? text.markdown,
+    title: '',
+    showLineNumbers: true,
+  );
+}
+
+TextElementData textFromCode(CodeElementData code, {required String fontFamily}) => TextElementData(
+  id: code.id,
+  position: code.position,
+  rotation: code.rotation,
+  autoArrange: code.autoArrange,
+  frameId: code.frameId,
+  autoFrame: code.autoFrame,
+  locked: code.locked,
+  size: code.size,
+  markdown: formatCodeBlockAsMarkdown(code),
+  style: TextNodeStyle(fontFamily: fontFamily, color: defaultCanvasColor, background: code.background),
+);

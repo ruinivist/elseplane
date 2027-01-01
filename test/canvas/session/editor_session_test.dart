@@ -174,11 +174,12 @@ void main() {
       _shape('b').copyWith(locked: true),
       _shape('c').copyWith(autoFrame: false),
       _attachedArrow,
-    ])..createFrame(f);
-    expect(session.members('f').map((v) => v.id), ['a', 'b', 'arrow']);
+    ])..createFrame(f.position & f.size);
+    final id = session.selectedIds.single;
+    expect(session.members(id).map((v) => v.id), ['a', 'b', 'arrow']);
     final before = session.document;
     session
-      ..move(['f', 'a'], const Offset(20, 30))
+      ..move([id, 'a'], const Offset(20, 30))
       ..finishOperation();
     expect((session.element('a')! as ShapeElementData).position, const Offset(20, 30));
     expect((session.element('b')! as ShapeElementData).position, Offset.zero);
@@ -186,13 +187,13 @@ void main() {
     session.undo();
     expect(session.document, before);
     session
-      ..toggleLock({'f'})
-      ..move(['a', 'f', 'c'], const Offset(5, 5))
-      ..resizeFrame('f', const Offset(70, 70))
+      ..toggleLock({id})
+      ..move(['a', id, 'c'], const Offset(5, 5))
+      ..resizeFrame(id, const Offset(70, 70))
       ..resize('a', const Offset(20, 20))
       ..transfer({'a'}, null);
     expect(session.element('a'), before.elements[1]);
-    expect((session.element('f')! as FrameElementData).size, f.size);
+    expect((session.element(id)! as FrameElementData).size, f.size);
     expect((session.element('c')! as ShapeElementData).position, const Offset(5, 5));
     session.setMarkdown('a', 'editable');
     expect((session.element('a')! as ShapeElementData).text, 'editable');
@@ -215,7 +216,7 @@ void main() {
     expect(session.members('other').map((m) => m.id), ['a', 'b', 'arrow']);
     session
       ..transfer({'arrow'}, 'other')
-      ..remove(['other', 'a'])
+      ..delete(['other', 'a'])
       ..finishOperation();
     final arrow = session.element('arrow')! as ArrowElementData;
     expect(arrow.frameId, isNull);
@@ -231,32 +232,56 @@ void main() {
     expect(session.document.elements.first, f);
   });
 
-  test('conversion validates the batch before retiring the edited block', () {
-    final text = _text('a');
-    final code = CodeElementData(
-      id: 'a',
-      position: Offset.zero,
-      size: codeBlockMinimumSize,
-      language: CodeLanguage.plainText,
-      source: text.markdown,
-      title: '',
-      showLineNumbers: true,
-    );
-    final session = _session([text])..editField((id: 'a', field: EditorField.markdown));
+  test('converting a block ends its typing and replaces it, and a closed session ignores it', () {
+    final session = _session([_text('a')])..editField((id: 'a', field: EditorField.markdown));
     final lifetime = session.elementLifetime('a');
-    expect(() => session.convertElements([code, code]), throwsArgumentError);
-    expect(() => session.convertElements([code, code.copyWith(id: 'missing')]), throwsArgumentError);
-    expect(() => session.convertElements([text]), throwsArgumentError);
-    expect(session.element('a'), text);
-    expect(session.editing?.id, 'a');
-    session.convertElements([code]);
+    session.convert({'a'}, fontFamily: 'Inter');
+    final code = session.element('a');
+    expect(code, isA<CodeElementData>());
     expect(session.elementLifetime('a'), isNot(same(lifetime)));
     expect(session.editing, isNull);
     expect(session.selectedIds, {'a'});
     session
       ..endLifetime()
-      ..convertElements([text]);
+      ..convert({'a'}, fontFamily: 'Inter');
     expect(session.element('a'), code);
+  });
+
+  test('a command is its own undo step between open edits, and an edit of a drag is not', () {
+    final member = _shape('a').copyWith(frameId: 'f', autoFrame: false);
+    for (final (name, steps, act) in <(String, int, void Function(EditorSession))>[
+      ('delete', 1, (session) => session.delete(['a'])),
+      ('arrange', 1, (session) => session.arrange({'a'}, ArrangeAction.front)),
+      ('arrange Auto', 1, (session) => session.setAutoArrange(['a'], value: true)),
+      ('lock', 1, (session) => session.toggleLock({'a'})),
+      ('transfer', 1, (session) => session.transfer({'a'}, null)),
+      ('frame Auto', 1, (session) => session.setAutoFrame({'a'}, enabled: true)),
+      ('ungroup', 1, (session) => session.ungroup({'f'})),
+      ('wrap', 1, (session) => session.wrapInFrame({'a'})),
+      ('fit', 1, (session) => session.fitFrame('f')),
+      ('convert', 1, (session) => session.convert({'text'}, fontFamily: 'Inter')),
+      ('duplicate', 1, (session) => session.duplicate({'a'}, scale: 1)),
+      ('background', 1, (session) => session.setBackground(CanvasBackgroundKind.dotGrid)),
+      ('move', 0, (session) => session.move(['a'], const Offset(5, 5))),
+      ('erase', 0, (session) => session.erase(['a'])),
+    ]) {
+      final session = _session([f, member, _text('text'), _shape('other')])..move(['other'], const Offset(10, 0));
+      final before = session.document;
+      act(session);
+      final after = session.document;
+      expect(after, isNot(before), reason: name);
+      session
+        ..move(['other'], const Offset(10, 0))
+        ..undo();
+      if (steps == 1) {
+        expect(session.document, after, reason: '$name ends its step');
+        session.undo();
+        expect(session.document, before, reason: '$name starts its step');
+        session.undo();
+      }
+      expect((session.element('other')! as ShapeElementData).position, Offset.zero, reason: name);
+      expect(session.element('a'), member, reason: name);
+    }
   });
 
   test('viewport checkpoints preserve redo and are not restored by history', () {
@@ -422,7 +447,7 @@ void main() {
     final publications = <CanvasDocument>[];
     session.documentChanges.addListener(() => publications.add(session.document));
     session
-      ..remove(['b', 'a'])
+      ..delete(['b', 'a'])
       ..finishOperation();
     final removed = session.document;
     expect(publications, [removed]);
@@ -483,14 +508,14 @@ void main() {
   test('removing an object removes only that object from the state', () {
     final session = _session([_shape('a'), _text('b'), _text('c')])
       ..setSelection(['a', 'b'])
-      ..remove(['a']);
+      ..delete(['a']);
     expect(session.selectedIds, {'b'});
     const editing = (id: 'b', field: EditorField.markdown);
     session
       ..editField(editing)
-      ..remove(['c']);
+      ..delete(['c']);
     expect(session.editing, editing);
-    session.remove(['b']);
+    session.delete(['b']);
     expect(session.editing, isNull);
     expect(session.selectedIds, isEmpty);
   });
@@ -559,14 +584,14 @@ void main() {
     expect(session.document, original);
   });
 
-  test('removal frees only affected ends and keeps them where they were shown, in one undo', () {
+  test('erasing frees only affected ends and keeps them where they were shown, in one undo', () {
     final session = _session([_attachedArrow, _shape('a').copyWith(position: const Offset(23, -5)), _shape('b')]);
     final original = session.document;
     final snapshots = <CanvasDocument>[];
     session.documentChanges.addListener(() => snapshots.add(session.document));
     session
-      ..remove(['a'])
-      ..remove(['b'])
+      ..erase(['a'])
+      ..erase(['b'])
       ..finishOperation();
     final detachedStart = _attachedArrow.copyWith(start: const Offset(123, 45), clearStartAttachment: true);
     expect(snapshots[0].elements, [detachedStart, _shape('b')]);
@@ -916,11 +941,12 @@ void main() {
     });
 
     test('joins the open operation that added its object', () {
-      final session = _session([_shape('a')])..insert([pdf], finish: false);
-      load(session);
-      expect(url(session), imported);
+      final session = _session([pdf]);
+      final copy = session.insertDragCopies(['media'], const Offset(10, 0))['media']!;
+      session.applyLoaded<MediaElementData>(copy, (media) => media.copyWith(url: imported));
+      expect((session.element(copy)! as MediaElementData).url, imported);
       session.undo();
-      expect(session.document.elements, [_shape('a')]);
+      expect(session.document.elements, [pdf]);
     });
   });
 

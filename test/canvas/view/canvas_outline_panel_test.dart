@@ -407,7 +407,7 @@ void main() {
         await _show(tester, _session()..setViewport(incoming));
         expect((offset: grid.offset, scale: grid.scale), incoming);
       } else {
-        session.remove(['b']);
+        session.delete(['b']);
         await tester.pumpAndSettle();
         expect(grid.offset, interrupted);
       }

@@ -301,7 +301,7 @@ void main() {
     final handle = find.byKey(const ValueKey('arrow-end-handle'));
     expect(tester.getCenter(handle), _arrow.end);
     session
-      ..remove(['arrow'])
+      ..delete(['arrow'])
       ..undo()
       ..setSelection(['arrow']);
     await tester.pumpAndSettle();

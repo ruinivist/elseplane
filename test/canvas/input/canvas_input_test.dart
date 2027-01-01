@@ -545,7 +545,7 @@ void main() {
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 900);
     final old = session.element('a')!;
     session
-      ..remove(['a'])
+      ..delete(['a'])
       ..insert([old]);
     _rawTargetClick(input, pointer, 'a', const Offset(30, 30), 1000);
     expect(session.editing, isNull);
@@ -1057,7 +1057,7 @@ void main() {
     final removed = input.target('a');
     final element = session.element('a')!;
     session
-      ..remove(['a'])
+      ..delete(['a'])
       ..insert([element]);
     expectIgnored(removed);
 
@@ -1329,7 +1329,7 @@ void main() {
         ..move(const Offset(10, 0));
       expect(input.moving, {'a'});
       if (interrupt) {
-        input.finishOperation();
+        session.finishOperation();
         expect(input.moving, isEmpty);
         old.move(const Offset(100, 0));
       }
@@ -1485,7 +1485,7 @@ void main() {
       ..pointerMove(pointer.move(const Offset(450, 450)));
     // The marquee covers only b.
     expect((input.gesture! as MarqueeGesture).ids, {'a'});
-    session.remove(['a']);
+    session.delete(['a']);
     input.pointerUp(pointer.up());
     expect(session.selectedIds, isEmpty);
     expect(input.gesture, isNull);
@@ -1635,7 +1635,7 @@ void main() {
     final value = session.element('a')!;
     final oldTarget = input.target('a');
     session
-      ..remove(['a'])
+      ..delete(['a'])
       ..insert([value]);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     oldTarget

@@ -150,7 +150,7 @@ void main() {
       chooseFont(tester, 'ABeeZee');
       await tester.pump();
       if (stale == 'deleted') {
-        model.session.remove([model.data.id]);
+        model.session.delete([model.data.id]);
       } else if (stale == 'replaced') {
         await pumpFontSettings(tester, replacement, (_) async {});
       } else if (stale == 'inactive') {

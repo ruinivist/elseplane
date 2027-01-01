@@ -212,7 +212,7 @@ void main() {
     expect(canFit(), isFalse);
     session
       ..toggleLock({'frame'})
-      ..remove(['shape']);
+      ..delete(['shape']);
     await tester.pumpAndSettle();
     expect(canFit(), isFalse);
     await pumpPastSave(tester);
@@ -247,7 +247,7 @@ void main() {
           session.endLifetime();
           await tester.pumpWidget(_page(current));
         } else {
-          session.remove([id]);
+          session.delete([id]);
           await tester.pump();
         }
         final remaining = current.document;

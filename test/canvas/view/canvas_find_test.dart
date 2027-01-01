@@ -377,7 +377,7 @@ void main() {
           )).single;
           if (reuseId) {
             session
-              ..remove([id])
+              ..delete([id])
               ..insert([note]);
           }
           return (row: row, query: 'Needle');

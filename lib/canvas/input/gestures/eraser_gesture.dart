@@ -19,7 +19,7 @@ class EraserGesture extends CanvasGesture {
     // A release repeats the last move, which already erased here.
     if (position == _last) return;
     _last = position;
-    session.remove(viewport.hitTest(position).where((id) => !session.isLocked(id)));
+    session.erase(viewport.hitTest(position));
   }
 
   @override

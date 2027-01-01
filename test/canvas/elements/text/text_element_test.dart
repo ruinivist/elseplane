@@ -227,6 +227,34 @@ void main() {
       expect(canvasAttachmentPaths(canvasSession(tester).document.elements), store.files.keys.toSet());
     });
 
+    testWidgets('typing in $name goes on while a pasted image is saved', (tester) async {
+      final store = TestAttachmentStore();
+      final field = await _pumpField(tester, '', label: label, attachmentStore: store);
+      await _open(tester, field);
+      final original = canvasSession(tester).document.elements;
+      await tester.enterText(find.byType(EditableText), 'one');
+      late PausedCall write;
+      late Future<void> paste;
+      await tester.runAsync(() async {
+        write = store.pauseNextWrite();
+        paste = field.insertPastedImage(onePixelPngBytes, 'png');
+        await write.started.future;
+      });
+      await tester.enterText(find.byType(EditableText), 'one two ');
+      await tester.runAsync(() async {
+        write.release.complete();
+        await paste;
+      });
+      await tester.pump();
+      expect(field.controller.text, 'one two ![pasted image](${store.files.keys.single})');
+      expect(field.resources.editing, isTrue);
+      final session = canvasSession(tester)..endTyping();
+      expect(canvasAttachmentPaths(session.document.elements), store.files.keys.toSet());
+      session.undo();
+      expect(session.document.elements, original, reason: 'the image joins the typing in one undo step');
+      await pumpPastSave(tester);
+    });
+
     testWidgets('a link in $name opens and selects without typing', (tester) async {
       final launcher = installUrlLauncher();
       final field = await _pumpField(

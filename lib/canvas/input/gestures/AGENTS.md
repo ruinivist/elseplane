@@ -53,8 +53,9 @@ behavior.
 - Every edit a drag makes must follow `EditorSession.endTyping`. While a field is
   open, dropping a gesture leaves its text alone. `OptionsGesture` is the
   exception: it keeps the field open and records its own `changed`.
-- `CanvasInput.pressing` says whether a press is in progress. Every way to run a
-  canvas command from the keyboard or browser checks it.
+- `CanvasInput.canRunCommand` says whether a command may run now. Every menu, key
+  and button checks it, usually through `runCommand`, which also closes the
+  context menu. Undo, redo and tools end the press themselves instead.
 - Read drawing options once, on press, from `session.defaults`.
 - A gesture with a preview is a `ChangeNotifier`, and only its preview listens
   to it. For a marquee that includes the rings of the elements it would select.
@@ -62,8 +63,8 @@ behavior.
 - Gestures report results through callbacks. Add no widgets, theme lookup,
   storage or browser APIs here. Previews belong in `../../elements/`, shared
   calculations in `../../geometry/`.
-- Moving, duplicating and dropping existing elements, and their undo steps,
-  stay in `CanvasInput`.
+- Dragging existing elements or their copies, and the undo step of that drag,
+  stays in `CanvasInput`.
 
 Test sampling, results and what counts as a double-click under
 `test/canvas/input/gestures/`. Test which press starts, ends or cancels a

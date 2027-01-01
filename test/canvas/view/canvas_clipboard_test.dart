@@ -574,7 +574,7 @@ void main() {
     final originalLifetime = session.elementLifetime('a');
     final cut = clipboard.copy(null, cut: true);
     session
-      ..remove(['a'])
+      ..delete(['a'])
       ..finishOperation()
       ..undo();
     expect(session.elementLifetime('a'), isNot(same(originalLifetime)));

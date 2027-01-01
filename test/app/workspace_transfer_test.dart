@@ -490,7 +490,7 @@ void main() {
       attachmentStore: TestAttachmentStore({_path0: onePixelPngBytes}),
     );
     final session = canvasSession(tester)
-      ..remove(['media'])
+      ..delete(['media'])
       ..finishOperation();
     await pumpPastSave(tester);
     await canvasProvided<LibraryController>(tester).move('current', parentId: 'folder');

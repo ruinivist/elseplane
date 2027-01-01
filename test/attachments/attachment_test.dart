@@ -73,9 +73,9 @@ void main() {
             if (dispose) {
               (text ?? image!).dispose();
             } else if (media) {
-              image!.session.remove([image.data.id]);
+              image!.session.delete([image.data.id]);
             } else {
-              text!.session.remove([text.data.id]);
+              text!.session.delete([text.data.id]);
             }
             if (failure) {
               reader.completeError(StateError('clipboard failed'));

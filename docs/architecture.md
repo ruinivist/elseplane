@@ -327,15 +327,15 @@ callbacks are what tie the layers back together.
 | Job | Rough lines |
 | --- | ---: |
 | Mount and draw elements, controls and tool previews | 540 |
-| Build context menus and run ordering commands | 325 |
+| Build context menus | 290 |
 | Create and connect input, clipboard, shortcuts and search | 210 |
 | Preview and finish dragged arrow ends | 90 |
 | Rank find results and jump to elements | 155 |
-| Create blocks and convert between text and code | 95 |
+| Create blocks | 55 |
 | Decide which glass cards can skip blur | 80 |
 | Move keyboard focus and end editing | 50 |
 
-The rest is transforms, frame commands, drops, lifecycle and small adapters.
+The rest is transforms, drops, lifecycle and small adapters.
 
 ## 5. How an edit happens
 
@@ -348,11 +348,11 @@ flowchart LR
   pointer(["Pointer"]) --> input["CanvasInput"]:::logic
   input --> gestures["Drawing gestures"]:::logic
   gestures -->|"new shape, arrow, stroke or frame"| view["CanvasView"]:::view
-  input -->|"move, select, erase, duplicate, undo"| session
+  input -->|"move, select, erase, undo"| session
 
   keyboard(["Keyboard"]) --> keys["CanvasShortcuts"]:::logic
-  keys -->|"undo, tools, duplicate"| input
-  keys -->|"arrange, delete, frame, lock"| view
+  keys -->|"undo, tools"| input
+  keys -->|"arrange, delete, duplicate, frame, lock"| session
 
   menu(["Context menu"]) --> view
   view --> session["<b>EditorSession</b>"]:::logic
@@ -375,10 +375,10 @@ flowchart LR
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-Commands on the current selection have no single home. Duplicate and undo are in
-`CanvasInput`, arrange, delete and frame are in `CanvasView`, and copy and paste
-are in `CanvasClipboard`. What a command may apply to does have one home:
-`EditorSession` answers it for the buttons, group popup, menu and shortcuts.
+Commands on the current selection are methods of `EditorSession`, which also says
+what each may apply to. Buttons, the group popup, the menu and shortcuts call them
+once `CanvasInput.canRunCommand` allows it. Undo and tools are in `CanvasInput`,
+and copy, cut and paste are in `CanvasClipboard`.
 
 ### Signals out
 
@@ -583,16 +583,15 @@ These are observations to discuss, not decisions. The largest come first.
 
 | # | What the code does today | Question for us |
 | --- | --- | --- |
-| 1 | `CanvasView` is the hub. It draws, wires, builds menus, ranks search results and converts blocks. | Which jobs can become plain logic with no widget? |
-| 2 | `CanvasView` passes about 40 callbacks to input, shortcuts and clipboard. | Which of them should be commands of `EditorSession`? |
-| 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
-| 4 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
-| 5 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
-| 6 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
-| 7 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
+| 1 | `CanvasView` is the hub. It draws, wires, builds menus and ranks search results. | Which jobs can become plain logic with no widget? |
+| 2 | `CanvasView` passes about 35 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
+| 3 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
+| 4 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
+| 5 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
+| 6 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 
 The [editor modularity research](research/editor-input-and-command-modularity.md)
-goes deeper on items 1 to 4 and suggests small steps.
+goes deeper on items 1 to 3 and suggests small steps.
 
 ### What already works
 

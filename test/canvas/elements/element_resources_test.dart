@@ -214,7 +214,7 @@ void main() {
       if (change == 'source') {
         text.session.setMarkdown('text', '![replacement]($other)');
       } else if (change == 'removal') {
-        text.session.remove(['text']);
+        text.session.delete(['text']);
         expect(text.disposed, isFalse);
       } else {
         text.dispose();
@@ -356,7 +356,7 @@ void main() {
     final session = testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value]));
     final old = MediaResources(session, value, Attachments(attachments));
     addTearDown(old.dispose);
-    session.remove([value.id]);
+    session.delete([value.id]);
     expect(old.attached, isFalse);
     expect(old.disposed, isFalse);
     session.insert([value]);
@@ -465,7 +465,7 @@ Future<void> _pumpFrame(WidgetTester tester) {
 void _replaceShape(EditorSession session) {
   final shape = session.element('shape')!;
   session
-    ..remove({'shape'})
+    ..delete({'shape'})
     ..insert([shape]);
 }
 

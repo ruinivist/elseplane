@@ -27,24 +27,14 @@ void main() {
     await _flush();
     worker.updated.single.complete();
     await _flush();
-    session.convertElements([
-      CodeElementData(
-        id: 'a',
-        position: Offset.zero,
-        size: codeBlockMinimumSize,
-        language: CodeLanguage.plainText,
-        source: 'body',
-        title: '',
-        showLineNumbers: true,
-      ),
-    ]);
+    session.convert({'a'}, fontFamily: 'Inter');
     await _flush();
     expect(worker.removals.last, ['a']);
     expect(worker.fields.last.markdown, isEmpty);
     expect(worker.fields.last.code, {'a': 'body'});
     worker.updated.last.complete();
     await _flush();
-    session.convertElements([text]);
+    session.convert({'a'}, fontFamily: 'Inter');
     await _flush();
     expect(worker.removals.last, ['a']);
     expect(worker.fields.last.markdown, {'a': 'body'});
@@ -112,7 +102,7 @@ void main() {
     await _flush();
     worker.searched.last.complete({});
     await _flush();
-    session.remove(['shape']);
+    session.delete(['shape']);
     await _flush();
     expect(worker.removals.last, ['shape']);
     worker.updated.last.complete();
@@ -310,7 +300,7 @@ void main() {
     worker.updated.last.complete();
     await _flush();
 
-    session.remove(['frame']);
+    session.delete(['frame']);
     await _flush();
     expect(worker.removals.last, ['frame']);
     worker.updated.last.complete();

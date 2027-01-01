@@ -97,11 +97,7 @@ class _CanvasPageState extends State<CanvasPage> {
   });
 
   void _setCanvasBackground(CanvasBackgroundKind kind) {
-    if (!_documentLoaded) return;
-    _session
-      ..finishOperation()
-      ..setBackground(kind)
-      ..finishOperation();
+    if (_documentLoaded) _session.setBackground(kind);
   }
 
   Future<void> _showFilePicker(CanvasInput input) async {

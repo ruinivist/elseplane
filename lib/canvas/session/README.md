@@ -7,6 +7,14 @@ document, and holds the layout that says where its elements are.
 **Belongs here:** edits and the rules that say when one is allowed, undo
 grouping, and turning elements into other elements, such as copies with new IDs.
 
+Edits come in two kinds:
+
+- **Commands** such as `delete`, `arrange` and `duplicate` are one complete undo
+  step. Call them directly, without `finishOperation`.
+- **Open edits** leave the undo step open until `finishOperation`. They are for
+  typing and for drags: `move`, `resize`, `rotate`, `erase`, `insertDragCopies`
+  and the text setters.
+
 **Goes elsewhere:**
 
 - Pointer and keyboard handling: `input/`.

@@ -48,7 +48,9 @@ values and grant no mutation rights.
   shows controls, and which field is open.
 - **Commands:** the session decides which selected objects a command applies to.
   Buttons, the group popup, menus and shortcuts call the same commands and add no
-  eligibility rules of their own.
+  eligibility rules of their own. Each command is one complete undo step. Typing
+  and drags use separate edits that leave their step open. `CanvasInput` decides
+  whether a command may run now: the canvas is live and no press is held.
 - **Document:** immutable elements and collections, stable IDs, saved
   background, back-to-front order, and the outline tree. Outline nodes refer
   to Text and Frame elements by ID and store no labels. Persisted changes go through

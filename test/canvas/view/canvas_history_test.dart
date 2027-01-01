@@ -439,11 +439,12 @@ void main() {
     expect(model.data.position, original.position + const Offset(20, 10));
     expect(original.markdown, isNot('changed'));
     expect(original.autoArrange, isNot(model.autoArrange));
-    model.session.finishOperation();
+    model.session.undo();
+    expect(model.field.controller.text, 'changed', reason: 'Auto is its own step');
     model.session.undo();
     expect(model.data, same(original));
     expect(model.field.controller.text, original.markdown);
-    expect(edits, 4);
+    expect(edits, 5);
     model.dispose();
   });
 
