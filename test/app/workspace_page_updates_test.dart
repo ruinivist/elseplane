@@ -3,8 +3,8 @@
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_view.dart';
-import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
+import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
+import 'package:elseplane/canvas/view/canvas_view.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';

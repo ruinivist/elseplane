@@ -2,7 +2,7 @@
 // Checks each color against what is painted behind it, including state colors.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_colors.dart';
+import 'package:elseplane/canvas/widgets/canvas_colors.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/themes.dart';

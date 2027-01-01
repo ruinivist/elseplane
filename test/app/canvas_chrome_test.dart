@@ -4,9 +4,9 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/app/canvas_chrome.dart';
-import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
-import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
-import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
+import 'package:elseplane/canvas/view/canvas_toolbar.dart';
+import 'package:elseplane/canvas/widgets/tool_options.dart';
+import 'package:elseplane/canvas/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';

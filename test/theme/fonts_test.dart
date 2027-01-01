@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';

@@ -2,8 +2,8 @@
 // Exercises the file picker through the canvas title and browser-backed UI.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
-import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
+import 'package:elseplane/canvas/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/widgets/toolbar_button.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';

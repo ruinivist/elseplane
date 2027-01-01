@@ -1,0 +1,350 @@
+// Verifies code placement, native editing, and transform controls.
+
+import 'dart:math' as math;
+
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/elements/code/code_editor_resources.dart';
+import 'package:elseplane/canvas/elements/code/code_element_view.dart';
+import 'package:elseplane/ui/common/labeled_switch.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../test_helpers.dart';
+
+void main() {
+  testWidgets('code places once, returns to select, and focuses editor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(testElseplaneApp());
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.byKey(const ValueKey('toolbar-code')));
+    await tester.pump();
+    expect(find.byType(CodeElementView), findsNothing);
+
+    await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    final code = codeBlock(tester);
+    expect(code.language, CodeLanguage.plainText);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('code-block-surface'))), const Offset(120, 200));
+    expect(code.showControls, isTrue);
+    expect(code.focusNode.hasFocus, isTrue);
+
+    code.controller
+      ..text = 'final answer = 42;'
+      ..selectAll();
+    expect(code.controller.selection.isCollapsed, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byType(CodeElementView), findsOneWidget);
+    expect(code.focusNode.hasFocus, isFalse);
+    expect(code.controller.selection.isCollapsed, isTrue);
+    expect(code.selected, isTrue);
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('code controls follow the selection and persisted display settings', (
+    tester,
+  ) async {
+    final model = await _addCodeBlock(tester, const Offset(120, 140));
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-language-picker')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-block-resize-handle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-line-numbers')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-show-line-numbers')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-block-handle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-block-rotate-control')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-block-delete-control')), findsOneWidget);
+    final codeArea = tester.getRect(
+      find.byKey(const ValueKey('code-block-surface')),
+    );
+    final languagePicker = tester.getRect(
+      find.byKey(const ValueKey('code-language-picker')),
+    );
+    expect(codeArea.contains(languagePicker.topLeft), isTrue);
+    expect(codeArea.contains(languagePicker.bottomRight), isTrue);
+    expect(
+      tester
+          .getBottomLeft(
+            find.byKey(const ValueKey('code-title-tab')),
+          )
+          .dy,
+      codeArea.top,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-language-picker')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('code-title-tab')), findsNothing);
+    expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
+    expect(find.byKey(const ValueKey('code-language-picker')), findsNothing);
+    expect(find.byKey(const ValueKey('code-line-numbers')), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('code-block-surface'))),
+      codeArea,
+    );
+
+    await tester.tap(find.byKey(const ValueKey('code-block-preview-surface')), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-tab'))));
+    await tester.enterText(
+      find.byKey(const ValueKey('code-title-input')),
+      'main.dart',
+    );
+    tester
+        .widget<TextButton>(
+          find.descendant(
+            of: find.byKey(const ValueKey('code-show-line-numbers')),
+            matching: find.byType(TextButton),
+          ),
+        )
+        .onPressed!();
+    await tester.pump();
+    expect(model.title, 'main.dart');
+    expect(model.showLineNumbers, isFalse);
+    expect(
+      tester.widget<LabeledSwitch>(find.byKey(const ValueKey('code-show-line-numbers'))).value,
+      isFalse,
+    );
+    expect(find.byKey(const ValueKey('code-line-numbers')), findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(model.showControls, isFalse);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
+    expect(find.byKey(const ValueKey('code-language-picker')), findsNothing);
+    expect(find.byKey(const ValueKey('code-block-resize-handle')), findsNothing);
+    expect(find.byKey(const ValueKey('code-show-line-numbers')), findsNothing);
+    expect(find.byKey(const ValueKey('code-block-handle')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('code-block-preview-surface')), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(model.showControls, isTrue);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+    expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
+    expect(find.byKey(const ValueKey('code-line-numbers')), findsNothing);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('active code blocks move and rotate from floating controls', (
+    tester,
+  ) async {
+    final model = await _addCodeBlock(tester, const Offset(120, 140));
+    await tester.pump();
+
+    final originalPosition = model.data.position;
+    const moveDelta = Offset(80, 60);
+
+    await tester.drag(
+      find.byKey(const ValueKey('code-block-handle')),
+      moveDelta,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+
+    expect(model.data.position, originalPosition + moveDelta);
+    expect(model.showControls, isTrue);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+
+    final rotate = find.byKey(const ValueKey('code-block-rotate-control'));
+    final center = tester.getCenter(find.byKey(const ValueKey('code-block-surface')));
+    final start = tester.getCenter(rotate);
+    final radius = (start - center).distance;
+    final startAngle = math.atan2(start.dy - center.dy, start.dx - center.dx);
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveTo(
+      center + Offset.fromDirection(startAngle + math.pi / 2, radius),
+    );
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(model.rotation.abs(), closeTo(math.pi / 2, 0.01));
+    expect(model.showControls, isTrue);
+    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('code title grows and drags in screen coordinates under rotation and zoom', (
+    tester,
+  ) async {
+    final model = await _addCodeBlock(tester, const Offset(120, 140));
+    await tester.pump();
+
+    final input = find.byKey(const ValueKey('code-title-input'));
+    final tab = find.byKey(const ValueKey('code-title-input-tab'));
+    final surface = find.byKey(const ValueKey('code-block-surface'));
+
+    await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-tab'))));
+    await tester.enterText(input, 'main.dart');
+    await tester.pumpAndSettle();
+
+    final shortWidth = tester.getSize(tab).width;
+
+    await tester.enterText(input, 'a' * 100);
+    await tester.pumpAndSettle();
+
+    expect(tester.getSize(tab).width, greaterThan(shortWidth));
+    expect(tester.getSize(tab).width, tester.getSize(surface).width);
+    model.rotate(math.pi / 2);
+    final controller = canvasController(tester)..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    final before = model.canvasPosition;
+    await tester.drag(
+      find.byKey(const ValueKey('code-title-tab')),
+      const Offset(30, 20),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(model.canvasPosition, before + const Offset(60, 40));
+    expect(controller.getInfo(model.data.id).gsPosition, model.canvasPosition);
+  });
+
+  testWidgets('code blocks resize from the bottom-right handle', (
+    tester,
+  ) async {
+    final model = await _addCodeBlock(tester, const Offset(40, 120));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final block = find.byType(CodeElementView);
+    final handle = find.byKey(const ValueKey('code-block-resize-handle'));
+    final originalSize = tester.getSize(block);
+
+    expect(handle, findsOneWidget);
+    await tester.drag(handle, const Offset(80, 60), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+
+    final enlargedSize = tester.getSize(block);
+    expect(enlargedSize.width, greaterThan(originalSize.width));
+    expect(enlargedSize.height, greaterThan(originalSize.height));
+
+    await tester.drag(handle, const Offset(-1000, -1000), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+
+    expect(
+      tester.getSize(find.byKey(const ValueKey('code-block-surface'))),
+      codeBlockMinimumSize,
+    );
+
+    final clampedSize = model.size;
+    model.rotate(-math.pi / 4);
+    final controller = canvasController(tester)..updateScalebyDelta(-0.25, focalPoint: Offset.zero);
+    await tester.pump();
+
+    await tester.drag(
+      find.byKey(const ValueKey('code-block-resize-handle')),
+      Offset.fromDirection(-math.pi / 4, 80 * controller.scale),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+
+    expect(model.size.width, closeTo(clampedSize.width + 80, 0.01));
+    expect(model.size.height, closeTo(clampedSize.height, 0.01));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('code scrolls before handing the wheel to the canvas', (tester) async {
+    final model = await _addCodeBlock(tester, const Offset(120, 140));
+
+    final block = find.byType(CodeElementView);
+    final canvas = canvasController(tester);
+    model.controller.text = List.generate(
+      100,
+      (index) => 'line $index',
+    ).join('\n');
+    await tester.pump();
+    expect(
+      model.scrollController.verticalScroller.position.maxScrollExtent,
+      greaterThan(0),
+    );
+
+    final scroll = model.scrollController.verticalScroller;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pump();
+    Future<void> wheel(double dy) async {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: tester.getCenter(block),
+          scrollDelta: Offset(0, dy),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await wheel(-20);
+    expect(scroll.offset, lessThan(scroll.position.maxScrollExtent));
+    expect(canvas.offset, Offset.zero);
+
+    await wheel(40);
+    expect(scroll.offset, scroll.position.maxScrollExtent);
+    expect(canvas.offset, Offset.zero);
+
+    await wheel(20);
+    expect(scroll.offset, scroll.position.maxScrollExtent);
+    expect(canvas.offset, const Offset(0, 20));
+
+    scroll.jumpTo(scroll.position.minScrollExtent);
+    await tester.pump();
+    await wheel(-20);
+    expect(scroll.offset, scroll.position.minScrollExtent);
+    expect(canvas.offset, Offset.zero);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('dragging the code surface moves and selects the block without typing', (
+    tester,
+  ) async {
+    final model = await _addCodeBlock(tester, const Offset(120, 140));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+
+    final originalPosition = model.data.position;
+    final preview = find.byKey(const ValueKey('code-block-preview-surface'));
+
+    expect(model.selected, isFalse);
+
+    const delta = Offset(80, 60);
+    await tester.drag(preview, delta, kind: PointerDeviceKind.mouse);
+    await tester.pump();
+
+    expect(model.data.position, originalPosition + delta);
+    expect(model.selected, isTrue);
+    expect(model.editing, isFalse);
+
+    await tester.tapAt(const Offset(24, 200), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(model.selected, isFalse);
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+  });
+}
+
+/// Opens the app and places one active code block.
+Future<CodeEditorResources> _addCodeBlock(WidgetTester tester, Offset position) async {
+  await pumpElseplaneApp(tester);
+  await placeCodeBlock(tester, position);
+  return codeBlock(tester);
+}

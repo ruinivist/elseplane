@@ -11,36 +11,32 @@ import 'package:flutter_test/flutter_test.dart';
 // ---------- Groups ----------
 
 const _ui = {'theme', 'ui/common'};
-const _document = {'canvas/document', 'canvas/attachment_references.dart'};
-const _session = {
-  'canvas/editor/editor_session.dart',
-  'canvas/editor/editor_history.dart',
-  'canvas/editor/element_cloning.dart',
-  'canvas/editor/code_fence.dart',
-};
-const _search = {'canvas/editor/canvas_search_client.dart', 'canvas/editor/canvas_search_service.dart'};
-const _input = {
-  'canvas/editor/canvas_input.dart',
-  'canvas/editor/canvas_input_viewport.dart',
-  'canvas/editor/canvas_shortcuts.dart',
-  'canvas/editor/gestures',
-};
-const _widgets = {'canvas/editor/canvas_actions.dart', 'canvas/editor/canvas_colors.dart', 'canvas/editor/widgets'};
-const _resources = 'canvas/editor/element_resources.dart';
+// It parses Markdown, so it has an entry of its own. The rest of the folder holds plain values.
+const _attachmentReferences = 'canvas/document/attachment_references.dart';
+const Set<String> _document = {'canvas/document', _attachmentReferences};
+const Set<String> _editing = {..._document, 'canvas/geometry', 'canvas/session'};
+const _input = {'canvas/input', 'canvas/input/gestures'};
 const _elementTypes = {
-  'canvas/editor/elements/arrow',
-  'canvas/editor/elements/code',
-  'canvas/editor/elements/frame',
-  'canvas/editor/elements/media',
-  'canvas/editor/elements/pen',
-  'canvas/editor/elements/shape',
-  'canvas/editor/elements/text',
+  'canvas/elements/arrow',
+  'canvas/elements/code',
+  'canvas/elements/frame',
+  'canvas/elements/media',
+  'canvas/elements/pen',
+  'canvas/elements/shape',
+  'canvas/elements/text',
 };
-const Set<String> _editing = {..._document, 'canvas/geometry', ..._session};
-const _mediaSource = 'canvas/editor/media_source.dart';
-const _clipboard = 'canvas/editor/canvas_clipboard.dart';
+// It edits without drawing, unlike the rest of its folder.
+const _clipboard = 'canvas/view/canvas_clipboard.dart';
 // What element types and the view both build on.
-const Set<String> _shared = {..._editing, ..._input, ..._widgets, _resources, _mediaSource, 'attachments', ..._ui};
+const Set<String> _shared = {
+  ..._editing,
+  ..._input,
+  'canvas/widgets',
+  'canvas/elements',
+  'canvas/elements/markdown',
+  'attachments',
+  ..._ui,
+};
 const Set<String> _library = {'library', 'project', 'attachments', ..._document};
 
 // ---------- Tables ----------
@@ -54,22 +50,19 @@ final Map<String, Set<String>> _mayImport = {
   'attachments/attachment_reference.dart': {},
   'attachments': {'attachments/attachment_reference.dart'},
   'canvas/document': {'attachments/attachment_reference.dart'},
-  'canvas/attachment_references.dart': {'attachments/attachment_reference.dart', 'canvas/document'},
+  _attachmentReferences: {'attachments/attachment_reference.dart', 'canvas/document'},
   'canvas/geometry': {'canvas/document'},
-  'canvas/editor/editor_history.dart': {'canvas/document', 'canvas/geometry'},
-  'canvas/editor/editor_session.dart': {'canvas/document', 'canvas/geometry', 'canvas/editor/editor_history.dart'},
-  'canvas/editor/element_cloning.dart': _editing,
-  'canvas/editor/code_fence.dart': _editing,
-  _mediaSource: {'attachments'},
-  for (final path in _search) path: {..._editing, ..._search},
+  'canvas/session': {..._document, 'canvas/geometry'},
+  'canvas/search': _editing,
   for (final path in _input) path: {..._editing, ..._input},
-  for (final path in _widgets) path: {..._editing, ..._input, ..._widgets, ..._ui},
-  _resources: _editing,
+  'canvas/widgets': {..._editing, ..._input, ..._ui},
+  'canvas/elements': _editing,
+  'canvas/elements/markdown': _shared,
   // Element types never import each other.
   for (final path in _elementTypes) path: _shared,
-  _clipboard: {..._editing, _mediaSource, 'attachments'},
-  'canvas/editor': {..._shared, ..._elementTypes, ..._search, _clipboard},
-  'canvas/editor/previews': {..._shared, ..._elementTypes, 'ui/previews'},
+  'canvas/elements/previews': {..._shared, ..._elementTypes, 'ui/previews'},
+  _clipboard: {..._editing, 'attachments'},
+  'canvas/view': {..._shared, ..._elementTypes, 'canvas/search', _clipboard},
   'project': {'attachments', ..._document},
   'library': _library,
   'library/widgets': {..._library, ..._ui},
@@ -83,11 +76,8 @@ final Map<String, Set<String>> _mayImport = {
 
 /// Imports the table forbids but the code still needs: (file or folder, what it imports): reason.
 const Map<(String, String), String> _exceptions = {
-  ('canvas/editor/widgets/canvas_find_dialog.dart', 'canvas/editor/canvas_search_client.dart'): 'It lists the matches.',
-  ('canvas/editor/elements/media', _clipboard): 'Media reads picked and pasted files with it.',
-  ('canvas/editor/elements/text', _clipboard): 'Text fields share the paste code.',
-  ('canvas/editor/elements/text', 'canvas/editor/elements/code/code_language.dart'): 'Code in Text is highlighted too.',
-  ('canvas/editor/elements/shape', 'canvas/editor/elements/text'): 'Shape labels use the Markdown field and preview.',
+  ('canvas/elements/markdown', _clipboard): 'Markdown fields read pasted pictures with it.',
+  ('canvas/elements/media', _clipboard): 'Media reads picked and pasted files with it.',
   ('project/canvas_transfer.dart', 'library/canvas_library.dart'): 'It encodes files from a whole library.',
 };
 
@@ -95,15 +85,13 @@ const Map<(String, String), String> _exceptions = {
 const Map<String, Set<String>> _onlyOutside = {
   'canvas/document': {..._values, 'package:json_annotation/json_annotation.dart'},
   'canvas/geometry': {..._values, 'package:perfect_freehand/perfect_freehand.dart'},
-  'canvas/attachment_references.dart': {'package:flutter_markdown_plus/latex.dart', 'package:markdown/markdown.dart'},
-  'canvas/editor/editor_session.dart': _notifier,
-  'canvas/editor/editor_history.dart': _notifier,
+  _attachmentReferences: {'package:flutter_markdown_plus/latex.dart', 'package:markdown/markdown.dart'},
+  'canvas/session': {'dart:ui', 'dart:math', 'package:flutter/foundation.dart', 'package:uuid/uuid.dart'},
 };
 const _values = {'dart:ui', 'dart:math', 'dart:typed_data'};
-const _notifier = {'dart:ui', 'dart:math', 'package:flutter/foundation.dart'};
 
 /// These react to input without drawing, so they use no Material, rendering or grid, and no `part` files.
-const Set<String> _noPresentation = {..._input, 'canvas/editor/element_cloning.dart', _mediaSource, _clipboard};
+const Set<String> _noPresentation = {'canvas/session', ..._input, _clipboard};
 final _presentation = RegExp(r'^package:(material_ui/|infinite_lazy_grid/|flutter/(material|rendering)\.dart)');
 
 final _browser = RegExp(r'^dart:(js|html$)|^package:(web/|http/browser_client\.dart$)|(_web|github_browser)\.dart$');

@@ -1,0 +1,745 @@
+// Provides media import, storage, sizing, rendering, and interaction.
+// Used by the canvas media tool and persisted media elements.
+
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/document/media_source.dart';
+import 'package:elseplane/canvas/elements/media/media_link_card.dart';
+import 'package:elseplane/canvas/elements/media/media_resources.dart';
+import 'package:elseplane/canvas/elements/media/pdf_reader.dart';
+import 'package:elseplane/canvas/geometry/title_geometry.dart';
+import 'package:elseplane/canvas/session/editor_session.dart';
+import 'package:elseplane/canvas/view/canvas_clipboard.dart';
+import 'package:elseplane/canvas/widgets/block_title_tab.dart';
+import 'package:elseplane/canvas/widgets/canvas_press.dart';
+import 'package:elseplane/canvas/widgets/selection_ring.dart';
+import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/icon_drag.dart';
+import 'package:elseplane/ui/common/notifications.dart';
+import 'package:elseplane/ui/common/paste_into_field.dart';
+import 'package:elseplane/ui/common/surface.dart';
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:super_clipboard/super_clipboard.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+const _mediaTypes = XTypeGroup(
+  label: 'Media',
+  extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'],
+  mimeTypes: ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf'],
+  uniformTypeIdentifiers: [
+    'public.png',
+    'public.jpeg',
+    'com.compuserve.gif',
+    'org.webmproject.webp',
+    'com.adobe.pdf',
+  ],
+);
+
+// ---------- Creation defaults ----------
+
+const mediaNodeDefaultWidth = 480.0;
+
+// ---------- Media tool ----------
+
+/// Renders a media element or its URL entry panel.
+/// Used by the canvas element stack for persisted media models.
+class MediaElementView extends StatefulWidget {
+  const MediaElementView({
+    required this.resources,
+    required this.data,
+    required this.selected,
+    required this.showControls,
+    required this.onMove,
+    required this.onActivate,
+    required this.onEditUrl,
+    required this.onActivateLink,
+    this.blurEnabled = true,
+    this.onControlPointerDown,
+    this.onChangeEnd,
+    super.key,
+  });
+
+  final MediaResources resources;
+  final MediaElementData data;
+  final bool selected;
+  final bool showControls;
+  final bool blurEnabled;
+  final ValueChanged<Offset> onMove;
+  final VoidCallback? onChangeEnd;
+  final VoidCallback onActivate;
+  final VoidCallback onEditUrl;
+  final void Function(VoidCallback openLink, {required bool fromPointer}) onActivateLink;
+  final PointerDownEventListener? onControlPointerDown;
+
+  static double inlineUrlPanelMaxHeight(BuildContext context) {
+    final theme = Theme.of(context);
+    final baseStyle = theme.useMaterial3 ? theme.textTheme.bodyLarge : theme.textTheme.titleMedium;
+    final bodyStyle = BTheme.of(context).typo.body;
+    final inputStyle = baseStyle?.merge(bodyStyle) ?? bodyStyle;
+    final bold = MediaQuery.boldTextOf(context) ? FontWeight.bold : null;
+    final style = inputStyle.copyWith(
+      fontWeight: bold,
+    );
+    final lineHeight = MediaQuery.maybeLineHeightScaleFactorOverrideOf(context);
+    final text = TextPainter(
+      text: TextSpan(style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      textHeightBehavior: DefaultTextHeightBehavior.maybeOf(context),
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true).merge(
+        StrutStyle(height: lineHeight),
+      ),
+    );
+    // RenderEditable caps its height at this line height times maxLines.
+    final editableHeight = text.preferredLineHeight * _MediaUrlPanel.maxLines;
+    // The hint wraps independently of maxLines; measure its narrowest layout.
+    text
+      ..strutStyle = null
+      ..text = TextSpan(
+        text: _MediaUrlPanel.hint,
+        style: inputStyle.merge(theme.inputDecorationTheme.hintStyle).copyWith(fontWeight: bold, height: lineHeight),
+      )
+      ..layout(maxWidth: 0);
+    final height = math.max(editableHeight, text.height) + _MediaUrlPanel.padding.vertical;
+    text.dispose();
+    return math.max(mediaUrlPanelCanvasHeight, height.ceilToDouble());
+  }
+
+  @override
+  State<MediaElementView> createState() => _MediaElementViewState();
+}
+
+class _MediaElementViewState extends State<MediaElementView> {
+  // ---------- State ----------
+
+  final _portalController = OverlayPortalController();
+  ClipboardEvents? get _clipboardEvents => ClipboardEvents.instance;
+
+  // ---------- Lifecycle and actions ----------
+
+  @override
+  void initState() {
+    super.initState();
+    _clipboardEvents?.registerPasteEventListener(_onWebPaste);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _portalController.show();
+      widget.resources.loadLinkPreview();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant MediaElementView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data.url != widget.data.url) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.resources.loadLinkPreview();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _clipboardEvents?.unregisterPasteEventListener(_onWebPaste);
+    super.dispose();
+  }
+
+  void _onWebPaste(ClipboardReadEvent event) {
+    if (!widget.resources.focusNode.hasFocus) return;
+    unawaited(_paste(event.getClipboardReader()));
+  }
+
+  Future<void> _paste(Future<ClipboardReader> readerFuture) async {
+    try {
+      await widget.resources.paste(readerFuture);
+    } on Object catch (error) {
+      if (!mounted) return;
+      context.read<NotificationController>().showError(
+        error is AttachmentTooLarge ? 'File exceeds $attachmentMaximumLabel' : 'Could not paste image',
+      );
+    }
+  }
+
+  void _pasteFromClipboard() {
+    final clipboard = SystemClipboard.instance;
+    if (clipboard != null) unawaited(_paste(clipboard.read()));
+  }
+
+  Future<void> _openLink() async {
+    final uri = resolveMediaUri(widget.resources.data.url);
+    try {
+      if (uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } on Exception {
+      // The same feedback covers unavailable and failed platform launchers.
+    }
+    if (!mounted) return;
+    context.read<NotificationController>().showError('Could not open link');
+  }
+
+  Future<void> _pickFile() async {
+    final model = widget.resources;
+    final canvasDirectory = model.canvasDirectory;
+    if (!model.editing) widget.onActivate();
+    try {
+      final file = await openFile(acceptedTypeGroups: const [_mediaTypes]);
+      if (file == null || !model.attached) return;
+      final separator = file.name.lastIndexOf('.');
+      if (separator < 0) throw const FormatException('Missing file type');
+      final length = await file.length();
+      if (!model.attached) return;
+      validateAttachmentSize(length, 'File exceeds $attachmentMaximumLabel');
+      final bytes = await file.readAsBytes();
+      if (!model.attached) return;
+      final extension = file.name.substring(separator + 1).toLowerCase();
+      await model.importFile(
+        (bytes: bytes, extension: extension, name: file.name),
+        canvasDirectory: canvasDirectory,
+      );
+    } on FormatException catch (error) {
+      if (!mounted || !model.attached) return;
+      final explained = error is AttachmentTooLarge || error.message == 'Invalid or encrypted PDF';
+      context.read<NotificationController>().showError(explained ? error.message : 'Could not open media');
+    } on Object {
+      if (!mounted || !model.attached) return;
+      context.read<NotificationController>().showError('Could not open media');
+    }
+  }
+
+  // ---------- Rendering ----------
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.resources,
+      builder: (context, _) {
+        final model = widget.resources;
+        final showUrlPanel = model.hasImage || model.isLink;
+        return Semantics(
+          container: true,
+          explicitChildNodes: model.isLink,
+          image: model.hasImage,
+          selected: widget.selected,
+          label: model.isLink
+              ? 'Link card'
+              : model.imageFailed
+              ? 'Image could not load'
+              : model.hasImage
+              ? 'Image media'
+              : model.data.pdf != null
+              ? 'PDF'
+              : 'Media',
+          child: OverlayPortal.overlayChildLayoutBuilder(
+            controller: _portalController,
+            overlayChildBuilder: (context, layout) {
+              final panelWidth = model.urlPanelWidth;
+              return Positioned(
+                left: 0,
+                top: 0,
+                child: Transform(
+                  transform: layout.childPaintTransform,
+                  alignment: Alignment.topLeft,
+                  child: Transform.translate(
+                    offset: Offset(
+                      (layout.childSize.width - panelWidth) / 2,
+                      layout.childSize.height + 8,
+                    ),
+                    child: SizedBox(
+                      width: panelWidth,
+                      child: IgnorePointer(
+                        ignoring: !widget.showControls || !showUrlPanel,
+                        child: AnimatedSwitcher(
+                          duration: BMotion.reveal,
+                          reverseDuration: BMotion.dismiss,
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeOutCubic,
+                          transitionBuilder: _mediaScaleTransition,
+                          child: widget.showControls && showUrlPanel
+                              ? Listener(
+                                  onPointerDown: widget.onControlPointerDown,
+                                  child: _MediaUrlPanel(
+                                    resources: model,
+                                    showControls: widget.showControls,
+                                    onEdit: widget.onEditUrl,
+                                    onOpenLink: _openLink,
+                                    onPickFile: _pickFile,
+                                    onPaste: _pasteFromClipboard,
+                                  ),
+                                )
+                              : const SizedBox(
+                                  key: ValueKey('media-url-panel-hidden'),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: showUrlPanel || model.data.pdf != null
+                ? _MediaBody(
+                    resources: model,
+                    selected: widget.selected,
+                    showControls: widget.showControls,
+                    blurEnabled: widget.blurEnabled,
+                    onActivate: widget.onActivate,
+                    onActivateLink: widget.onActivateLink,
+                    onOpenLink: _openLink,
+                    onMove: widget.onMove,
+                    onChangeEnd: widget.onChangeEnd,
+                    onControlPointerDown: widget.onControlPointerDown,
+                  )
+                : SelectionRing(
+                    outline: widget.selected
+                        ? (size) => Path()..addRRect(BGeo.radiusLarge.toRRect(Offset.zero & size))
+                        : null,
+                    child: _MediaUrlPanel(
+                      resources: model,
+                      showControls: widget.showControls,
+                      blurEnabled: widget.blurEnabled,
+                      onActivate: widget.onActivate,
+                      onEdit: widget.onEditUrl,
+                      onOpenLink: _openLink,
+                      onMove: widget.onMove,
+                      onChangeEnd: widget.onChangeEnd,
+                      onPickFile: _pickFile,
+                      onPaste: _pasteFromClipboard,
+                      onControlPointerDown: widget.onControlPointerDown,
+                    ),
+                  ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MediaBody extends StatefulWidget {
+  const _MediaBody({
+    required this.resources,
+    required this.selected,
+    required this.showControls,
+    required this.blurEnabled,
+    required this.onActivate,
+    required this.onActivateLink,
+    required this.onOpenLink,
+    required this.onMove,
+    this.onChangeEnd,
+    this.onControlPointerDown,
+  });
+
+  final MediaResources resources;
+  final bool selected;
+  final bool showControls;
+  final bool blurEnabled;
+  final VoidCallback onActivate;
+  final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
+  final VoidCallback onOpenLink;
+  final ValueChanged<Offset> onMove;
+  final VoidCallback? onChangeEnd;
+  final PointerDownEventListener? onControlPointerDown;
+
+  @override
+  State<_MediaBody> createState() => _MediaBodyState();
+}
+
+class _MediaBodyState extends State<_MediaBody> {
+  Offset? _dragPosition;
+  String? _tapSource;
+
+  void _activateBody() {
+    final model = widget.resources;
+    if (!model.isLink) {
+      widget.onActivate();
+      return;
+    }
+    final source = _tapSource;
+    _tapSource = null;
+    if (source != model.data.url) return;
+    _activateLink(fromPointer: true);
+  }
+
+  void _activateLink({bool fromPointer = false}) => widget.onActivateLink(widget.onOpenLink, fromPointer: fromPointer);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BTheme.of(context);
+    final colors = theme.colors;
+    final model = widget.resources;
+    final pdf = model.data.pdf;
+    final placeholder = ColoredBox(
+      key: const ValueKey('media-image-placeholder'),
+      color: colors.surface,
+      child: model.imageFailed ? Center(child: Icon(LucideIcons.imageOff, color: colors.secondary)) : null,
+    );
+    final content = pdf != null
+        ? Surface(
+            // PDF paper hides what is behind it, so the title and the space around the pages do too.
+            blurEnabled: false,
+            borderRadius: BGeo.radiusMedium,
+            child: ClipRRect(
+              clipper: const _InsidePdfBorder(),
+              child: PdfReader(
+                key: ObjectKey(model.pdfDocument),
+                resources: model,
+                showControls: widget.showControls,
+                onControlPointerDown: widget.onControlPointerDown,
+              ),
+            ),
+          )
+        : model.hasImage
+        ? ClipRRect(
+            borderRadius: BGeo.radiusSmall,
+            clipBehavior: Clip.antiAliasWithSaveLayer,
+            child: switch (model.image) {
+              final image? => Image(
+                key: const ValueKey('media-image'),
+                image: image,
+                fit: BoxFit.cover,
+                frameBuilder: (_, child, frame, _) => frame == null ? placeholder : child,
+                errorBuilder: (_, _, _) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) => model.failImage(image));
+                  return placeholder;
+                },
+              ),
+              null => placeholder,
+            },
+          )
+        : MouseRegion(
+            key: const ValueKey('media-link-body-cursor'),
+            cursor: model.showControls && !model.editing ? SystemMouseCursors.click : SystemMouseCursors.basic,
+            child: MediaLinkCard(
+              url: model.data.url,
+              width: model.data.width,
+              target: model.linkTarget,
+              metadata: model.linkMetadata,
+              thumbnail: model.thumbnailImage,
+              thumbnailFailed: model.thumbnailFailed,
+              blurEnabled: widget.blurEnabled,
+            ),
+          );
+    Widget gestures(Widget child) => Listener(
+      onPointerDown: (_) => _tapSource = model.isLink ? model.data.url : null,
+      child: CanvasBodyGesture(
+        excludeSemanticTap: model.isLink,
+        onTap: _activateBody,
+        onTapCancel: () => _tapSource = null,
+        onPanStart: (details) => _dragPosition = details.globalPosition,
+        onPanUpdate: (details) {
+          final position = details.globalPosition;
+          widget.onMove(position - _dragPosition!);
+          _dragPosition = position;
+        },
+        onPanEnd: (_) {
+          _dragPosition = null;
+          widget.onChangeEnd?.call();
+        },
+        onPanCancel: () => _dragPosition = null,
+        child: child,
+      ),
+    );
+    Widget body = SizedBox.fromSize(
+      size: model.canvasSize,
+      child: gestures(content),
+    );
+    if (model.isLink) {
+      final title = model.linkMetadata?.title ?? resolveMediaUri(model.data.url)?.host ?? 'Link card';
+      body = Focus(
+        key: const ValueKey('media-link-card-focus'),
+        focusNode: model.cardFocusNode,
+        onKeyEvent: (_, event) {
+          if (event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.space)) {
+            _activateLink();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Semantics(
+          container: true,
+          explicitChildNodes: true,
+          button: true,
+          selected: widget.selected,
+          label: 'Link card: $title',
+          onTap: _activateLink,
+          child: body,
+        ),
+      );
+    }
+    if (pdf != null) {
+      final editing = model.openField == EditorField.title;
+      final showTitle = widget.showControls || pdf.title.trim().isNotEmpty;
+      final border = BorderSide(color: colors.divider);
+      final title = BlockTitleTab(
+        kind: 'pdf',
+        field: EditorField.title,
+        controller: model.titleController,
+        focusNode: model.titleFocusNode,
+        size: model.canvasSize,
+        border: border,
+        editing: editing,
+        finishEditing: model.finishEditing,
+        onChanged: (text) => model.session.setPdfTitle(model.data.id, text),
+      );
+      return SelectionRing(
+        outline: widget.selected
+            ? titledBlockOutline(
+                context,
+                showTitle: showTitle,
+                title: pdf.title,
+                borderWidth: border.width,
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: elementTitleHeight,
+              child: BlockTitleBlur(
+                enabled: false,
+                child: editing
+                    ? title
+                    : !showTitle
+                    ? const SizedBox.shrink()
+                    : gestures(title),
+              ),
+            ),
+            body,
+          ],
+        ),
+      );
+    }
+    final radius = model.hasImage ? BGeo.radiusSmall : BGeo.radiusLarge;
+    return SelectionRing(
+      outline: widget.selected ? (size) => Path()..addRRect(radius.toRRect(Offset.zero & size)) : null,
+      child: body,
+    );
+  }
+}
+
+// Renders media URL entry, file selection, and panel dragging.
+// Used internally by the media tool before and after image loading.
+
+// ---------- URL panel ----------
+
+class _MediaUrlPanel extends StatefulWidget {
+  const _MediaUrlPanel({
+    required this.resources,
+    required this.showControls,
+    required this.onEdit,
+    required this.onOpenLink,
+    required this.onPickFile,
+    required this.onPaste,
+    this.blurEnabled = true,
+    this.onActivate,
+    this.onMove,
+    this.onChangeEnd,
+    this.onControlPointerDown,
+  });
+
+  static const maxLines = 3;
+  static const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
+  static const hint = 'Paste link';
+
+  final MediaResources resources;
+  final bool showControls;
+  final bool blurEnabled;
+  final VoidCallback? onActivate;
+  final VoidCallback onEdit;
+  final VoidCallback onOpenLink;
+  final VoidCallback onPickFile;
+  final VoidCallback onPaste;
+  final ValueChanged<Offset>? onMove;
+  final VoidCallback? onChangeEnd;
+  final PointerDownEventListener? onControlPointerDown;
+
+  @override
+  State<_MediaUrlPanel> createState() => _MediaUrlPanelState();
+}
+
+class _MediaUrlPanelState extends State<_MediaUrlPanel> {
+  Offset? _dragPosition;
+
+  void _finishDrag() {
+    if (_dragPosition == null) return;
+    _dragPosition = null;
+    widget.onChangeEnd?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = BTheme.of(context);
+    final colors = theme.colors;
+    final editing = widget.resources.openField == EditorField.mediaUrl;
+    final compact = widget.onMove == null || MediaQuery.textScalerOf(context).scale(theme.typo.body.fontSize!) > 24;
+    final panel = SizedBox(
+      key: const ValueKey('media-url-panel'),
+      width: widget.resources.urlPanelWidth,
+      child: Surface(
+        blurEnabled: widget.blurEnabled,
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                if (!compact)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Text('Media', style: theme.typo.body.copyWith(color: colors.strong)),
+                  ),
+                // The buttons keep the draft too, so a press on one does not apply it and swap the panel away.
+                Expanded(
+                  child: CanvasFieldRegion(
+                    field: EditorField.mediaUrl,
+                    // A closed field leaves paste to the canvas.
+                    onPaste: editing ? widget.onPaste : null,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: IgnorePointer(
+                            // Until it opens, the free-standing panel moves by dragging anywhere on it.
+                            ignoring: !editing && widget.onMove != null,
+                            child: TextField(
+                              key: const ValueKey('media-url-field'),
+                              contextMenuBuilder: null,
+                              controller: widget.resources.controller,
+                              focusNode: widget.resources.focusNode,
+                              readOnly: !editing,
+                              canRequestFocus: editing,
+                              onTap: widget.onEdit,
+                              onSubmitted: (_) => widget.resources.finishEditing(),
+                              minLines: 1,
+                              maxLines: _MediaUrlPanel.maxLines,
+                              keyboardType: TextInputType.url,
+                              textInputAction: TextInputAction.done,
+                              cursorColor: colors.accent,
+                              style: theme.typo.body.copyWith(color: colors.text),
+                              decoration: const InputDecoration(
+                                hintText: _MediaUrlPanel.hint,
+                                border: InputBorder.none,
+                                filled: false,
+                                isDense: false,
+                                contentPadding: _MediaUrlPanel.padding,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (widget.showControls && widget.resources.isLink)
+                          IconButton(
+                            key: const ValueKey('media-open-link'),
+                            tooltip: 'Open link',
+                            onPressed: widget.onOpenLink,
+                            icon: const Icon(LucideIcons.externalLink),
+                          ),
+                        Tooltip(
+                          message: 'Choose file or drop here',
+                          child: compact
+                              ? IconButton(
+                                  key: const ValueKey('media-device-picker'),
+                                  onPressed: widget.onPickFile,
+                                  icon: const Icon(LucideIcons.upload),
+                                )
+                              : TextButton.icon(
+                                  key: const ValueKey('media-device-picker'),
+                                  onPressed: widget.onPickFile,
+                                  icon: const Icon(LucideIcons.upload),
+                                  label: const Text('Choose file'),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (widget.showControls && !widget.resources.locked && widget.onMove != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 8,
+                child: Listener(
+                  onPointerDown: widget.onControlPointerDown,
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.grab,
+                    child: RawGestureDetector(
+                      key: const ValueKey('media-panel-drag-strip'),
+                      behavior: HitTestBehavior.opaque,
+                      gestures: canvasDragGestures(
+                        context,
+                        (_) => CallbackDrag(widget.onMove!, onEnd: widget.onChangeEnd),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (widget.onMove == null) return panel;
+    return CanvasBodyGesture(
+      onTap: editing ? widget.onActivate : widget.onEdit,
+      onPanStart: (details) => _dragPosition = details.globalPosition,
+      onPanUpdate: (details) {
+        final position = details.globalPosition;
+        widget.onMove!(position - _dragPosition!);
+        _dragPosition = position;
+      },
+      onPanEnd: (_) => _finishDrag(),
+      onPanCancel: () => _dragPosition = null,
+      child: panel,
+    );
+  }
+}
+
+// Provides shared media transitions, drag handling, and image decoding.
+// Used by the media tool, image surface, URL panel, and media resources.
+
+// ---------- Transitions ----------
+
+Widget _mediaScaleTransition(Widget child, Animation<double> animation) => ScaleTransition(
+  scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
+  alignment: Alignment.topCenter,
+  child: child,
+);
+
+// ---------- Clipboard and device edits ----------
+
+extension MediaClipboardEdits on MediaResources {
+  Future<void> paste(Future<ClipboardReader> readerFuture) async {
+    final canvasDirectory = this.canvasDirectory;
+    try {
+      final reader = await readerFuture;
+      if (!attached) return;
+      final clipboard = await readCanvasClipboard(reader, pdf: true);
+      if (!attached) return;
+      if (clipboard.file case final file?) {
+        await importFile(file, canvasDirectory: canvasDirectory);
+      } else if (clipboard.text case final text?) {
+        pasteIntoField(controller, text);
+        if (!focusNode.hasFocus) commitUrl();
+      }
+    } on Object {
+      if (!attached) return;
+      rethrow;
+    }
+  }
+}
+
+/// Keeps white pages from showing through the corners of the 1 px border.
+class _InsidePdfBorder extends CustomClipper<RRect> {
+  const _InsidePdfBorder();
+
+  @override
+  RRect getClip(Size size) => BGeo.radiusMedium.toRRect(Offset.zero & size).deflate(1);
+
+  @override
+  bool shouldReclip(_InsidePdfBorder oldClipper) => false;
+}

@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/canvas_library.dart';

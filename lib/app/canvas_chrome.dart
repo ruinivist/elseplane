@@ -3,7 +3,7 @@
 
 import 'dart:math' as math;
 
-import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
+import 'package:elseplane/canvas/widgets/tool_options.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/widgets.dart';
 

@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/canvas/attachment_references.dart';
-import 'package:elseplane/canvas/editor/editor_session.dart';
+import 'package:elseplane/canvas/document/attachment_references.dart';
+import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/github/github_public_share_client.dart';
 import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/library/canvas_library.dart';

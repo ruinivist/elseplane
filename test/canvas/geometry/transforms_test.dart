@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/elements/media/media_resources.dart';
+import 'package:elseplane/canvas/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/canvas/geometry/transforms.dart';

@@ -13,7 +13,7 @@ RUN_GITHUB_MEDIATOR_URL ?= $(GITHUB_MEDIATOR_URL)
 RUN_GITHUB_APP_SLUG ?= $(GITHUB_APP_SLUG)
 FLUTTER_RUN_ARGS ?=
 VM_TEST_ARGS ?=
-WORKER_SERVICES := lib/canvas/editor/canvas_search_service
+WORKER_SERVICES := lib/canvas/search/canvas_search_service
 export TASK
 
 fmt:

@@ -3,11 +3,11 @@
 import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/elements/arrow/arrow_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/media/media_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
+import 'package:elseplane/canvas/elements/code/code_element_view.dart';
+import 'package:elseplane/canvas/elements/media/media_element_view.dart';
+import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
+import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/theme/fonts.dart';

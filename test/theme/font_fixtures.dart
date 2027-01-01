@@ -1,7 +1,7 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_colors.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_editor_resources.dart';
-import 'package:elseplane/canvas/editor/elements/text/text_markdown_preview.dart';
+import 'package:elseplane/canvas/elements/markdown/text_markdown_preview.dart';
+import 'package:elseplane/canvas/elements/text/text_editor_resources.dart';
+import 'package:elseplane/canvas/widgets/canvas_colors.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';

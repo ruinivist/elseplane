@@ -1,4 +1,4 @@
-import 'package:elseplane/canvas/editor/canvas_search_service.dart';
+import 'package:elseplane/canvas/search/canvas_search_service.dart';
 import 'package:flutter/widgets.dart';
 
 Future<void> main() async {
