@@ -260,7 +260,7 @@ flowchart TB
     view["<b>canvas_view.dart</b><br/>1,600 lines, 38 project imports"]:::view
     types["element_types.dart<br/>what differs between types"]:::view
     panels["toolbar, outline, zoom,<br/>Find dialog, group popup"]:::view
-    clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
+    clip["canvas_clipboard.dart<br/>copy, paste, file drops<br/>canvas_clipboard_payload.dart<br/>format of copied elements"]:::logic
   end
 
   subgraph PARTS["Element UI"]

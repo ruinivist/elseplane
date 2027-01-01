@@ -1,4 +1,4 @@
-// Verifies canvas clipboard encoding, decoding, and paste behavior.
+// Verifies copying, cutting and pasting canvas elements.
 // Exercises serialized elements and external clipboard content in the editor.
 
 import 'dart:async';
@@ -22,6 +22,7 @@ import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_clipboard.dart';
+import 'package:elseplane/canvas/view/canvas_clipboard_payload.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/foundation.dart' show Diagnosticable;
@@ -467,57 +468,6 @@ void main() {
     session.undo();
     expect(session.document, beforeCut);
   });
-
-  test('clipboard round-trips every element type, Auto setting and raw media source', () {
-    final elements = [
-      framedDocument.elements.first,
-      _document.elements.first.copyWith(autoArrange: false),
-      ..._document.elements.skip(1),
-      ShapeElementData(
-        id: 'shape',
-        kind: ShapeKind.diamond,
-        position: const Offset(30, 40),
-        size: const Size(120, 80),
-        strokeColor: const ExactColor(0xffdc3f3f),
-        fillColor: const ExactColor(0xffffc936),
-        strokeWidth: 4,
-        text: 'Canvas label — 雪',
-        labelFontSize: 24,
-        labelFontFamily: 'Unavailable Family',
-        labelColor: const ExactColor(0x80ff0000),
-      ),
-      for (final (index, url) in [
-        '  example.com/article?x=1  ',
-        'javascript:alert(1)',
-        'https:///missing-host',
-      ].indexed)
-        MediaElementData(id: 'media-$index', position: Offset.zero, width: 480, url: url),
-    ];
-    final restored = decodeCanvasClipboard(encodeCanvasClipboard(elements))!;
-    expect(restored, elements);
-  });
-
-  test('clipboard ignores ordinary text and rejects a truncated payload', () {
-    final payload = encodeCanvasClipboard(_menuDocument.elements);
-    expect(decodeCanvasClipboard('ordinary clipboard text'), isNull);
-    expect(() => decodeCanvasClipboard(payload.substring(0, payload.length - 1)), throwsFormatException);
-  });
-
-  for (final (defect, message, change) in <(String, String, void Function(Map<String, Object?>))>[
-    ('the previous version', 'Malformed', (json) => json['version'] = canvasClipboardVersion - 1),
-    ('an unknown key', 'Malformed', (json) => json['extra'] = true),
-    ('no elements', 'must not be empty', (json) => json['elements'] = <Object>[]),
-  ]) {
-    test('clipboard rejects a payload with $defect', () {
-      final payload = encodeCanvasClipboard(_menuDocument.elements);
-      final json = jsonDecode(payload) as Map<String, Object?>;
-      change(json);
-      expect(
-        () => decodeCanvasClipboard(jsonEncode(json)),
-        throwsA(isA<FormatException>().having((error) => error.message, 'message', contains(message))),
-      );
-    });
-  }
 
   test('pasting canvas elements shares their pictures without reads or writes', () async {
     const path = 'attachments/11111111-1111-4111-8111-111111111111.png';

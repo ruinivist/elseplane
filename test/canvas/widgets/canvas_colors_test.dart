@@ -4,7 +4,7 @@ import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:elseplane/canvas/view/canvas_clipboard.dart';
+import 'package:elseplane/canvas/view/canvas_clipboard_payload.dart';
 import 'package:elseplane/canvas/widgets/canvas_color_control.dart';
 import 'package:elseplane/canvas/widgets/canvas_colors.dart';
 import 'package:elseplane/project/canvas_transfer.dart';

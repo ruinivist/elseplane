@@ -25,8 +25,9 @@ const _elementTypes = {
   'canvas/elements/shape',
   'canvas/elements/text',
 };
-// It edits without drawing, unlike the rest of its folder.
+// These copy and paste without drawing, unlike the rest of their folder.
 const _clipboard = 'canvas/view/canvas_clipboard.dart';
+const _clipboardPayload = 'canvas/view/canvas_clipboard_payload.dart';
 // What element types and the view both build on.
 const Set<String> _shared = {
   ..._editing,
@@ -61,7 +62,8 @@ final Map<String, Set<String>> _mayImport = {
   // Element types never import each other.
   for (final path in _elementTypes) path: _shared,
   'canvas/elements/previews': {..._shared, ..._elementTypes, 'ui/previews'},
-  _clipboard: {..._editing, 'attachments'},
+  _clipboardPayload: {'canvas/document'},
+  _clipboard: {..._editing, 'attachments', _clipboardPayload},
   'canvas/view': {..._shared, ..._elementTypes, 'canvas/search', _clipboard},
   'project': {'attachments', ..._document},
   'library': _library,
@@ -84,7 +86,7 @@ const Map<String, Set<String>> _onlyOutside = {
 const _values = {'dart:ui', 'dart:math', 'dart:typed_data'};
 
 /// These react to input without drawing, so they use no Material, rendering or grid, and no `part` files.
-const Set<String> _noPresentation = {'canvas/session', ..._input, _clipboard};
+const Set<String> _noPresentation = {'canvas/session', ..._input, _clipboard, _clipboardPayload};
 final _presentation = RegExp(r'^package:(material_ui/|infinite_lazy_grid/|flutter/(material|rendering)\.dart)');
 
 final _browser = RegExp(r'^dart:(js|html$)|^package:(web/|http/browser_client\.dart$)|(_web|github_browser)\.dart$');

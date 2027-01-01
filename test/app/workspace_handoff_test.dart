@@ -11,7 +11,7 @@ import 'package:elseplane/canvas/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:elseplane/canvas/view/canvas_clipboard.dart';
+import 'package:elseplane/canvas/view/canvas_clipboard_payload.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/theme/fonts.dart';
