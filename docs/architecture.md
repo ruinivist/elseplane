@@ -256,7 +256,8 @@ imports the input, session, search, geometry and document files directly.
 flowchart TB
   subgraph SHELL["view/"]
     parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
-    view["<b>canvas_view.dart</b><br/>1,800 lines, 50 project imports"]:::view
+    view["<b>canvas_view.dart</b><br/>1,600 lines, 38 project imports"]:::view
+    types["element_types.dart<br/>what differs between types"]:::view
     panels["toolbar, outline, zoom,<br/>Find dialog, group popup"]:::view
     clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
   end
@@ -284,7 +285,8 @@ flowchart TB
   view --> panels
   view --> parts
   parts --> elements
-  view --> elements
+  view --> types
+  types --> elements
   view --> widgets
   view --> keys
   view --> clip
@@ -310,7 +312,7 @@ flowchart TB
   input -.->|"7 callbacks"| view
   clip -.->|"10 callbacks"| view
 
-  linkStyle 24,25,26 stroke:#dc2626,stroke-width:2px
+  linkStyle 25,26,27 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16
@@ -326,11 +328,11 @@ callbacks are what tie the layers back together.
 
 | Job | Rough lines |
 | --- | ---: |
-| Mount and draw elements, controls and tool previews | 540 |
+| Mount and draw elements and controls | 440 |
 | Build context menus | 290 |
 | Create and connect input, clipboard, shortcuts and search | 210 |
 | Rank find results and jump to elements | 155 |
-| Decide which glass cards can skip blur | 80 |
+| Decide which glass cards can skip blur | 30 |
 | Move keyboard focus and end editing | 50 |
 
 The rest is transforms, drops, lifecycle and small adapters.
@@ -560,7 +562,7 @@ flowchart LR
   shape --> input["canvas_input.dart<br/>passes new shapes on"]:::logic
   shape --> search["canvas_search_client.dart<br/>label text"]:::logic
 
-  shape --> view["canvas_view.dart<br/>resources, widget, bounds, glass"]:::view
+  shape --> view["element_types.dart<br/>resources, widget, presses, controls, glass"]:::view
   shape --> page["canvas_tool_options.dart<br/>options for new and selected shapes"]:::view
 
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
@@ -570,9 +572,11 @@ flowchart LR
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-Arrow touches 11 files outside its folder, Text 10, Media 10, Code 9, Frame 9 and
+Arrow touches 12 files outside its folder, Text 11, Media 10, Code 10, Frame 10 and
 Pen 7. Some spread is healthy, because saved data and widgets should be
-separate. `canvas_view.dart` stands out: 88 of its lines name a specific type.
+separate. In the view, what differs between types sits in
+[element_types.dart](../lib/canvas/view/element_types.dart). Its switches name all types, so
+the compiler lists what a new type needs there.
 
 ## 9. Where the boundaries blur
 
@@ -582,7 +586,7 @@ These are observations to discuss, not decisions. The largest come first.
 | --- | --- | --- |
 | 1 | `CanvasView` is the hub. It draws, wires, builds menus and ranks search results. | Which jobs can become plain logic with no widget? |
 | 2 | `CanvasView` passes about 30 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
-| 3 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
+| 3 | Each element type is handled in 7 to 12 files outside its folder. | What should an element folder own, and what must stay central? |
 | 4 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
 | 5 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
 | 6 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |

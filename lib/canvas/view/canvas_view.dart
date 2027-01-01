@@ -6,27 +6,13 @@ import 'dart:async';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
-import 'package:elseplane/canvas/elements/code/code_editor_resources.dart';
-import 'package:elseplane/canvas/elements/code/code_element_view.dart';
-import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
-import 'package:elseplane/canvas/elements/media/media_resources.dart';
-import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
-import 'package:elseplane/canvas/elements/pen/pen_resources.dart';
-import 'package:elseplane/canvas/elements/shape/shape_editor_resources.dart';
-import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
-import 'package:elseplane/canvas/elements/text/text_editor_resources.dart';
-import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/canvas_layout.dart';
-import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
-import 'package:elseplane/canvas/geometry/shape_geometry.dart';
-import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
@@ -42,7 +28,9 @@ import 'package:elseplane/canvas/view/canvas_draft_layers.dart';
 import 'package:elseplane/canvas/view/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/view/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/view/element_transform_controls.dart';
+import 'package:elseplane/canvas/view/element_types.dart';
 import 'package:elseplane/canvas/view/glass_backdrop_bounds.dart';
+import 'package:elseplane/canvas/view/mounted_element.dart';
 import 'package:elseplane/canvas/view/resize_handle.dart';
 import 'package:elseplane/canvas/view/selection_popup.dart';
 import 'package:elseplane/canvas/view/zoom_control.dart';
@@ -66,28 +54,6 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart' show DropOperation
 
 /// How far from its visible line an element can be pressed, in screen pixels.
 const _clickMargin = 8.0;
-
-/// How far the glass halo reaches past its surface, so neighbors under it keep their blur.
-final double _glassHaloOutset =
-    BGeo.glassShadow.offset.distance + BGeo.glassShadow.spreadRadius.abs() + 3 * BGeo.glassShadow.blurSigma;
-
-typedef _ElementRenderState = ({
-  CanvasElementData data,
-  bool selected,
-  bool locked,
-  bool candidate,
-  bool showControls,
-  EditorField? editing,
-  ArrowGeometry? arrowGeometry,
-  bool blurEnabled,
-});
-
-typedef _ResizeHandleSpec = ({
-  Offset inset,
-  String key,
-  String semanticLabel,
-  bool showCornerSurface,
-});
 
 /// Where the open context menu was opened, and the interaction state it closes with.
 @immutable
@@ -159,10 +125,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   EditorSession get _session => widget.session;
   CanvasBackgroundKind get _canvasBackgroundKind => _session.document.background;
   Attachments get _attachments => context.read<Attachments>();
-  final _elements = <CanvasElementData>[];
 
   /// The layout that the grid shows.
   CanvasLayout? _projectedLayout;
+  final _mounted = <String, MountedElement>{};
   CanvasBackgroundKind? _projectedBackground;
   late CanvasSearchClient _search;
   bool _findOpen = false;
@@ -175,27 +141,21 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   final _canvasFocus = FocusNode(debugLabel: 'Canvas', skipTraversal: true);
   final _objectMenu = ValueNotifier<_ObjectMenu?>(null);
   late CanvasViewport _inputViewport;
-  final _resources = <String, ElementResources>{};
-  final _renderStates = <String, ValueNotifier<_ElementRenderState?>>{};
-  final _declaredSizes = <String, Size>{};
 
   /// The arrow that the grid shows with a dragged end.
   String? _draggedArrowId;
-  final _backdropFootprints = <String, GlassBackdropFootprint>{};
+
+  /// What can lie behind glass, back to front.
+  List<(String, GlassBackdropFootprint)> _backdrops = const [];
   Set<String> _clearGlassBackdrops = const {};
   String? _backdropForegroundId;
 
   /// The last element that showed its controls, which hosts them while they animate away.
   final ValueNotifier<String?> _controlsAnchorId = ValueNotifier(null);
-  final _selectionKeys = <Object, GlobalKey>{};
   final GlobalKey _controlsPortalKey = GlobalKey();
   late CanvasInput _input;
-  final _targets = <String, CanvasInputTarget>{};
-  CanvasInputTarget _target(CanvasElementData value) {
-    final target = _targets[value.id];
-    if (target != null && target.attached) return target;
-    return _targets[value.id] = _input.elementEntry(value.id);
-  }
+
+  List<CanvasElementData> get _elements => _projectedLayout?.elements ?? const [];
 
   ValueNotifier<bool> get _selectionModifierPressed => _input.modifierPressed;
   ValueNotifier<Offset?> get _canvasPointerPosition => _input.pointerPosition;
@@ -249,7 +209,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       enabled: () => _documentLoaded,
       panSlop: (kind) => computePanSlop(kind, MediaQuery.maybeGestureSettingsOf(context)),
       onCloseMenu: _closeContextMenu,
-      onOpenMenu: (id, position) => _openCanvasContextMenu(_element(id), position),
+      onOpenMenu: (id, position) => _openCanvasContextMenu(_projectedLayout?.element(id), position),
       isOpenFieldAt: _isOpenFieldAt,
       onMarquee: _publishElementRenderStates,
       onArrowEnd: _syncDraggedArrow,
@@ -321,8 +281,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       ..registerPasteEventListener(_handleWebPaste);
   }
 
-  CanvasElementData? _element(String? id) => _elements.where((a) => a.id == id).firstOrNull;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -374,10 +332,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       ..unregisterPasteEventListener(_handleWebPaste);
     _input.removeListener(_inputChanged);
     _input.dispose();
-    _detachModels(List.of(_elements));
-    _targets.clear();
-    _backdropFootprints.clear();
-    _clearGlassBackdrops = const {};
+    _retireElements(_mounted.keys.toList());
     _projectedLayout = null;
   }
 
@@ -399,16 +354,16 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final document = _session.document;
     final layout = _session.layout;
     if (!identical(_projectedLayout, layout)) {
+      _retireElements([
+        for (final value in _elements)
+          if (layout.element(value.id)?.runtimeType != value.runtimeType) value.id,
+      ]);
       _projectedLayout = layout;
-      _detachModels(_elements.where((value) => layout.element(value.id)?.runtimeType != value.runtimeType).toList());
-      _elements
-        ..clear()
-        ..addAll(document.elements);
       for (final value in _elements) {
-        _renderStates.containsKey(value.id) ? _syncGeometry(value) : _mountElement(value);
+        _mounted.containsKey(value.id) ? _syncGeometry(value) : _mountElement(value);
       }
       _canvasController.setChildOrder([for (final value in _elements) value.id]);
-      _updateBackdropFootprints();
+      _updateBackdrops();
     } else if (_backdropForegroundId != _foregroundIdOf(_session)) {
       _refreshGlassBackdrops();
     }
@@ -434,7 +389,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   bool _isOpenFieldAt(Offset globalPosition) {
     final editing = _session.editing;
-    final field = _resources[editing?.id]?.fields[editing?.field]?.context;
+    final field = _mounted[editing?.id]?.resources?.fields[editing?.field]?.context;
     // A field that is scrolled out of view stays open without a widget.
     final box = field != null && field.mounted ? field.findRenderObject() : null;
     return box is RenderBox && box.hitTest(BoxHitTestResult(), position: box.globalToLocal(globalPosition));
@@ -442,7 +397,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   @override
   void resumeEditorFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted && !_textInputFocused && !_controlMenuOpen) _resources[_session.editing?.id]?.focusOpenField();
+    if (mounted && !_textInputFocused && !_controlMenuOpen) _mounted[_session.editing?.id]?.resources?.focusOpenField();
   });
 
   Offset _screenToCanvas(Offset position) => screenToCanvas(position);
@@ -597,7 +552,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               label: 'Rename',
               icon: LucideIcons.pencil,
               focusNode: _contextMenuFocusNode,
-              onPressed: run(() => _target(frame).activateWithoutPress(edit: EditorField.frameName)),
+              onPressed: run(
+                () => _mounted[frame.id]!.target(_input).activateWithoutPress(edit: EditorField.frameName),
+              ),
             ),
           ContextMenuAction(
             label: 'Cut',
@@ -721,47 +678,31 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Element transforms ----------
 
-  Offset _elementCenter(CanvasElementData model) {
-    final renderObject = _selectionKeys[model.id]?.currentContext?.findRenderObject();
+  /// The middle of the element's body on screen, which its title tab moves by half of [bodyOffset].
+  Offset _elementCenter(MountedElement element, Offset bodyOffset) {
+    final renderObject = element.key.currentContext?.findRenderObject();
     if (renderObject is! RenderBox) return Offset.zero;
-    final center =
-        renderObject.size.center(Offset.zero) +
-        (model is CodeElementData || model is MediaElementData && model.pdf != null
-            ? const Offset(0, elementTitleHeight / 2)
-            : Offset.zero);
-    return renderObject.localToGlobal(center);
+    return renderObject.localToGlobal(renderObject.size.center(bodyOffset / 2));
   }
 
   // ---------- Element mounting ----------
 
-  ElementResources? _createResources(CanvasElementData value) => switch (value) {
-    final FrameElementData a => FrameEditorResources(_session, a),
-    final TextElementData a => TextEditorResources(_session, a, _attachments),
-    final CodeElementData a => CodeEditorResources(_session, a),
-    final MediaElementData a => MediaResources(_session, a, _attachments),
-    final PenElementData a => PenResources(_session, a),
-    final ShapeElementData a => ShapeEditorResources(_session, a, _attachments),
-    _ => null,
-  };
-
   void _mountElement(CanvasElementData value) {
-    final resource = _createResources(value);
-    if (resource != null) _resources[value.id] = resource..canFocus = () => _documentLoaded;
-    final renderState = _renderStates[value.id] = ValueNotifier(null);
+    final resources = createElementResources(value, _session, _attachments)?..canFocus = () => _documentLoaded;
     final bounds = _shownBounds(value);
-    _declaredSizes[value.id] = bounds.size;
+    final element = _mounted[value.id] = MountedElement(value.id, resources, size: bounds.size);
     _canvasController.addChild(
       bounds.topLeft,
       _ClickMargin(
-        key: _selectionKeys[value.id] = GlobalKey(),
+        key: element.key,
         closest: (position) => _closestInMargin(value.id, position),
         child: RepaintBoundary(
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               ValueListenableBuilder(
-                valueListenable: renderState,
-                builder: (context, state, _) => state == null ? const SizedBox.shrink() : _buildElement(state),
+                valueListenable: element.state,
+                builder: (context, state, _) => state == null ? const SizedBox.shrink() : _buildElement(element, state),
               ),
               Positioned.fill(
                 child: ValueListenableBuilder(
@@ -769,12 +710,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                   builder: (context, anchorId, _) {
                     if (anchorId != value.id) return const SizedBox.shrink();
                     return ListenableBuilder(
-                      listenable: Listenable.merge([renderState, ?resource]),
+                      listenable: Listenable.merge([element.state, ?resources]),
                       builder: (context, _) {
-                        final state = renderState.value;
-                        return state == null
-                            ? const SizedBox.shrink()
-                            : _buildControlsPortal(state.data, visible: state.showControls);
+                        final state = element.state.value;
+                        return state == null ? const SizedBox.shrink() : _buildControlsPortal(element, state);
                       },
                     );
                   },
@@ -803,7 +742,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     };
     for (final value in _elements) {
       final id = value.id;
-      _renderStates[id]!.value = (
+      _mounted[id]!.state.value = (
         data: value,
         selected: selected.contains(id),
         locked: _session.isLocked(id),
@@ -816,91 +755,17 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     }
   }
 
-  Widget _buildElement(_ElementRenderState state) {
-    final value = state.data;
-    final target = _target(value);
-    final selected = state.selected;
-    final blurEnabled = state.blurEnabled;
-    final child = switch (value) {
-      final FrameElementData a => FrameElementView(
-        frame: a,
-        resources: _resources[a.id]! as FrameEditorResources,
-        onActivate: target.activate,
-        onActivateWithoutPress: target.activateWithoutPress,
-        selected: selected,
-        highlight: state.candidate,
-      ),
-      final TextElementData a => TextElementView(
-        data: a,
-        resources: _resources[a.id]! as TextEditorResources,
-        selected: selected,
-        blurEnabled: blurEnabled,
-        onActivate: target.activate,
-        onEdit: () => target.activate(edit: EditorField.markdown),
-        onInteract: target.interact,
-      ),
-      final CodeElementData a => CodeElementView(
-        data: a,
-        resources: _resources[a.id]! as CodeEditorResources,
-        selected: selected,
-        showControls: state.showControls,
-        blurEnabled: blurEnabled,
-        onActivate: target.activate,
-        onEdit: () => target.activate(edit: EditorField.source),
-        onInteract: target.interact,
-        // An option counts as part of whichever field is open, so it stays open.
-        onOptionPointerDown: (event) => target.pointerDown(event, control: true, field: _session.editing?.field),
-      ),
-      final MediaElementData a => MediaElementView(
-        data: a,
-        resources: _resources[a.id]! as MediaResources,
-        selected: selected,
-        showControls: state.showControls,
-        blurEnabled: blurEnabled,
-        onActivate: target.activate,
-        onEditUrl: () => target.activate(edit: EditorField.mediaUrl),
-        onActivateLink: (openLink, {required fromPointer}) =>
-            fromPointer ? target.activate(onReselect: openLink) : target.activateWithoutPress(onReselect: openLink),
-        onControlPointerDown: (event) => target.pointerDown(event, control: true),
-      ),
-      final ShapeElementData a => ShapeElementView(
-        data: a,
-        resources: _resources[a.id]! as ShapeEditorResources,
-        selected: selected,
-        onActivate: target.activate,
-      ),
-      final PenElementData a => PenElementView(
-        data: a,
-        resources: _resources[a.id]! as PenResources,
-        selected: selected,
-        onTap: target.activate,
-      ),
-      final ArrowElementData a => ArrowElementView(
-        data: a,
-        geometry: state.arrowGeometry!,
-        selected: selected,
-        onActivate: target.activate,
-      ),
-    };
+  Widget _buildElement(MountedElement element, ElementRenderState state) {
+    final target = element.target(_input);
+    final actions = elementActions(state.data, element.resources, target);
     return _CanvasElementHost(
       session: _session,
       modifierPressed: _selectionModifierPressed,
-      onPointerDown: (event) => target.pointerDown(
-        event,
-        onDoubleClick: value is ShapeElementData ? () => target.activate(edit: EditorField.markdown) : null,
-      ),
+      onPointerDown: (event) => target.pointerDown(event, onDoubleClick: actions.onDoubleClick),
       child: CanvasPressScope(
         entry: target,
-        onSemanticTap: switch (value) {
-          TextElementData() => () => target.activateWithoutPress(edit: EditorField.markdown),
-          CodeElementData() => () => target.activateWithoutPress(edit: EditorField.source),
-          MediaElementData() when !(_resources[value.id]! as MediaResources).canRotate =>
-            () => target.activateWithoutPress(edit: EditorField.mediaUrl),
-          // A frame has its own action on its tab.
-          FrameElementData() => null,
-          _ => target.activateWithoutPress,
-        },
-        child: child,
+        onSemanticTap: actions.onSemanticTap,
+        child: buildElement(state, resources: element.resources, target: target, session: _session),
       ),
     );
   }
@@ -921,25 +786,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   /// The closest point of the element's visible line, or null if [position] is outside its click margin.
   Offset? _closestInMargin(String id, Offset position) {
-    final line = switch (_session.element(id)) {
-      PenElementData() => (width: 0.0, points: () => (_resources[id]! as PenResources).edge),
-      final ArrowElementData a => (
-        width: a.strokeWidth,
-        points: () => pathLines(_shownArrow(id).shift(-_shownBounds(a).topLeft).outlinePath),
-      ),
-      final ShapeElementData a => (
-        width: a.strokeWidth,
-        points: () => pathLines(shapePath(a.kind, Offset.zero & a.size)),
-      ),
-      final FrameElementData a => (
-        width: frameBorderWidth,
-        points: () => pathLines(frameLayout(context, a, _resources[id]! as FrameEditorResources).outline),
-      ),
-      _ => null,
-    };
+    final element = _mounted[id];
+    final state = element?.state.value;
+    if (element == null || state == null) return null;
+    final line = elementLine(context, state, element.resources);
     if (line == null) return null;
     final reach = _clickMargin / scale + line.width / 2;
-    if (!(Offset.zero & _declaredSizes[id]!).inflate(reach).contains(position)) return null;
+    if (!(Offset.zero & element.size).inflate(reach).contains(position)) return null;
     final point = closestPoint(position, line.points());
     return (point - position).distance <= reach ? point : null;
   }
@@ -950,72 +803,50 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _draggedArrowId = _arrowEnd?.id;
     if (arrow == null) return;
     _syncGeometry(arrow);
-    _updateBackdropFootprints();
+    _updateBackdrops();
     _publishElementRenderStates();
   }
 
-  void _updateBackdropFootprints() {
-    final footprints = {
+  void _updateBackdrops() {
+    final backdrops = [
       for (final value in _elements)
-        if (value is! FrameElementData) value.id: _backdropFootprint(value),
-    };
-    if (!listEquals(_backdropFootprints.keys.toList(), footprints.keys.toList()) ||
-        !mapEquals(_backdropFootprints, footprints)) {
-      _backdropFootprints
-        ..clear()
-        ..addAll(footprints);
-      _refreshGlassBackdrops();
-    } else if (_backdropForegroundId != _foregroundIdOf(_session)) {
-      _refreshGlassBackdrops();
-    }
+        if (elementBackdrop(value) case (:final glass, :final paintOutset))
+          (
+            value.id,
+            (
+              bounds: rotatedBackdropBounds(_shownBounds(value), _rotation(value)),
+              paintOutset: paintOutset + 1,
+              glass: glass,
+            ),
+          ),
+    ];
+    if (listEquals(_backdrops, backdrops) && _backdropForegroundId == _foregroundIdOf(_session)) return;
+    _backdrops = backdrops;
+    _refreshGlassBackdrops();
   }
 
   void _refreshGlassBackdrops() {
-    final foregroundId = _foregroundIdOf(_session);
-    _backdropForegroundId = foregroundId;
-    final foreground = _backdropFootprints[foregroundId];
+    final foregroundId = _backdropForegroundId = _foregroundIdOf(_session);
     _clearGlassBackdrops = glassCardsWithClearBackdrop([
-      for (final entry in _backdropFootprints.entries)
-        if (entry.key != foregroundId) entry,
-      if (foregroundId != null && foreground != null) MapEntry(foregroundId, foreground),
+      for (final (id, footprint) in _backdrops)
+        if (id != foregroundId) MapEntry(id, footprint),
+      for (final (id, footprint) in _backdrops)
+        if (id == foregroundId) MapEntry(id, footprint),
     ]);
   }
 
-  GlassBackdropFootprint _backdropFootprint(CanvasElementData value) {
-    final background = switch (value) {
-      TextElementData(:final style) => style.background,
-      CodeElementData(:final background) => background,
-      _ => null,
-    };
-    final pdf = value is MediaElementData && value.pdf != null;
-    final glass =
-        background == BlockBackgroundKind.glass || value is MediaElementData && !pdf && !isImageMediaSource(value.url);
-    final paintOutset = switch (value) {
-      // Default miter joins can extend to four times the stroke's half-width.
-      ShapeElementData(:final strokeWidth) => 2 * strokeWidth,
-      _ when glass || pdf || background == BlockBackgroundKind.card => _glassHaloOutset,
-      _ => 0.0,
-    };
-    return (
-      bounds: rotatedBackdropBounds(_shownBounds(value), _rotation(value)),
-      paintOutset: paintOutset + 1,
-      glass: glass,
-    );
-  }
-
   double _rotation(CanvasElementData value) => value is RotatingMemberData ? value.rotation : 0;
-  bool _canRotate(CanvasElementData value) =>
-      value is RotatingMemberData &&
-      (value is! MediaElementData || (_resources[value.id]! as MediaResources).canRotate);
+
   void _syncGeometry(CanvasElementData value) {
+    final element = _mounted[value.id]!;
     final bounds = _shownBounds(value);
     _canvasController.update(
       value.id,
       position: bounds.topLeft,
       rotation: _rotation(value),
-      childSize: bounds.size != _declaredSizes[value.id] ? bounds.size : null,
+      childSize: bounds.size != element.size ? bounds.size : null,
     );
-    _declaredSizes[value.id] = bounds.size;
+    element.size = bounds.size;
   }
 
   // ---------- Pointer events ----------
@@ -1085,28 +916,15 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _input.runCommand(() => unawaited(_clipboard.paste(event.getClipboardReader(), position: position)));
   }
 
-  void _detachModels(List<CanvasElementData> values) {
-    if (values.isEmpty) return;
-    final ids = values.map((a) => a.id).toSet();
+  void _retireElements(List<String> ids) {
+    if (ids.isEmpty) return;
     if (ids.contains(_activeJump?.id)) _interruptJump();
     if (ids.contains(_controlsAnchorId.value)) _controlsAnchorId.value = null;
-    final retired = <ChangeNotifier>[];
-    for (final id in ids) {
-      retired.add(_renderStates.remove(id)!);
-      final resource = _resources.remove(id);
-      if (resource != null) {
-        resource.detach();
-        retired.add(resource);
-      }
-      _canvasController.removeChild(id);
-      _elements.removeWhere((a) => a.id == id);
-      _targets.remove(id);
-      _selectionKeys.remove(id);
-      _declaredSizes.remove(id);
-    }
+    final retired = [for (final id in ids) _mounted.remove(id)!..detach()];
+    ids.forEach(_canvasController.removeChild);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final notifier in retired) {
-        notifier.dispose();
+      for (final element in retired) {
+        element.dispose();
       }
     });
   }
@@ -1231,13 +1049,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         row: (
           element: element,
           lifetime: lifetime,
-          type: switch (element) {
-            TextElementData() => 'Markdown',
-            CodeElementData() => 'Code',
-            FrameElementData() => 'Frame',
-            MediaElementData() => 'PDF',
-            _ => 'Shape',
-          },
+          type: elementFindLabel(element),
           title: hit[1],
           excerpt: hit[2],
         ),
@@ -1254,52 +1066,19 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Rendering ----------
 
-  _ResizeHandleSpec? _resizeHandleSpec(CanvasElementData anchor) => switch (anchor) {
-    TextElementData() => (
-      inset: const Offset(2, 2),
-      key: 'text-block-resize-handle',
-      semanticLabel: 'Resize text block',
-      showCornerSurface: false,
-    ),
-    CodeElementData() => (
-      inset: Offset.zero,
-      key: 'code-block-resize-handle',
-      semanticLabel: 'Resize code block',
-      showCornerSurface: false,
-    ),
-    ShapeElementData() => (
-      inset: Offset.zero,
-      key: 'shape-resize-handle',
-      semanticLabel: 'Resize shape',
-      showCornerSurface: false,
-    ),
-    FrameElementData() => (
-      inset: Offset.zero,
-      key: 'frame-resize-handle',
-      semanticLabel: 'Resize frame',
-      showCornerSurface: false,
-    ),
-    MediaElementData() when _canRotate(anchor) => (
-      inset: Offset.zero,
-      key: 'media-resize-handle',
-      semanticLabel: 'Resize media',
-      showCornerSurface: true,
-    ),
-    _ => null,
-  };
-
-  Widget _buildControlsPortal(CanvasElementData anchor, {required bool visible}) => _ElementControlsPortal(
+  Widget _buildControlsPortal(MountedElement element, ElementRenderState state) => _ElementControlsPortal(
     key: _controlsPortalKey,
     overlayChildBuilder: (_, layout) {
+      final anchor = state.data;
+      final visible = state.showControls;
       final locked = _session.isLocked(anchor.id);
       final lock = _session.lockChange({anchor.id});
-      final bodyOffset = switch (anchor) {
-        FrameElementData() || MediaElementData(pdf: != null) => const Offset(0, elementTitleHeight),
-        CodeElementData() => Offset(0, layout.childSize.height - anchor.size.height),
-        _ => Offset.zero,
-      };
-      final handleSpec = _resizeHandleSpec(anchor);
-      final target = _target(anchor);
+      final body = _session.layout.body(anchor).size;
+      // A title tab sits above the body.
+      final bodyOffset = Offset(0, _session.layout.bounds(anchor).height - body.height);
+      final controls = elementControls(anchor, element.resources);
+      final handleSpec = controls.resizeHandle;
+      final target = element.target(_input);
       return Positioned.fill(
         child: Stack(
           clipBehavior: Clip.none,
@@ -1337,12 +1116,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                               rotation: _rotation(anchor),
                               onMove: target.move,
                               onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
-                              onRotate: _canRotate(anchor)
+                              onRotate: controls.canRotate
                                   ? (angle) => target.transform(() => _session.rotate(anchor.id, angle))
                                   : null,
                               onDelete: () => _input.runCommand(() => _session.delete([anchor.id])),
                               onTransformEnd: target.finish,
-                              rotationCenter: () => _elementCenter(anchor),
+                              rotationCenter: () => _elementCenter(element, bodyOffset),
                             ),
                           )
                         : const SizedBox(
@@ -1359,7 +1138,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                 child: Transform(
                   transform: layout.childPaintTransform,
                   child: Transform.translate(
-                    offset: bodyOffset + _session.layout.body(anchor).size.bottomRight(-handleSpec.inset),
+                    offset: bodyOffset + body.bottomRight(-handleSpec.inset),
                     child: FractionalTranslation(
                       translation: const Offset(-1, -1),
                       child: AnimatedSwitcher(
@@ -1412,7 +1191,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     });
     if (shown == null) return const SizedBox.shrink();
     final arrow = shown.arrow;
-    final target = _target(arrow);
+    final target = _mounted[arrow.id]!.target(_input);
     final gesture = context.select<CanvasInput, WidgetGesture?>(
       (input) => switch (input.gesture) {
         final WidgetGesture gesture when gesture.id == arrow.id => gesture,
@@ -1604,14 +1383,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     return _canvasController.overlappingChildren(rect).where((id) {
       final value = _session.element(id);
       return value is! FrameElementData ||
-          frameLayout(context, value, _resources[id]! as FrameEditorResources).overlaps(rect);
+          frameLayout(context, value, _mounted[id]!.resources! as FrameEditorResources).overlaps(rect);
     });
   }
 
   @override
   Iterable<String> hitTest(Offset globalPosition) sync* {
     for (final model in _elements) {
-      final box = _selectionKeys[model.id]?.currentContext?.findRenderObject();
+      final box = _mounted[model.id]!.key.currentContext?.findRenderObject();
       if (box is RenderBox && box.hitTest(BoxHitTestResult(), position: box.globalToLocal(globalPosition))) {
         yield model.id;
       }

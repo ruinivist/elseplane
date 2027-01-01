@@ -13,6 +13,7 @@
   from values. Typing state survives culling.
   Removal invalidates resources immediately; dispose controllers and focus nodes
   after consumers detach.
+- Add a new type to every switch in `../view/element_types.dart`.
 - Text blocks and shape labels share one Markdown field in `markdown/`:
   `TextMarkdownField` holds its state, `TextMarkdownEditor` and `TextMarkdownPreview` show it. Give them a
   parameter where the two differ, not a second version.

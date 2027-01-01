@@ -57,9 +57,10 @@ values and grant no mutation rights.
   editor operations; removing a block updates its outline in the same snapshot.
 - **CanvasView:** owns the grid controller and element resources keyed by ID and
   type, outside lazily culled widgets. Controllers, focus nodes, scroll
-  positions, and image streams are resources. Elements receive
-  resource objects only when needed. Text and code scroll controllers retain
-  offsets across detachment; shape editor resources retain their text
+  positions, and image streams are resources. One `MountedElement` per element
+  holds its resources, shown state, press target and declared size, and is
+  retired as a whole. Elements receive resource objects only when needed. Text
+  and code scroll controllers retain offsets across detachment; shape editor resources retain their text
   controllers, focus nodes, and scroll positions. Culling does not retire these
   resources. Inline Markdown images load lazily and retain reads and image
   streams keyed by reference with text resources; preview
