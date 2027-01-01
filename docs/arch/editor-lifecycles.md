@@ -103,9 +103,8 @@ values and grant no mutation rights.
   renamed. The canvas doesn't know its folder, and its pictures stay loaded.
 - **Gestures:** CanvasInput creates one object per press and drops it when the
   press ends or is canceled, so no drag state outlives its drag. Drawing gestures
-  produce element values, frame bounds or raw pen samples. They do not mount
-  widgets or save documents. CanvasView passes the results on, and EditorSession
-  places them in frames and commits them. See [ADR 0016](../adr/0016-one-gesture-per-press.md).
+  add their element through EditorSession, which places it in a frame and commits
+  it. They do not mount widgets or save documents. See [ADR 0016](../adr/0016-one-gesture-per-press.md).
 
 ## Restoration and history
 

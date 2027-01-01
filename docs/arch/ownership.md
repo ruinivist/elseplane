@@ -150,9 +150,8 @@ remain in memory.
 - Use descriptive `snake_case` Dart filenames and one element vocabulary:
   `TextElement` is saved data, `TextElementView` renders it,
   `TextMarkdownField` retains Flutter resources, `PenGesture` draws one stroke,
-  `EditorSession` owns an editing lifetime, `CanvasStore` persists, and
-  `DocumentCodec` converts representations. Avoid vague `manager`, `helpers`,
-  and `utils` buckets.
+  `EditorSession` owns an editing lifetime, and `CanvasStore` persists. Avoid vague
+  `manager`, `helpers`, and `utils` buckets.
 - Use ordinary imports for independent components. Reserve `part` for generated
   code or a genuinely inseparable Dart library. Sealed variants may share one
   file. Keep feature widgets with their feature.

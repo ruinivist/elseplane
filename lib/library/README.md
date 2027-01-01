@@ -12,5 +12,5 @@ file picker and the import dialog.
 - Reading, checking and writing the exported files: `project/`.
 - Picture and PDF storage: `attachments/`.
 - Editing the open canvas: `canvas/session/`.
-- Talking to GitHub: `github/`. The library only remembers the chosen
+- Talking to GitHub: `sync/github/`. The library only remembers the chosen
   repository and what was last committed.

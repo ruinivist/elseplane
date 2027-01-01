@@ -1,5 +1,5 @@
 // Retains the Markdown field of a shape label.
-// Owned by CanvasView across lazy culling.
+// Owned by MountedElements across lazy culling.
 
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';

@@ -1,5 +1,5 @@
 // Synchronizes retained rendering resources with accepted editor snapshots.
-// Owned by CanvasView outside lazily culled element widgets.
+// Owned by MountedElements outside lazily culled element widgets.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
@@ -80,7 +80,7 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
 
   bool get editing => openField != null;
 
-  /// Whether the canvas accepts input. CanvasView sets this, because a blocked page must not regain focus.
+  /// Whether the canvas accepts input. MountedElements sets this, because a blocked page must not regain focus.
   bool Function() canFocus = () => true;
 
   /// Prepares the field that just opened, before it takes focus.

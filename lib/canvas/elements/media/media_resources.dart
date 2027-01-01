@@ -55,7 +55,6 @@ class MediaResources extends ElementResources<MediaElementData> {
   Object? _imageIdentity;
   Object _previewIdentity = Object();
   bool _previewStarted = false;
-  bool _previewFailed = false;
   MediaLinkMetadata? _linkMetadata;
   ImageProvider<Object>? _thumbnailImage;
   ImageStream? _thumbnailStream;
@@ -89,8 +88,6 @@ class MediaResources extends ElementResources<MediaElementData> {
   ImageProvider<Object>? get thumbnailImage => _thumbnailImage;
 
   bool get thumbnailFailed => _thumbnailFailed;
-
-  bool get linkPreviewFailed => _previewFailed;
 
   http.Client get _previewClient => _injectedPreviewClient ?? (_ownedPreviewClient ??= http.Client());
 
@@ -288,7 +285,6 @@ class MediaResources extends ElementResources<MediaElementData> {
     }
     if (!_isCurrentPreview(identity)) return;
     _linkMetadata = metadata;
-    _previewFailed = metadata == null;
     if (metadata?.thumbnailUri case final uri?) _attachThumbnail(uri, identity);
     notifyListeners();
   }
@@ -317,7 +313,6 @@ class MediaResources extends ElementResources<MediaElementData> {
   void _resetLinkPreview() {
     _previewIdentity = Object();
     _previewStarted = false;
-    _previewFailed = false;
     _linkMetadata = null;
     _thumbnailFailed = false;
     final stream = _thumbnailStream;

@@ -14,4 +14,4 @@ saving project files, and the bundled demo project.
 
 - Saved canvases, choosing what to export, merging an import: `library/`.
 - What one canvas document contains: `canvas/document/`.
-- Talking to GitHub: `github/`. Writing the folder mirror: `publishing/`.
+- Talking to GitHub: `sync/github/`. Writing the folder mirror: `sync/publishing/`.

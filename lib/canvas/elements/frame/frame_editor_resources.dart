@@ -1,5 +1,5 @@
 // Retains native text editing state for a persisted frame name.
-// Owned by CanvasView across lazy culling.
+// Owned by MountedElements across lazy culling.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';

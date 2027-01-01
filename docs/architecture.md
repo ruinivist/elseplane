@@ -371,7 +371,7 @@ Every change ends in `EditorSession`, but there are six routes to it.
 flowchart LR
   pointer(["Pointer"]) --> input["CanvasInput"]:::logic
   input --> gestures["Drawing gestures"]:::logic
-  gestures -->|"new shape, arrow, stroke or frame"| view["CanvasView"]:::view
+  gestures -->|"new shape, arrow, stroke or frame"| session["<b>EditorSession</b>"]:::logic
   input -->|"move, select, erase, undo"| session
 
   keyboard(["Keyboard"]) --> keys["CanvasShortcuts"]:::logic
@@ -381,7 +381,6 @@ flowchart LR
   menu(["Context menu"]) --> actions["ObjectMenu"]:::view
   actions -->|"cut, copy, paste"| clip
   actions --> session
-  view --> session["<b>EditorSession</b>"]:::logic
 
   typing(["Typing in a block"]) --> res["Element resources<br/>text controllers"]:::view
   res -->|"setMarkdown, setCodeSource"| session
@@ -596,7 +595,6 @@ flowchart LR
   shape --> geo["element_geometry.dart<br/>move, resize, bounds"]:::logic
   shape --> gesture["shape_gesture.dart<br/>drag to create"]:::logic
   shape --> session["editor_session.dart<br/>setMarkdown, resize, rotate"]:::logic
-  shape --> input["canvas_input.dart<br/>passes new shapes on"]:::logic
   shape --> search["canvas_search_client.dart<br/>label text"]:::logic
 
   shape --> view["element_types.dart<br/>resources, widget, presses, controls, glass"]:::view
