@@ -303,9 +303,7 @@ class _ArrowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ArrowPainter oldDelegate) {
-    return oldDelegate.geometry.start != geometry.start ||
-        !listEquals(oldDelegate.geometry.controls, geometry.controls) ||
-        oldDelegate.geometry.end != geometry.end ||
+    return oldDelegate.geometry != geometry ||
         oldDelegate.color != color ||
         oldDelegate.strokeStyle != strokeStyle ||
         oldDelegate.strokeWidth != strokeWidth;
@@ -414,9 +412,7 @@ class ArrowPreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ArrowPreviewPainter oldDelegate) {
-    return oldDelegate.preview.geometry.start != preview.geometry.start ||
-        !listEquals(oldDelegate.preview.geometry.controls, preview.geometry.controls) ||
-        oldDelegate.preview.geometry.end != preview.geometry.end ||
+    return oldDelegate.preview.geometry != preview.geometry ||
         oldDelegate.canvasOffset != canvasOffset ||
         oldDelegate.canvasScale != canvasScale ||
         oldDelegate.preview.color != preview.color ||

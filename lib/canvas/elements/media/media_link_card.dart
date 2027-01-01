@@ -1,8 +1,10 @@
 // Renders generic and provider-backed media links with one shared card layout.
 // Used by media elements for links, regardless of the source provider.
 
+import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
+import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';

@@ -10,28 +10,17 @@ import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
+import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:pdfrx/pdfrx.dart';
 
 // ---------- Resources ----------
-
-/// Block size from saved data alone. Unmeasured images use a 4:3 box.
-Size mediaBlockSize(MediaElementData data) => data.pdf != null
-    ? Size(data.width, data.pdf!.height)
-    : isLinkMediaSource(data.url)
-    ? mediaLinkCardSize(data.url, data.width)
-    : isImageMediaSource(data.url)
-    ? Size(data.width, data.width / (data.aspectRatio ?? 4 / 3))
-    : _urlPanelSize;
-
-const mediaUrlPanelMinimumWidth = 480.0;
-const mediaUrlPanelCanvasHeight = 48.0;
-const _urlPanelSize = Size(mediaUrlPanelMinimumWidth, mediaUrlPanelCanvasHeight);
 
 /// Owns media loading state and synchronizes it with persisted element data.
 /// Used by media rendering, editing, resizing, and attachment storage.

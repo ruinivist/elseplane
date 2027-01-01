@@ -1,5 +1,6 @@
 // Verifies link card content and footprint, including provider fallbacks.
 
+import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
 import 'package:elseplane/theme/starless.dart';

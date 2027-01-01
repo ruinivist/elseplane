@@ -1,5 +1,6 @@
 // Previews the generic and provider-backed media link cards.
 
+import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';

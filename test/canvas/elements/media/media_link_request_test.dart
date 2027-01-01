@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;

@@ -92,8 +92,8 @@ the two while painting. The shared color picker stays generic, so it never impor
 the document. Saved enums belong to the
 document; background builders and syntax-highlighting mappings belong to
 presentation. Font-download availability does not determine document validity.
-`MediaElementData.url` stores raw user content. The pure, use-time URI resolver
-and media classification live in `canvas/document/media_source.dart` and never
+`MediaElementData.url` stores raw user content. The pure, use-time URI resolver,
+media classification and link recognition live in `canvas/document/` and never
 rewrite saved values. Canvas clipboard, project, and library transfer
 code preserve source strings while retaining structural and attachment
 validation. The library does not import the editor.

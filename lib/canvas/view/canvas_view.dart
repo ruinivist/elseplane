@@ -26,6 +26,7 @@ import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
+import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/geometry/transforms.dart';
@@ -1267,13 +1268,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     for (final arrow in _elements.whereType<ArrowElementData>()) {
       final (geometry, snap) = _previewArrowEndpoint(arrow);
       if (snap != null) endpointSnap = snap;
-      final previous = _arrowGeometries[arrow.id];
-      if (previous != null &&
-          previous.start == geometry.start &&
-          previous.end == geometry.end &&
-          listEquals(previous.controls, geometry.controls)) {
-        continue;
-      }
+      if (_arrowGeometries[arrow.id] == geometry) continue;
       _arrowGeometries[arrow.id] = geometry;
       _syncGeometry(arrow);
       changed = true;

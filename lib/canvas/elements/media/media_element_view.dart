@@ -11,6 +11,7 @@ import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/elements/media/pdf_reader.dart';
+import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/widgets/block_title_tab.dart';

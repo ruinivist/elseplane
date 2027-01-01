@@ -11,6 +11,7 @@ import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/elements/media/media_resources.dart';
+import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/foundation.dart';

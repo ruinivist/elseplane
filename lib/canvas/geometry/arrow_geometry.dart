@@ -1,6 +1,9 @@
 // Defines arrow paths, bounds, and endpoint constraints.
 // Used by arrow models, creation previews, rendering, and hit testing.
 
+// Immutable values stay independent of Flutter metadata.
+// ignore_for_file: avoid_equals_and_hash_code_on_mutable_classes
+
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -74,6 +77,17 @@ class ArrowGeometry {
     controls: [for (final control in controls) control + offset],
     end: end + offset,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ArrowGeometry &&
+      start == other.start &&
+      end == other.end &&
+      controls.length == other.controls.length &&
+      controls.indexed.every((entry) => entry.$2 == other.controls[entry.$1]);
+
+  @override
+  int get hashCode => Object.hash(start, end, Object.hashAll(controls));
 }
 
 Offset minimumLengthArrowPoint(Offset requested, Offset fixed, Offset current) {

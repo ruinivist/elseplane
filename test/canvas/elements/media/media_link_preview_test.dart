@@ -5,7 +5,9 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
+import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -41,26 +43,30 @@ void main() {
     for (final entry in urls.entries) {
       final target = recognizeMediaLink(entry.key);
       expect(target, isNotNull, reason: entry.key);
-      expect(target!.endpoint.host, entry.value.$1);
+      final endpoint = mediaLinkEndpoint(target!);
+      expect(endpoint.host, entry.value.$1);
       expect(target.canonicalUrl.toString(), entry.value.$2);
-      expect(target.endpoint.queryParameters['url'], entry.value.$2);
+      expect(endpoint.queryParameters['url'], entry.value.$2);
     }
     expect(
-      recognizeMediaLink(youtube)!.endpoint.toString(),
+      mediaLinkEndpoint(recognizeMediaLink(youtube)!).toString(),
       'https://www.youtube.com/oembed?url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3DM7lc1UVf-VE&format=json',
     );
     expect(
-      recognizeMediaLink('https://vimeo.com/76979871')!.endpoint.path,
+      mediaLinkEndpoint(recognizeMediaLink('https://vimeo.com/76979871')!).path,
       '/api/oembed.json',
     );
-    expect(recognizeMediaLink('https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl')!.endpoint.path, '/oembed');
-    expect(recognizeMediaLink(soundCloud)!.endpoint.queryParameters['format'], 'json');
+    expect(
+      mediaLinkEndpoint(recognizeMediaLink('https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl')!).path,
+      '/oembed',
+    );
+    expect(mediaLinkEndpoint(recognizeMediaLink(soundCloud)!).queryParameters['format'], 'json');
   });
 
   test('resolves bare provider sources to canonical HTTPS preview endpoints', () {
     final target = recognizeMediaLink('  youtu.be/M7lc1UVf-VE?si=ignored  ');
     expect(target!.canonicalUrl.toString(), 'https://www.youtube.com/watch?v=M7lc1UVf-VE');
-    expect(target.endpoint.host, 'www.youtube.com');
+    expect(mediaLinkEndpoint(target).host, 'www.youtube.com');
   });
 
   test('rejects malformed provider shapes, spoofed hosts, credentials, and insecure schemes', () {
@@ -230,7 +236,7 @@ void main() {
     final result = await MediaLinkPreviewLoader(client).load(target);
     expect(result?.title, 'Track');
     expect(requests, hasLength(1));
-    expect(requests.single.url, target.endpoint);
+    expect(requests.single.url, mediaLinkEndpoint(target));
 
     final oversized = MockClient(
       (_) async => http.Response(List.filled(mediaLinkMaximumResponseBytes + 1, 'x').join(), 200),

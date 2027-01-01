@@ -5,20 +5,22 @@ import 'package:elseplane/attachments/attachment_reference.dart';
 
 // ---------- External sources ----------
 
+final _barePort = RegExp(
+  r'^(?:localhost|[A-Za-z0-9.-]*\.[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]):[0-9]+(?:[/?#]|$)',
+  caseSensitive: false,
+);
+final _scheme = RegExp('^[A-Za-z][A-Za-z0-9+.-]*:');
+final _imageExtension = RegExp(r'\.(png|jpe?g|gif|webp)$', caseSensitive: false);
+
 Uri? resolveMediaUri(String source) {
   final value = source.trim();
   if (value.isEmpty) return null;
 
-  final barePort = RegExp(
-    r'^(?:localhost|[A-Za-z0-9.-]*\.[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\]):[0-9]+(?:[/?#]|$)',
-    caseSensitive: false,
-  ).hasMatch(value);
-  final scheme = RegExp('^[A-Za-z][A-Za-z0-9+.-]*:').hasMatch(value);
   final address = value.startsWith('//')
       ? 'https:$value'
-      : barePort
+      : _barePort.hasMatch(value)
       ? 'https://$value'
-      : scheme
+      : _scheme.hasMatch(value)
       ? value
       : 'https://$value';
 
@@ -54,9 +56,7 @@ bool isCanvasLinkPasteCandidate(String source) {
 bool isImageMediaSource(String source) {
   if (isCanvasAttachmentReference(source)) return isImageReference(source);
   final uri = resolveMediaUri(source);
-  return uri != null &&
-      uri.scheme == 'https' &&
-      RegExp(r'\.(png|jpe?g|gif|webp)$', caseSensitive: false).hasMatch(uri.path);
+  return uri != null && uri.scheme == 'https' && _imageExtension.hasMatch(uri.path);
 }
 
 bool isLinkMediaSource(String source) =>
