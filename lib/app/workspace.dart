@@ -96,7 +96,9 @@ class _WorkspaceState extends State<Workspace> {
   String? _fileId;
   CanvasViewport? _pendingViewport;
   Timer? _viewportSaveTimer;
-  Object? _reportedSaveError;
+
+  /// Set while saves keep failing, even after the person closes the card.
+  VoidCallback? _closeSaveError;
   var _blocked = false;
   var _transferActive = false;
   var _returnToSync = false;
@@ -180,11 +182,12 @@ class _WorkspaceState extends State<Workspace> {
     if (_library.hasDurableLibrary && _pendingViewport != null && _viewportSaveTimer == null) {
       _scheduleViewportSave();
     }
-    final error = _library.saveError;
-    if (error != null && !identical(error, _reportedSaveError)) {
-      _notifications.showError('Could not save canvas');
+    if (_library.saveError == null) {
+      _closeSaveError?.call();
+      _closeSaveError = null;
+    } else {
+      _closeSaveError ??= _notifications.showError('Could not save canvas');
     }
-    _reportedSaveError = error;
     _github?.updateCanvas();
   }
 

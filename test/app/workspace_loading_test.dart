@@ -66,7 +66,7 @@ void main() {
     expect(store.saveCalls, 0);
   });
 
-  testWidgets('workspace save failures appear as notification cards', (tester) async {
+  testWidgets('a continuing save failure shows one card until a save succeeds', (tester) async {
     final store = TestLibraryStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
@@ -82,25 +82,43 @@ void main() {
       ),
     );
     await pumpCanvas(tester, store);
-    final error = StateError('storage unavailable');
-    store
-      ..failSaves = true
-      ..saveError = () => error;
-
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' changed');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump();
-
     final card = find.descendant(of: find.byType(NotificationHost), matching: find.text('Could not save canvas'));
+    Future<void> edit() async {
+      tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' changed');
+      await pumpPastSave(tester);
+    }
+
+    store.failSaves = true;
+    await edit();
     expect(card, findsOneWidget);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' again');
+    await edit();
+    await tester.pump(const Duration(seconds: 5));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.pump();
+    expect(store.writes, hasLength(3));
+    expect(card, findsOneWidget);
+
+    store.failSaves = false;
+    await edit();
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+
+    store.failSaves = true;
+    await edit();
+    expect(card, findsOneWidget);
+    await tester.tap(find.byTooltip('Dismiss notification'));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    await edit();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+
+    store.failSaves = false;
+    await edit();
+    store.failSaves = true;
+    await edit();
     expect(card, findsOneWidget);
     expect(tester.takeException(), isNull);
-    store.failSaves = false;
   });
 }
 

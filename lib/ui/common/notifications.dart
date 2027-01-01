@@ -62,15 +62,18 @@ class NotificationController extends ChangeNotifier {
     return NotificationOperation._(this, event.id);
   }
 
-  void show(
+  /// Returns a callback that removes the card at once, without a fade. It does nothing if the
+  /// card is already gone.
+  VoidCallback show(
     String message, {
     NotificationSeverity severity = NotificationSeverity.info,
     NotificationAction? action,
   }) {
-    if (_disposed) return;
+    if (_disposed) return () {};
+    final id = _nextId++;
     _events.add(
       _NotificationEvent(
-        id: _nextId++,
+        id: id,
         message: message,
         severity: severity,
         action: action,
@@ -79,9 +82,16 @@ class NotificationController extends ChangeNotifier {
     );
     _promote();
     notifyListeners();
+    return () {
+      final event = _event(id);
+      if (event == null) return;
+      _remove(event);
+      _promote();
+      notifyListeners();
+    };
   }
 
-  void showError(String message) => show(message, severity: NotificationSeverity.error);
+  VoidCallback showError(String message) => show(message, severity: NotificationSeverity.error);
 
   void _setCovered({required bool covered}) {
     if (_disposed || covered == _covered) return;

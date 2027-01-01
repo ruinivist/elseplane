@@ -23,7 +23,9 @@ saved, and there is no notification history or system-level delivery.
   text rather than clipping it.
 - One event gets one card. A new event gets a separate card. If an event is
   already visible, replace its spinner and text in place with its outcome.
-  Do not add a second card or slide the card to a new position.
+  Do not add a second card or slide the card to a new position. Local saves that
+  keep failing are one event: its card closes when a save succeeds, and once
+  dismissed it stays closed until a save succeeds and a later one fails.
 - Show a spinner only if the operation is still running after 300 ms. If it
   finishes sooner, show only the result. Keep visible progress until the
   operation finishes or the user closes the card.

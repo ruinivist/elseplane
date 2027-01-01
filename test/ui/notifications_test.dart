@@ -76,6 +76,46 @@ void main() {
     notifications.dispose();
   });
 
+  testWidgets('a card closed by its caller leaves the queue or its slot', (tester) async {
+    final notifications = NotificationController();
+    await _pumpHost(tester, notifications);
+
+    final closeVisible = notifications.showError('Visible error');
+    notifications.showError('Other error');
+    final closeQueued = notifications.showError('Closed while queued');
+    notifications.showError('Next error');
+    await tester.pump();
+
+    closeQueued();
+    closeVisible();
+    await tester.pumpAndSettle();
+    expect(find.text('Visible error'), findsNothing);
+    expect(find.text('Closed while queued'), findsNothing);
+    expect(find.text('Other error'), findsOneWidget);
+    expect(find.text('Next error'), findsOneWidget);
+
+    closeVisible();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Dismiss notification'), findsNWidgets(2));
+    notifications.dispose();
+  });
+
+  testWidgets('a card closed before it is drawn frees its slot', (tester) async {
+    final notifications = NotificationController();
+    await _pumpHost(tester, notifications);
+
+    notifications.showError('Closed before drawing')();
+    notifications
+      ..showError('First error')
+      ..showError('Second error');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Closed before drawing'), findsNothing);
+    expect(find.text('First error'), findsOneWidget);
+    expect(find.text('Second error'), findsOneWidget);
+    notifications.dispose();
+  });
+
   testWidgets('distinct events queue and urgent results use the next free slot first', (tester) async {
     final notifications = NotificationController();
     await _pumpHost(tester, notifications);

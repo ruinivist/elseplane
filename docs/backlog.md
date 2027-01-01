@@ -16,14 +16,6 @@ confirmed behavior.
   that is not tested. Seen in a widget test with a failing store. When fixed,
   drop the `Exception` override in `test/app/workspace_transfer_test.dart`,
   "failed dirty flush stops import before any transfer writes".
-- **Reproduced — repeated save failures stack error cards:** While storage keeps
-  failing, each failed save adds another "Could not save canvas" card, and error
-  cards stay until dismissed. `_libraryChanged` in `lib/app/workspace.dart` skips
-  a repeat only for the identical error object, which real stores never reuse.
-  Decide whether a continuing failure is one event under the
-  [notification rules](specs/notifications.md). When fixed, drop the reused error
-  in `test/app/workspace_loading_test.dart`, "workspace save failures appear as
-  notification cards".
 - **Reproduced — controls act after an interrupted press:** The Delete, Lock and
   Arrange buttons beside an object act on release even if their press was
   interrupted, or if the element was removed and restored in between. Their

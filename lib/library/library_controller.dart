@@ -126,14 +126,24 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> _saveCaptured(Map<String, ({int revision, CanvasDocument document})> captured) async {
-    for (final entry in captured.entries) {
-      final fileId = entry.key;
-      final value = entry.value;
-      if (value.revision <= (_durableRevisions[fileId] ?? 0)) continue;
-      final next = library.replace(library.file(fileId).copyWith(document: value.document));
-      await _persist(next);
-      _durableRevisions[fileId] = value.revision;
-      if (_pending[fileId]?.revision == value.revision) _pending.remove(fileId);
+    try {
+      for (final entry in captured.entries) {
+        final fileId = entry.key;
+        final value = entry.value;
+        if (value.revision <= (_durableRevisions[fileId] ?? 0)) continue;
+        final next = library.replace(library.file(fileId).copyWith(document: value.document));
+        await _persist(next);
+        _durableRevisions[fileId] = value.revision;
+        if (_pending[fileId]?.revision == value.revision) _pending.remove(fileId);
+      }
+    } on Object {
+      // A newer edit may already have its own, earlier save waiting.
+      if (!_disposed) _saveTimer ??= Timer(const Duration(seconds: 5), () => unawaited(autosave()));
+      rethrow;
+    }
+    if (_pending.isEmpty) {
+      _saveTimer?.cancel();
+      _saveTimer = null;
     }
     _notify();
   }

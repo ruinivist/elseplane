@@ -67,6 +67,81 @@ void main() {
     expect(controller.saveError, isNull);
   });
 
+  for (final (source, start) in <(String, Future<void> Function(LibraryController))>[
+    ('an autosave', (controller) => controller.autosave()),
+    ('a flush', (controller) => controller.flush()),
+    ('a file operation', (controller) => controller.rename(controller.library.currentId, 'Renamed')),
+  ]) {
+    testWidgets('an edit left unsaved by $source is tried again every 5 seconds until it saves', (tester) async {
+      final (store, controller) = await _loadedController();
+      store.failSaves = true;
+      final document = _document(CanvasBackgroundKind.plain);
+      controller.updateDocument(controller.library.currentId, document);
+      unawaited(start(controller).catchError((Object _) {}));
+      await tester.pump();
+      expect(store.writes, hasLength(1));
+
+      await tester.pump(const Duration(milliseconds: 4999));
+      expect(store.writes, hasLength(1));
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(store.writes, hasLength(2));
+      expect(controller.saveError, isNotNull);
+
+      store.failSaves = false;
+      await tester.pump(const Duration(seconds: 5));
+      expect(store.library.current.document, same(document));
+      expect(controller.isDirty, isFalse);
+      expect(controller.saveError, isNull);
+      // The test binding also fails this test if a timer is still running here.
+    });
+  }
+
+  testWidgets('a new edit after a failed save does not wait for the retry', (tester) async {
+    final (store, controller) = await _loadedController();
+    store.failSaves = true;
+    final id = controller.library.currentId;
+    controller.updateDocument(id, _document(CanvasBackgroundKind.plain));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(store.writes, hasLength(1));
+
+    store.failSaves = false;
+    final newer = _document(CanvasBackgroundKind.dotGrid);
+    controller.updateDocument(id, newer);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(store.library.current.document, same(newer));
+  });
+
+  testWidgets('no retry is left when a queued operation saves the edit', (tester) async {
+    final (store, controller) = await _loadedController();
+    store
+      ..failSaves = true
+      ..saveError = () {
+        store.failSaves = false;
+        return StateError('storage unavailable once');
+      };
+    final id = controller.library.currentId;
+    controller.updateDocument(id, _document(CanvasBackgroundKind.plain));
+    unawaited(controller.autosave());
+    unawaited(controller.rename(id, 'Renamed'));
+    await tester.pump();
+
+    expect(controller.library.current.name, 'Renamed');
+    expect(controller.isDirty, isFalse);
+    // The test binding fails this test if the retry timer is still running here.
+  });
+
+  testWidgets('nothing is tried again after disposal', (tester) async {
+    final (store, controller) = await _loadedController(dispose: false);
+    store.failSaves = true;
+    controller.updateDocument(controller.library.currentId, _document(CanvasBackgroundKind.plain));
+    await tester.pump(const Duration(milliseconds: 300));
+    controller.dispose();
+    await tester.pump();
+    final attempts = store.writes.length;
+    await tester.pump(const Duration(seconds: 10));
+    expect(store.writes, hasLength(attempts));
+  });
+
   test('queued file operations merge current metadata and retain captured file targets', () async {
     final originalId = controller.library.currentId;
     final other = CanvasFile(id: 'other', name: 'Other', document: CanvasLibrary.emptyDocument);
@@ -307,5 +382,14 @@ void main() {
 }
 
 // ---------- Fixtures ----------
+
+/// A controller created inside the test, so its timers follow the test clock.
+Future<(TestLibraryStore, LibraryController)> _loadedController({bool dispose = true}) async {
+  final store = TestLibraryStore.empty();
+  final controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
+  if (dispose) addTearDown(controller.dispose);
+  await controller.load();
+  return (store, controller);
+}
 
 CanvasDocument _document(CanvasBackgroundKind background) => CanvasDocument(background: background, elements: []);
