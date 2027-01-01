@@ -23,7 +23,7 @@ import '../../test_helpers.dart';
 
 void main() {
   testWidgets('draws on blocks, previews the nearest anchor, and keeps the pinned bend', (tester) async {
-    final store = TestLibraryStore(
+    final store = TestCanvasStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [
@@ -77,7 +77,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         _arrowDocument().copyWith(
           elements: [arrow, _box('old', const Offset(360, 200)), _box('new', const Offset(540, 270))],
         ),
@@ -123,7 +123,7 @@ void main() {
   });
 
   testWidgets('Ctrl on an arrow handle toggles selection on a click, and a drag does nothing', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_arrowDocument()));
+    await pumpCanvas(tester, TestCanvasStore(_arrowDocument()));
     final model = canvasElement(tester, _arrowDocument().elements.single as ArrowElementData)..setSelected(value: true);
     await tester.pump();
     final before = model.data;
@@ -153,7 +153,7 @@ void main() {
     final arrow = _arrowDocument().elements.single as ArrowElementData;
     await pumpCanvas(
       tester,
-      TestLibraryStore(_arrowDocument().copyWith(elements: [arrow, _box('target', const Offset(540, 270))])),
+      TestCanvasStore(_arrowDocument().copyWith(elements: [arrow, _box('target', const Offset(540, 270))])),
     );
     ArrowElementView view() => tester.widget(find.byType(ArrowElementView));
     final model = canvasElement(tester, arrow)..setSelected(value: true);
@@ -208,7 +208,7 @@ void main() {
       showLineNumbers: true,
       rotation: math.pi / 2,
     );
-    await pumpCanvas(tester, TestLibraryStore(_arrowDocument().copyWith(elements: [arrow, text, code])));
+    await pumpCanvas(tester, TestCanvasStore(_arrowDocument().copyWith(elements: [arrow, text, code])));
     await tester.pumpAndSettle();
     ArrowElementView view() => tester.widget(find.byType(ArrowElementView));
     final session = canvasElement(tester, arrow).session;
@@ -237,7 +237,7 @@ void main() {
         strokeWidth: 2,
         rotation: math.pi / 6,
       );
-      await pumpCanvas(tester, TestLibraryStore(_arrowDocument().copyWith(elements: [arrow, shape])));
+      await pumpCanvas(tester, TestCanvasStore(_arrowDocument().copyWith(elements: [arrow, shape])));
       await tester.pumpAndSettle();
       final end = tester.widget<ArrowElementView>(find.byType(ArrowElementView)).geometry.end;
       expect(end, offsetMoreOrLessEquals(Offset(500 + 50 * math.sqrt(3), 320), epsilon: 0.001));
@@ -257,7 +257,7 @@ void main() {
     final store = _DeferredAttachmentStore();
     await pumpCanvas(
       tester,
-      TestLibraryStore(_arrowDocument().copyWith(elements: [arrow, media])),
+      TestCanvasStore(_arrowDocument().copyWith(elements: [arrow, media])),
       attachmentStore: store,
     );
     await tester.pumpAndSettle();
@@ -310,7 +310,7 @@ void main() {
   testWidgets(
     'multi-handle drawing and editing at zoom stays on canvas, saves, undoes, and hides handles when inactive',
     (tester) async {
-      final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: []));
+      final store = TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: []));
       await pumpCanvas(tester, store);
       final controller = canvasController(tester)..updateScalebyDelta(1, focalPoint: Offset.zero);
       await tester.tap(find.byKey(const ValueKey('toolbar-arrow')));
@@ -416,7 +416,7 @@ void main() {
   testWidgets('dragging or clicking an arrow selects it without lifting it', (
     tester,
   ) async {
-    final store = TestLibraryStore(_arrowDocument());
+    final store = TestCanvasStore(_arrowDocument());
     await pumpCanvas(tester, store);
     final model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
     final start = model.start;
@@ -440,7 +440,7 @@ void main() {
   testWidgets('empty space in an arrow box belongs to whatever is below, with or without Ctrl', (tester) async {
     final arrow = _arrowDocument().elements.single as ArrowElementData;
     final below = _box('below', const Offset(230, 150));
-    await pumpCanvas(tester, TestLibraryStore(_arrowDocument().withElements((elements) => elements.insert(0, below))));
+    await pumpCanvas(tester, TestCanvasStore(_arrowDocument().withElements((elements) => elements.insert(0, below))));
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
     const onlyArrowBox = Offset(130, 235);
@@ -490,7 +490,7 @@ void main() {
     final original = [frame, arrow, front];
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         CanvasDocument(
           background: CanvasBackgroundKind.plain,
           viewport: (offset: Offset.zero, scale: 2),
@@ -540,7 +540,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(_arrowDocument().withElements((elements) => elements.insert(0, frame))),
+      TestCanvasStore(_arrowDocument().withElements((elements) => elements.insert(0, frame))),
     );
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
@@ -578,7 +578,7 @@ void main() {
         );
         await pumpCanvas(
           tester,
-          TestLibraryStore(_arrowDocument().withElements((elements) => elements.insert(0, frame))),
+          TestCanvasStore(_arrowDocument().withElements((elements) => elements.insert(0, frame))),
         );
         await tester.pumpAndSettle();
         final session = canvasSession(tester);
@@ -618,7 +618,7 @@ void main() {
   }
 
   testWidgets('changing the width of an arrow resizes its box around an unmoved line', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_arrowDocument()));
+    await pumpCanvas(tester, TestCanvasStore(_arrowDocument()));
     final session = canvasSession(tester);
     final arrow = session.document.elements.single as ArrowElementData;
     final line = arrow.geometry.outlinePath.getBounds();
@@ -646,7 +646,7 @@ void main() {
     final front = _box('front', const Offset(400, 400));
     await pumpCanvas(
       tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [arrow, front])),
+      TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [arrow, front])),
     );
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
@@ -688,7 +688,7 @@ void main() {
           ),
         ),
       );
-      await pumpCanvas(tester, TestLibraryStore(document), platform: platform);
+      await pumpCanvas(tester, TestCanvasStore(document), platform: platform);
       final models = tester
           .widgetList<ArrowElementView>(find.byType(ArrowElementView))
           .map((arrow) => canvasElement(tester, arrow.data))

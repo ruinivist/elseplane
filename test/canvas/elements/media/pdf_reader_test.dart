@@ -129,7 +129,7 @@ void main() {
         fillColor: null,
         strokeWidth: 2,
       );
-      await pumpCanvas(tester, TestLibraryStore(mediaDocument(empty).copyWith(elements: [empty, shape])));
+      await pumpCanvas(tester, TestCanvasStore(mediaDocument(empty).copyWith(elements: [empty, shape])));
       final model = mediaBlock(tester);
       await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('media-device-picker'))));
       const field = (id: 'shape', field: EditorField.markdown);
@@ -171,7 +171,7 @@ void main() {
 
   testWidgets('a missing PDF loads once its file is added', (tester) async {
     final attachments = TestAttachmentStore();
-    await pumpCanvas(tester, TestLibraryStore(mediaDocument(_block())), attachmentStore: attachments);
+    await pumpCanvas(tester, TestCanvasStore(mediaDocument(_block())), attachmentStore: attachments);
     await tester.pumpAndSettle();
     expect(find.text('PDF missing or unreadable'), findsOneWidget);
     final model = mediaBlock(tester);
@@ -196,7 +196,7 @@ void main() {
       fillColor: null,
       strokeWidth: 2,
     );
-    await pumpCanvas(tester, TestLibraryStore(mediaDocument().copyWith(elements: [behind, _block()])));
+    await pumpCanvas(tester, TestCanvasStore(mediaDocument().copyWith(elements: [behind, _block()])));
     await tester.pumpAndSettle();
     final filters = tester.widgetList<BackdropFilter>(
       find.descendant(of: find.byType(MediaElementView), matching: find.byType(BackdropFilter)),
@@ -205,7 +205,7 @@ void main() {
   });
 
   testWidgets('wheel scrolls the reader, then pans the canvas at its edge', (tester) async {
-    final store = TestLibraryStore(mediaDocument(_block()));
+    final store = TestCanvasStore(mediaDocument(_block()));
     await pumpCanvas(tester, store, attachmentStore: TestAttachmentStore({_path: samplePdf()}));
     await _waitForPages(tester);
     final model = mediaBlock(tester);
@@ -267,7 +267,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(mediaDocument(block)),
+      TestCanvasStore(mediaDocument(block)),
       attachmentStore: TestAttachmentStore({_path: samplePdf()}),
     );
     await _waitForPages(tester);

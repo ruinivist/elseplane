@@ -7,10 +7,10 @@ classDiagram
     Workspace *-- LibraryController
     Workspace *-- EditorSession
     Workspace *-- CanvasView
-    LibraryController o-- CanvasLibrary : owns published snapshot
-    LibraryController --> LibraryStore
+    LibraryController o-- CanvasLibrary : file list as last read
+    LibraryController o-- CanvasDocument : open canvas, unsaved or saved
+    LibraryController --> CanvasStore
     LibraryController --> AttachmentStore
-    CanvasLibrary o-- CanvasDocument : saved snapshots
     EditorSession o-- CanvasDocument : current value
     EditorSession *-- EditorHistory
     CanvasDocument *-- CanvasElement
@@ -185,7 +185,7 @@ values and grant no mutation rights.
   apply to the live selection or original surviving target. Session end and
   target removal or disposal still prevent writes. An upload checks its target
   before storing the file; one that was already being stored stays, unused. Navigation
-  flushes completed snapshots without
+  saves the open canvas without
   waiting for pending clipboard reads or uploads; pending work has no persistence
   guarantee. Moving the canvas does not affect pending image work. Media
   metadata and thumbnail completions retain their separate

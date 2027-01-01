@@ -158,7 +158,7 @@ void main() {
     await _cacheImage(nextUrl);
     await pumpCanvas(
       tester,
-      TestLibraryStore(mediaDocument(_media(path).copyWith(aspectRatio: 1))),
+      TestCanvasStore(mediaDocument(_media(path).copyWith(aspectRatio: 1))),
     );
     final model = mediaBlock(tester);
     await tester.pumpAndSettle();
@@ -279,7 +279,7 @@ void main() {
   });
 
   testWidgets('media places as a selectable URL-only node', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(mediaDocument()));
+    await pumpCanvas(tester, TestCanvasStore(mediaDocument()));
 
     await tester.tap(find.byKey(const ValueKey('toolbar-media')));
     await tester.pump();
@@ -368,7 +368,7 @@ void main() {
     final launcher = installUrlLauncher();
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         CanvasDocument(
           background: CanvasBackgroundKind.plain,
           elements: [
@@ -632,7 +632,7 @@ void main() {
       const position = Offset(120, 150);
       await pumpCanvas(
         tester,
-        TestLibraryStore(mediaDocument(MediaElementData(id: 'media', position: position, width: 400, url: source))),
+        TestCanvasStore(mediaDocument(MediaElementData(id: 'media', position: position, width: 400, url: source))),
       );
       final model = mediaBlock(tester);
       final panel = find.byKey(const ValueKey('media-url-panel'));
@@ -671,7 +671,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         document.copyWith(
           elements: [
             ...document.elements,
@@ -833,7 +833,7 @@ void main() {
       const editedUrl = 'https://example.com/edited.png';
       await _cacheImage(url);
       await _cacheImage(editedUrl);
-      final store = TestLibraryStore(
+      final store = TestCanvasStore(
         mediaDocument(_media(url)),
       );
       await pumpCanvas(tester, store);
@@ -927,7 +927,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(
       tester,
-      TestLibraryStore(mediaDocument()),
+      TestCanvasStore(mediaDocument()),
       attachmentStore: attachments,
     );
 
@@ -967,7 +967,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(
       tester,
-      TestLibraryStore(mediaDocument()),
+      TestCanvasStore(mediaDocument()),
       attachmentStore: attachments,
       readClipboard: () async => (
         text: null,
@@ -1056,7 +1056,7 @@ void main() {
   testWidgets('active image resizes to its ratio, rotates around its center, moves and persists', (tester) async {
     const url = 'https://example.com/image.png';
     await _cacheImage(url);
-    final store = TestLibraryStore(mediaDocument(_media(url)));
+    final store = TestCanvasStore(mediaDocument(_media(url)));
     await pumpCanvas(tester, store);
     final model = mediaBlock(tester)..setSelected(value: true);
     await tester.pumpAndSettle();
@@ -1152,7 +1152,7 @@ Future<MediaResources> _pumpMedia(
 }) async {
   await pumpCanvas(
     tester,
-    TestLibraryStore(mediaDocument(_media(url, width: width))),
+    TestCanvasStore(mediaDocument(_media(url, width: width))),
   );
   return mediaBlock(tester);
 }

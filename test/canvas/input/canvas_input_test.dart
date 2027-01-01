@@ -703,7 +703,7 @@ void main() {
       ];
       await pumpCanvas(
         tester,
-        TestLibraryStore(
+        TestCanvasStore(
           CanvasDocument(
             background: CanvasBackgroundKind.plain,
             elements: elements,
@@ -776,7 +776,7 @@ void main() {
     ) async {
       await pumpCanvas(
         tester,
-        TestLibraryStore(
+        TestCanvasStore(
           CanvasDocument(
             background: CanvasBackgroundKind.plain,
             elements: [session.document.elements.first],
@@ -805,7 +805,7 @@ void main() {
   }
 
   testWidgets('a placed block takes typing, although its press lasts some frames', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore());
+    await pumpCanvas(tester, TestCanvasStore());
     final editor = canvasSession(tester);
     for (final tool in [CanvasTool.text, CanvasTool.code, CanvasTool.media]) {
       editor.chooseTool(tool);
@@ -821,7 +821,7 @@ void main() {
   });
 
   testWidgets('focused editors keep double-click selection', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore());
+    await pumpCanvas(tester, TestCanvasStore());
     await _doubleClick(tester, const Offset(120, 200), PointerDeviceKind.mouse);
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'hello world');
     final editor = canvasSession(tester);
@@ -835,7 +835,7 @@ void main() {
 
   for (final field in ['code', 'title', 'media']) {
     testWidgets('focused $field field keeps double-click gestures', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore());
+      await pumpCanvas(tester, TestCanvasStore());
       final editor = canvasSession(tester)..chooseTool(field == 'media' ? CanvasTool.media : CanvasTool.code);
       await clickAt(tester, const Offset(120, 200));
       if (field == 'title') await doubleClickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-tab'))));
@@ -885,7 +885,7 @@ void main() {
       };
       await pumpCanvas(
         tester,
-        TestLibraryStore(
+        TestCanvasStore(
           CanvasDocument(
             background: CanvasBackgroundKind.plain,
             elements: [element],
@@ -930,7 +930,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
+      TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
     );
     final editor = canvasSession(tester)
       ..setBackground(CanvasBackgroundKind.dotGrid)
@@ -1534,7 +1534,7 @@ void main() {
         ),
       ],
     );
-    await pumpCanvas(tester, TestLibraryStore(document));
+    await pumpCanvas(tester, TestCanvasStore(document));
     final editor = canvasSession(tester);
     final canvas = canvasController(tester);
     const touch = PointerDeviceKind.touch;
@@ -1594,7 +1594,7 @@ void main() {
   });
 
   testWidgets('mouse and stylus still draw strokes', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore());
+    await pumpCanvas(tester, TestCanvasStore());
     final editor = canvasSession(tester)..chooseTool(CanvasTool.pen);
 
     for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.stylus]) {
@@ -1799,7 +1799,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         CanvasDocument(
           background: CanvasBackgroundKind.plain,
           elements: [

@@ -2,21 +2,20 @@ import 'package:elseplane/library/canvas_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('derives root-relative canvas parent and serialized paths', () {
+  test('derives the path of every canvas and folder', () {
     final library = CanvasLibrary(
       currentId: 'map',
       files: [
-        CanvasFile(id: 'root', name: 'Root', document: CanvasLibrary.emptyDocument),
-        const CanvasFile(id: 'school', name: 'School'),
-        const CanvasFile(id: 'room', name: 'Room 2', parentId: 'school'),
-        CanvasFile(id: 'map', name: 'Map', parentId: 'room', document: CanvasLibrary.emptyDocument),
+        _canvas('root', 'Root'),
+        _folder('school', 'School'),
+        _folder('room', 'Room 2', parentId: 'school'),
+        _canvas('map', 'Map', parentId: 'room'),
       ],
     );
 
-    expect(library.parentDirectory('root'), '');
-    expect(library.parentDirectory('map'), 'School/Room 2');
-    expect(library.serializedPath('map'), 'School/Room 2/Map.canvas.json');
-    expect(() => library.serializedPath('school'), throwsArgumentError);
+    expect(library.canvasPath('map'), 'School/Room 2/Map.canvas.json');
+    expect(library.canvasPaths, {'Root.canvas.json': 'root', 'School/Room 2/Map.canvas.json': 'map'});
+    expect(library.folderPaths, {'School': 'school', 'School/Room 2': 'room'});
     library.validatePaths();
   });
 
@@ -24,12 +23,12 @@ void main() {
     final library = CanvasLibrary(
       currentId: 'canvas',
       files: [
-        CanvasFile(id: 'canvas', name: 'attachments', document: CanvasLibrary.emptyDocument),
-        const CanvasFile(id: 'folder1', name: 'School'),
-        const CanvasFile(id: 'folder2', name: 'school'),
+        _canvas('canvas', 'attachments'),
+        _folder('folder1', 'School'),
+        _folder('folder2', 'school'),
       ],
     )..validatePaths();
-    expect(library.serializedPath('canvas'), 'attachments.canvas.json');
+    expect(library.canvasPath('canvas'), 'attachments.canvas.json');
     expect(library.nameError('attachments', null, isFolder: true), isNotNull);
     expect(library.nameError('.git', null, isFolder: true), isNotNull);
   });
@@ -37,7 +36,7 @@ void main() {
   test('path validation preserves literal imported whitespace while local names trim', () {
     final literalLibrary = _library(name: '  Map  ')..validatePaths();
 
-    expect(literalLibrary.serializedPath('canvas'), '  Map  .canvas.json');
+    expect(literalLibrary.canvasPath('canvas'), '  Map  .canvas.json');
     expect(_library(name: 'Map').nameError('  Map  ', null), 'This name is already in use');
   });
 
@@ -57,7 +56,7 @@ void main() {
         currentId: 'canvas',
         files: [
           ..._library(name: 'Map').files,
-          const CanvasFile(id: 'folder', name: 'Map.canvas.json'),
+          _folder('folder', 'Map.canvas.json'),
         ],
       ).validatePaths,
       throwsFormatException,
@@ -68,10 +67,10 @@ void main() {
     final library = CanvasLibrary(
       currentId: 'map',
       files: [
-        CanvasFile(id: 'map', name: 'Map', document: CanvasLibrary.emptyDocument),
-        const CanvasFile(id: 'folder', name: 'Folder'),
-        CanvasFile(id: 'nested-map', name: 'Map', parentId: 'folder', document: CanvasLibrary.emptyDocument),
-        CanvasFile(id: 'nested-lower', name: 'map', parentId: 'folder', document: CanvasLibrary.emptyDocument),
+        _canvas('map', 'Map'),
+        _folder('folder', 'Folder'),
+        _canvas('nested-map', 'Map', parentId: 'folder'),
+        _canvas('nested-lower', 'map', parentId: 'folder'),
       ],
     );
     expect(library.nameError('Map', null), 'This name is already in use');
@@ -83,7 +82,7 @@ void main() {
   });
 
   test('files are an unmodifiable copy of the given list', () {
-    final files = [CanvasFile(id: 'canvas', name: 'Map', document: CanvasLibrary.emptyDocument)];
+    final files = [_canvas('canvas', 'Map')];
     final library = CanvasLibrary(files: files, currentId: 'canvas');
     files.clear();
     expect(library.files, hasLength(1));
@@ -95,9 +94,9 @@ void main() {
       () => CanvasLibrary(
         currentId: 'canvas',
         files: [
-          const CanvasFile(id: 'folder', name: 'Projects'),
-          const CanvasFile(id: 'reserved', name: '.git', parentId: 'folder'),
-          CanvasFile(id: 'canvas', name: 'Map', parentId: 'reserved', document: CanvasLibrary.emptyDocument),
+          _folder('folder', 'Projects'),
+          _folder('reserved', '.git', parentId: 'folder'),
+          _canvas('canvas', 'Map', parentId: 'reserved'),
         ],
       ).validatePaths(),
       throwsFormatException,
@@ -106,9 +105,9 @@ void main() {
     final library = CanvasLibrary(
       currentId: 'canvas',
       files: [
-        CanvasFile(id: 'canvas', name: 'Project', document: CanvasLibrary.emptyDocument),
-        const CanvasFile(id: 'folder', name: 'Destination'),
-        const CanvasFile(id: 'collision', name: 'Project.canvas.json', parentId: 'folder'),
+        _canvas('canvas', 'Project'),
+        _folder('folder', 'Destination'),
+        _folder('collision', 'Project.canvas.json', parentId: 'folder'),
       ],
     );
     expect(() => library.move('canvas', parentId: 'folder'), throwsFormatException);
@@ -117,5 +116,10 @@ void main() {
 
 CanvasLibrary _library({required String name}) => CanvasLibrary(
   currentId: 'canvas',
-  files: [CanvasFile(id: 'canvas', name: name, document: CanvasLibrary.emptyDocument)],
+  files: [_canvas('canvas', name)],
 );
+
+LibraryEntry _canvas(String id, String name, {String? parentId}) =>
+    LibraryEntry(id: id, name: name, isFolder: false, parentId: parentId);
+LibraryEntry _folder(String id, String name, {String? parentId}) =>
+    LibraryEntry(id: id, name: name, isFolder: true, parentId: parentId);

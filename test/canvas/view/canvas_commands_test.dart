@@ -35,7 +35,7 @@ void main() {
   const text = Offset(700, 560);
   testWidgets('every command is one undo step from every place that offers it', (tester) async {
     setViewSize(tester, const Size(1200, 800));
-    await pumpCanvas(tester, TestLibraryStore(_document), writeClipboardText: (_) async {});
+    await pumpCanvas(tester, TestCanvasStore(_document), writeClipboardText: (_) async {});
     final session = canvasSession(tester);
     for (final (name, ids, act) in <(String, Set<String>, _Act)>[
       ('Delete in the menu', {'b'}, menu('Delete')),
@@ -80,7 +80,7 @@ void main() {
 
   testWidgets('commands wait until the button of a canceled drag is released', (tester) async {
     setViewSize(tester, const Size(1200, 800));
-    await pumpCanvas(tester, TestLibraryStore(_document));
+    await pumpCanvas(tester, TestCanvasStore(_document));
     final session = canvasSession(tester)..setSelection({'b'});
     await tester.pumpAndSettle();
     final drag = await tester.startGesture(const Offset(590, 290), kind: PointerDeviceKind.mouse);

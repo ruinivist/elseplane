@@ -35,7 +35,7 @@ void main() {
     };
     final files = TestProjectFiles();
     final library = LibraryController(
-      store: TestLibraryStore.empty(),
+      store: TestCanvasStore.empty(),
       attachments: Attachments(TestAttachmentStore()),
       files: files,
     );
@@ -48,7 +48,8 @@ void main() {
     expect(merge.candidate.attachmentPaths, hasLength(3));
     expect((await library.importTransfer(merge, confirmedOverwritePaths: const {})).metadataSaved, isTrue);
 
-    await library.exportCanvas(library.library.files.singleWhere((file) => file.parentId != null).id);
+    await library.openCanvas(library.library.files.singleWhere((file) => file.parentId != null).id);
+    await library.exportCanvas();
     final exported = ZipTransferSource(files.saved!.bytes);
     final paths = [
       for (final entry in await exported.entries())

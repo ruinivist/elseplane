@@ -1,5 +1,4 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
@@ -32,8 +31,8 @@ void main() {
     _expectView(tester, const Offset(40, -20), 1.5);
     await tester.pumpAndSettle();
     await tester.pump(_debounce);
-    expect(store.library.file(_a).document!.viewport, (offset: const Offset(40, -20), scale: 1.5));
-    expect(store.library.file(_b).document!.viewport, (offset: const Offset(-80, 60), scale: 0.5));
+    expect(store.document(_a).viewport, (offset: const Offset(40, -20), scale: 1.5));
+    expect(store.document(_b).viewport, (offset: const Offset(-80, 60), scale: 0.5));
 
     await tester.pumpWidget(const SizedBox());
     await pumpCanvas(tester, store);
@@ -61,8 +60,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 299));
     expect(store.persisted, isNull);
     await tester.pump(const Duration(milliseconds: 1));
-    expect(store.library.file(_a).document!.viewport, (offset: const Offset(60, -10), scale: 1.5));
-    expect(store.library.file(_b).document!.viewport, defaultCanvasViewport);
+    expect(store.document(_a).viewport, (offset: const Offset(60, -10), scale: 1.5));
+    expect(store.document(_b).viewport, defaultCanvasViewport);
 
     await tester.pumpWidget(const SizedBox());
     await pumpCanvas(tester, store);
@@ -74,13 +73,13 @@ void main() {
     await pumpCanvas(tester, store);
     canvasController(tester).scrollBy(const Offset(40, -20));
     await _openPicker(tester);
-    expect(store.library.file(_a).document!.viewport, (offset: const Offset(40, -20), scale: 1.0));
+    expect(store.document(_a).viewport, (offset: const Offset(40, -20), scale: 1.0));
 
     await _select(tester, _b);
     expect(store.library.currentId, _b);
     _expectView(tester, Offset.zero, 1);
     await tester.pump(_debounce);
-    expect(store.library.file(_b).document!.viewport, defaultCanvasViewport);
+    expect(store.document(_b).viewport, defaultCanvasViewport);
   });
 
   testWidgets('restores a small offset independently of the outgoing canvas position', (tester) async {
@@ -99,7 +98,7 @@ void main() {
   });
 
   testWidgets('navigation does not save the temporary first-launch canvas or its viewport', (tester) async {
-    final store = TestLibraryStore.empty();
+    final store = TestCanvasStore.empty();
     await pumpCanvas(tester, store);
     canvasController(tester)
       ..scrollBy(const Offset(40, -20))
@@ -121,11 +120,11 @@ void main() {
 
     canvasSession(tester).setBackground(CanvasBackgroundKind.plain);
     await _hideAndShow(tester);
-    expect(store.library.file(_a).document!.background, CanvasBackgroundKind.plain);
+    expect(store.document(_a).background, CanvasBackgroundKind.plain);
 
     canvasController(tester).scrollBy(const Offset(40, -20));
     await _hideAndShow(tester);
-    expect(store.library.file(_a).document!.viewport, (offset: const Offset(40, -20), scale: 1.0));
+    expect(store.document(_a).viewport, (offset: const Offset(40, -20), scale: 1.0));
 
     final saves = store.writes.length;
     await _hideAndShow(tester);
@@ -134,7 +133,7 @@ void main() {
   });
 
   testWidgets('deleting the temporary blank does not save its pending view', (tester) async {
-    final store = TestLibraryStore.empty();
+    final store = TestCanvasStore.empty();
     await pumpCanvas(tester, store);
     canvasController(tester).scrollBy(const Offset(40, -20));
     await tester.pump(_debounce);
@@ -152,30 +151,17 @@ void main() {
     expect(store.library.currentId, isNot(id));
     _expectView(tester, Offset.zero, 1);
     await tester.pump(_debounce);
-    expect(store.library.current.document!.viewport, defaultCanvasViewport);
+    expect(store.document().viewport, defaultCanvasViewport);
   });
 }
 
-TestLibraryStore _savedLibrary({
+TestCanvasStore _savedLibrary({
   CanvasViewport first = defaultCanvasViewport,
   CanvasViewport second = defaultCanvasViewport,
-}) => TestLibraryStore.withLibrary(
-  CanvasLibrary(
-    currentId: _a,
-    files: [
-      CanvasFile(
-        id: _a,
-        name: 'First',
-        document: CanvasLibrary.emptyDocument.copyWith(viewport: first),
-      ),
-      CanvasFile(
-        id: _b,
-        name: 'Second',
-        document: CanvasLibrary.emptyDocument.copyWith(viewport: second),
-      ),
-    ],
-  ),
-);
+}) => TestCanvasStore.holding([
+  testCanvas(_a, 'First', document: CanvasDocument.empty.copyWith(viewport: first)),
+  testCanvas(_b, 'Second', document: CanvasDocument.empty.copyWith(viewport: second)),
+]);
 
 void _expectView(WidgetTester tester, Offset offset, double scale) {
   final grid = canvasController(tester);

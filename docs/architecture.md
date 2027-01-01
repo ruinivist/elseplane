@@ -47,7 +47,7 @@ flowchart TB
   editor["<b>canvas/</b><br/>session, input, elements, view<br/>everything about the open canvas"]:::view
   github["<b>github/</b><br/>web sync, share links"]:::logic
   publishing["<b>publishing/</b><br/>Linux folder mirror and Git"]:::logic
-  library["<b>library/</b><br/>files, folders, save queue"]:::logic
+  library["<b>library/</b><br/>files, folders, saving"]:::logic
   project["<b>project/</b><br/>portable file tree, JSON and ZIP"]:::logic
   settings["<b>settings/</b><br/>settings dialog"]:::view
   geometry["<b>canvas/geometry/</b><br/>bounds, paths, hit tests"]:::logic
@@ -83,14 +83,14 @@ flowchart TB
 
 | Folder | Lines | Job | Start reading at |
 | --- | ---: | --- | --- |
-| `app/` | 1,500 | Creates everything, connects the features and lays out the page | [workspace.dart](../lib/app/workspace.dart) |
+| `app/` | 1,400 | Creates everything, connects the features and lays out the page | [workspace.dart](../lib/app/workspace.dart) |
 | `canvas/`, other than the next two | 13,700 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/session/editor_session.dart) |
 | `canvas/document/` | 2,000 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
 | `canvas/geometry/` | 800 | Pure math on document values | [canvas_layout.dart](../lib/canvas/geometry/canvas_layout.dart) |
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
-| `library/` | 3,000 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
+| `library/` | 2,100 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
 | `attachments/` | 400 | Stores media bytes by reference | [attachments.dart](../lib/attachments/attachments.dart) |
-| `github/` | 3,100 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
+| `github/` | 2,900 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
 | `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/publishing/publisher_native.dart) |
 | `settings/` | 700 | Settings dialog and theme choice | [settings_dialog.dart](../lib/settings/settings_dialog.dart) |
 | `ui/common/`, `theme/` | 3,800 | Shared widgets and colors | [theme.dart](../lib/theme/theme.dart) |
@@ -109,12 +109,12 @@ flowchart TB
     main["main.dart"]:::app
     root["ElseplaneApp"]:::app
     look["AppearanceController<br/>theme"]:::logic
-    stores["LibraryStore, AttachmentStore<br/>web or native version"]:::io
+    stores["CanvasStore, AttachmentStore<br/>web or native version"]:::io
   end
 
   subgraph WS["One workspace"]
     workspace["<b>Workspace</b><br/>connects editor, library and sync"]:::app
-    libctl["<b>LibraryController</b><br/>file tree and save queue"]:::logic
+    libctl["<b>LibraryController</b><br/>open canvas, its unsaved work, file actions"]:::logic
     ghsync["GitHubSync<br/>web, when configured"]:::logic
     pub["NativePublisher<br/>Linux"]:::logic
     notes["NotificationController"]:::logic
@@ -194,8 +194,9 @@ classDiagram
     currentId
     githubDestination
   }
-  class CanvasFile {
+  class LibraryEntry {
     name
+    isFolder
     parentId
     githubBaseline
   }
@@ -229,8 +230,8 @@ classDiagram
     endAttachment
   }
 
-  CanvasLibrary *-- "many" CanvasFile
-  CanvasFile *-- "0..1" CanvasDocument : a folder has none
+  CanvasLibrary *-- "many" LibraryEntry
+  LibraryEntry .. CanvasDocument : stored under the entry's id
   CanvasDocument *-- "many, back to front" CanvasElementData
   CanvasDocument *-- "many" CanvasOutlineNode
   CanvasElementData <|-- FrameElementData
@@ -245,13 +246,15 @@ classDiagram
   ArrowElementData ..> CanvasElementData : attached by id
 ```
 
+- `CanvasLibrary` is only the file list. `CanvasStore` keeps each document in a record
+  of its own, and the app holds just the open one.
 - Elements sit in one flat list. Frames, arrows and the outline point at other
   elements by ID, never by nesting.
 - Functions in `outline_edits.dart` work out a changed outline. `EditorSession` commits it.
 - Media elements hold a URL or an `attachments/<id>` path. The bytes are stored
   separately, under that same path. A path never gets different bytes.
-- The library stores GitHub details: the chosen repository, plus the last
-  committed version of each canvas, as GitHub has it (`githubBaseline`).
+- The library stores GitHub details: the chosen repository, and where each canvas was
+  last committed (`githubBaseline`). The committed document has a record of its own.
 
 ## 4. Inside the canvas
 
@@ -418,7 +421,7 @@ flowchart LR
   any --> view["CanvasView<br/>updates grid and element states"]:::view
   any --> res["ElementResources<br/>refresh text and images"]:::view
   any --> input["CanvasInput<br/>cancels stale gestures"]:::logic
-  doc --> ws["Workspace<br/>queues a save"]:::app
+  doc --> ws["Workspace<br/>passes it to the library"]:::app
   doc --> search["CanvasSearchClient"]:::logic
   op --> input
   tool --> hosts["Element hosts<br/>block clicks while drawing"]:::view
@@ -445,7 +448,7 @@ sequenceDiagram
   participant V as CanvasView
   participant A as Workspace
   participant L as LibraryController
-  participant D as LibraryStore
+  participant D as CanvasStore
 
   User->>W: press
   W->>I: pointerDown (starts an object gesture)
@@ -457,14 +460,14 @@ sequenceDiagram
     S-->>V: any change
     V->>V: update grid position, redraw changed elements
     S-->>A: documentChanges
-    A->>L: updateDocument (restarts a 300 ms timer)
+    A->>L: update (restarts a 300 ms timer)
   end
   User->>W: release
   W->>I: finish
   I->>S: drop (join or leave a frame)
   I->>S: finishOperation (one undo step)
   Note over L: 300 ms without edits
-  L->>D: save(next, previous)
+  L->>D: saveDocument(claim, document)
 ```
 
 Typing follows the same path from `EditorSession` onward. It starts at the
@@ -473,19 +476,16 @@ block's text controller instead of `CanvasInput`.
 ## 6. Saving
 
 Canvas documents and media bytes are stored separately. Each has one writer:
-`LibraryController` and `Attachments`.
+`LibraryController` and `Attachments`. Only the open canvas can be unsaved.
 
 ```mermaid
 flowchart TB
-  ws["Workspace"]:::app -->|"updateDocument"| lib["<b>LibraryController</b><br/>one save queue"]:::logic
+  ws["Workspace"]:::app -->|"update"| lib["<b>LibraryController</b><br/>the open canvas"]:::logic
   picker["CanvasFilePicker<br/>create, rename, move, delete"]:::view --> lib
 
-  lib --> store{{"LibraryStore"}}:::io
-  store --> idb["IndexedDbLibraryStore"]:::io --> idbd[("Browser IndexedDB")]:::io
-  store --> sql["SqliteLibraryStore"]:::io --> sqld[("library.sqlite3")]:::io
-  codec["LibraryStoreCodec<br/>works out which records changed"]:::logic
-  idb --> codec
-  sql --> codec
+  lib -->|"document, or a change to the list"| store["CanvasStore<br/>claims, and the rules for reading and saving"]:::logic
+  store --> idb["IndexedDbCanvasStore"]:::io --> idbd[("Browser IndexedDB")]:::io
+  store --> sql["SqliteCanvasStore"]:::io --> sqld[("library.sqlite3")]:::io
 
   lib -->|"imports"| files{{"Attachments<br/>by reference, never changes bytes"}}:::logic
   clip["CanvasClipboard<br/>paste and drop"]:::logic --> files
@@ -504,9 +504,11 @@ flowchart TB
 
 - [`app_platform.dart`](../lib/app/app_platform.dart) picks the web or native
   version at compile time. The rest of the app sees only the two contracts.
-- [`CanvasStore`](../lib/library/canvas_store.dart) reads and saves the same records
-  with one claim per open canvas, so that only the newest window can save it. Nothing
-  in the app uses it yet.
+- [`CanvasStore`](../lib/library/canvas_store.dart) keeps one claim per open canvas,
+  so that only the newest window can save it. A file action changes the latest list in
+  one transaction.
+- A failed save is tried again every 5 seconds. Opening another canvas, every file
+  action and closing first save the open canvas, and stop if that fails.
 - Pan and zoom changes wait 300 ms in `Workspace`, then go through
   `EditorSession.setViewport` and save like any edit.
 - `Attachments` announces every file it stores. The canvas then loads pictures

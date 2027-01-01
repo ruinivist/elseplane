@@ -6,8 +6,8 @@ import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_browser.dart';
 import 'package:elseplane/github/github_installation.dart';
 import 'package:elseplane/github/github_share_link.dart';
-import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/library_store_web.dart';
+import 'package:elseplane/library/canvas_store.dart';
+import 'package:elseplane/library/canvas_store_web.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -17,9 +17,9 @@ import 'package:web/web.dart' as web;
 export 'package:elseplane/github/github_browser.dart'
     show consumeGitHubCompletion, leaveGitHubShareRoute, navigateGitHubAuthorization, openGitHubLink;
 
-IndexedDbLibraryStore createLibraryStore() => IndexedDbLibraryStore();
+IndexedDbCanvasStore createCanvasStore() => IndexedDbCanvasStore();
 PlatformAttachmentStore createAttachmentStore() => PlatformAttachmentStore();
-void closeLibrary(LibraryStore _, {bool startupFailed = false}) {}
+Future<void> closeLibrary(CanvasStore _, {bool startupFailed = false}) async {}
 const Widget? syncNotice = null;
 
 /// Recolors the page behind Flutter, which web/index.html styled for the theme the app started with.
@@ -45,13 +45,13 @@ class WorkspaceEvents {
 }
 
 Future<
-  ({LibraryStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug, PublisherFactory? publisher})
+  ({CanvasStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug, PublisherFactory? publisher})
 >
 initializePlatform() async {
   await BrowserContextMenu.disableContextMenu();
   final github = await _loadConfig();
   return (
-    library: createLibraryStore(),
+    library: createCanvasStore(),
     attachments: createAttachmentStore(),
     mediatorUrl: github?.mediatorUrl,
     appSlug: github?.appSlug,

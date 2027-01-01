@@ -97,7 +97,7 @@ void main() {
         ),
       ],
     );
-    await pumpCanvas(tester, TestLibraryStore(document));
+    await pumpCanvas(tester, TestCanvasStore(document));
     final session = canvasSession(tester);
     Slider slider() => tester.widget<Slider>(
       find.descendant(of: find.byKey(const ValueKey('stroke-width-slider')), matching: find.byType(Slider)),

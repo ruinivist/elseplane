@@ -93,7 +93,7 @@ void main() {
       setViewSize(tester, const Size(1600, 1200));
       await pumpCanvas(
         tester,
-        TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
+        TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
       );
       final session = canvasSession(tester);
       final canvas = canvasController(tester)..scrollBy(const Offset(-800, -600));
@@ -133,7 +133,7 @@ void main() {
   testWidgets('the buttons and handles of an object are not part of it', (tester) async {
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         CanvasDocument(
           background: CanvasBackgroundKind.plain,
           elements: [_ellipse.copyWith(position: const Offset(300, 200), size: const Size(200, 200), rotation: 0)],

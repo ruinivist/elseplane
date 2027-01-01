@@ -5,14 +5,12 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachments.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/publishing/git_repository_native.dart';
 import 'package:elseplane/publishing/mirror_native.dart';
 import 'package:elseplane/publishing/mirror_source.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/publishing/publishing_settings_native.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -45,7 +43,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     required this.resumeInput,
     required this.report,
   }) : _source = MirrorSource(attachments) {
-    library.addListener(_libraryChanged);
+    _saved = library.contentSaved.listen((_) => _contentSaved());
     _added = attachments.added.listen(_attachmentAdded);
     ready = _run(_restore);
   }
@@ -57,10 +55,10 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   final VoidCallback resumeInput;
   final ValueChanged<String> report;
   final MirrorSource _source;
+  late final StreamSubscription<void> _saved;
   late final StreamSubscription<String> _added;
   late final Future<void> ready;
   late final _file = File(p.join(supportPath, 'publishing.json'));
-  CanvasLibrary? _scheduled;
   var _records = <String, dynamic>{};
   Future<void> _writes = Future.value();
   var _disposed = false;
@@ -100,7 +98,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   @override
   void dispose() {
     _disposed = true;
-    library.removeListener(_libraryChanged);
+    unawaited(_saved.cancel());
     unawaited(_added.cancel());
     super.dispose();
   }
@@ -145,12 +143,8 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     return result;
   }
 
-  void _libraryChanged() {
-    if (root == null || !library.hasDurableLibrary) return;
-    final saved = library.library;
-    if (identical(_scheduled, saved) || listEquals(_scheduled?.files, saved.files)) return;
-    _scheduled = saved;
-    _schedule();
+  void _contentSaved() {
+    if (root != null) _schedule();
   }
 
   void _attachmentAdded(String reference) {
@@ -192,10 +186,11 @@ class NativePublisher extends ChangeNotifier implements Publisher {
 
   Future<void> _refresh({MirrorConflict? overwrite}) async {
     _requested = false;
-    if (!library.hasDurableLibrary || root == null || _disposed) return;
-    final saved = _scheduled = library.library;
+    if (root == null || _disposed) return;
     try {
-      await _source.prepare(saved, full: _full);
+      final stored = await library.readStored();
+      if (stored == null || _disposed) return;
+      await _source.prepare(stored, full: _full);
       if (_disposed || _requested) return;
       await Mirror(root!, supportPath).refresh(
         identity: _entry['identity'] as String,
@@ -265,7 +260,6 @@ class NativePublisher extends ChangeNotifier implements Publisher {
       rethrow;
     }
     _full = true;
-    _scheduled = null;
     _problem = null;
     _conflict = null;
     _paused = false;
@@ -291,8 +285,8 @@ class NativePublisher extends ChangeNotifier implements Publisher {
       if (!beginTransfer()) return;
       try {
         _message = null;
-        await library.flush();
-        if (!library.hasDurableLibrary) {
+        await library.save();
+        if (await library.readStored() == null) {
           _message = (text: 'Nothing to publish.', error: false);
           return;
         }

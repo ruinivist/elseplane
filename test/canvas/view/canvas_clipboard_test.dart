@@ -116,7 +116,7 @@ void main() {
   testWidgets('canvas highlights media drops until leave and rejects unsupported drops or blocked menus', (
     tester,
   ) async {
-    await pumpCanvas(tester, TestLibraryStore(_emptyDocument));
+    await pumpCanvas(tester, TestCanvasStore(_emptyDocument));
     DropRegion region() => tester.widget<DropRegion>(find.byType(DropRegion));
     const point = Offset(300, 200);
     final hint = find.text('Drop media to add');
@@ -536,7 +536,7 @@ void main() {
   testWidgets('copies, pastes, cuts, restores, and persists mixed elements', (
     tester,
   ) async {
-    final store = TestLibraryStore(_document);
+    final store = TestCanvasStore(_document);
     String? clipboard;
     var failWrite = false;
     await pumpCanvas(
@@ -632,7 +632,7 @@ void main() {
     String? clipboard;
     await pumpCanvas(
       tester,
-      TestLibraryStore(_document),
+      TestCanvasStore(_document),
       readClipboard: () async => (text: clipboard, file: null),
       writeClipboardText: (text) async => clipboard = text,
     );
@@ -673,7 +673,7 @@ void main() {
       testWidgets('$action from menu acts on ${group ? 'group' : 'single'} selection, persists, and undoes once', (
         tester,
       ) async {
-        final store = TestLibraryStore(_menuDocument);
+        final store = TestCanvasStore(_menuDocument);
         final write = Completer<void>();
         String? payload;
         await pumpCanvas(
@@ -722,7 +722,7 @@ void main() {
   }
 
   testWidgets('first enabled menu items receive focus and Escape keeps the selection', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_menuDocument));
+    await pumpCanvas(tester, TestCanvasStore(_menuDocument));
     await _openMenu(tester, const Offset(310, 310));
     MenuItemButton button(String label) => tester.widget<MenuItemButton>(
       find.ancestor(of: find.text(label), matching: find.byType(MenuItemButton)),
@@ -741,7 +741,7 @@ void main() {
   });
 
   testWidgets('failed menu Cut preserves targets and undo history', (tester) async {
-    final store = TestLibraryStore(_menuDocument);
+    final store = TestCanvasStore(_menuDocument);
     await pumpCanvas(tester, store, writeClipboardText: (_) async => throw StateError('denied'));
     await _openMenu(tester, const Offset(310, 310));
     await tester.tap(find.text('Cut'));
@@ -758,7 +758,7 @@ void main() {
     testWidgets(
       'delayed menu Paste centers at captured ${emptyCanvas ? 'empty canvas' : 'object'} location under zoom',
       (tester) async {
-        final store = TestLibraryStore(_menuDocument);
+        final store = TestCanvasStore(_menuDocument);
         final read = Completer<CanvasClipboardSnapshot>();
         await pumpCanvas(tester, store, readClipboard: () => read.future);
         final canvas = canvasController(tester)..updateScalebyDelta(0.5, focalPoint: Offset.zero);
@@ -799,7 +799,7 @@ void main() {
   for (final image in [false, true]) {
     testWidgets('menu Paste centers ${image ? 'images' : 'media URLs'} at its captured location', (tester) async {
       final read = Completer<CanvasClipboardSnapshot>();
-      final store = TestLibraryStore(_emptyDocument);
+      final store = TestCanvasStore(_emptyDocument);
       await pumpCanvas(
         tester,
         store,
@@ -850,7 +850,7 @@ void main() {
         String? payload;
         await pumpCanvas(
           tester,
-          TestLibraryStore(_menuDocument),
+          TestCanvasStore(_menuDocument),
           platform: platform,
           writeClipboardText: (text) async => payload = text,
           readClipboard: () async => (
@@ -883,7 +883,7 @@ void main() {
 
   testWidgets('oversized image clipboard read reports its failure', (tester) async {
     final read = Completer<CanvasClipboardSnapshot>();
-    final store = TestLibraryStore(_menuDocument);
+    final store = TestCanvasStore(_menuDocument);
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, store, attachmentStore: attachments, readClipboard: () => read.future);
     _models(tester).first.setSelected(value: true);
@@ -1026,7 +1026,7 @@ void main() {
 
   testWidgets('a slow paste landing under an open object menu keeps its targets', (tester) async {
     final read = Completer<CanvasClipboardSnapshot>();
-    await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
+    await pumpCanvas(tester, TestCanvasStore(_menuDocument), readClipboard: () => read.future);
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await _openMenu(tester, const Offset(310, 310));
     read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last]), file: null));
@@ -1043,7 +1043,7 @@ void main() {
 
   testWidgets('a paste landing during an Alt-drag is not selected', (tester) async {
     final read = Completer<CanvasClipboardSnapshot>();
-    await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
+    await pumpCanvas(tester, TestCanvasStore(_menuDocument), readClipboard: () => read.future);
     final session = canvasSession(tester);
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -1063,7 +1063,7 @@ void main() {
   testWidgets('a pasted link card opens on its first click', (tester) async {
     const url = 'https://example.com';
     final launcher = installUrlLauncher();
-    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: url, file: null));
+    await pumpCanvas(tester, TestCanvasStore(_emptyDocument), readClipboard: () async => (text: url, file: null));
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await tester.pumpAndSettle();
     expect(mediaBlock(tester).selected, isTrue);
@@ -1074,7 +1074,7 @@ void main() {
 
   testWidgets('Select All preserves pending Cut when every object is already selected', (tester) async {
     final write = Completer<void>();
-    final store = TestLibraryStore(_menuDocument);
+    final store = TestCanvasStore(_menuDocument);
     await pumpCanvas(tester, store, writeClipboardText: (_) => write.future);
     await pressCommand(tester, LogicalKeyboardKey.keyA);
     await pressCommand(tester, LogicalKeyboardKey.keyX);
@@ -1094,7 +1094,7 @@ void main() {
       final write = Completer<void>();
       await pumpCanvas(
         tester,
-        TestLibraryStore(_menuDocument),
+        TestCanvasStore(_menuDocument),
         readClipboard: () => read.future,
         writeClipboardText: (_) => write.future,
       );
@@ -1115,7 +1115,7 @@ void main() {
 
   testWidgets('canvas image paste after session end adds nothing and reports nothing', (tester) async {
     final attachments = (await tester.runAsync(() async => _PausedImageWrite()))!;
-    final store = TestLibraryStore(_emptyDocument);
+    final store = TestCanvasStore(_emptyDocument);
     await pumpCanvas(
       tester,
       store,
@@ -1168,7 +1168,7 @@ void main() {
           CanvasOutlineNode(elementId: 'a', children: [child]),
         ],
       );
-      await pumpCanvas(tester, TestLibraryStore(original));
+      await pumpCanvas(tester, TestCanvasStore(original));
       final session = _models(tester).first.session;
       final ids = {'a', if (group) 'b'};
       const point = Offset(210, 200);
@@ -1250,7 +1250,7 @@ void main() {
     final read = Completer<CanvasClipboardSnapshot>();
     final shape = _menuDocument.elements.first as ShapeElementData;
     final document = _menuDocument.copyWith(elements: [frame, shape]);
-    await pumpCanvas(tester, TestLibraryStore(document), readClipboard: () => read.future);
+    await pumpCanvas(tester, TestCanvasStore(document), readClipboard: () => read.future);
     final session = _models(tester).single.session;
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     final drag = await tester.startGesture(const Offset(340, 340), kind: PointerDeviceKind.mouse);
@@ -1277,7 +1277,7 @@ void main() {
       final document = _emptyDocument.copyWith(elements: [frame]);
       await pumpCanvas(
         tester,
-        TestLibraryStore(document),
+        TestCanvasStore(document),
         readClipboard: () async => (text: '~~~js\nx\n~~~', file: null),
       );
       final point = Offset(350, inside ? 282 : 284);
@@ -1323,7 +1323,7 @@ void main() {
     ),
   ]) {
     testWidgets('menu Paste captures the position of one $kind block without editing it', (tester) async {
-      final store = TestLibraryStore(_emptyDocument);
+      final store = TestCanvasStore(_emptyDocument);
       final read = Completer<CanvasClipboardSnapshot>();
       await pumpCanvas(tester, store, readClipboard: () => read.future);
       final canvas = canvasController(tester)..updateScalebyDelta(1, focalPoint: Offset.zero);
@@ -1354,7 +1354,7 @@ void main() {
 
   testWidgets('blank clipboard text preserves undo and malformed canvas data reports an error', (tester) async {
     var text = 'ordinary text';
-    await pumpCanvas(tester, TestLibraryStore(_emptyDocument), readClipboard: () async => (text: text, file: null));
+    await pumpCanvas(tester, TestCanvasStore(_emptyDocument), readClipboard: () async => (text: text, file: null));
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     final model = _models(tester).single;
     expect((model.data as TextElementData).style.background, BlockBackgroundKind.glass);
@@ -1378,7 +1378,7 @@ void main() {
   for (final source in ['ordinary text', '~~~py\nx\n~~~']) {
     testWidgets('ending the session discards a pending paste of $source', (tester) async {
       final read = Completer<CanvasClipboardSnapshot>();
-      await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
+      await pumpCanvas(tester, TestCanvasStore(_menuDocument), readClipboard: () => read.future);
       final original = _models(tester).first.session;
       await pressCommand(tester, LogicalKeyboardKey.keyV);
       await replaceTestEditor(tester, _emptyDocument);
@@ -1412,7 +1412,7 @@ void main() {
     ),
   ]) {
     testWidgets('canvas Paste adds $kind', (tester) async {
-      final store = TestLibraryStore(_emptyDocument);
+      final store = TestCanvasStore(_emptyDocument);
       await pumpCanvas(tester, store, readClipboard: () async => (text: source, file: null));
       await pressCommand(tester, LogicalKeyboardKey.keyV);
       await pumpPastSave(tester);
@@ -1425,7 +1425,7 @@ void main() {
     var text = 'https://example.com/ignored.png';
     await pumpCanvas(
       tester,
-      TestLibraryStore(_emptyDocument),
+      TestCanvasStore(_emptyDocument),
       attachmentStore: attachments,
       readClipboard: () async => (text: text, file: (name: null, bytes: onePixelPngBytes, extension: 'png')),
     );

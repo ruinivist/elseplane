@@ -78,7 +78,7 @@ void main() {
 
   for (final tool in ['text', 'code']) {
     testWidgets('new $tool blocks start with the shipped glass background and save it', (tester) async {
-      final store = TestLibraryStore();
+      final store = TestCanvasStore();
       await tester.pumpWidget(testElseplaneApp(store));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('toolbar-$tool')));

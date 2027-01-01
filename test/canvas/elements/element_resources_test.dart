@@ -49,7 +49,7 @@ void main() {
         MediaElementData(id: 'image', position: const ui.Offset(30, 360), width: 120, url: path),
       ],
     );
-    await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
+    await pumpCanvas(tester, TestCanvasStore(document), attachmentStore: attachments);
     await tester.pumpAndSettle();
     final text = textBlock(tester);
     final code = codeBlock(tester);
@@ -85,7 +85,7 @@ void main() {
     final value = _shape(List.generate(80, (index) => 'Shape label line $index').join('\n'));
     await pumpCanvas(
       tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
+      TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value])),
     );
     final initial = tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources
       ..session.setSelection([value.id])
@@ -116,7 +116,7 @@ void main() {
       final value = _text('![first]($path)\n\n![second][shared]\n\n[shared]: $path');
       await pumpCanvas(
         tester,
-        TestLibraryStore(
+        TestCanvasStore(
           CanvasDocument(
             background: CanvasBackgroundKind.plain,
             elements: [value],
@@ -172,7 +172,7 @@ void main() {
     await _cacheImage(tester, provider: key);
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         CanvasDocument(
           background: CanvasBackgroundKind.plain,
           elements: [

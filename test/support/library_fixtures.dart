@@ -9,8 +9,9 @@ import 'dart:typed_data';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/github_metadata.dart';
-import 'package:elseplane/library/library_store.dart';
+import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 
@@ -21,17 +22,6 @@ const testGitHubDestination = GitHubDestination(
   repository: 'repo',
   branch: 'main',
 );
-
-/// Metadata as older versions saved it, for a library where only canvas `a` has a baseline. That one also holds a hash
-/// of its attachment, and canvas `b` has a baseline that is only hashes.
-String olderLibraryMetadata(String metadata) {
-  final json = jsonDecode(metadata) as Map<String, dynamic>;
-  final entries = {for (final entry in (json['entries'] as List).cast<Map<String, dynamic>>()) entry['id']: entry};
-  final attachments = {'School/attachments/00000000-0000-4000-8000-000000000000.png': '0' * 64};
-  final baseline = (entries['a']!['githubBaseline'] as Map<String, dynamic>)..['attachments'] = attachments;
-  entries['b']!['githubBaseline'] = {...baseline, 'document': '0' * 64};
-  return jsonEncode(json);
-}
 
 /// An import whose attachments are already in memory.
 TransferImport testTransferImport({
@@ -57,23 +47,99 @@ class PausedCall {
   }
 }
 
-/// Keeps the library in memory. A saved library is what the next load returns.
-class TestLibraryStore implements LibraryStore {
-  TestLibraryStore([CanvasDocument? document]) : _stored = CanvasLibrary.initial(document);
-  TestLibraryStore.withLibrary(CanvasLibrary library) : _stored = library;
+/// A canvas or folder to put in a [TestCanvasStore].
+typedef TestFile = ({LibraryEntry entry, CanvasDocument? document, CanvasDocument? committed});
+
+/// Pass [committed], the document as GitHub has it, together with [githubBaseline].
+TestFile testCanvas(
+  String id,
+  String name, {
+  CanvasDocument? document,
+  String? parentId,
+  GitHubBaseline? githubBaseline,
+  CanvasDocument? committed,
+}) => (
+  entry: LibraryEntry(id: id, name: name, isFolder: false, parentId: parentId, githubBaseline: githubBaseline),
+  document: document ?? CanvasDocument.empty,
+  committed: committed,
+);
+
+TestFile testFolder(String id, String name, {String? parentId}) => (
+  entry: LibraryEntry(id: id, name: name, isFolder: true, parentId: parentId),
+  document: null,
+  committed: null,
+);
+
+/// Creates, opens and saves a canvas that holds [document].
+Future<void> createCanvas(
+  LibraryController library,
+  String id,
+  String name, {
+  CanvasDocument? document,
+  String? parentId,
+}) async {
+  await library.create(LibraryEntry(id: id, name: name, isFolder: false, parentId: parentId));
+  if (document != null) library.update(document);
+  await library.save();
+}
+
+/// Keeps the records of a library in memory. Every test window on it follows the rules of the real stores.
+class TestCanvasStore extends CanvasStore {
+  /// Holds one canvas.
+  TestCanvasStore([CanvasDocument? document]) : this.holding([testCanvas('only', 'Untitled', document: document)]);
+
+  /// Opens the first canvas, unless [currentId] names another.
+  TestCanvasStore.holding(List<TestFile> files, {String? currentId, GitHubDestination? githubDestination}) {
+    final library = CanvasLibrary(
+      files: [for (final file in files) file.entry],
+      currentId: currentId ?? files.firstWhere((file) => file.document != null).entry.id,
+      githubDestination: githubDestination,
+    )..validate();
+    _records = {
+      _list: jsonEncode(library.toJson()),
+      for (final (:entry, :document, :committed) in files) ...{
+        if (document != null) _key(RecordKind.documents, entry.id): jsonEncode(document.toJson()),
+        if (committed != null) _key(RecordKind.committed, entry.id): jsonEncode(committed.toJson()),
+      },
+    };
+  }
 
   /// Holds nothing until the first save, as on first launch.
-  TestLibraryStore.empty();
+  TestCanvasStore.empty();
 
-  CanvasLibrary? _stored;
-  CanvasLibrary get library => _stored!;
-  set library(CanvasLibrary value) => _stored = value;
+  static const _list = 'list';
+  static String _key(RecordKind kind, String id) => '${kind.name}/$id';
 
-  /// The open canvas in the last successful save, or null before one.
-  CanvasDocument? persisted;
+  Map<String, String> _records = {};
+  Future<void> _last = Future.value();
 
-  /// Every attempted save, including failed ones.
-  final writes = <({CanvasLibrary? previous, CanvasLibrary next})>[];
+  // ---------- What is stored ----------
+
+  CanvasLibrary get library => CanvasLibrary.fromJson(jsonDecode(_records[_list]!));
+  LibraryEntry get current => library.file(library.currentId);
+
+  /// The canvas with this ID, or else the one that a new window opens.
+  CanvasDocument document([String? id]) => _document(RecordKind.documents, id ?? library.currentId)!;
+  CanvasDocument? committed(String id) => _document(RecordKind.committed, id);
+  CanvasDocument? _document(RecordKind kind, String id) {
+    final text = _records[_key(kind, id)];
+    return text == null ? null : CanvasDocument.fromJson(jsonDecode(text));
+  }
+
+  /// Every record except claims.
+  Map<String, String> get saved => {
+    for (final MapEntry(:key, :value) in _records.entries)
+      if (!key.startsWith(RecordKind.claims.name)) key: value,
+  };
+
+  /// The open canvas once any document was stored, or null before that.
+  CanvasDocument? get persisted => _documentWritten ? document() : null;
+  var _documentWritten = false;
+
+  // ---------- Recording and failing ----------
+
+  /// The records of every attempt to change more than claims, including failed ones: `list`, `documents/a` and so on.
+  final writes = <Set<String>>[];
   bool failSaves = false;
 
   /// Creates the error for each failed save. Real stores never reuse one.
@@ -83,18 +149,60 @@ class TestLibraryStore implements LibraryStore {
   PausedCall pauseNextSave() => _pausedSave = PausedCall();
 
   @override
-  Future<CanvasLibrary?> load() async => _stored;
+  Future<T> transaction<T>(Future<T> Function(StoreRecords records) action, {required bool write}) {
+    final result = _last.then((_) async {
+      final records = _TestRecords({..._records});
+      final value = await action(records);
+      if (!write) return value;
+      if (records.written.isNotEmpty) {
+        writes.add(records.written);
+        final paused = _pausedSave;
+        _pausedSave = null;
+        await paused?.run();
+      }
+      if (failSaves) Error.throwWithStackTrace(saveError(), StackTrace.current);
+      _records = records.values;
+      _documentWritten |= records.written.any((key) => key.startsWith(RecordKind.documents.name));
+      return value;
+    });
+    _last = result.then((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    writes.add((previous: previous, next: next));
-    final paused = _pausedSave;
-    _pausedSave = null;
-    await paused?.run();
-    if (failSaves) Error.throwWithStackTrace(saveError(), StackTrace.current);
-    _stored = next;
-    persisted = next.current.document;
+  Stream<void> get changedElsewhere => const Stream.empty();
+  @override
+  String? get lastOpened => null;
+  @override
+  void rememberOpened(String id) {}
+}
+
+class _TestRecords implements StoreRecords {
+  _TestRecords(this.values);
+
+  final Map<String, String> values;
+  final written = <String>{};
+
+  void _change(String key, String? text) {
+    text == null ? values.remove(key) : values[key] = text;
+    if (!key.startsWith(RecordKind.claims.name)) written.add(key);
   }
+
+  @override
+  Future<String?> readList() async => values[TestCanvasStore._list];
+  @override
+  void writeList(String text) => _change(TestCanvasStore._list, text);
+  @override
+  Future<String?> read(RecordKind kind, String id) async => values[TestCanvasStore._key(kind, id)];
+  @override
+  Future<Map<String, String>> readAll(RecordKind kind) async => {
+    for (final MapEntry(:key, :value) in values.entries)
+      if (key.startsWith('${kind.name}/')) key.substring(kind.name.length + 1): value,
+  };
+  @override
+  void put(RecordKind kind, String id, String text) => _change(TestCanvasStore._key(kind, id), text);
+  @override
+  void delete(RecordKind kind, String id) => _change(TestCanvasStore._key(kind, id), null);
 }
 
 class TestAttachmentStore implements AttachmentStore {

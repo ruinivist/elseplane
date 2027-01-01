@@ -205,7 +205,7 @@ void main() {
     ];
     await pumpCanvas(
       tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
+      TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
     );
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
@@ -254,7 +254,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [code, pdf])),
+      TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [code, pdf])),
     );
     await tester.pumpAndSettle();
     final session = canvasSession(tester);

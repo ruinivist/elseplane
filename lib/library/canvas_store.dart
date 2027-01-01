@@ -4,7 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/library_list.dart';
+import 'package:elseplane/library/canvas_library.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
@@ -25,13 +25,13 @@ enum ClaimState {
 }
 
 /// A canvas as stored, and as GitHub has it if it has a GitHub baseline.
-typedef OpenedCanvas = ({LibraryList library, Claim claim, CanvasDocument document, CanvasDocument? committed});
+typedef OpenedCanvas = ({Claim claim, CanvasDocument document, CanvasDocument? committed});
 
 /// What [CanvasStore.change] writes. Canvases missing from the new list are deleted.
 final class LibraryChange {
   const LibraryChange(this.library, {this.documents = const {}, this.committed = const {}, this.open});
 
-  final LibraryList library;
+  final CanvasLibrary library;
 
   /// The contents of every new and replaced canvas, by canvas ID.
   final Map<String, CanvasDocument> documents;
@@ -39,7 +39,7 @@ final class LibraryChange {
   /// The document of every new GitHub baseline, by canvas ID.
   final Map<String, CanvasDocument> committed;
 
-  /// The canvas this window moves to, if any.
+  /// The canvas to open in this window, if any. A window that replaces its own canvas opens it again.
   final String? open;
 }
 
@@ -48,13 +48,15 @@ final class LibraryChange {
 final class StoredCanvases {
   const StoredCanvases(this.library, this._documents);
 
-  final LibraryList library;
+  final CanvasLibrary library;
   final Map<String, String> _documents;
 
   /// Equal texts hold equal documents.
   String text(String id) => _documents[id] ?? (throw _missing(id));
-  CanvasDocument document(String id) => _decode(text(id));
+  CanvasDocument document(String id) => decodeStoredCanvas(text(id));
 }
+
+CanvasDocument decodeStoredCanvas(String text) => CanvasDocument.fromJson(jsonDecode(text));
 
 // ---------- Store ----------
 
@@ -66,7 +68,7 @@ abstract class CanvasStore {
   Stream<void> get changedElsewhere;
 
   /// The list, and how [claim] stands. Null if nothing is saved yet.
-  Future<({LibraryList library, ClaimState? state})?> look([Claim? claim]) => transaction((records) async {
+  Future<({CanvasLibrary library, ClaimState? state})?> look([Claim? claim]) => transaction((records) async {
     final library = await _readList(records);
     if (library == null) return null;
     if (claim == null) return (library: library, state: null);
@@ -84,8 +86,12 @@ abstract class CanvasStore {
   ///
   /// Without an [id], opens the canvas this window had last, or else the library's current one. Returns null if there is
   /// nothing to open: nothing is saved, the canvas is gone, or a window has it and [onlyIfFree] is set.
-  Future<OpenedCanvas?> open(String? id, {Claim? leaving, bool onlyIfFree = false}) async {
-    final opened = await transaction<OpenedCanvas?>((records) async {
+  Future<({CanvasLibrary library, OpenedCanvas canvas})?> open(
+    String? id, {
+    Claim? leaving,
+    bool onlyIfFree = false,
+  }) async {
+    final opened = await transaction((records) async {
       final library = await _readList(records);
       if (library == null) return null;
       final last = lastOpened;
@@ -93,24 +99,11 @@ abstract class CanvasStore {
       if (!library.hasCanvas(canvasId)) return null;
       if (onlyIfFree && await records.read(RecordKind.claims, canvasId) != null) return null;
 
-      final document = await records.read(RecordKind.documents, canvasId);
-      if (document == null) throw _missing(canvasId);
-      final hasBaseline = library.canvases.any((file) => file.id == canvasId && file.githubBaseline != null);
-      final committed = hasBaseline ? await records.read(RecordKind.committed, canvasId) : null;
-      if (hasBaseline && committed == null) {
-        throw const FormatException('GitHub baseline does not match its document record');
-      }
-
-      final next = library.select(canvasId);
+      final next = library.copyWith(currentId: canvasId);
       if (library.currentId != canvasId) records.writeList(jsonEncode(next.toJson()));
-      return (
-        library: next,
-        claim: await _claim(records, canvasId, leaving: leaving),
-        document: _decode(document),
-        committed: committed == null ? null : _decode(committed),
-      );
+      return (library: next, canvas: await _open(records, canvasId, leaving: leaving));
     }, write: true);
-    if (opened != null) rememberOpened(opened.claim.canvasId);
+    if (opened != null) rememberOpened(opened.canvas.claim.canvasId);
     return opened;
   }
 
@@ -127,16 +120,17 @@ abstract class CanvasStore {
   /// Runs [apply] on the latest list, which is null if nothing is saved yet, and writes the result. If [apply] throws,
   /// nothing changes.
   ///
-  /// Other windows lose their claims on deleted and replaced canvases. [own], the claim of this window, survives a
-  /// replacement. The result holds a claim if the change opened a canvas.
-  Future<({LibraryList library, Claim? claim})> change(
-    LibraryChange Function(LibraryList? latest) apply, {
-    Claim? own,
+  /// Every window loses its claim on a deleted or replaced canvas. If the change opens a canvas, this window takes it
+  /// and lets go of [leaving].
+  Future<({CanvasLibrary library, OpenedCanvas? opened})> change(
+    LibraryChange Function(CanvasLibrary? latest) apply, {
+    Claim? leaving,
   }) async {
     final changed = await transaction((records) async {
       final latest = await _readList(records);
-      final LibraryChange(:library, :documents, :committed, :open) = apply(latest);
-      library.validate();
+      final change = apply(latest);
+      final LibraryChange(:documents, :committed, :open) = change;
+      final library = change.library.copyWith(currentId: open)..validate();
       final before = _canvasIds(latest);
       final after = _canvasIds(library);
       if (!setEquals(after, {...before.intersection(after), ...documents.keys})) {
@@ -160,14 +154,15 @@ abstract class CanvasStore {
         records.put(RecordKind.committed, id, _encode(document));
       }
       for (final id in {...deleted, ...documents.keys}) {
-        final token = await records.read(RecordKind.claims, id);
-        final keep = token == own?.token && after.contains(id);
-        if (token != null && !keep) records.delete(RecordKind.claims, id);
+        if (await records.read(RecordKind.claims, id) != null) records.delete(RecordKind.claims, id);
       }
       records.writeList(jsonEncode(library.toJson()));
-      return (library: library, claim: open == null ? null : await _claim(records, open, leaving: own));
+      return (
+        library: library,
+        opened: open == null ? null : await _open(records, open, leaving: leaving, change: change),
+      );
     }, write: true);
-    if (changed.claim case final claim?) rememberOpened(claim.canvasId);
+    if (changed.opened case final opened?) rememberOpened(opened.claim.canvasId);
     return changed;
   }
 
@@ -207,9 +202,9 @@ abstract interface class StoreRecords {
   void delete(RecordKind kind, String id);
 }
 
-Future<LibraryList?> _readList(StoreRecords records) async {
+Future<CanvasLibrary?> _readList(StoreRecords records) async {
   final text = await records.readList();
-  if (text != null) return LibraryList.fromJson(jsonDecode(text));
+  if (text != null) return CanvasLibrary.fromJson(jsonDecode(text));
   // Starting a new library here would hide these canvases for good.
   if ((await records.readAll(RecordKind.documents)).isNotEmpty) {
     throw const FormatException('Canvas documents exist without library metadata');
@@ -217,21 +212,29 @@ Future<LibraryList?> _readList(StoreRecords records) async {
   return null;
 }
 
-Future<Claim> _claim(StoreRecords records, String canvasId, {required Claim? leaving}) async {
+/// Claims the canvas and reads it, unless the [change] being written already holds it.
+Future<OpenedCanvas> _open(StoreRecords records, String id, {required Claim? leaving, LibraryChange? change}) async {
+  final document =
+      change?.documents[id] ?? decodeStoredCanvas(await records.read(RecordKind.documents, id) ?? (throw _missing(id)));
+  var committed = change?.committed[id];
+  if (committed == null) {
+    final text = await records.read(RecordKind.committed, id);
+    if (text != null) committed = decodeStoredCanvas(text);
+  }
+
   if (leaving != null && await records.read(RecordKind.claims, leaving.canvasId) == leaving.token) {
     records.delete(RecordKind.claims, leaving.canvasId);
   }
-  final claim = (canvasId: canvasId, token: const Uuid().v4());
-  records.put(RecordKind.claims, canvasId, claim.token);
-  return claim;
+  final claim = (canvasId: id, token: const Uuid().v4());
+  records.put(RecordKind.claims, id, claim.token);
+  return (claim: claim, document: document, committed: committed);
 }
 
-Set<String> _canvasIds(LibraryList? library) => {...?library?.canvases.map((file) => file.id)};
-Set<String> _baselineIds(LibraryList? library) => {
+Set<String> _canvasIds(CanvasLibrary? library) => {...?library?.canvases.map((file) => file.id)};
+Set<String> _baselineIds(CanvasLibrary? library) => {
   for (final file in library?.canvases ?? const <LibraryEntry>[])
     if (file.githubBaseline != null) file.id,
 };
 
 String _encode(CanvasDocument document) => jsonEncode(document.toJson());
-CanvasDocument _decode(String text) => CanvasDocument.fromJson(jsonDecode(text));
 FormatException _missing(String id) => FormatException('Canvas has no document: $id');

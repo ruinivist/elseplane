@@ -6,7 +6,7 @@ import 'package:elseplane/app/shared_canvas.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/library/library_store.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
@@ -44,7 +44,7 @@ class ElseplaneApp extends StatefulWidget {
   final ThemeDefinition initialTheme;
   final SharedPreferencesAsync? preferences;
   final AttachmentStore? attachmentStore;
-  final LibraryStore? libraryStore;
+  final CanvasStore? libraryStore;
   final CanvasProjectFiles? projectFiles;
   final PublisherFactory? publisher;
   final GitHubApi? githubApi;
@@ -66,7 +66,7 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
     theme: widget.initialTheme,
     preferences: widget.preferences,
   );
-  late final LibraryStore _libraryStore = widget.libraryStore ?? platform.createLibraryStore();
+  late final CanvasStore _libraryStore = widget.libraryStore ?? platform.createCanvasStore();
   late final AttachmentStore _attachmentStore = widget.attachmentStore ?? platform.createAttachmentStore();
   late final CanvasProjectFiles _projectFiles = widget.projectFiles ?? createCanvasProjectFiles();
   late Uri? _shareRoute = platform.initialShareRoute();

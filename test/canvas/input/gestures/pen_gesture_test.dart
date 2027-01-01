@@ -3,7 +3,6 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/pen_gesture.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,7 +10,7 @@ import '../../test_helpers.dart';
 
 void main() {
   test('pen normalizes pressure and filters nearby points', () {
-    final session = testSession(CanvasLibrary.emptyDocument);
+    final session = testSession(CanvasDocument.empty);
     Iterable<PenElementData> strokes() => session.document.elements.cast();
     PenGesture(
         testSample(
@@ -63,7 +62,7 @@ void main() {
   });
 
   test('pen collects canvas points and filters them by their distance on screen', () {
-    final session = testSession(CanvasLibrary.emptyDocument);
+    final session = testSession(CanvasDocument.empty);
     Iterable<PenElementData> strokes() => session.document.elements.cast();
     const origin = Offset(-100, 50);
     for (final scale in [0.25, 2.0]) {

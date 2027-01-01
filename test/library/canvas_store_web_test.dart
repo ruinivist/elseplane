@@ -7,9 +7,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 
+import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/canvas_store_web.dart';
-import 'package:elseplane/library/library_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 import 'package:web/web.dart' hide document;
@@ -39,12 +39,12 @@ void main() {
       final edited = document('edit $round');
       // Both start at once. Each goes first in half of the rounds.
       final earlyOpen = round.isOdd ? newer.open('a') : null;
-      final save = older.saveDocument(before.claim, edited);
+      final save = older.saveDocument(before.canvas.claim, edited);
       final opened = (await (earlyOpen ?? newer.open('a')))!;
       final saved = await save;
-      expect(opened.document, saved ? edited : before.document);
-      expect(await newer.saveDocument(opened.claim, document('newer $round')), isTrue);
-      expect(await older.saveDocument(before.claim, edited), isFalse);
+      expect(opened.canvas.document, saved ? edited : before.canvas.document);
+      expect(await newer.saveDocument(opened.canvas.claim, document('newer $round')), isTrue);
+      expect(await older.saveDocument(before.canvas.claim, edited), isFalse);
       expect(await stored(older, 'a'), document('newer $round'));
       results.add(saved);
     }
@@ -53,15 +53,15 @@ void main() {
 
   test('changes made at once in two windows build on each other', () async {
     final (first, second) = (openWindow(), openWindow());
-    LibraryChange Function(LibraryList?) adding(String id) =>
+    LibraryChange Function(CanvasLibrary?) adding(String id) =>
         (latest) => LibraryChange(
           list([...?latest?.files, LibraryEntry(id: id, name: id, isFolder: false)], currentId: id),
           documents: {id: document(id)},
           open: id,
         );
     final (a, b) = await (first.change(adding('a')), second.change(adding('b'))).wait;
-    expect(await first.saveDocument(a.claim!, document('A2')), isTrue);
-    expect(await second.saveDocument(b.claim!, document('B2')), isTrue);
+    expect(await first.saveDocument(a.opened!.claim, document('A2')), isTrue);
+    expect(await second.saveDocument(b.opened!.claim, document('B2')), isTrue);
 
     await (first.change(renaming('a', 'New A')), second.change(renaming('b', 'New B'))).wait;
     expect((await first.look())!.library.files.map((file) => file.name).toSet(), {'New A', 'New B'});
@@ -76,7 +76,7 @@ void main() {
     final (owner, first, second) = (openWindow(), openWindow(), openWindow());
     await saveCanvases(owner);
     for (var round = 0; round < 10; round++) {
-      final claim = (await owner.open('a'))!.claim;
+      final claim = (await owner.open('a'))!.canvas.claim;
       await owner.open('b', leaving: claim);
       final (one, two) = await (first.open('a', onlyIfFree: true), second.open('a', onlyIfFree: true)).wait;
       expect([?one, ?two], hasLength(1));
@@ -86,7 +86,7 @@ void main() {
   test('other windows hear when a claim changes, and only then', () async {
     final (own, other) = (openWindow(), openWindow());
     await saveCanvases(own);
-    final claim = (await own.open('a'))!.claim;
+    final claim = (await own.open('a'))!.canvas.claim;
     final heard = <String>[];
     final subscriptions = [
       own.changedElsewhere.listen((_) => heard.add('own')),
@@ -96,7 +96,7 @@ void main() {
     Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 50));
 
     await own.saveDocument(claim, document('A2'));
-    await own.change(renaming('a', 'New'), own: claim);
+    await own.change(renaming('a', 'New'), leaving: claim);
     await settle();
     expect(heard, isEmpty);
 
@@ -112,12 +112,12 @@ void main() {
   test('a refreshed window opens its own canvas again, unless it was deleted', () async {
     await saveCanvases(openWindow());
     await openWindow().open('b');
-    LibraryChange selectA(LibraryList? latest) => LibraryChange(latest!.select('a'));
+    LibraryChange selectA(CanvasLibrary? latest) => LibraryChange(latest!.copyWith(currentId: 'a'));
     await openWindow().change(selectA);
-    expect((await openWindow().open(null))!.claim.canvasId, 'b');
+    expect((await openWindow().open(null))!.canvas.claim.canvasId, 'b');
 
     await openWindow().change((_) => LibraryChange(list(const [canvasA])));
-    expect((await openWindow().open(null))!.claim.canvasId, 'a');
+    expect((await openWindow().open(null))!.canvas.claim.canvasId, 'a');
   });
 
   test('a write that fails midway changes nothing and reports its cause', () async {
@@ -131,11 +131,11 @@ void main() {
     });
     final store = openWindow();
     await saveCanvases(store);
-    final claim = (await store.open('b'))!.claim;
+    final claim = (await store.open('b'))!.canvas.claim;
     await expectLater(
       store.change(
         (latest) => LibraryChange(
-          LibraryList(files: latest!.files.reversed.toList(), currentId: 'a'),
+          CanvasLibrary(files: latest!.files.reversed.toList(), currentId: 'a'),
           documents: {'a': document('same'), 'b': document('same')},
         ),
       ),
@@ -156,8 +156,8 @@ void main() {
     });
     final store = openWindow();
     final opened = (await store.open(null))!;
-    expect(opened.document, document('A1'));
-    expect(await store.saveDocument(opened.claim, document('A2')), isTrue);
+    expect(opened.canvas.document, document('A1'));
+    expect(await store.saveDocument(opened.canvas.claim, document('A2')), isTrue);
   });
 }
 

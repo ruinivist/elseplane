@@ -1,10 +1,10 @@
 # Library
 
-The saved canvases and folders. It keeps the file tree, saves edits in order,
-and merges imported files into it.
+The saved canvases and folders. It keeps the file tree, saves the open canvas,
+and merges imported files into the tree.
 
-**Belongs here:** names, moves and deletes, the save queue, storage on web and
-desktop, choosing what an export contains, and the file picker.
+**Belongs here:** names, moves and deletes, the open canvas and its unsaved
+work, which window may save a canvas, storage on web and desktop, choosing what an export contains, and the file picker.
 
 **Goes elsewhere:**
 

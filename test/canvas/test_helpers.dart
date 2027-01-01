@@ -25,7 +25,7 @@ import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_tool_options.dart';
 import 'package:elseplane/canvas/widgets/canvas_actions.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
-import 'package:elseplane/library/library_store.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/starless.dart';
@@ -44,7 +44,16 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../support/library_fixtures.dart';
 
-export '../support/library_fixtures.dart' show PausedCall, TestAttachmentStore, TestLibraryStore, TestProjectFiles;
+export '../support/library_fixtures.dart'
+    show
+        PausedCall,
+        TestAttachmentStore,
+        TestCanvasStore,
+        TestFile,
+        TestProjectFiles,
+        createCanvas,
+        testCanvas,
+        testFolder;
 
 final onePixelPngBytes = Uint8List.fromList(
   base64Decode(
@@ -132,7 +141,7 @@ class _IdleCanvasActions extends Fake implements CanvasActions {
 
 Future<void> pumpCanvas(
   WidgetTester tester,
-  LibraryStore libraryStore, {
+  CanvasStore libraryStore, {
   AttachmentStore? attachmentStore,
   Future<CanvasClipboardSnapshot> Function()? readClipboard,
   Future<void> Function(String text)? writeClipboardText,
@@ -158,13 +167,13 @@ Future<void> pumpCanvas(
 Future<void> pumpElseplaneApp(
   WidgetTester tester, {
   AttachmentStore? attachmentStore,
-  LibraryStore? libraryStore,
+  CanvasStore? libraryStore,
   CanvasProjectFiles? projectFiles,
 }) async {
   await tester.pumpWidget(
     ElseplaneApp(
       attachmentStore: attachmentStore ?? TestAttachmentStore(),
-      libraryStore: libraryStore ?? TestLibraryStore(),
+      libraryStore: libraryStore ?? TestCanvasStore(),
       projectFiles: projectFiles,
     ),
   );
@@ -172,8 +181,8 @@ Future<void> pumpElseplaneApp(
   await tester.pump();
 }
 
-ElseplaneApp testElseplaneApp([LibraryStore? store]) =>
-    ElseplaneApp(libraryStore: store ?? TestLibraryStore(), attachmentStore: TestAttachmentStore());
+ElseplaneApp testElseplaneApp([CanvasStore? store]) =>
+    ElseplaneApp(libraryStore: store ?? TestCanvasStore(), attachmentStore: TestAttachmentStore());
 
 Future<void> placeCodeBlock(WidgetTester tester, Offset position) async {
   await tester.tap(find.byKey(const ValueKey('toolbar-code')));

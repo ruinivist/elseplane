@@ -23,7 +23,7 @@ integration and verification.
 | GitHub canvas | A separate `.canvas` document codec, stricter complete-attachment validation, and one-canvas import/commit workflow. | Historical path: `lib/library/transfer/canvas_remote_transfer.dart`; [`github_api.dart`](../../lib/github/github_api.dart), `github_workspace_panel.dart` at the recorded revision |
 | GitHub tracking | Per-canvas confirmed baseline, attachment-name mapping, and pending-write guard live in library metadata. | [`github_metadata.dart`](../../lib/library/github_metadata.dart), [`canvas_library.dart`](../../lib/library/canvas_library.dart) |
 | Attachment storage | ADR 0006 implements full root-relative keys, `resolveAttachmentPath`, and path validation. At this baseline, rendering, editing, transfer, and `_stage` callers still use root-level keys, including nested explorer canvases. | [ADR 0006](../adr/0006-path-aware-attachment-store.md), since superseded |
-| Library staging and save | `LibraryController._stage` reserves fresh root-level UUID keys, writes them, persists metadata, and attempts to delete its attempted keys on failure. `LibraryStore.save` promises the prior whole-library snapshot remains on save failure. | [`library_controller.dart`](../../lib/library/library_controller.dart), [`library_store.dart`](../../lib/library/library_store.dart) |
+| Library staging and save | `LibraryController._stage` reserves fresh root-level UUID keys, writes them, persists metadata, and attempts to delete its attempted keys on failure. `LibraryStore.save` promises the prior whole-library snapshot remains on save failure. | [`library_controller.dart`](../../lib/library/library_controller.dart), historical path: `lib/library/library_store.dart` |
 | Library hierarchy changes | `rename` and `move` run through the controller queue and persist hierarchy metadata; neither copies image bytes. `CanvasLibrary.move` rejects cycles and exact sibling-name conflicts. | [`library_controller.dart`](../../lib/library/library_controller.dart), [`canvas_library.dart`](../../lib/library/canvas_library.dart) |
 | Internal clipboard | `CanvasClipboard` version 3 encodes `format`, `version`, and `elements`; its decoder rejects unknown keys. The baseline payload has no source-directory context, and editor image paste writes a root-level key. | [`canvas_clipboard.dart`](../../lib/canvas/view/canvas_clipboard.dart) |
 
@@ -50,9 +50,8 @@ App composition in `Workspace` connects the GitHub feature and the local file
 boundary. `Workspace` owns the editor lifetime and transfer interlock. The
 feature calls Workspace through transfer-start/end, interaction-finishing, and
 editor-replacement callbacks; it does not import the app or `Workspace`.
-`LibraryController` remains the sole owner of published library state, pending
-revisions, local attachment writes, and the one metadata persistence queue. It
-uses the shared codec contracts for import and export. There is no second mutable
+`LibraryController` owns the open canvas, its unsaved work and local attachment
+writes. `CanvasStore` owns everything that is saved. The controller uses the shared codec contracts for import and export. There is no second mutable
 library, provider registry, or framework.
 
 Moving or renaming canvases and folders changes only the hierarchy. Pasting
@@ -63,7 +62,7 @@ flowchart LR
   App[App composition] --> W["Workspace<br/>editor + transfer interlock"]
   W --> F[GitHub feature UI]
   W --> B[Local file + ZIP boundary]
-  F --> L["LibraryController<br/>merge + persistence queue"]
+  F --> L["LibraryController<br/>open canvas + merge"]
   F --> C
   F --> G["GitHub transport<br/>network + session"]
   L --> C[Shared transfer codec]
@@ -75,7 +74,7 @@ flowchart LR
   C --> T[TransferTree value]
   B -. consumes .-> T
   G -. consumes .-> T
-  L --> P[LibraryStore]
+  L --> P[CanvasStore]
   F -. "transfer, interlock, finish, and editor callbacks" .-> W
 ```
 
@@ -306,7 +305,6 @@ Future<TransferImportResult> importTransfer(
 
 final class TransferMerge {
   final TransferImport candidate;
-  final int expectedChangeRevision;
   final Set<String> overwritePaths; // candidate paths that need confirmation
 }
 ```
@@ -325,36 +323,18 @@ Invalid UTF-8, JSON, or document schema skips that document with a
 gets an overwrite prompt. Transfer image entries receive path, integrity, and
 byte-size checks, not content decoding.
 
-`LibraryController.changeRevision` is one monotonically increasing in-memory
-counter used to validate a transfer preview. Increment it for every accepted
-pending-document edit and every published library mutation, including structural
-name or path changes, destination changes, current selection changes, and
-completed metadata publications such as a flush. A queued pending edit that
-drains and changes captured state also invalidates the preview. Do not persist
-the counter or reuse the existing document-edit `_revision` or `documentToken` for this
-purpose; those do not cover every library change. Existing pending-revision
-tracking for autosave durability and cleanup remains in place and is not
-replaced by this counter. Asynchronous paste or upload work that later produces
-an accepted document edit advances the counter too.
-
-Preview is read-only and captures `expectedChangeRevision` after prior edits
-have been flushed. It computes full-path canvas collisions and local hierarchy
+Preview is read-only and runs after the open canvas is saved. It computes full-path canvas collisions and local hierarchy
 conflicts. A file/folder or path-prefix conflict fails preview with the
 conflicting paths before confirmation. Existing valid canvas collisions are
 returned together in `TransferMerge.overwritePaths`. If the set is nonempty, show
 one dialog listing every colliding full path, with **Overwrite and import** and
 **Cancel**. Do not ask per canvas or ask separately about images. With no collisions, do not
-show a dialog. Cancel aborts with zero import writes. Apply requires the exact
-confirmed path set, with no missing or unexpected path. At
-queue entry, compare `expectedChangeRevision` with the current counter before
-the first image write; compare it again immediately before metadata save. A
-mismatch before writes returns a preparation-stage failure with zero import
-writes. A mismatch after writes returns a publication-stage failure and leaves
-stored files in place; it does not trigger cleanup or recalculation of
-overwrite choices. This counter is a preview-validity check, not a lock that
-freezes changes while the metadata save is awaited. Preserve existing pending
-revision durability and cleanup rules for replaced IDs; do not add a post-save
-concurrency protocol.
+show a dialog. Cancel aborts with zero import writes. Apply takes the
+confirmed paths and merges the candidate again, inside the store change, into the
+latest list. If that would replace a canvas that was not confirmed, it returns a
+publication-stage failure and leaves stored files in place; it does not trigger
+cleanup or recalculation of overwrite choices. Other changes since the preview do
+not matter, because the merge keeps them.
 
 The transfer sequence is:
 
@@ -366,43 +346,36 @@ sequenceDiagram
   participant U as UI confirmation
   participant L as LibraryController
   participant A as Attachments
-  participant P as LibraryStore
+  participant P as CanvasStore
   W->>W: Synchronously finish interaction and acquire transfer interlock
   W->>B: Open picker for `.canvas.json` or ZIP
   alt Picker canceled
     B-->>W: cancel; no source read or import writes
   else File selected
     B-->>W: selected file
-    W->>L: Flush completed edits; capture immutable library and current ID
+    W->>L: Save the open canvas
     W->>S: read and validate complete source
     S-->>W: immutable TransferImport
     W->>L: previewTransferImport(candidate)
-    L-->>W: collisions + expected change revision
+    L-->>W: collisions
     W->>U: if collisions, show one list and confirm/cancel; otherwise skip
     alt User cancels the dialog
       W-->>W: no apply; zero import writes; retain skipped issues
     else User confirms or no dialog was needed
       W->>L: importTransfer(preview, confirmed overwrite paths)
-      L->>L: enter queue; compare expected change revision
+      L->>L: save the open canvas
       L->>A: store referenced bytes in path order
       A-->>L: references used
-      L->>L: build additive metadata, with new names where one clashed
       alt first image write fails
         L-->>W: imageWrite failure; stored files remain
       else all image writes succeed
-        L->>L: compare expected change revision before metadata save
-        alt late change-revision mismatch
-          L-->>W: publication failure; stored files remain; metadata not saved
-        else still current
-          L->>P: save merged metadata once
-          alt metadata save fails
-            P-->>L: failure; previous library remains published
-            L-->>W: publication failure; stored files remain
-          else saved
-            P-->>L: saved
-            L->>L: publish immutable state
-            L-->>W: result; notify through lifetime guards
-          end
+        L->>P: merge into the latest list and write it in one change
+        alt an unconfirmed canvas would be replaced, or the write fails
+          P-->>L: failure; the saved library is unchanged
+          L-->>W: publication failure; stored files remain
+        else saved
+          P-->>L: new list, and the open canvas if it was replaced
+          L-->>W: result; notify through lifetime guards
         end
       end
     end
@@ -412,15 +385,15 @@ sequenceDiagram
 
 The first failed write stops the sequence, and its path is in
 `TransferFailure.path`. Do not remove files that were stored, and do not save
-metadata after a failed write. A metadata-save failure or a late change-revision
-mismatch also leaves the stored files, and the published library stays unchanged.
+metadata after a failed write. A failed library change also leaves the stored files, and the saved library stays
+unchanged.
 Files that canvases already use never change.
 
 `TransferImportResult` contains only skipped-canvas issues, `metadataSaved`, and an
 optional `TransferFailure` with `path`, sanitized `reason`, and `stage`. A
 preparation failure can identify an invalid or conflicting input path; a
-publication failure covers a late change-revision mismatch or metadata-save
-failure. Cancellation is already known to the user interface and does not add an
+publication failure covers a canvas that would be replaced without confirmation, or
+a failed write. Cancellation is already known to the user interface and does not add an
 outcome enum. `metadataSaved` is true only after the store save completes. Show
 imported canvas or folder summaries from the candidate only when it is true. An
 empty-folder addition is a metadata change and can be saved by itself.
@@ -429,8 +402,7 @@ Keep local extras, the saved GitHub destination, and retained history
 attachments. Portable transfers supply no local IDs or GitHub metadata.
 Overwritten canvases retain their file IDs; new canvases and folders get new IDs,
 and matching parent folders are reused. Keep the current file ID and do not
-select an imported canvas. Discard pending revisions only for replaced canvases
-after durable metadata save. After success, Workspace rebuilds only the overwritten active
+select an imported canvas. After success, Workspace rebuilds only the overwritten active
 document's `EditorSession`, clearing its history and tools. An unchanged editor
 is not replaced, and image-only changes never clear its history.
 

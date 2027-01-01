@@ -1,8 +1,8 @@
 // Verifies shared canvas element controls.
 // Covers the Delete tooltip and click, and keyboard use of the buttons.
 
+import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/view/element_transform_controls.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
@@ -24,7 +24,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: testPress(
-              testSession(CanvasLibrary.emptyDocument),
+              testSession(CanvasDocument.empty),
               'text',
               child: ElementTransformControls(
                 elementName: 'text',
@@ -66,7 +66,7 @@ void main() {
         theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: testPress(
-            testSession(CanvasLibrary.emptyDocument),
+            testSession(CanvasDocument.empty),
             'text',
             child: ElementTransformControls(
               elementName: 'text',

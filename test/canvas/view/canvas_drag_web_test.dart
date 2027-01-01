@@ -13,7 +13,7 @@ void main() {
   testWidgets('browser clipboard events do nothing during a drag and work after it', (tester) async {
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         CanvasDocument(
           background: CanvasBackgroundKind.plain,
           elements: [

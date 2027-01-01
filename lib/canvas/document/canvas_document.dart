@@ -104,6 +104,9 @@ final class CanvasDocument {
 
   static const version = 15;
 
+  /// What a new canvas holds.
+  static final empty = CanvasDocument(background: CanvasBackgroundKind.dotGrid, elements: []);
+
   static int _readVersion(Object? value) {
     if (_jsonInt(value) != version) {
       throw const FormatException('Unsupported document version');

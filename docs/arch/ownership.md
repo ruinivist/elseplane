@@ -25,12 +25,9 @@ lib/
     view/                            # Grid, toolbar, menus, outline, clipboard, Find dialog
   project/                           # Portable file tree: path rules, JSON, ZIP, demo
   library/
-    canvas_library.dart               # File/folder values and hierarchy rules
+    canvas_library.dart               # The file tree, its rules and its stored form
     github_metadata.dart              # Local GitHub destination and baselines
-    library_controller.dart           # Library operations and save queue
-    library_store.dart                # Storage contract and implementation
-    library_store_native.dart         # SQLite library records
-    library_list.dart                 # The file tree without canvas contents
+    library_controller.dart           # The open canvas, saving and file actions
     canvas_store.dart                 # Claims, and the rules for reading and saving canvases
     canvas_store_web.dart             # IndexedDB transactions and messages between windows
     canvas_store_native.dart          # SQLite transactions
@@ -128,7 +125,7 @@ Workspace also provides the library and GitHub sync. A shared canvas provides
 only its temporary objects. Never provide the saved attachment store above
 both of them.
 
-Workspace owns the open editor session and connects its snapshots to the
+Workspace owns the open editor session and passes its documents to the
 library. It also owns the shared local/GitHub import coordinator, transfer
 interlock, settings transfer callbacks, and editor replacement after durable
 overwrite. Settings preferences are
@@ -152,7 +149,7 @@ GitHub feature owns session restoration, repository discovery and validation,
 baseline comparison, and GitHub transport and browser navigation. Workspace
 supplies the transfer interlock and shared import coordinator, connects
 document changes to baseline comparison, and replaces the
-editor after a durable overwrite. The library queue publishes destinations and
+editor after a durable overwrite. The library stores destinations and
 baselines. Installation IDs and credentials
 remain in memory. CanvasPage and Settings accept generic title actions and
 Sync content without importing the GitHub feature.
@@ -171,7 +168,7 @@ Sync content without importing the GitHub feature.
 - Use descriptive `snake_case` Dart filenames and one element vocabulary:
   `TextElement` is saved data, `TextElementView` renders it,
   `TextMarkdownField` retains Flutter resources, `PenGesture` draws one stroke,
-  `EditorSession` owns an editing lifetime, `LibraryStore` persists, and
+  `EditorSession` owns an editing lifetime, `CanvasStore` persists, and
   `DocumentCodec` converts representations. Avoid vague `manager`, `helpers`,
   and `utils` buckets.
 - Use ordinary imports for independent components. Reserve `part` for generated

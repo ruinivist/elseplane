@@ -5,7 +5,6 @@ import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/view/canvas_view.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
@@ -16,7 +15,7 @@ import '../canvas/test_helpers.dart';
 
 void main() {
   testWidgets('editing and saving the document does not rebuild the page', (tester) async {
-    final store = TestLibraryStore.withLibrary(_library());
+    final store = _library();
     await pumpCanvas(tester, store);
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
@@ -48,7 +47,7 @@ void main() {
   });
 
   testWidgets('renaming or moving the open canvas updates its title', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore.withLibrary(_library()));
+    await pumpCanvas(tester, _library());
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
     final library = canvasProvided<LibraryController>(tester);
@@ -84,14 +83,14 @@ Future<Set<Type>> _rebuiltDuring(WidgetTester tester, Future<void> Function() ac
   return types;
 }
 
-CanvasLibrary _library() => CanvasLibrary(
+TestCanvasStore _library() => TestCanvasStore.holding(
   currentId: 'canvas',
-  files: [
-    const CanvasFile(id: 'folder', name: 'Projects'),
-    CanvasFile(id: 'other', name: 'Notes', document: CanvasLibrary.emptyDocument),
-    CanvasFile(
-      id: 'canvas',
-      name: 'Draft',
+  [
+    testFolder('folder', 'Projects'),
+    testCanvas('other', 'Notes', document: CanvasDocument.empty),
+    testCanvas(
+      'canvas',
+      'Draft',
       document: CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [

@@ -38,7 +38,7 @@ void main() {
   tearDown(() => GoogleFontsLite.config.allowRuntimeFetching = true);
 
   testWidgets('renderer owns initial and live rotation with rotated pointer targets', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_rendererDocument(rotation: math.pi / 2)));
+    await pumpCanvas(tester, TestCanvasStore(_rendererDocument(rotation: math.pi / 2)));
     final model = textBlock(tester);
     final controller = canvasController(tester);
     expect(controller.getInfo(model.data.id).rotation, math.pi / 2);
@@ -350,7 +350,7 @@ void main() {
   });
 
   testWidgets('native Delete removes the selected text and keeps every block', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore());
+    await pumpCanvas(tester, TestCanvasStore());
     await placeCodeBlock(tester, const Offset(300, 200));
     final text = await _placeTextBlock(tester, const Offset(120, 200));
     await tester.enterText(find.byKey(const ValueKey('text-markdown-editor')), 'native text');
@@ -1107,7 +1107,7 @@ x+y
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(document.copyWith(elements: [behind, ...document.elements])),
+      TestCanvasStore(document.copyWith(elements: [behind, ...document.elements])),
     );
     await tester.pumpAndSettle();
     final block = find.byType(TextElementView);
@@ -1191,7 +1191,7 @@ x+y
 
   for (final picker in ['text-font-select', 'text-background-select']) {
     testWidgets('$picker owns Escape before the open text', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore(_rendererDocument()));
+      await pumpCanvas(tester, TestCanvasStore(_rendererDocument()));
       await tester.tap(
         find.byKey(const ValueKey('text-markdown-preview-surface')),
         kind: PointerDeviceKind.mouse,
@@ -1329,7 +1329,7 @@ Future<TextMarkdownField> _pumpField(
         );
   await pumpCanvas(
     tester,
-    TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
+    TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
     attachmentStore: attachmentStore,
     platform: TargetPlatform.linux,
   );
@@ -1373,7 +1373,7 @@ Future<TextEditorResources> _addTextBlock(
   } else {
     await pumpCanvas(
       tester,
-      TestLibraryStore(),
+      TestCanvasStore(),
       attachmentStore: attachmentStore,
       platform: platform,
     );

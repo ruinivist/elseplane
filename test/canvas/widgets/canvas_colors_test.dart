@@ -26,7 +26,7 @@ void main() {
     tester,
   ) async {
     setViewSize(tester, const Size(1200, 1000));
-    final store = TestLibraryStore(_document(_shape()));
+    final store = TestCanvasStore(_document(_shape()));
     await pumpCanvas(tester, store);
     final session = canvasSession(tester)..setSelection(['shape']);
     await tester.pumpAndSettle();
@@ -57,9 +57,8 @@ void main() {
     for (final document in [preset, exact]) {
       final payload = encodeCanvasClipboard(document.elements);
       expect(decodeCanvasClipboard(payload), document.elements);
-      final exported = TestLibraryStore(document).library;
       final tree = await tester.runAsync(
-        () => encodeTransfer(exported.currentTransferCanvas, Attachments(TestAttachmentStore())),
+        () => encodeTransfer(singleTransferCanvas('Map.canvas.json', document), Attachments(TestAttachmentStore())),
       );
       final imported = await tester.runAsync(() => decodeTransfer(ZipTransferSource(encodeTransferZip(tree!))));
       expect(imported!.canvases.values.single.elements, document.elements);
@@ -102,7 +101,7 @@ void main() {
     setViewSize(tester, const Size(1200, 1400));
     // Dark over the light canvas, so the dark outline color cannot be read on it.
     final shape = _shape().copyWith(text: 'Label', fillColor: const ExactColor(0xc0000000));
-    await pumpCanvas(tester, TestLibraryStore(_document(shape)));
+    await pumpCanvas(tester, TestCanvasStore(_document(shape)));
     final session = canvasSession(tester)..setSelection(['shape']);
     await tester.pumpAndSettle();
     Color label() => tester.widget<MarkdownBody>(find.byType(MarkdownBody)).styleSheet!.p!.color!;

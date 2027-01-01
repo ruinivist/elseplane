@@ -31,7 +31,7 @@ void main() {
       );
       await pumpCanvas(
         tester,
-        TestLibraryStore(
+        TestCanvasStore(
           _document([
             for (var row = 0; row < 3; row++)
               for (var column = 0; column < 4; column++)
@@ -102,7 +102,7 @@ void main() {
 
   testWidgets('a new drag works after cancellation without rebuilding the object', (tester) async {
     final target = _box('target', const Offset(300, 260));
-    await pumpCanvas(tester, TestLibraryStore(_document([target])));
+    await pumpCanvas(tester, TestCanvasStore(_document([target])));
     await tester.pumpAndSettle();
     final view = find.byType(ShapeElementView);
     final origin = tester.getCenter(view);
@@ -147,7 +147,7 @@ void main() {
   testWidgets('semantic activation works after a modifier click', (tester) async {
     final semantics = tester.ensureSemantics();
     final target = _box('target', const Offset(300, 260));
-    await pumpCanvas(tester, TestLibraryStore(_document([target])));
+    await pumpCanvas(tester, TestCanvasStore(_document([target])));
     await tester.pumpAndSettle();
     final shape = find.byType(ShapeElementView);
     final resources = tester.widget<ShapeElementView>(shape).resources;
@@ -167,7 +167,7 @@ void main() {
 
   testWidgets('a second press on a resize handle does not join or stop the edit', (tester) async {
     final target = _box('target', const Offset(300, 260));
-    await pumpCanvas(tester, TestLibraryStore(_document([target])));
+    await pumpCanvas(tester, TestCanvasStore(_document([target])));
     await tester.pumpAndSettle();
     final shape = find.byType(ShapeElementView);
     final resources = tester.widget<ShapeElementView>(shape).resources;
@@ -213,7 +213,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(_document([arrow, note, media])),
+      TestCanvasStore(_document([arrow, note, media])),
       attachmentStore: attachments,
     );
     await tester.pumpAndSettle();

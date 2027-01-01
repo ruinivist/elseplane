@@ -14,12 +14,13 @@ import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_sync.dart';
 import 'package:elseplane/github/github_sync_settings.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/portable_paths.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -46,7 +47,7 @@ class Workspace extends StatefulWidget {
     super.key,
   });
 
-  final LibraryStore libraryStore;
+  final CanvasStore libraryStore;
   final AttachmentStore attachmentStore;
   final CanvasProjectFiles projectFiles;
   final PublisherFactory? publisher;
@@ -94,7 +95,6 @@ class _WorkspaceState extends State<Workspace> {
         );
   EditorSession? _editor;
   VoidCallback? _documentListener;
-  String? _fileId;
   CanvasViewport? _pendingViewport;
   Timer? _viewportSaveTimer;
 
@@ -118,7 +118,7 @@ class _WorkspaceState extends State<Workspace> {
     setState(() => _blocked = true);
     try {
       _flushViewport();
-      await _library.flush();
+      await _library.save();
     } on Object {
       if (mounted) {
         setState(() => _blocked = false);
@@ -127,7 +127,7 @@ class _WorkspaceState extends State<Workspace> {
       return AppExitResponse.cancel;
     }
     _editor?.endLifetime();
-    platform.closeLibrary(widget.libraryStore);
+    await platform.closeLibrary(widget.libraryStore);
     return AppExitResponse.exit;
   }
 
@@ -147,7 +147,7 @@ class _WorkspaceState extends State<Workspace> {
       );
       setState(() => _publisher = publisher);
     } on Object {
-      if (_editor == null) platform.closeLibrary(widget.libraryStore, startupFailed: true);
+      if (_editor == null) unawaited(platform.closeLibrary(widget.libraryStore, startupFailed: true));
       if (mounted) {
         _notifications.showError('Could not load saved canvas');
       }
@@ -178,10 +178,10 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void _libraryChanged() {
-    if (!mounted) return;
-    if (_library.hasDurableLibrary && _pendingViewport != null && _viewportSaveTimer == null) {
-      _scheduleViewportSave();
-    }
+    final editor = _editor;
+    if (!mounted || editor == null) return;
+    // The library opened another canvas, or an import replaced this one.
+    if (!identical(editor.document, _library.document)) _replaceEditor();
     if (_library.saveError == null) {
       _closeSaveError?.call();
       _closeSaveError = null;
@@ -199,10 +199,6 @@ class _WorkspaceState extends State<Workspace> {
 
   void _viewportChanged(CanvasViewport view) {
     _pendingViewport = view;
-    _scheduleViewportSave();
-  }
-
-  void _scheduleViewportSave() {
     _viewportSaveTimer?.cancel();
     _viewportSaveTimer = Timer(const Duration(milliseconds: 300), _autosave);
   }
@@ -210,16 +206,15 @@ class _WorkspaceState extends State<Workspace> {
   /// Saves the pending view and edits without waiting for the autosave delay.
   void _autosave() {
     _flushViewport();
-    if (_library.isDirty) unawaited(_library.autosave());
+    unawaited(_library.autosave());
   }
 
-  void _flushViewport({bool allowTemporary = false}) {
+  void _flushViewport() {
     _viewportSaveTimer?.cancel();
     _viewportSaveTimer = null;
     final view = _pendingViewport;
-    if (view == null || (!allowTemporary && !_library.hasDurableLibrary && !_library.isDirty)) return;
     _pendingViewport = null;
-    if (_fileId == _library.library.currentId) _editor?.setViewport(view);
+    if (view != null) _editor?.setViewport(view);
   }
 
   void _replaceEditor() => setState(() {
@@ -229,15 +224,13 @@ class _WorkspaceState extends State<Workspace> {
     final previous = _editor;
     if (_documentListener != null) previous?.documentChanges.removeListener(_documentListener!);
     previous?.endLifetime();
-    final fileId = _fileId = _library.library.currentId;
-    final token = _library.documentToken;
     final editor = _editor = EditorSession(
-      _library.library.current.document!,
+      _library.document,
       defaults: previous?.defaults,
     );
     _documentListener = () {
-      if (editor.isLive && identical(token, _library.documentToken)) {
-        _library.updateDocument(fileId, editor.document);
+      if (editor.isLive) {
+        _library.update(editor.document);
         _github?.updateCanvas();
       }
     };
@@ -268,10 +261,10 @@ class _WorkspaceState extends State<Workspace> {
     setState(() => _blocked = true);
     try {
       _flushViewport();
-      await _library.flush();
+      await _library.save();
       if (!mounted) return;
       final github = _github;
-      final selectedId = await showScaleDialog<String>(
+      await showScaleDialog<void>(
         context: context,
         dimmed: false,
         builder: (_) {
@@ -282,7 +275,6 @@ class _WorkspaceState extends State<Workspace> {
           );
         },
       );
-      if (mounted && selectedId != null && selectedId != _fileId) _replaceEditor();
     } on Object {
       _notifications.showError('Could not open canvas. Your current canvas is still open.');
     } finally {
@@ -317,16 +309,15 @@ class _WorkspaceState extends State<Workspace> {
     unawaited(github.commit(context));
   }
 
-  Future<bool> _exportCanvas() => _runExport(() => _library.exportCanvas(_fileId!));
+  Future<bool> _exportCanvas() => _runExport(_library.exportCanvas);
 
   Future<bool> _exportLibrary() => _runExport(_library.exportLibrary);
 
   Future<bool> _runExport(Future<bool> Function() save) async {
     if (_github?.rejectDuringCommit() == true) return false;
-    if (_fileId == null || !_beginTransfer()) return false;
+    if (!_beginTransfer()) return false;
     try {
-      _flushViewport(allowTemporary: true);
-      await _library.flush();
+      await _library.save();
       return await save();
     } finally {
       _endTransfer();
@@ -335,7 +326,7 @@ class _WorkspaceState extends State<Workspace> {
 
   Future<bool> _import() async {
     if (_github?.rejectDuringCommit() == true) return false;
-    if (_fileId == null || !_beginTransfer()) return false;
+    if (!_beginTransfer()) return false;
     try {
       final source = await _library.readTransferSource();
       if (!mounted || source == null) return false;
@@ -362,7 +353,7 @@ class _WorkspaceState extends State<Workspace> {
     }
 
     try {
-      await _library.flush();
+      await _library.save();
       candidate = await decodeTransfer(source);
       final merge = await _library.previewTransferImport(candidate);
       if (!mounted) {
@@ -375,7 +366,7 @@ class _WorkspaceState extends State<Workspace> {
       }
       if (!mounted) return _transferResult(candidate.skippedCanvases);
 
-      final result = await _applyTransferImport(
+      final result = await _library.importTransfer(
         merge,
         confirmedOverwritePaths: merge.overwritePaths,
       );
@@ -393,7 +384,7 @@ class _WorkspaceState extends State<Workspace> {
 
   Future<TransferMerge?> _prepareGitHubImport(TransferSource source, bool Function() isCurrent) async {
     if (!mounted || !isCurrent()) return null;
-    await _library.flush();
+    await _library.save();
     if (!mounted || !isCurrent()) return null;
     final candidate = await decodeTransfer(source, maxConcurrentReads: 8, isCurrent: isCurrent);
     if (!mounted || !isCurrent()) return null;
@@ -404,26 +395,11 @@ class _WorkspaceState extends State<Workspace> {
     TransferMerge merge,
     Set<String> confirmedOverwritePaths,
     GitHubDestination destination,
-  ) => _applyTransferImport(
+  ) => _library.importTransfer(
     merge,
     confirmedOverwritePaths: confirmedOverwritePaths,
     githubDestination: destination,
   );
-
-  Future<TransferImportResult> _applyTransferImport(
-    TransferMerge merge, {
-    required Set<String> confirmedOverwritePaths,
-    GitHubDestination? githubDestination,
-  }) async {
-    final token = _library.documentToken;
-    final result = await _library.importTransfer(
-      merge,
-      confirmedOverwritePaths: confirmedOverwritePaths,
-      githubDestination: githubDestination,
-    );
-    if (result.metadataSaved && !identical(token, _library.documentToken) && mounted) _replaceEditor();
-    return result;
-  }
 
   TransferImportResult _transferResult(
     List<TransferIssue> skipped, {
@@ -496,21 +472,13 @@ class _WorkspaceState extends State<Workspace> {
 
   // Library and GitHub notifications rebuild the page only when one of these selected values changes.
   Widget _buildPage(BuildContext context) {
-    final fileId = _fileId;
     final github = _github;
-    // The library notifies after saves and file operations, not after each edit, so these can walk its files.
-    final libraryPath = fileId == null
-        ? const ['Untitled']
-        : context.select<LibraryController, List<String>>(
-            (controller) => [
-              for (final file in controller.library.path(controller.library.currentId)) file.name,
-            ],
-          );
+    final openPath = context.select<LibraryController, String>((controller) => controller.openPath);
     final (:uncommitted, :canCommit) = context.select(_commitState);
     return CanvasPage(
       onViewportChanged: _viewportChanged,
       blocked: _blocked,
-      libraryPath: libraryPath,
+      libraryPath: openPath.substring(0, openPath.length - canvasFileSuffix.length).split('/'),
       onOpenLibrary: _showLibrary,
       onImport: _import,
       onExportCanvas: _exportCanvas,

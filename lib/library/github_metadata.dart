@@ -1,8 +1,5 @@
 // Defines immutable, non-secret GitHub metadata stored with a library.
 
-import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/project/portable_paths.dart';
-
 final class GitHubDestination {
   const GitHubDestination({
     required this.accountId,
@@ -35,6 +32,10 @@ final class GitHubDestination {
   final String repository;
   final String branch;
 
+  /// Whether both name one branch of one repository. Its names may have changed.
+  bool isSameBranch(GitHubDestination other) =>
+      accountId == other.accountId && repositoryId == other.repositoryId && branch == other.branch;
+
   Map<String, Object?> toJson() => {
     'accountId': accountId,
     'repositoryId': repositoryId,
@@ -44,37 +45,8 @@ final class GitHubDestination {
   };
 }
 
-/// One canvas exactly as GitHub has it, after the last confirmed commit or import.
-final class GitHubBaseline {
-  const GitHubBaseline(this.destination, this.path, this.document);
-
-  /// Reads the metadata half of a baseline. Its [document] has its own storage record.
-  factory GitHubBaseline.fromJson(Object? source, {required CanvasDocument? document}) {
-    final json = _object(source, 'GitHub baseline');
-    _checkKeys(json, const ['destination', 'path']);
-    if (document == null) throw const FormatException('GitHub baseline does not match its document record');
-    final path = _string(json['path'], 'path');
-    validatePortablePath(path);
-    if (!path.endsWith(canvasFileSuffix)) throw const FormatException('Invalid GitHub baseline canvas path');
-    return GitHubBaseline(GitHubDestination.fromJson(json['destination']), path, document);
-  }
-
-  final GitHubDestination destination;
-  final String path;
-  final CanvasDocument document;
-
-  bool isFor(GitHubDestination other) =>
-      destination.accountId == other.accountId &&
-      destination.repositoryId == other.repositoryId &&
-      destination.branch == other.branch;
-
-  /// Whether a canvas at [currentPath] holds what GitHub has, apart from its view. A reference never gets different
-  /// bytes, so equal documents show the same pictures.
-  bool matchesCanvas(String currentPath, CanvasDocument current) =>
-      path == currentPath && current.hasSameContentAs(document);
-
-  Map<String, Object?> toJson() => {'destination': destination.toJson(), 'path': path};
-}
+/// Where a canvas was on GitHub after its last confirmed commit or import. The store keeps the document itself.
+typedef GitHubBaseline = ({GitHubDestination destination, String path});
 
 Map<String, dynamic> _object(Object? source, String field) {
   if (source is! Map || source.keys.any((key) => key is! String)) {

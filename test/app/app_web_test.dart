@@ -30,7 +30,7 @@ void main() {
   });
 
   testWidgets('hides GitHub actions when no API is configured', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore());
+    await pumpCanvas(tester, TestCanvasStore());
     final settings = find.byKey(const ValueKey('settings-button'));
     await tester.ensureVisible(settings);
     await tester.pump();
@@ -51,7 +51,7 @@ void main() {
     expect(await loadTheme(preferences), defaultTheme);
     final unavailable = _FailingPreferences();
     expect(await loadTheme(unavailable), defaultTheme);
-    await tester.pumpWidget(ElseplaneApp(libraryStore: TestLibraryStore()));
+    await tester.pumpWidget(ElseplaneApp(libraryStore: TestCanvasStore()));
     await tester.pumpAndSettle();
     final theme = BTheme.of(tester.element(find.byType(CanvasPage)));
     expect(theme.colors.canvas, defaultTheme.canvas);
@@ -59,7 +59,7 @@ void main() {
 
   testWidgets('a chosen theme recolors the page and is saved the way the web loader reads it', (tester) async {
     addTearDown(() => web.document.documentElement!.removeAttribute('data-theme'));
-    await tester.pumpWidget(ElseplaneApp(libraryStore: TestLibraryStore(), preferences: SharedPreferencesAsync()));
+    await tester.pumpWidget(ElseplaneApp(libraryStore: TestCanvasStore(), preferences: SharedPreferencesAsync()));
     await tester.pumpAndSettle();
     await canvasProvided<AppearanceController?>(tester)!.setTheme(starlessLight);
     expect(web.document.documentElement!.getAttribute('data-theme'), starlessLight.id);

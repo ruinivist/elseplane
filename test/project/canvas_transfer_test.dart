@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,7 +18,7 @@ void main() {
     expect(tree.directories.clear, throwsUnsupportedError);
 
     final candidate = TransferImport(
-      canvases: {documentPath: CanvasLibrary.emptyDocument},
+      canvases: {documentPath: CanvasDocument.empty},
       attachmentPaths: {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png'},
       readAttachment: (_) async => Uint8List(0),
       directories: {'Projects'},
@@ -29,7 +29,6 @@ void main() {
 
     final merge = TransferMerge(
       candidate: candidate,
-      expectedChangeRevision: 7,
       overwritePaths: {'Projects/Map.canvas.json'},
     );
     expect(merge.overwritePaths.clear, throwsUnsupportedError);

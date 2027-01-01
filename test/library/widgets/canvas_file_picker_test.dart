@@ -5,7 +5,6 @@ import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/widgets/toolbar_button.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/library/widgets/file_tree_popup.dart';
@@ -26,7 +25,7 @@ void main() {
   for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
     for (final releaseModifier in [true, false]) {
       testWidgets('$platform picker dismissal tracks modifier release: $releaseModifier', (tester) async {
-        final store = TestLibraryStore(_textDocument('Original'));
+        final store = TestCanvasStore(_textDocument('Original'));
         await pumpCanvas(tester, store, platform: platform);
         final modifier = platform == TargetPlatform.macOS
             ? LogicalKeyboardKey.metaLeft
@@ -49,9 +48,8 @@ void main() {
     }
 
     testWidgets('$platform shortcut opens while editing and Enter switches canvases', (tester) async {
-      final store = TestLibraryStore(_textDocument('Original'));
+      final store = _withNext(_textDocument('Original'));
       final originalId = store.library.currentId;
-      _addCanvas(store, id: 'next', name: 'Next');
       await pumpCanvas(tester, store, platform: platform);
       final text = tester.widget<TextElementView>(find.byType(TextElementView));
       text.onEdit();
@@ -62,7 +60,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CanvasFilePicker), findsOneWidget);
       expect(
-        store.library.file(originalId).document!.elements.whereType<TextElementData>().single.markdown,
+        store.document(originalId).elements.whereType<TextElementData>().single.markdown,
         contains('edited'),
       );
       expect(text.resources.editing, isFalse);
@@ -79,9 +77,8 @@ void main() {
   }
 
   testWidgets('keyboard open failure retains current file and picker for retry', (tester) async {
-    final store = TestLibraryStore();
+    final store = _withNext();
     final originalId = store.library.currentId;
-    _addCanvas(store, id: 'next', name: 'Next');
     await pumpCanvas(tester, store);
     await _open(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -118,7 +115,7 @@ void main() {
   });
 
   testWidgets('failed outgoing flush keeps the editor open and retries its latest content', (tester) async {
-    final store = TestLibraryStore();
+    final store = TestCanvasStore();
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.tapAt(const Offset(100, 180), kind: PointerDeviceKind.mouse);
@@ -132,27 +129,26 @@ void main() {
     store.failSaves = false;
     await _open(tester);
     expect(find.byType(CanvasFilePicker), findsOneWidget);
-    expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, 'Unsaved');
+    expect(store.document().elements.whereType<TextElementData>().single.markdown, 'Unsaved');
   });
 
   testWidgets('switching identical documents still resets tool choice and undo', (tester) async {
-    final store = TestLibraryStore();
-    _addCanvas(store, id: 'other', name: 'Other');
+    final store = _withNext();
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
     await tester.pump();
     expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-draw'))).selected, isTrue);
     await _open(tester);
-    await tester.tap(find.byKey(const ValueKey('file-tree-node-other')));
+    await tester.tap(find.byKey(const ValueKey('file-tree-node-next')));
     await tester.pumpAndSettle();
-    expect(store.library.currentId, 'other');
+    expect(store.library.currentId, 'next');
     expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-draw'))).selected, isFalse);
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(tester.widget<ToolbarButton>(find.byKey(const ValueKey('toolbar-draw'))).selected, isFalse);
   });
 
   testWidgets('name editing keeps arrows and returns tree focus after Escape', (tester) async {
-    final store = TestLibraryStore();
+    final store = TestCanvasStore();
     await pumpCanvas(tester, store);
     await _open(tester);
     await tester.tap(find.byTooltip('New folder'));
@@ -179,12 +175,12 @@ void main() {
   });
 
   testWidgets('creates nested canvases, renames, switches, and isolates undo', (tester) async {
-    final store = TestLibraryStore(_textDocument('Original contents'));
+    final store = TestCanvasStore(_textDocument('Original contents'));
     await pumpCanvas(tester, store);
     final originalId = store.library.currentId;
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' edited');
     await _open(tester);
-    expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, contains('edited'));
+    expect(store.document().elements.whereType<TextElementData>().single.markdown, contains('edited'));
 
     await tester.tap(find.byTooltip('New folder'));
     await tester.pumpAndSettle();
@@ -198,7 +194,7 @@ void main() {
     await _name(tester, 'Brainstorm');
     expect(find.byType(CanvasFilePicker), findsNothing);
     expect(find.byType(TextElementView), findsNothing);
-    expect(store.library.current.parentId, folder.id);
+    expect(store.current.parentId, folder.id);
     expect(tester.widget<CanvasTitle>(find.byType(CanvasTitle)).path, ['Notes', 'Brainstorm']);
 
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
@@ -220,7 +216,7 @@ void main() {
   });
 
   testWidgets('rejects duplicate names, cancels drafts, and retains failed changes', (tester) async {
-    final store = TestLibraryStore();
+    final store = TestCanvasStore();
     await pumpCanvas(tester, store);
     await _open(tester);
     await tester.tap(find.byTooltip('New canvas'));
@@ -286,12 +282,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CanvasFilePicker), findsNothing);
     expect(store.library.currentId, isNot(previousId));
-    expect(store.library.current.document!.elements, isEmpty);
+    expect(store.document().elements, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('click-away creates a canvas and preserves a clicked file selection', (tester) async {
-    final store = TestLibraryStore();
+    final store = TestCanvasStore();
     await pumpCanvas(tester, store);
     final originalId = store.library.currentId;
 
@@ -302,7 +298,7 @@ void main() {
     await tester.tapAt(const Offset(790, 590));
     await tester.pumpAndSettle();
     expect(find.byType(CanvasFilePicker), findsNothing);
-    expect(store.library.current.name, 'First');
+    expect(store.current.name, 'First');
     final firstId = store.library.currentId;
 
     await _open(tester);
@@ -320,22 +316,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey('file-tree-node-$firstId')));
     await tester.pumpAndSettle();
-    expect(store.library.current.name, 'First');
+    expect(store.current.name, 'First');
     expect(store.library.files, hasLength(3));
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('drag moves save and failed moves keep the original tree', (tester) async {
-    final store = TestLibraryStore.withLibrary(
-      CanvasLibrary(
-        currentId: 'a',
-        files: [
-          CanvasFile(id: 'a', name: 'A', document: CanvasLibrary.emptyDocument),
-          CanvasFile(id: 'b', name: 'B', document: CanvasLibrary.emptyDocument),
-          const CanvasFile(id: 'folder', name: 'Folder'),
-        ],
-      ),
-    );
+    final store = TestCanvasStore.holding([
+      testCanvas('a', 'A', document: CanvasDocument.empty),
+      testCanvas('b', 'B', document: CanvasDocument.empty),
+      testFolder('folder', 'Folder'),
+    ]);
     final controller = LibraryController(
       store: store,
       attachments: Attachments(TestAttachmentStore()),
@@ -403,14 +394,8 @@ CanvasDocument _textDocument(String markdown) => CanvasDocument(
   ],
 );
 
-void _addCanvas(TestLibraryStore store, {required String id, required String name}) {
-  store.library = store.library.copyWith(
-    files: [
-      ...store.library.files,
-      CanvasFile(id: id, name: name, document: CanvasLibrary.emptyDocument),
-    ],
-  );
-}
+TestCanvasStore _withNext([CanvasDocument? document]) =>
+    TestCanvasStore.holding([testCanvas('only', 'Untitled', document: document), testCanvas('next', 'Next')]);
 
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(find.byType(CanvasTitle));

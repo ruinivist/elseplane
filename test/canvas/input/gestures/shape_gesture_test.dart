@@ -5,7 +5,6 @@ import 'dart:ui';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/input/gestures/shape_gesture.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -15,7 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('shape normalizes drags and rejects undersized shapes', () {
-    final session = testSession(CanvasLibrary.emptyDocument);
+    final session = testSession(CanvasDocument.empty);
     session.setDrawingDefaults(
       session.defaults.copyWith(
         shapeKind: ShapeKind.hexagon,

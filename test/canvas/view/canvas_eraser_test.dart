@@ -89,7 +89,7 @@ void main() {
         stroke('pen-safe', const Offset(100, 450)),
       ],
     );
-    final store = TestLibraryStore(document);
+    final store = TestCanvasStore(document);
     await pumpCanvas(tester, store);
 
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
@@ -166,7 +166,7 @@ void main() {
     testWidgets('eraser removes $name only along its line', (tester) async {
       await pumpCanvas(
         tester,
-        TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
+        TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [element])),
       );
       final session = canvasSession(tester)..chooseTool(CanvasTool.eraser);
       canvasController(tester)
@@ -242,7 +242,7 @@ void main() {
       );
       await pumpCanvas(
         tester,
-        TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [behind, front])),
+        TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [behind, front])),
       );
       final session = canvasSession(tester);
 

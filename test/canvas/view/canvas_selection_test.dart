@@ -21,7 +21,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         CanvasDocument(
           background: CanvasBackgroundKind.plain,
           elements: [
@@ -65,7 +65,7 @@ void main() {
   testWidgets('primary+A selects and deletes offscreen mixed children', (
     tester,
   ) async {
-    final store = TestLibraryStore();
+    final store = TestCanvasStore();
     await pumpElseplaneApp(tester, libraryStore: store);
 
     await placeTextBlock(tester, const Offset(40, 520));
@@ -200,7 +200,7 @@ void main() {
           ),
         ],
       );
-      await pumpCanvas(tester, TestLibraryStore(document));
+      await pumpCanvas(tester, TestCanvasStore(document));
       final media = mediaBlock(tester);
       final text = textBlock(tester);
       final controller = canvasController(tester)..updateScalebyDelta(-0.5, focalPoint: Offset.zero);

@@ -33,18 +33,18 @@ void main() {
 
   test('canvases survive a restart and claims do not', () async {
     await saveCanvases(store);
-    final claim = (await store.open('b'))!.claim;
+    final claim = (await store.open('b'))!.canvas.claim;
     await store.saveDocument(claim, document('B2'));
     await store.close();
 
     store = SqliteCanvasStore.open(path);
     expect((await store.look(claim))!.state, ClaimState.free);
-    expect((await store.open(null))!.document, document('B2'));
+    expect((await store.open(null))!.canvas.document, document('B2'));
   });
 
   test('a change that fails midway changes nothing and can be repeated', () async {
     await saveCanvases(store);
-    final claim = (await store.open('b'))!.claim;
+    final claim = (await store.open('b'))!.canvas.claim;
     final db = inspect()
       ..execute("CREATE TRIGGER fail BEFORE INSERT ON metadata BEGIN SELECT RAISE(ABORT, 'failed'); END");
     Future<void> deleteB() => store.change(
@@ -66,7 +66,7 @@ void main() {
 
   test('functions called together do not disturb each other', () async {
     await saveCanvases(store);
-    final claim = (await store.open('a'))!.claim;
+    final claim = (await store.open('a'))!.canvas.claim;
     final (saved, renamed, all) = await (
       store.saveDocument(claim, document('A2')),
       store.change(renaming('b', 'New')),

@@ -30,7 +30,7 @@ import '../test_helpers.dart';
 
 void main() {
   testWidgets('transform controls return after deleting the previous active object', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_editorDocument('code')));
+    await pumpCanvas(tester, TestCanvasStore(_editorDocument('code')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('code-block-preview-surface')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
@@ -44,7 +44,7 @@ void main() {
   for (final kind in ['text', 'code', 'title']) {
     testWidgets('Auto open $kind tap promotes without restarting editing', (tester) async {
       final document = _autoDocument(kind, otherAuto: true);
-      final store = TestLibraryStore(document);
+      final store = TestCanvasStore(document);
       await pumpCanvas(tester, store);
       await clickAt(tester, _autoHitPoint(tester, kind));
       final text = kind == 'text' ? textBlock(tester) : null;
@@ -77,13 +77,13 @@ void main() {
       expect(canvasController(tester).childOrder, ['other', 'editor']);
       await pumpPastSave(tester);
       await tester.pumpWidget(const SizedBox());
-      await pumpCanvas(tester, TestLibraryStore(store.persisted));
+      await pumpCanvas(tester, TestCanvasStore(store.persisted));
       expect(canvasController(tester).childOrder, ['other', 'editor']);
     });
 
     testWidgets('Auto $kind content edit promotes with content in one undo step', (tester) async {
       final document = _autoDocument(kind, otherAuto: true);
-      await pumpCanvas(tester, TestLibraryStore(document));
+      await pumpCanvas(tester, TestCanvasStore(document));
       await clickAt(tester, _autoHitPoint(tester, kind));
       final text = kind == 'text' ? textBlock(tester) : null;
       final code = kind == 'text' ? null : codeBlock(tester);
@@ -125,7 +125,7 @@ void main() {
   for (final kind in ['text', 'code']) {
     testWidgets('Auto open $kind canceled click preserves saved order', (tester) async {
       final document = _autoDocument(kind, otherAuto: true);
-      await pumpCanvas(tester, TestLibraryStore(document));
+      await pumpCanvas(tester, TestCanvasStore(document));
       await clickAt(tester, _autoHitPoint(tester, kind));
       await _promoteOther(tester);
       final point = _activeEditorHitPoint(tester, kind);
@@ -150,7 +150,7 @@ void main() {
                   : '[link](javascript:alert(1))',
             ),
           );
-          await pumpCanvas(tester, TestLibraryStore(document));
+          await pumpCanvas(tester, TestCanvasStore(document));
           await tester.pumpAndSettle();
           final Offset point;
           if (image) {
@@ -184,7 +184,7 @@ void main() {
     testWidgets('Auto $kind click promotes permanently', (tester) async {
       final document = _autoDocument(kind);
       final target = document.elements.first.id;
-      final store = TestLibraryStore(document);
+      final store = TestCanvasStore(document);
       await pumpCanvas(tester, store);
       await clickAt(tester, _autoHitPoint(tester, kind));
       final expected = [...document.elements.skip(1).map((element) => element.id), target];
@@ -194,14 +194,14 @@ void main() {
       await pumpPastSave(tester);
       expect(_order(store.persisted!), expected);
       await tester.pumpWidget(const SizedBox());
-      await pumpCanvas(tester, TestLibraryStore(store.persisted));
+      await pumpCanvas(tester, TestCanvasStore(store.persisted));
       expect(canvasController(tester).childOrder, expected);
     });
     testWidgets('Auto inactive $kind drag promotes and moves in one undo step', (tester) async {
       final document = _autoDocument(kind);
       final initial = _order(document);
       final target = document.elements.first.id;
-      await pumpCanvas(tester, TestLibraryStore(document));
+      await pumpCanvas(tester, TestCanvasStore(document));
       final controller = canvasController(tester);
       final position = controller.getInfo(target).gsPosition;
       final start = _autoHitPoint(tester, kind);
@@ -219,7 +219,7 @@ void main() {
   }
 
   testWidgets('without Auto, a covered object stays behind when selected, with working handles', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     expect(canvasSession(tester).selectedIds, {'a'});
     expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
@@ -237,7 +237,7 @@ void main() {
     var document = _document();
     document = document.withElements((elements) => elements[0] = elements[0].copyWith(autoArrange: true));
     document = document.withElements((elements) => elements[2] = elements[2].copyWith(autoArrange: true));
-    await pumpCanvas(tester, TestLibraryStore(document));
+    await pumpCanvas(tester, TestCanvasStore(document));
     final models = _models(tester);
     for (final id in ['a', 'b', 'c']) {
       models[id]!.setSelected(value: true);
@@ -265,7 +265,7 @@ void main() {
   });
 
   testWidgets('Auto modifier-click and right-click promote', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document(auto: true)));
+    await pumpCanvas(tester, TestCanvasStore(_document(auto: true)));
     await controlClickAt(tester, const Offset(305, 305));
     expect(canvasController(tester).childOrder, ['b', 'c', 'd', 'a']);
     expect(_models(tester)['a']!.selected, isTrue);
@@ -280,7 +280,7 @@ void main() {
   });
 
   testWidgets('boundary commands preserve Auto', (tester) async {
-    final store = TestLibraryStore(_document(auto: true));
+    final store = TestCanvasStore(_document(auto: true));
     await pumpCanvas(tester, store);
     await _open(tester, const Offset(305, 305));
     await _openArrange(tester);
@@ -291,11 +291,11 @@ void main() {
     expect(_button(tester, 'Send Backward').onPressed, isNotNull);
     expect(_button(tester, 'Send to Back').onPressed, isNotNull);
     await pumpPastSave(tester);
-    final saved = store.persisted;
+    final writes = store.writes.length;
     await pressCommand(tester, LogicalKeyboardKey.bracketRight);
     await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
     await pumpPastSave(tester);
-    expect(store.persisted, same(saved));
+    expect(store.writes, hasLength(writes));
     expect(_models(tester)['a']!.autoArrange, isTrue);
     expect(canvasController(tester).childOrder, ['b', 'c', 'd', 'a']);
     expect(find.text('Send Backward'), findsOneWidget);
@@ -322,7 +322,7 @@ void main() {
       final document = _document().withElements(
         (elements) => elements[3] = elements[3].copyWith(autoArrange: true),
       );
-      final store = TestLibraryStore(document);
+      final store = TestCanvasStore(document);
       await pumpCanvas(tester, store);
       for (final id in wholeStack ? ['a', 'b', 'c', 'd'] : ['c', 'd']) {
         _models(tester)[id]!.setSelected(value: true);
@@ -356,7 +356,7 @@ void main() {
 
   testWidgets('Auto switch applies to a mixed group and promotes immediately in one step', (tester) async {
     final document = _document().withElements((elements) => elements[2] = elements[2].copyWith(autoArrange: true));
-    await pumpCanvas(tester, TestLibraryStore(document));
+    await pumpCanvas(tester, TestCanvasStore(document));
     _models(tester)['a']!.setSelected(value: true);
     _models(tester)['c']!.setSelected(value: true);
     await _open(tester, const Offset(305, 305));
@@ -393,7 +393,7 @@ void main() {
   });
 
   testWidgets('manual group shortcut disables Auto only for its targets', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document(auto: true)));
+    await pumpCanvas(tester, TestCanvasStore(_document(auto: true)));
     _models(tester)['a']!.setSelected(value: true);
     _models(tester)['c']!.setSelected(value: true);
     await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
@@ -408,7 +408,7 @@ void main() {
   });
 
   testWidgets('Auto menu toggle supports native hover and keyboard activation', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document(auto: true)));
+    await pumpCanvas(tester, TestCanvasStore(_document(auto: true)));
     await _open(tester, const Offset(305, 305));
     await _openArrange(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -430,7 +430,7 @@ void main() {
   });
 
   testWidgets('direct heading is noninteractive and navigation skips disabled commands', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await clickAt(tester, const Offset(375, 375));
     await _openArrangePopover(tester);
     expect(find.ancestor(of: find.text('Arrange'), matching: find.byType(MenuItemButton)), findsNothing);
@@ -451,7 +451,7 @@ void main() {
 
   testWidgets('direct menu with no available commands can dismiss without saving', (tester) async {
     final document = _document().withElements((elements) => elements.removeRange(1, 4));
-    final store = TestLibraryStore(document);
+    final store = TestCanvasStore(document);
     await pumpCanvas(tester, store);
     await clickAt(tester, const Offset(305, 305));
     await _openArrangePopover(tester);
@@ -471,7 +471,7 @@ void main() {
 
   for (final editor in ['text', 'code', 'title', 'media']) {
     testWidgets('direct $editor Arrange ends editing, selects and transfers focus', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore(_editorDocument(editor)));
+      await pumpCanvas(tester, TestCanvasStore(_editorDocument(editor)));
       final preview = tester.getCenter(_editorPreview(editor));
       await (editor == 'title' ? doubleClickAt(tester, preview) : clickAt(tester, preview));
       final focus = _editorFocus(tester, editor);
@@ -495,7 +495,7 @@ void main() {
   }
 
   testWidgets('direct shortcuts act on selection and navigation dismisses the popover', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     await _openArrangePopover(tester);
     await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
@@ -530,7 +530,7 @@ void main() {
             size: codeBlockMinimumSize,
           ),
       );
-      await pumpCanvas(tester, TestLibraryStore(document));
+      await pumpCanvas(tester, TestCanvasStore(document));
       canvasController(tester).updateScalebyDelta(scale - 1, focalPoint: Offset.zero);
       await tester.pumpAndSettle();
       await clickAt(tester, tester.getCenter(find.byKey(const ValueKey('code-title-text'))));
@@ -558,7 +558,7 @@ void main() {
       testWidgets(
         '${direct ? 'direct' : 'submenu'} Arrange repeats and refreshes ${group ? 'group' : 'single'} actions',
         (tester) async {
-          final store = TestLibraryStore(_document());
+          final store = TestCanvasStore(_document());
           await pumpCanvas(tester, store);
           if (direct) {
             await clickAt(tester, const Offset(305, 305));
@@ -636,7 +636,7 @@ void main() {
     (['c', 'd'], 'Send to Back', ['c', 'd', 'a', 'b', 'e', 'f']),
   ]) {
     testWidgets('$label moves ${targets.join(' and ')}', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore(_document(count: 6)));
+      await pumpCanvas(tester, TestCanvasStore(_document(count: 6)));
       canvasSession(tester).setSelection(targets);
       await _open(tester, const Offset(355, 355));
       await _openArrange(tester);
@@ -651,7 +651,7 @@ void main() {
       tester,
     ) async {
       final document = _document();
-      final store = TestLibraryStore(document);
+      final store = TestCanvasStore(document);
       await pumpCanvas(tester, store);
       final canvas = canvasController(tester);
       final session = canvasSession(tester);
@@ -693,7 +693,7 @@ void main() {
 
       await pumpPastSave(tester);
       await tester.pumpWidget(const SizedBox());
-      await pumpCanvas(tester, TestLibraryStore(store.persisted));
+      await pumpCanvas(tester, TestCanvasStore(store.persisted));
       expect(canvasController(tester).childOrder, order);
     });
   }
@@ -702,7 +702,7 @@ void main() {
     testWidgets('$tool Arrange tooltip follows layout through transforms', (tester) async {
       await pumpCanvas(
         tester,
-        TestLibraryStore(_editorDocument(tool)),
+        TestCanvasStore(_editorDocument(tool)),
         attachmentStore: TestAttachmentStore(),
       );
       if (tool == 'media') {
@@ -785,7 +785,7 @@ void main() {
         fillColor: const ExactColor(0xfff44336),
       ),
     );
-    final store = TestLibraryStore(document);
+    final store = TestCanvasStore(document);
     await pumpCanvas(tester, store);
     await tester.pumpAndSettle();
     final canvas = canvasController(tester);
@@ -862,7 +862,7 @@ void main() {
       document = document.withElements(
         (elements) => elements[0] = (elements.first as CodeElementData).copyWith(position: const Offset(100, 100)),
       );
-      await pumpCanvas(tester, TestLibraryStore(document));
+      await pumpCanvas(tester, TestCanvasStore(document));
       final canvas = canvasController(tester)..updateScalebyDelta(scale - 1, focalPoint: Offset.zero);
       await tester.pumpAndSettle();
       final model = codeBlock(tester);
@@ -933,7 +933,7 @@ void main() {
   }
 
   testWidgets('submenu has native keyboard navigation and disabled actions', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await _open(tester, const Offset(375, 375));
     expect(find.text('Arrange'), findsOneWidget);
     expect(find.text('Bring Forward'), findsNothing);
@@ -979,7 +979,7 @@ void main() {
         ),
       ),
     );
-    await pumpCanvas(tester, TestLibraryStore(document));
+    await pumpCanvas(tester, TestCanvasStore(document));
     Future<void> escape() async {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -1028,7 +1028,7 @@ void main() {
     testWidgets(
       '$kind outside click acts on it after ${sameObject ? 'same' : 'other'} object menu, group=$multiple',
       (tester) async {
-        await pumpCanvas(tester, TestLibraryStore(_editorDocument(kind)));
+        await pumpCanvas(tester, TestCanvasStore(_editorDocument(kind)));
         final point = _autoHitPoint(tester, kind);
         final model = kind == 'text' ? textBlock(tester) as ElementResources : codeBlock(tester);
         final other = _models(tester)['other']!;
@@ -1056,7 +1056,7 @@ void main() {
   }
 
   testWidgets('outside modifier-click toggles selection and selected drag keeps the group', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     final models = _models(tester);
     models['a']!.setSelected(value: true);
     models['c']!.setSelected(value: true);
@@ -1086,7 +1086,7 @@ void main() {
   });
 
   testWidgets('menu padding stays inside and a toolbar click dismisses and clears selection', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await _open(tester, const Offset(305, 305));
     await clickAt(tester, tester.getTopLeft(find.byType(MenuSurface)) + const Offset(2, 2));
     expect(find.byType(MenuSurface), findsOneWidget);
@@ -1104,7 +1104,7 @@ void main() {
   });
 
   testWidgets('outside right-click replaces the menu targets', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     final models = _models(tester);
     models['b']!.setSelected(value: true);
     models['d']!.setSelected(value: true);
@@ -1119,7 +1119,7 @@ void main() {
   });
 
   testWidgets('clicking Zoom closes the object menu and keeps the selection', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await _open(tester, const Offset(305, 305));
     expect(find.byType(MenuSurface), findsOneWidget);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -1135,7 +1135,7 @@ void main() {
   });
 
   testWidgets('Control-clicking an object button only toggles the object', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     final session = canvasSession(tester);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -1159,7 +1159,7 @@ void main() {
     // Tall enough to reach out below the menu.
     final document = _editorDocument('code');
     final code = (document.elements.first as CodeElementData).copyWith(size: const Size(300, 360));
-    await pumpCanvas(tester, TestLibraryStore(document.copyWith(elements: [code, ...document.elements.skip(1)])));
+    await pumpCanvas(tester, TestCanvasStore(document.copyWith(elements: [code, ...document.elements.skip(1)])));
     final point = _autoHitPoint(tester, 'code');
     await clickAt(tester, point);
     await _openArrangePopover(tester);
@@ -1175,7 +1175,7 @@ void main() {
   });
 
   testWidgets('hover opens the submenu and click-away clears selection', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     final model = _models(tester)['a']!;
     expect(model.showControls, isTrue);
@@ -1194,7 +1194,7 @@ void main() {
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('right-click tolerates four pixels of jitter at zoom $scale', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore(_document()));
+      await pumpCanvas(tester, TestCanvasStore(_document()));
       final canvas = canvasController(tester)..updateScalebyDelta(scale - 1);
       await tester.pumpAndSettle();
       final models = _models(tester);
@@ -1220,7 +1220,7 @@ void main() {
     testWidgets('right-drag commits beyond four pixels even when returning to the press at zoom $scale', (
       tester,
     ) async {
-      await pumpCanvas(tester, TestLibraryStore(_document()));
+      await pumpCanvas(tester, TestCanvasStore(_document()));
       final canvas = canvasController(tester)..updateScalebyDelta(scale - 1);
       await tester.pumpAndSettle();
       final model = _models(tester)['a']!..setSelected(value: true);
@@ -1244,7 +1244,7 @@ void main() {
   }
 
   testWidgets('empty-canvas right-click with jitter clears the selection', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     final model = _models(tester)['a']!;
     expect(model.selected, isTrue);
@@ -1266,7 +1266,7 @@ void main() {
 
   for (final displacement in [const Offset(3, 0), const Offset(30, 0)]) {
     testWidgets('canceling right-click or pan at $displacement clears the gesture without inertia', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore(_document()));
+      await pumpCanvas(tester, TestCanvasStore(_document()));
       final canvas = canvasController(tester);
       final drag = await tester.startGesture(
         const Offset(355, 355),
@@ -1286,7 +1286,7 @@ void main() {
   }
 
   testWidgets('tool changes cancel a right-drag through final release', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     final canvas = canvasController(tester);
     final drag = await tester.startGesture(
       const Offset(355, 355),
@@ -1308,7 +1308,7 @@ void main() {
   });
 
   testWidgets('right-click stops existing inertia before deciding whether to pan', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     final canvas = canvasController(tester)
       ..onScaleStart(ScaleStartDetails())
       ..onScaleEnd(ScaleEndDetails(velocity: const Velocity(pixelsPerSecond: Offset(500, 0))));
@@ -1332,7 +1332,7 @@ void main() {
 
   for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
     testWidgets('$platform shortcuts support all commands and repeats', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore(_document()), platform: platform);
+      await pumpCanvas(tester, TestCanvasStore(_document()), platform: platform);
       await clickAt(tester, const Offset(305, 305));
       final model = _models(tester)['a']!;
       final canvas = canvasController(tester);
@@ -1370,7 +1370,7 @@ void main() {
   }
 
   testWidgets('menu shortcuts act on selection and block unrelated canvas keys', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await _open(tester, const Offset(305, 305));
     await tester.sendKeyEvent(LogicalKeyboardKey.keyT);
     await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
@@ -1383,7 +1383,7 @@ void main() {
 
   for (final editor in ['text', 'code', 'title', 'media']) {
     testWidgets('$editor right-click ends typing and selects without changing content', (tester) async {
-      final store = TestLibraryStore(_editorDocument(editor));
+      final store = TestCanvasStore(_editorDocument(editor));
       await pumpCanvas(tester, store);
       final preview = tester.getCenter(_editorPreview(editor));
       await (editor == 'title' ? doubleClickAt(tester, preview) : clickAt(tester, preview));
@@ -1423,7 +1423,7 @@ void main() {
   }
 
   testWidgets('image Arrange keeps the image selected and reopening targets it again', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_editorDocument('media')), attachmentStore: TestAttachmentStore());
+    await pumpCanvas(tester, TestCanvasStore(_editorDocument('media')), attachmentStore: TestAttachmentStore());
     final model = mediaBlock(tester);
     await tester.runAsync(
       () => model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null)),
@@ -1448,7 +1448,7 @@ void main() {
     document = document.withElements(
       (elements) => elements[1] = (elements[1] as ShapeElementData).copyWith(position: const Offset(650, 450)),
     );
-    final store = TestLibraryStore(document);
+    final store = TestCanvasStore(document);
     await pumpCanvas(tester, store);
     _models(tester)['a']!.setSelected(value: true);
     await pressCommand(tester, LogicalKeyboardKey.bracketLeft);
@@ -1472,7 +1472,7 @@ void main() {
         rotation: math.pi / 4,
       ),
     );
-    await pumpCanvas(tester, TestLibraryStore(document));
+    await pumpCanvas(tester, TestCanvasStore(document));
     canvasController(tester).updateScalebyDelta(0.5);
     await tester.pump();
     await _open(tester, tester.getCenter(find.byKey(const ValueKey('code-block-surface'))));
@@ -1490,7 +1490,7 @@ void main() {
   });
 
   testWidgets('navigation, tools, file picker, and disposal close menus', (tester) async {
-    final store = TestLibraryStore(_document());
+    final store = TestCanvasStore(_document());
     await pumpCanvas(tester, store);
     await _open(tester, const Offset(305, 305));
     canvasController(tester).updateScalebyDelta(0.1);
@@ -1516,7 +1516,7 @@ void main() {
   });
 
   testWidgets('target deletion and document replacement close menus', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_document()));
+    await pumpCanvas(tester, TestCanvasStore(_document()));
     await clickAt(tester, const Offset(305, 305));
     expect(_models(tester)['a']!.showControls, isTrue);
     final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
@@ -1570,7 +1570,7 @@ void main() {
         ),
       ],
     );
-    final store = TestLibraryStore(document);
+    final store = TestCanvasStore(document);
     await pumpCanvas(tester, store);
 
     final penFinder = find.byType(PenElementView);

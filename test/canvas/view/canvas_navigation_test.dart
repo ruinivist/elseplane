@@ -349,7 +349,7 @@ Future<({EditorSession session, LazyCanvasController controller})> _pumpNavigati
       ),
     ],
   );
-  await tester.pumpWidget(testElseplaneApp(TestLibraryStore(document)));
+  await tester.pumpWidget(testElseplaneApp(TestCanvasStore(document)));
   await tester.pump();
   if (button != null) {
     await tester.tap(find.byKey(ValueKey(button)));

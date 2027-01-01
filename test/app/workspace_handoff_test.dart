@@ -12,7 +12,6 @@ import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_clipboard_payload.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
@@ -63,8 +62,8 @@ void main() {
             await (failed && !media ? expectLater(upload, throwsStateError) : upload);
           });
           await tester.pumpAndSettle();
-          expect(canvasAttachmentPaths(store.library.file('a').document!.elements), isEmpty);
-          expect(store.library.file('b').document!.elements, isEmpty);
+          expect(canvasAttachmentPaths(store.document('a').elements), isEmpty);
+          expect(store.document('b').elements, isEmpty);
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox());
         },
@@ -128,12 +127,12 @@ void main() {
     final fades = find.ancestor(of: picker, matching: find.byType(FadeTransition));
     expect(tester.widgetList<FadeTransition>(fades).every((fade) => fade.opacity.value == 1), isTrue);
     await tester.pumpAndSettle();
-    expect(canvasAttachmentPaths(store.library.file('a').document!.elements), attachments.files.keys.toSet());
+    expect(canvasAttachmentPaths(store.document('a').elements), attachments.files.keys.toSet());
     await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('a canvas image upload changes no canvas after navigation and never blocks the picker', (tester) async {
-    final store = _twoCanvases(CanvasLibrary.emptyDocument);
+    final store = _twoCanvases(CanvasDocument.empty);
     final attachments = TestAttachmentStore();
     final write = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
     await pumpCanvas(
@@ -152,7 +151,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
     await tester.pumpAndSettle();
-    expect(store.library.files.every((file) => file.document!.elements.isEmpty), isTrue);
+    expect([store.document('a'), store.document('b')].every((document) => document.elements.isEmpty), isTrue);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -169,7 +168,7 @@ void main() {
         await _switchToB(tester);
         read.complete({'text': 'NEW'});
         await tester.pumpAndSettle();
-        final saved = store.library.file('a').document!.elements.single as CodeElementData;
+        final saved = store.document('a').elements.single as CodeElementData;
         expect(saved.source, 'old source');
         expect(saved.title, 'old title');
         expect(model.data.source, 'old source');
@@ -231,7 +230,7 @@ void main() {
     await _switchToB(tester);
     write.complete();
     await tester.pumpAndSettle();
-    expect(store.library.file('a').document!.elements, hasLength(1));
+    expect(store.document('a').elements, hasLength(1));
     expect(store.library.currentId, 'b');
     await tester.pumpWidget(const SizedBox());
   });
@@ -244,7 +243,7 @@ void main() {
         var reads = 0;
         await pumpCanvas(
           tester,
-          _twoCanvases(CanvasLibrary.emptyDocument),
+          _twoCanvases(CanvasDocument.empty),
           readClipboard: () {
             reads++;
             return read.future;
@@ -280,15 +279,8 @@ void main() {
 // ---------- Fixtures ----------
 
 /// Opens [document] as canvas A, beside an empty canvas B.
-TestLibraryStore _twoCanvases(CanvasDocument document) => TestLibraryStore.withLibrary(
-  CanvasLibrary(
-    currentId: 'a',
-    files: [
-      CanvasFile(id: 'a', name: 'A', document: document),
-      CanvasFile(id: 'b', name: 'B', document: CanvasLibrary.emptyDocument),
-    ],
-  ),
-);
+TestCanvasStore _twoCanvases(CanvasDocument document) =>
+    TestCanvasStore.holding([testCanvas('a', 'A', document: document), testCanvas('b', 'B')]);
 
 CanvasDocument _document({bool media = false}) => CanvasDocument(
   background: CanvasBackgroundKind.plain,

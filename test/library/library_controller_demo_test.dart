@@ -19,12 +19,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(_installDemoAssetFixture);
 
-  late TestLibraryStore store;
+  late TestCanvasStore store;
   late TestAttachmentStore attachments;
   late LibraryController controller;
 
   setUp(() async {
-    store = TestLibraryStore.empty();
+    store = TestCanvasStore.empty();
     attachments = TestAttachmentStore();
     controller = LibraryController(
       store: store,
@@ -40,17 +40,15 @@ void main() {
   });
 
   test('creates and opens uniquely named demos with exact image keys', () async {
-    final firstId = await controller.createDemo();
-    expect(controller.library.file(firstId).name, 'Demo');
-    expect(controller.library.currentId, firstId);
+    await controller.createDemo();
+    expect(controller.openPath, 'Demo.canvas.json');
     expect(store.writes, hasLength(1));
     expect(attachments.writes, [_demoImagePath]);
 
-    final secondId = await controller.createDemo();
-    expect(controller.library.file(secondId).name, 'Demo 2');
-    expect(controller.library.currentId, secondId);
+    await controller.createDemo();
+    expect(controller.openPath, 'Demo 2.canvas.json');
     expect(store.writes, hasLength(2));
-    expect(controller.library.current.document!.elements.whereType<MediaElementData>().single.url, _demoImagePath);
+    expect(controller.document.elements.whereType<MediaElementData>().single.url, _demoImagePath);
 
     final source = await loadDemoCanvas();
     expect(attachments.files[_demoImagePath], await source.readAttachment(_demoImagePath));

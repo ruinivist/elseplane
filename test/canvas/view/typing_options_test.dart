@@ -388,7 +388,7 @@ Future<EditorSession> _open(WidgetTester tester, _Field field) async {
   setViewSize(tester, const Size(1400, 1100));
   await pumpCanvas(
     tester,
-    TestLibraryStore(
+    TestCanvasStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [

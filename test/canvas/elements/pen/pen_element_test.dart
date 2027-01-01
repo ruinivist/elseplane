@@ -142,7 +142,7 @@ void main() {
     (1, Offset.zero),
   ]) {
     testWidgets('releasing a stroke at ${scale}x to $end changes nothing on screen', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore());
+      await pumpCanvas(tester, TestCanvasStore());
       final session = canvasSession(tester)..chooseTool(CanvasTool.pen);
       final canvas = canvasController(tester)
         ..updateScalebyDelta(scale - 1, focalPoint: Offset.zero)
@@ -170,7 +170,7 @@ void main() {
   }
 
   testWidgets('zooming and panning while drawing keep the drawn part in place on the canvas', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore());
+    await pumpCanvas(tester, TestCanvasStore());
     final session = canvasSession(tester)..chooseTool(CanvasTool.pen);
     await tester.pumpAndSettle();
     final canvas = canvasController(tester);
@@ -218,7 +218,7 @@ void main() {
     );
     await pumpCanvas(
       tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [pen])),
+      TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [pen])),
     );
     final session = canvasSession(tester)..setSelection(['pen']);
     await tester.pumpAndSettle();

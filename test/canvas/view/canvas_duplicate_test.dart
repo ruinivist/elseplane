@@ -33,7 +33,7 @@ final _shape = ShapeElementData(
 Future<EditorSession> _mount(WidgetTester tester, List<CanvasElementData> elements) async {
   await pumpCanvas(
     tester,
-    TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
+    TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
   );
   await tester.pumpAndSettle();
   return canvasSession(tester);
@@ -92,7 +92,7 @@ void main() {
     testWidgets('Duplicate cascades the selection on $platform', (tester) async {
       await pumpCanvas(
         tester,
-        TestLibraryStore(framedDocument),
+        TestCanvasStore(framedDocument),
         platform: platform,
         readClipboard: () async => fail('unexpected clipboard read'),
         writeClipboardText: (_) async => fail('unexpected clipboard write'),
@@ -161,7 +161,7 @@ void main() {
     final media = MediaElementData(id: 'media', position: _origin, width: 280, url: path);
     final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: [_frame, media]);
     final store = TestAttachmentStore({path: onePixelPngBytes});
-    await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: store);
+    await pumpCanvas(tester, TestCanvasStore(document), attachmentStore: store);
     final session = canvasSession(tester)..setSelection(['media']);
     await pressCommand(tester, LogicalKeyboardKey.keyD);
     await tester.pumpAndSettle();

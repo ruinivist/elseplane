@@ -11,9 +11,8 @@ import 'package:elseplane/attachments/attachment_store_native.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/github/github_sync_settings.dart';
-import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/canvas_store_native.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/library_store_native.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
@@ -27,33 +26,33 @@ void main() {
     final directory = Directory.systemTemp.createTempSync('elseplane-export-');
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = '${directory.path}/library.sqlite3';
-    final store = SqliteLibraryStore.open(path);
+    final store = SqliteCanvasStore.open(path);
     final images = FileAttachmentStore(Directory('${directory.path}/media'));
     final files = _ExportFiles();
     final controller = LibraryController(store: store, attachments: Attachments(images), files: files);
     const image = 'attachments/00000000-0000-4000-8000-000000000001.png';
     final bytes = Uint8List.fromList([1, 2, 3]);
     await controller.load();
-    await controller.create(const CanvasFile(id: 'folder', name: 'Projects'));
-    await controller.create(const CanvasFile(id: 'empty', name: 'Empty'));
+    await controller.create(testFolder('folder', 'Projects').entry);
+    await controller.create(testFolder('empty', 'Empty').entry);
     await images.write(image, bytes);
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
       elements: [MediaElementData(id: 'img', position: Offset.zero, width: 120, url: image)],
     );
-    await controller.create(CanvasFile(id: 'map', name: 'Draft', document: document));
+    await createCanvas(controller, 'map', 'Draft', document: document);
     await controller.rename('map', 'Map');
     await controller.move('map', parentId: 'folder');
     controller.dispose();
-    store.close();
+    await store.close();
 
-    final reopened = SqliteLibraryStore.open(path);
+    final reopened = SqliteCanvasStore.open(path);
     addTearDown(reopened.close);
     final restored = LibraryController(store: reopened, attachments: Attachments(images), files: files);
     addTearDown(restored.dispose);
     await restored.load();
     expect(restored.library.currentId, 'map');
-    expect(restored.library.current.document, document);
+    expect(restored.document, document);
     expect(await images.readIfExists(image), bytes);
     expect(await restored.exportLibrary(), isTrue);
     final archive = ZipTransferSource(files.bytes);
@@ -73,7 +72,7 @@ void main() {
     final directory = Directory.systemTemp.createTempSync('elseplane-close-');
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = '${directory.path}/library.sqlite3';
-    final store = SqliteLibraryStore.open(path);
+    final store = SqliteCanvasStore.open(path);
     await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
@@ -93,17 +92,18 @@ void main() {
     page.onViewportChanged!(view);
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
     expect(session.isLive, isFalse);
-    final reopened = SqliteLibraryStore.open(path);
-    addTearDown(reopened.close);
-    final document = (await reopened.load())!.current.document!;
+    final reopened = SqliteCanvasStore.open(path);
+    final document = (await reopened.open(null))!.canvas.document;
+    await reopened.close();
     expect((document.elements.single as TextElementData).markdown, 'Linux draft');
     expect(document.viewport, view);
   });
 
   testWidgets('failed close keeps the live editor and retries its unsaved change', (tester) async {
-    final store = TestLibraryStore()..failSaves = true;
+    final store = TestCanvasStore();
     await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
     await tester.pumpAndSettle();
+    store.failSaves = true;
     final session = canvasSession(tester)..setBackground(CanvasBackgroundKind.plain);
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.cancel);
     await tester.pump();
@@ -116,8 +116,35 @@ void main() {
     expect(session.isLive, isFalse);
   });
 
+  testWidgets('closing while a save runs also saves the edits made since', (tester) async {
+    final store = TestCanvasStore();
+    await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
+    await tester.pumpAndSettle();
+    final paused = store.pauseNextSave();
+    final session = canvasSession(tester)..setBackground(CanvasBackgroundKind.plain);
+    await pumpPastSave(tester);
+    expect(paused.started.isCompleted, isTrue);
+    session.insert([
+      TextElementData(
+        id: 'late',
+        position: Offset.zero,
+        size: const Size(200, 120),
+        markdown: 'Typed while saving',
+        style: const TextNodeStyle(fontFamily: 'Inter'),
+      ),
+    ]);
+    final closing = tester.binding.handleRequestAppExit();
+    await tester.pump();
+    expect(session.isLive, isTrue);
+    paused.release.complete();
+    expect(await closing, AppExitResponse.exit);
+    expect(session.isLive, isFalse);
+    expect(store.document(), session.document);
+    expect(store.document().elements, hasLength(1));
+  });
+
   testWidgets('Linux shows the Sync notice without configuring GitHub or offering actions', (tester) async {
-    final store = TestLibraryStore();
+    final store = TestCanvasStore();
     await tester.pumpWidget(
       ElseplaneApp(
         libraryStore: store,

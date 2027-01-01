@@ -132,9 +132,8 @@ class GitHubSync extends ChangeNotifier {
     final saved = destination;
     final repo = _readableRepository;
     if (saved == null || repo == null || repo.isPrivate || repo.visibility != 'public') return null;
-    final file = library.library.files.where((file) => file.id == fileId).firstOrNull;
-    final baseline = file?.githubBaseline;
-    if (file == null || file.isFolder || baseline == null || !baseline.isFor(saved)) return null;
+    final baseline = library.library.files.where((file) => file.id == fileId).firstOrNull?.githubBaseline;
+    if (baseline == null || !baseline.destination.isSameBranch(saved)) return null;
     try {
       return GitHubShareLink(
         owner: saved.owner,
@@ -184,7 +183,7 @@ class GitHubSync extends ChangeNotifier {
 
   Future<void> connect() => _run('Connecting to GitHub…', () async {
     try {
-      await library.flush();
+      await library.save();
     } on Object {
       _report('Could not save canvas. GitHub authorization was not started.');
       return;
@@ -195,7 +194,7 @@ class GitHubSync extends ChangeNotifier {
   });
 
   Future<void> selectRepository(int id) => _run('Checking repository…', () async {
-    await library.flush();
+    await library.save();
     if (_disposed || !canSelect) return;
     final account = session.account;
     final repo = session.repositories.where((repo) => repo.id == id).firstOrNull;
@@ -221,7 +220,7 @@ class GitHubSync extends ChangeNotifier {
   });
 
   Future<void> manageAccess(Uri uri) => _run('Saving canvas…', () async {
-    await library.flush();
+    await library.save();
     if (!_disposed) openLink(uri.toString());
   });
 
@@ -379,12 +378,11 @@ class GitHubSync extends ChangeNotifier {
     await _run(
       'Committing canvas…',
       () async {
-        await library.flush();
+        await library.save();
         if (_disposed || !context.mounted || !canCommit) return;
         final repo = _readableRepository!;
         final saved = destination!;
-        final captured = library.snapshot;
-        final path = captured.serializedPath(captured.currentId);
+        final (id, path, document) = (library.openId, library.openPath, library.document);
         final message = await showGitHubCommitDialog(
           context,
           repository: repo.fullName,
@@ -393,9 +391,8 @@ class GitHubSync extends ChangeNotifier {
         );
         if (_disposed || message == null) return;
         final progress = notification = notifications.begin('Committing canvas…');
-        final tree = await encodeTransfer(captured.currentTransferCanvas, attachments);
+        final tree = await encodeTransfer(singleTransferCanvas(path, document), attachments);
         if (_disposed) return;
-        final baseline = GitHubBaseline(saved, path, captured.current.document!);
         resumeCanvasInput();
         final result = await session.run(
           () => session.api.commitTransfer(saved, tree, message: message),
@@ -405,7 +402,7 @@ class GitHubSync extends ChangeNotifier {
         var feedback = outcome;
         var severity = NotificationSeverity.success;
         try {
-          await library.saveGitHubBaseline(captured.currentId, baseline);
+          await library.saveGitHubBaseline(id, (destination: saved, path: path), document);
         } on Object {
           feedback = '$outcome Could not save its local sync baseline.';
           severity = NotificationSeverity.warning;
@@ -497,13 +494,15 @@ class GitHubSync extends ChangeNotifier {
       _setUncommitted(false);
       return;
     }
-    final snapshot = library.snapshot;
-    final file = snapshot.current;
-    final baseline = file.githubBaseline;
+    final baseline = library.library.files.where((file) => file.id == library.openId).firstOrNull?.githubBaseline;
+    final committed = library.committed;
+    // A reference never gets different bytes, so equal documents show the same pictures.
     _setUncommitted(
       baseline == null ||
-          !baseline.isFor(saved) ||
-          !baseline.matchesCanvas(snapshot.serializedPath(file.id), file.document!),
+          committed == null ||
+          !baseline.destination.isSameBranch(saved) ||
+          baseline.path != library.openPath ||
+          !library.document.hasSameContentAs(committed),
     );
   }
 

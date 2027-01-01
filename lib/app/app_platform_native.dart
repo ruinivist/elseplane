@@ -3,29 +3,29 @@ import 'dart:io';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachment_store_native.dart';
 import 'package:elseplane/github/github_api.dart';
-import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/library_store_native.dart';
+import 'package:elseplane/library/canvas_store.dart';
+import 'package:elseplane/library/canvas_store_native.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-LibraryStore createLibraryStore() => throw StateError('Native startup must supply a library store.');
+CanvasStore createCanvasStore() => throw StateError('Native startup must supply a library store.');
 AttachmentStore createAttachmentStore() => throw StateError('Native startup must supply an attachment store.');
 
 // Attachment writes can outlive the document queue. Keep the lock until process exit.
 RandomAccessFile? _processLock;
 
 Future<
-  ({LibraryStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug, PublisherFactory? publisher})
+  ({CanvasStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug, PublisherFactory? publisher})
 >
 initializePlatform() async {
   final root = await getApplicationSupportDirectory();
   final lock = await File(p.join(root.path, 'library.lock')).open(mode: FileMode.append);
   try {
     await lock.lock();
-    final library = SqliteLibraryStore.open(p.join(root.path, 'library.sqlite3'));
+    final library = SqliteCanvasStore.open(p.join(root.path, 'library.sqlite3'));
     _processLock = lock;
     return (
       library: library,
@@ -40,9 +40,9 @@ initializePlatform() async {
   }
 }
 
-void closeLibrary(LibraryStore store, {bool startupFailed = false}) {
-  if (store is! SqliteLibraryStore) return;
-  store.close();
+Future<void> closeLibrary(CanvasStore store, {bool startupFailed = false}) async {
+  if (store is! SqliteCanvasStore) return;
+  await store.close();
   if (startupFailed) {
     _processLock?.closeSync();
     _processLock = null;

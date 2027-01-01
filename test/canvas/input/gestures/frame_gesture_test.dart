@@ -4,14 +4,13 @@ import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/input/gestures/frame_gesture.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test_helpers.dart';
 
 void main() {
   test('frame normalizes drags and rejects undersized frames', () {
-    final session = testSession(CanvasLibrary.emptyDocument);
+    final session = testSession(CanvasDocument.empty);
     Iterable<Rect> accepted() =>
         session.document.elements.cast<FrameElementData>().map((frame) => frame.position & frame.size);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);

@@ -16,7 +16,6 @@ import 'package:elseplane/canvas/elements/text/text_editor_resources.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/widgets/toolbar_button.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/foundation.dart';
@@ -41,7 +40,7 @@ void main() {
   for (final cancel in [false, true]) {
     testWidgets('completed pen drag stays separate from the next promotion with cancellation $cancel', (tester) async {
       final document = _promotionDocument(pen: true, auto: false);
-      await pumpCanvas(tester, TestLibraryStore(document));
+      await pumpCanvas(tester, TestCanvasStore(document));
       final pen = _stroke(tester);
       final start = pen.canvasPosition;
       final drag = await tester.startGesture(const Offset(120, 220), kind: PointerDeviceKind.mouse);
@@ -69,7 +68,7 @@ void main() {
 
   for (final pen in [false, true]) {
     testWidgets('separate ${pen ? 'pen' : 'shape'} clicks keep distinct Auto promotions', (tester) async {
-      await pumpCanvas(tester, TestLibraryStore(_promotionDocument(pen: pen)));
+      await pumpCanvas(tester, TestCanvasStore(_promotionDocument(pen: pen)));
       final session = canvasSession(tester);
       await clickAt(tester, const Offset(120, 220));
       expect(session.document.elements.map((value) => value.id), ['b', 'c', 'a']);
@@ -98,7 +97,7 @@ void main() {
             ),
           );
         }
-        await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
+        await pumpCanvas(tester, TestCanvasStore(document), attachmentStore: attachments);
         final text = media ? null : textBlock(tester);
         final image = media ? mediaBlock(tester) : null;
         late Future<void> pending;
@@ -123,7 +122,7 @@ void main() {
       tester,
     ) async {
       final attachments = (await tester.runAsync(() async => _PausedWrite()))!;
-      final store = TestLibraryStore(_textDocument());
+      final store = TestCanvasStore(_textDocument());
       await pumpCanvas(tester, store, attachmentStore: attachments);
       final text = textBlock(tester);
       late Future<void> pending;
@@ -135,7 +134,7 @@ void main() {
         text.setSelected(value: true);
         await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       } else {
-        await replaceTestEditor(tester, CanvasLibrary.emptyDocument);
+        await replaceTestEditor(tester, CanvasDocument.empty);
       }
       expect(text.disposed, !removal);
       await tester.runAsync(() async {
@@ -154,7 +153,7 @@ void main() {
       (elements) => elements.add(MediaElementData(id: 'media', position: const Offset(80, 100), width: 120, url: path)),
     );
     await _cacheAttachmentImage();
-    await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
+    await pumpCanvas(tester, TestCanvasStore(document), attachmentStore: attachments);
     final media = mediaBlock(tester);
     textBlock(tester).moveBy(const Offset(20, 10));
     await pumpPastSave(tester);
@@ -195,7 +194,7 @@ void main() {
     final attachments = TestAttachmentStore({
       'attachments/11111111-1111-4111-8111-111111111111.png': onePixelPngBytes,
     });
-    final store = TestLibraryStore(document);
+    final store = TestCanvasStore(document);
     await _cacheAttachmentImage();
     await pumpCanvas(tester, store, attachmentStore: attachments);
     await tester.pumpAndSettle();
@@ -239,7 +238,7 @@ void main() {
   });
 
   testWidgets('code restore synchronizes source and visible title without extra history', (tester) async {
-    final store = TestLibraryStore(_codeDocument().withElements((elements) => elements.removeLast()));
+    final store = TestCanvasStore(_codeDocument().withElements((elements) => elements.removeLast()));
     await pumpCanvas(tester, store);
     final code = codeBlock(tester);
     final controller = code.controller;
@@ -328,7 +327,7 @@ void main() {
   });
 
   testWidgets('shape label edits stay in one history group across focus loss', (tester) async {
-    final store = TestLibraryStore(
+    final store = TestCanvasStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [
@@ -374,7 +373,7 @@ void main() {
       'attachments/11111111-1111-4111-8111-111111111111.png': onePixelPngBytes,
       'attachments/22222222-2222-4222-8222-222222222222.png': onePixelPngBytes,
     });
-    final store = TestLibraryStore(
+    final store = TestCanvasStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [
@@ -449,7 +448,7 @@ void main() {
   });
 
   testWidgets('background undo retains objects and saves one reversible step', (tester) async {
-    final store = TestLibraryStore(_document());
+    final store = TestCanvasStore(_document());
     await pumpCanvas(tester, store);
     final pen = _stroke(tester);
     final canvas = canvasController(tester);
@@ -480,7 +479,7 @@ void main() {
   });
 
   testWidgets('stroke undo and redo keep Pen ready', (tester) async {
-    final store = TestLibraryStore(_penDocument(0));
+    final store = TestCanvasStore(_penDocument(0));
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
     await tester.pump();
@@ -507,7 +506,7 @@ void main() {
   });
 
   testWidgets('tool choice, toggle, and Escape save nothing and keep Redo', (tester) async {
-    final store = TestLibraryStore(_document());
+    final store = TestCanvasStore(_document());
     await pumpCanvas(tester, store);
     final session = canvasSession(tester);
     Future<void> chooseTools() async {
@@ -547,7 +546,7 @@ void main() {
     ('arrow', ArrowElementView),
   ]) {
     testWidgets('$tool placement undo and redo keep Select', (tester) async {
-      final store = TestLibraryStore(_penDocument(0));
+      final store = TestCanvasStore(_penDocument(0));
       await pumpCanvas(tester, store);
       await tester.tap(find.byKey(ValueKey('toolbar-$tool')));
       await tester.pump();
@@ -564,7 +563,7 @@ void main() {
       expect(find.byType(type), findsNothing);
       expect(_toolSelected(tester, tool), isFalse);
       await pumpPastSave(tester);
-      expect(store.persisted!.elements, isEmpty);
+      expect(store.document().elements, isEmpty);
       await _shortcut(tester, redo: true);
       expect(find.byType(type), findsOneWidget);
       expect(_toolSelected(tester, tool), isFalse);
@@ -574,7 +573,7 @@ void main() {
   }
 
   testWidgets('transient model state does not persist', (tester) async {
-    final store = TestLibraryStore(_document());
+    final store = TestCanvasStore(_document());
     await pumpCanvas(tester, store);
     final model = _stroke(tester)..setSelected(value: true);
     await pumpPastSave(tester);
@@ -586,7 +585,7 @@ void main() {
   });
 
   testWidgets('Undo interrupts a held object drag and preserves Redo', (tester) async {
-    final store = TestLibraryStore(
+    final store = TestCanvasStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [
@@ -632,7 +631,7 @@ void main() {
   testWidgets('undo and redo restore and persist canvas operations', (
     tester,
   ) async {
-    final store = TestLibraryStore(_document());
+    final store = TestCanvasStore(_document());
     await pumpCanvas(tester, store);
 
     final controller = canvasController(tester);
@@ -651,7 +650,7 @@ void main() {
     expect(controller.getInfo(restored.data.id).gsPosition, restored.canvasPosition);
     expect(controller.childOrder, ['pen-0']);
     await pumpPastSave(tester);
-    expect(store.persisted!.elements, hasLength(1));
+    expect(store.document().elements, hasLength(1));
 
     await _shortcut(tester, redo: true);
     expect(find.byType(PenElementView), findsNothing);
@@ -666,7 +665,7 @@ void main() {
   testWidgets('a drag is one step and a new operation clears redo', (
     tester,
   ) async {
-    final store = TestLibraryStore(_document());
+    final store = TestCanvasStore(_document());
     await pumpCanvas(tester, store);
     final start = _stroke(tester).data.position;
 
@@ -695,7 +694,7 @@ void main() {
   });
 
   testWidgets('typing before and after a code resize forms three canvas operations', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_codeDocument()));
+    await pumpCanvas(tester, TestCanvasStore(_codeDocument()));
     final tool = tester.widgetList<CodeElementView>(find.byType(CodeElementView)).first;
     tool.onEdit();
     await tester.pumpAndSettle();
@@ -727,7 +726,7 @@ void main() {
   });
 
   testWidgets('viewport navigation preserves the current content history group', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore(_codeDocument()));
+    await pumpCanvas(tester, TestCanvasStore(_codeDocument()));
     final tool = tester.widgetList<CodeElementView>(find.byType(CodeElementView)).first;
     tool.onEdit();
     await tester.pumpAndSettle();
@@ -752,7 +751,7 @@ void main() {
   });
 
   testWidgets('font choice is one undo step and restores the saved family', (tester) async {
-    final store = TestLibraryStore(_textDocument());
+    final store = TestCanvasStore(_textDocument());
     await pumpCanvas(tester, store);
     TextEditorResources model() => textBlock(tester);
     final savedFamily = model().data.style.fontFamily;
@@ -778,7 +777,7 @@ void main() {
   });
 
   testWidgets('text background choices persist as individual undo steps', (tester) async {
-    final store = TestLibraryStore(_textDocument());
+    final store = TestCanvasStore(_textDocument());
     await pumpCanvas(tester, store);
     TextEditorResources model() => textBlock(tester);
     Future<void> choose(String label) => _chooseBackground(tester, 'text-background-select', label);
@@ -820,7 +819,7 @@ void main() {
   });
 
   testWidgets('code background choices persist as individual undo steps', (tester) async {
-    final store = TestLibraryStore(
+    final store = TestCanvasStore(
       _codeDocument().withElements((elements) => elements[0] = elements[0].copyWith(autoArrange: false)),
     );
     await pumpCanvas(tester, store);
@@ -865,7 +864,7 @@ void main() {
 
     final saved = CanvasDocument.fromJson(store.persisted!.toJson());
     await tester.pumpWidget(const SizedBox());
-    await pumpCanvas(tester, TestLibraryStore(saved));
+    await pumpCanvas(tester, TestCanvasStore(saved));
     expect(model().background, BlockBackgroundKind.glass);
     expect(model().showControls, isFalse);
   });

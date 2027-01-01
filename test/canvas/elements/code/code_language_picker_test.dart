@@ -18,7 +18,7 @@ void main() {
       const source = 'final value = 1;';
       await pumpCanvas(
         tester,
-        TestLibraryStore(
+        TestCanvasStore(
           CanvasDocument(
             background: CanvasBackgroundKind.plain,
             elements: [

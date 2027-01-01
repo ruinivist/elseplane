@@ -9,7 +9,6 @@ import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:flutter/widgets.dart';
@@ -53,7 +52,7 @@ void main() {
   late NativePublisher publisher;
   late _Images images;
   late Attachments attachments;
-  late TestLibraryStore store;
+  late TestCanvasStore store;
   late List<String> errors;
   late bool interlocked;
 
@@ -84,7 +83,7 @@ void main() {
     attachments = Attachments(images);
     errors = [];
     interlocked = false;
-    store = TestLibraryStore();
+    store = TestCanvasStore();
     library = LibraryController(
       store: store,
       attachments: attachments,
@@ -110,7 +109,7 @@ void main() {
     await start();
     expect(publisher.paused, isTrue);
     expect(publisher.conflict!.paths.join(), contains('Untitled'));
-    await library.create(const CanvasFile(id: 'folder', name: 'Projects'));
+    await library.create(testFolder('folder', 'Projects').entry);
     expect(errors, hasLength(1));
     expect(file.readAsStringSync(), 'external');
     await publisher.retry(overwrite: publisher.conflict);
@@ -132,19 +131,18 @@ void main() {
     );
     await images.write(key, Uint8List.fromList([1]));
     final first = library.library.currentId;
-    await library.create(CanvasFile(id: 'map', name: 'Map', document: document));
+    await createCanvas(library, 'map', 'Map', document: document);
     final gate = images.gate = Completer<void>();
     final enabling = enable();
     await images.reading.future;
-    await library.select(first);
-    await library.flush();
+    await library.openCanvas(first);
     gate.complete();
     await enabling;
     await _until(publisher, () => !publisher.busy);
     expect(images.reads, hasLength(2), reason: 'One preparation and one write, even with selection during capture.');
     var notifications = 0;
     publisher.addListener(() => notifications++);
-    await library.select('map');
+    await library.openCanvas('map');
     expect(notifications, 0);
     final file = File('$root/Elseplane/Map.canvas.json');
     final saved = file.readAsStringSync();
@@ -172,7 +170,7 @@ void main() {
       background: CanvasBackgroundKind.plain,
       elements: [MediaElementData(id: 'image', position: Offset.zero, width: 120, url: key)],
     );
-    await library.create(CanvasFile(id: 'map', name: 'Map', document: document));
+    await createCanvas(library, 'map', 'Map', document: document);
     await enable();
     final file = File('$root/Elseplane/$key');
     expect(file.existsSync(), isFalse);
@@ -289,7 +287,7 @@ void main() {
     });
     await _until(publisher, () => publisher.pushing);
     expect(interlocked, isFalse);
-    await library.create(const CanvasFile(id: 'notes', name: 'Notes'));
+    await library.create(testFolder('notes', 'Notes').entry);
     await _until(publisher, () => !publisher.busy);
     expect(Directory('$root/Elseplane/Notes').existsSync(), isTrue);
     await publishing;
@@ -314,7 +312,7 @@ void main() {
   testWidgets('Linux Settings exposes publishing without a title action', (tester) async {
     await tester.pumpWidget(
       ElseplaneApp(
-        libraryStore: TestLibraryStore(),
+        libraryStore: TestCanvasStore(),
         attachmentStore: images,
         publisher: nativePublisher(support),
       ),

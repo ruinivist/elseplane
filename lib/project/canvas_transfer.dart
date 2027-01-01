@@ -112,11 +112,10 @@ final class TransferIssue {
 }
 
 final class TransferMerge {
-  TransferMerge({required this.candidate, required this.expectedChangeRevision, required Set<String> overwritePaths})
+  TransferMerge({required this.candidate, required Set<String> overwritePaths})
     : overwritePaths = Set.unmodifiable(overwritePaths);
 
   final TransferImport candidate;
-  final int expectedChangeRevision;
   final Set<String> overwritePaths;
 }
 

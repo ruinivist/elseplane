@@ -32,10 +32,13 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
   // ---------- State ----------
 
   CanvasLibrary get _library => widget.controller.library;
-  late final Set<String> _expanded = _library.path(_library.currentId).map((file) => file.id).toSet();
+  late final Set<String> _expanded = {
+    if (_library.hasCanvas(widget.controller.openId))
+      for (final file in _library.path(widget.controller.openId)) file.id,
+  };
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
-  CanvasFile? _editing;
+  LibraryEntry? _editing;
   String? _error;
   var _busy = false;
 
@@ -48,7 +51,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
 
   // ---------- Actions ----------
 
-  void _edit(CanvasFile file) {
+  void _edit(LibraryEntry file) {
     setState(() {
       _editing = file;
       _error = null;
@@ -60,12 +63,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
   }
 
   void _create({required bool folder, String? parentId}) => _edit(
-    CanvasFile(
-      id: const Uuid().v4(),
-      name: '',
-      parentId: parentId,
-      document: folder ? null : CanvasLibrary.emptyDocument,
-    ),
+    LibraryEntry(id: const Uuid().v4(), name: '', isFolder: folder, parentId: parentId),
   );
 
   void _cancelEdit() => setState(() {
@@ -93,19 +91,20 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     }
     final file = editing.copyWith(name: _name.text.trim());
     final exists = _library.files.any((entry) => entry.id == file.id);
-    final selectedId = openId ?? (!exists && !file.isFolder ? file.id : null);
-    if (!await _save(() async {
-          if (exists) {
-            await widget.controller.rename(file.id, file.name, openId: selectedId);
-          } else {
-            await widget.controller.create(file, openId: selectedId);
-          }
-        }) ||
+    if (!await _save(
+          () => exists
+              ? widget.controller.rename(file.id, file.name)
+              : widget.controller.create(file, open: openId == null),
+        ) ||
         !mounted) {
       return false;
     }
     setState(() => _editing = null);
-    if (selectedId != null || close) Navigator.of(context).pop(selectedId);
+    if (openId != null) {
+      await _open(openId);
+    } else if (close || !exists && !file.isFolder) {
+      Navigator.of(context).pop();
+    }
     return true;
   }
 
@@ -114,8 +113,8 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
       await _saveName(openId: id);
       return;
     }
-    if (!await _save(() => widget.controller.select(id)) || !mounted) return;
-    Navigator.of(context).pop(id);
+    if (!await _save(() => widget.controller.openCanvas(id)) || !mounted) return;
+    Navigator.of(context).pop();
   }
 
   Future<bool> _commitPendingEdit() async {
@@ -139,10 +138,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
 
   Future<void> _createDemo() async {
     if (!kDebugMode || _busy || !await _commitPendingEdit() || !mounted) return;
-    final saved = await _save(() async {
-      await widget.controller.createDemo();
-    });
-    if (saved && mounted) Navigator.of(context).pop(_library.currentId);
+    if (await _save(widget.controller.createDemo) && mounted) Navigator.of(context).pop();
   }
 
   void _close() {
@@ -212,7 +208,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     }
   }
 
-  Future<void> _delete(CanvasFile file) async {
+  Future<void> _delete(LibraryEntry file) async {
     final confirmed = await showConfirmation(
       context,
       title: 'Delete “${file.name}”?',
@@ -221,15 +217,10 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
       danger: true,
     );
     if (!confirmed || !mounted) return;
-    String? selectedId;
-    if (!await _save(() async {
-          selectedId = await widget.controller.delete(file.id);
-        }) ||
-        !mounted) {
-      return;
-    }
+    final openId = widget.controller.openId;
+    if (!await _save(() => widget.controller.delete(file.id)) || !mounted) return;
     setState(() => _editing = null);
-    if (selectedId != null) Navigator.of(context).pop(selectedId);
+    if (widget.controller.openId != openId) Navigator.of(context).pop();
   }
 
   // ---------- Rendering ----------
@@ -249,7 +240,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<String>(
+  Widget build(BuildContext context) => PopScope<void>(
     canPop: !_busy && _editing == null,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && _editing != null && !_busy) unawaited(_saveName(close: true));
@@ -265,7 +256,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
           child: FileTreePopup(
             enabled: !_busy,
             nodes: _nodes(null),
-            selectedId: _library.currentId,
+            selectedId: widget.controller.openId,
             expandedIds: _expanded,
             editingId: _editing?.id,
             error: _error,

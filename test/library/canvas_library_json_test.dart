@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:elseplane/library/library_list.dart';
+import 'package:elseplane/library/canvas_library.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/error_matchers.dart';
@@ -28,7 +28,7 @@ void main() {
       [entry('folder', kind: 'folder'), entry('a', parentId: 'folder', githubBaseline: baseline)],
       {'githubDestination': testGitHubDestination.toJson()},
     );
-    expect(LibraryList.fromJson(jsonDecode(jsonEncode(json))).toJson(), json);
+    expect(CanvasLibrary.fromJson(jsonDecode(jsonEncode(json))).toJson(), json);
   });
 
   test('refuses invalid lists', () {
@@ -61,7 +61,7 @@ void main() {
       ),
     ]) {
       expect(
-        () => LibraryList.fromJson(jsonDecode(jsonEncode(json))),
+        () => CanvasLibrary.fromJson(jsonDecode(jsonEncode(json))),
         throwsFormatExceptionWith(message),
         reason: message,
       );

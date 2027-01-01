@@ -643,7 +643,7 @@ void main() {
   for (final width in [1200.0, 500.0]) {
     testWidgets('shape options fit four per row at ${width.toInt()}px', (tester) async {
       setViewSize(tester, Size(width, 800));
-      await pumpCanvas(tester, TestLibraryStore());
+      await pumpCanvas(tester, TestCanvasStore());
       await tester.tap(find.byKey(const ValueKey('toolbar-shape')));
       await tester.pumpAndSettle();
 
@@ -658,7 +658,7 @@ void main() {
 
   testWidgets('fill palette supports presets, custom alpha, clearing, and undo', (tester) async {
     setViewSize(tester, const Size(1200, 1000));
-    final store = TestLibraryStore();
+    final store = TestCanvasStore();
     await pumpCanvas(tester, store);
     await tester.tap(find.byKey(const ValueKey('toolbar-shape')));
     await tester.pumpAndSettle();
@@ -714,7 +714,7 @@ void main() {
   });
 
   testWidgets('shape tool places and selects one shape per use and keeps its last options', (tester) async {
-    await pumpCanvas(tester, TestLibraryStore());
+    await pumpCanvas(tester, TestCanvasStore());
     bool selected(String key) => tester.widget<ToolbarButton>(find.byKey(ValueKey(key))).selected;
     final shapes = find.byType(ShapeElementView);
 
@@ -852,8 +852,8 @@ ShapeElementData _stylingShape() => ShapeElementData(
   strokeWidth: 2,
 );
 
-Future<TestLibraryStore> _pumpShape(WidgetTester tester, ShapeElementData shape) async {
-  final store = TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [shape]));
+Future<TestCanvasStore> _pumpShape(WidgetTester tester, ShapeElementData shape) async {
+  final store = TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [shape]));
   await pumpCanvas(tester, store);
   return store;
 }

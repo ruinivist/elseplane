@@ -31,7 +31,7 @@ final shape = ShapeElementData(
 Future<EditorSession> mount(WidgetTester tester, List<CanvasElementData> elements) async {
   await pumpCanvas(
     tester,
-    TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
+    TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements)),
   );
   await tester.pumpAndSettle();
   return canvasSession(tester);
@@ -401,7 +401,7 @@ void main() {
     String? cut;
     await pumpCanvas(
       tester,
-      TestLibraryStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [frame, member])),
+      TestCanvasStore(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [frame, member])),
       writeClipboardText: (text) async => cut = text,
     );
     await tester.pumpAndSettle();

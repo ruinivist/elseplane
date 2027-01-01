@@ -10,7 +10,7 @@ import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
@@ -33,7 +33,7 @@ const _route = '/s/gh/owner/repo/Guides/Demo.canvas.json?branch=main';
 
 void main() {
   testWidgets('edits and exports a temporary canvas, then opens the library without saving it', (tester) async {
-    final store = _CountingLibraryStore();
+    final store = _CountingStore();
     final persistentImages = TestAttachmentStore();
     final files = _ExportFiles();
     final firstImage = Completer<http.Response>();
@@ -106,7 +106,7 @@ void main() {
     expect(web.window.location.pathname, '/');
     expect(store.loads, 1);
     expect(canvasProvided<AppearanceController?>(tester), isNotNull);
-    expect(store.library.current.name, 'Untitled');
+    expect(store.current.name, 'Untitled');
     expect(store.persisted, isNull);
   });
 
@@ -115,7 +115,7 @@ void main() {
     _setLocation(_route);
     await tester.pumpWidget(
       ElseplaneApp(
-        libraryStore: TestLibraryStore(),
+        libraryStore: TestCanvasStore(),
         attachmentStore: persistentImages,
         createShareHttpClient: () => MockClient(
           (request) async => request.url.path.endsWith('.canvas.json') ? _documentResponse() : http.Response('', 404),
@@ -149,7 +149,7 @@ void main() {
   });
 
   testWidgets('shows Not found without starting the local workspace or guessing a path', (tester) async {
-    final store = _CountingLibraryStore();
+    final store = _CountingStore();
     final requests = <Uri>[];
     _setLocation(_route);
     await tester.pumpWidget(
@@ -197,13 +197,13 @@ http.Response _documentResponse() => http.Response(
   200,
 );
 
-class _CountingLibraryStore extends TestLibraryStore {
+class _CountingStore extends TestCanvasStore {
   int loads = 0;
 
   @override
-  Future<CanvasLibrary?> load() {
+  Future<T> transaction<T>(Future<T> Function(StoreRecords records) action, {required bool write}) {
     loads++;
-    return super.load();
+    return super.transaction(action, write: write);
   }
 }
 

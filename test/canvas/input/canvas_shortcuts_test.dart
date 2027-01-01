@@ -22,7 +22,7 @@ void main() {
       var reads = 0;
       await pumpCanvas(
         tester,
-        TestLibraryStore(document),
+        TestCanvasStore(document),
         platform: platform,
         writeClipboardText: (_) async => writes++,
         readClipboard: () async {

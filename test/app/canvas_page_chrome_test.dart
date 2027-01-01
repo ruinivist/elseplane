@@ -310,7 +310,7 @@ Future<List<Element>> _rebuiltChrome(WidgetTester tester, Future<void> Function(
 
 Future<EditorSession> _pump(WidgetTester tester) async {
   setViewSize(tester, const Size(1400, 900));
-  await pumpCanvas(tester, TestLibraryStore(_document()));
+  await pumpCanvas(tester, TestCanvasStore(_document()));
   await tester.pumpAndSettle();
   return canvasSession(tester);
 }

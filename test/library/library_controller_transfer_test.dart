@@ -15,13 +15,13 @@ const _referenceB = 'attachments/00000000-0000-4000-8000-000000000002.png';
 const _referenceC = 'attachments/00000000-0000-4000-8000-000000000003.png';
 
 void main() {
-  late TestLibraryStore store;
+  late TestCanvasStore store;
   late TestAttachmentStore attachments;
   late TestProjectFiles files;
   late LibraryController controller;
 
   setUp(() async {
-    store = TestLibraryStore.empty();
+    store = TestCanvasStore.empty();
     attachments = TestAttachmentStore();
     files = TestProjectFiles();
     controller = LibraryController(
@@ -33,26 +33,11 @@ void main() {
   });
   tearDown(() => controller.dispose());
 
-  test('revision covers accepted edits, flushes, load, and published mutations', () async {
-    final loadedRevision = controller.changeRevision;
-    controller.updateDocument(controller.library.currentId, _document());
-    expect(controller.changeRevision, loadedRevision + 1);
-    await controller.flush();
-    expect(controller.changeRevision, loadedRevision + 2);
-    await controller.create(const CanvasFile(id: 'new-folder', name: 'New folder'));
-    expect(controller.changeRevision, loadedRevision + 3);
-    await controller.load();
-    expect(controller.changeRevision, loadedRevision + 4);
-  });
-
   test('preview and apply preserve local state and overwrite only exact paths', () async {
-    await controller.create(const CanvasFile(id: 'local-folder', name: 'Local'));
-    await controller.create(
-      CanvasFile(id: 'local-map', name: 'Map', parentId: 'local-folder', document: _document()),
-    );
+    await controller.create(testFolder('local-folder', 'Local').entry);
+    await createCanvas(controller, 'local-map', 'Map', parentId: 'local-folder', document: _document());
     await controller.setGitHubDestination(testGitHubDestination);
     final selectedId = controller.library.currentId;
-    final token = controller.documentToken;
     store.writes.clear();
 
     final candidate = testTransferImport(
@@ -68,7 +53,6 @@ void main() {
     );
     final merge = await controller.previewTransferImport(candidate);
     expect(merge.overwritePaths, {'Local/Map.canvas.json'});
-    expect(merge.expectedChangeRevision, controller.changeRevision);
 
     final result = await controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
 
@@ -76,42 +60,40 @@ void main() {
     expect(result.metadataSaved, isTrue);
     expect(attachments.writes, [_referenceB, _referenceA]);
     expect(store.writes, hasLength(1));
-    expect(controller.library.currentId, selectedId);
+    expect(controller.openId, selectedId);
     expect(controller.library.githubDestination?.toJson(), testGitHubDestination.toJson());
-    expect(controller.library.file('local-map').document, same(candidate.canvases['Local/Map.canvas.json']));
+    expect(store.document('local-map'), candidate.canvases['Local/Map.canvas.json']);
     expect(controller.library.file('local-folder').id, 'local-folder');
     expect(
       controller.library.file(controller.library.files.singleWhere((file) => file.name == 'Archive').id).isFolder,
       isTrue,
     );
     expect(controller.library.files.any((file) => file.id == 'local-map' && file.name == 'Guide'), isFalse);
-    expect(controller.documentToken, isNot(same(token)));
-    expect(controller.library.files.any((file) => file.id == selectedId), isTrue);
+    expect(controller.document, same(candidate.canvases['Local/Map.canvas.json']));
   });
 
-  test('wrong confirmation and stale preview return preparation failures before import writes', () async {
-    final candidate = testTransferImport(
-      canvases: {
-        'Imported.canvas.json': _imageDocument([_referenceA]),
-      },
-      attachments: {
-        _referenceA: Uint8List.fromList([4]),
-      },
+  test('an import never replaces a canvas that was not confirmed', () async {
+    final merge = await controller.previewTransferImport(
+      testTransferImport(
+        canvases: {
+          'Imported.canvas.json': _imageDocument([_referenceA]),
+        },
+        attachments: {
+          _referenceA: Uint8List.fromList([4]),
+        },
+      ),
     );
-    final merge = await controller.previewTransferImport(candidate);
-    final wrong = await controller.importTransfer(merge, confirmedOverwritePaths: {'unexpected.canvas.json'});
-    expect(wrong.failure?.stage, TransferFailureStage.preparation);
-    expect(wrong.failure?.reason, 'Overwrite confirmation does not match preview');
-    expect(attachments.writes, isEmpty);
-    expect(store.writes, isEmpty);
+    expect(merge.overwritePaths, isEmpty);
+    await createCanvas(controller, 'imported', 'Imported', document: _document());
+    final saved = store.saved;
 
-    final staleMerge = await controller.previewTransferImport(candidate);
-    controller.updateDocument(controller.library.currentId, _document(CanvasBackgroundKind.dotGrid));
-    final stale = await controller.importTransfer(staleMerge, confirmedOverwritePaths: const {});
-    expect(stale.failure?.stage, TransferFailureStage.preparation);
-    expect(stale.failure?.reason, 'Library changed since preview');
-    expect(attachments.writes, isEmpty);
-    expect(controller.library.files.any((file) => file.name == 'Imported'), isFalse);
+    final result = await controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
+
+    expect(result.failure?.stage, TransferFailureStage.publication);
+    expect(result.failure?.reason, 'Library changed during import');
+    expect(result.metadataSaved, isFalse);
+    expect(store.saved, saved);
+    expect(controller.document, _document());
   });
 
   test('image failure stops in sorted order and leaves the library alone', () async {
@@ -138,70 +120,68 @@ void main() {
     expect(store.writes, isEmpty);
   });
 
-  test('a pending edit during image writes invalidates before metadata save', () async {
-    final candidate = testTransferImport(
-      canvases: {
-        'Imported.canvas.json': _imageDocument([_referenceA]),
-      },
-      attachments: {
-        _referenceA: Uint8List.fromList([1]),
-      },
+  test('an edit while pictures are stored is kept beside the imported canvas', () async {
+    final merge = await controller.previewTransferImport(
+      testTransferImport(
+        canvases: {
+          'Imported.canvas.json': _imageDocument([_referenceA]),
+        },
+        attachments: {
+          _referenceA: Uint8List.fromList([1]),
+        },
+      ),
     );
-    final merge = await controller.previewTransferImport(candidate);
     final write = attachments.pauseNextWrite();
 
     final importing = controller.importTransfer(merge, confirmedOverwritePaths: const {});
     await write.started.future;
-    controller.updateDocument(controller.library.currentId, _document(CanvasBackgroundKind.dotGrid));
+    final typed = _document();
+    controller.update(typed);
     write.release.complete();
-    final result = await importing;
 
-    expect(result.failure?.stage, TransferFailureStage.publication);
-    expect(result.failure?.reason, 'Library changed during import');
-    expect(result.metadataSaved, isFalse);
-    expect(store.writes, isEmpty);
-    expect(controller.library.files.any((file) => file.name == 'Imported'), isFalse);
-    await controller.flush();
+    expect((await importing).metadataSaved, isTrue);
+    expect(controller.document, same(typed));
+    expect(store.document(controller.openId), typed);
+    expect(store.library.canvasPaths.keys, ['Untitled.canvas.json', 'Imported.canvas.json']);
   });
 
-  test('edits during a failed metadata save remain pending for retry', () async {
-    final currentId = controller.library.currentId;
-    final originalToken = controller.documentToken;
-    final candidate = testTransferImport(
-      canvases: {
-        'Untitled.canvas.json': _imageDocument([_referenceA]),
-      },
-      attachments: {
-        _referenceA: Uint8List.fromList([1]),
-      },
+  test('a failed import over the open canvas leaves it and its later edits alone', () async {
+    final stored = _document();
+    controller.update(stored);
+    final merge = await controller.previewTransferImport(
+      testTransferImport(
+        canvases: {
+          'Untitled.canvas.json': _imageDocument([_referenceA]),
+        },
+        attachments: {
+          _referenceA: Uint8List.fromList([1]),
+        },
+      ),
     );
-    final merge = await controller.previewTransferImport(candidate);
     final save = store.pauseNextSave();
     store.failSaves = true;
 
     final importing = controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
     await save.started.future;
-    controller.updateDocument(currentId, _document(CanvasBackgroundKind.dotGrid));
+    expect(controller.document, same(stored));
+    final typed = _document(CanvasBackgroundKind.dotGrid);
+    controller.update(typed);
     save.release.complete();
     final result = await importing;
 
     expect(result.failure?.stage, TransferFailureStage.publication);
     expect(result.failure?.reason, 'Library save failed');
-    expect(controller.documentToken, same(originalToken));
-    expect(controller.library.file(currentId).document, isNot(same(candidate.canvases['Untitled.canvas.json'])));
-    expect(controller.isDirty, isTrue);
+    expect(controller.document, same(typed));
+    expect(store.document(), stored);
     store.failSaves = false;
-    await controller.flush();
-    expect(controller.isDirty, isFalse);
-    expect(controller.library.file(currentId).document?.background, CanvasBackgroundKind.dotGrid);
+    await controller.save();
+    expect(store.document(), typed);
   });
 
   test('moving and renaming canvases and folders touches no pictures', () async {
-    await controller.create(const CanvasFile(id: 'source', name: 'Source'));
-    await controller.create(const CanvasFile(id: 'destination', name: 'Destination'));
-    await controller.create(
-      CanvasFile(id: 'map', name: 'Map', parentId: 'source', document: _imageDocument([_referenceA])),
-    );
+    await controller.create(testFolder('source', 'Source').entry);
+    await controller.create(testFolder('destination', 'Destination').entry);
+    await createCanvas(controller, 'map', 'Map', parentId: 'source', document: _imageDocument([_referenceA]));
     attachments.files[_referenceA] = Uint8List.fromList([9]);
 
     await controller.move('map', parentId: 'destination');
@@ -210,7 +190,7 @@ void main() {
 
     expect(attachments.reads, isEmpty);
     expect(attachments.writes, isEmpty);
-    await controller.exportCanvas('map');
+    await controller.exportCanvas();
     final exported = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(exported.canvases.keys, {'Work/Renamed.canvas.json'});
     expect(await exported.readAttachment('Work/$_referenceA'), [9]);
@@ -242,11 +222,9 @@ void main() {
         return controller.library;
       }
 
-      CanvasFile map(CanvasLibrary library, String folder) => library.files.singleWhere(
-        (file) => !file.isFolder && library.serializedPath(file.id) == '$folder/Map.canvas.json',
-      );
-      List<String> urls(CanvasFile file) => [
-        for (final media in file.document!.elements.cast<MediaElementData>()) media.url,
+      String map(CanvasLibrary library, String folder) => library.canvasPaths['$folder/Map.canvas.json']!;
+      List<String> urls(String id) => [
+        for (final media in store.document(id).elements.cast<MediaElementData>()) media.url,
       ];
 
       final imported = await import();
@@ -259,16 +237,21 @@ void main() {
       expect(attachments.files[renamed], second);
       // Each baseline is the document as GitHub has it.
       for (final folder in ['A', 'B']) {
-        expect(map(imported, folder).githubBaseline!.document, candidate.canvases['$folder/Map.canvas.json']);
+        expect(store.committed(map(imported, folder)), candidate.canvases['$folder/Map.canvas.json']);
       }
 
+      final documents = [
+        for (final folder in ['A', 'B']) store.document(map(imported, folder)),
+      ];
       attachments.writes.clear();
       final again = await import();
       expect(attachments.writes, isEmpty);
       for (final folder in ['A', 'B']) {
-        expect(map(again, folder).id, map(imported, folder).id);
-        expect(map(again, folder).document, map(imported, folder).document);
+        expect(map(again, folder), map(imported, folder));
       }
+      expect([
+        for (final folder in ['A', 'B']) store.document(map(again, folder)),
+      ], documents);
 
       await controller.exportLibrary();
       final exported = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
@@ -278,13 +261,11 @@ void main() {
   }
 
   test('current and library exports use one root-relative transfer ZIP', () async {
-    await controller.create(const CanvasFile(id: 'projects', name: 'Projects'));
-    await controller.create(
-      CanvasFile(id: 'map', name: 'Map', parentId: 'projects', document: _imageDocument([_referenceA])),
-    );
+    await controller.create(testFolder('projects', 'Projects').entry);
+    await createCanvas(controller, 'map', 'Map', parentId: 'projects', document: _imageDocument([_referenceA]));
     attachments.files[_referenceA] = Uint8List.fromList([7]);
 
-    expect(await controller.exportCanvas('map'), isFalse);
+    expect(await controller.exportCanvas(), isFalse);
     expect(files.saved?.name, 'canvas.elseplane.zip');
     expect(files.saved?.mimeType, 'application/zip');
     final current = await decodeTransfer(ZipTransferSource(files.saved!.bytes));

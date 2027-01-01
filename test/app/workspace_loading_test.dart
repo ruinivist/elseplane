@@ -8,8 +8,7 @@ import 'package:elseplane/canvas/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
-import 'package:elseplane/library/canvas_library.dart';
-import 'package:elseplane/library/library_store.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/gestures.dart';
@@ -23,7 +22,7 @@ void main() {
   testWidgets('a saved canvas reopens with every element type, in order and unselected', (tester) async {
     setViewSize(tester, const Size(1600, 1200));
     final saved = _everyElementType();
-    final store = TestLibraryStore(CanvasDocument.fromJson(jsonDecode(jsonEncode(saved.toJson()))));
+    final store = TestCanvasStore(CanvasDocument.fromJson(jsonDecode(jsonEncode(saved.toJson()))));
     await pumpElseplaneApp(tester, libraryStore: store);
     await tester.pumpAndSettle();
     await pumpPastSave(tester);
@@ -63,11 +62,11 @@ void main() {
     await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
     await pumpPastSave(tester);
     expect(find.byType(TextElementView), findsNothing);
-    expect(store.saveCalls, 0);
+    expect(store.writeCalls, 1, reason: 'Only the failed load may ask to write.');
   });
 
   testWidgets('a continuing save failure shows one card until a save succeeds', (tester) async {
-    final store = TestLibraryStore(
+    final store = TestCanvasStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [
@@ -180,14 +179,12 @@ CanvasDocument _everyElementType() => CanvasDocument(
   ],
 );
 
-class _UnreadableWorkspaceStore implements LibraryStore {
-  int saveCalls = 0;
+class _UnreadableWorkspaceStore extends TestCanvasStore {
+  int writeCalls = 0;
 
   @override
-  Future<CanvasLibrary?> load() async => throw const FormatException('Invalid saved library');
-
-  @override
-  Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
-    saveCalls++;
+  Future<T> transaction<T>(Future<T> Function(StoreRecords records) action, {required bool write}) async {
+    if (write) writeCalls++;
+    throw const FormatException('Invalid saved library');
   }
 }

@@ -43,7 +43,7 @@ void main() {
             ),
           );
         }
-        await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
+        await pumpCanvas(tester, TestCanvasStore(document), attachmentStore: attachments);
         final text = media ? null : textBlock(tester);
         final image = media ? mediaBlock(tester) : null;
         await tester.tap(
@@ -72,7 +72,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         mediaDocument().withElements(
           (elements) => elements.add(
             TextElementData(
@@ -103,7 +103,7 @@ void main() {
     const source = 'foo://x me';
     await pumpCanvas(
       tester,
-      TestLibraryStore(
+      TestCanvasStore(
         mediaDocument(
           MediaElementData(
             id: 'media',

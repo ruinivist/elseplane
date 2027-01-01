@@ -143,7 +143,7 @@ Future<void> _pumpBoxes(WidgetTester tester) async {
   );
   await pumpCanvas(
     tester,
-    TestLibraryStore(
+    TestCanvasStore(
       CanvasDocument(
         background: CanvasBackgroundKind.plain,
         elements: [box('a', const Offset(200, 150)), box('b', const Offset(320, 150))],

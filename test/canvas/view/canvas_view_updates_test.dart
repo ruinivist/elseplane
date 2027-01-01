@@ -443,7 +443,7 @@ const _viewSize = Size(1400, 900);
 
 Future<EditorSession> _pump(WidgetTester tester) async {
   setViewSize(tester, _viewSize);
-  await pumpCanvas(tester, TestLibraryStore(_document));
+  await pumpCanvas(tester, TestCanvasStore(_document));
   await tester.pumpAndSettle();
   return canvasSession(tester);
 }

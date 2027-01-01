@@ -1,14 +1,13 @@
-// Checks revision-aware saves, queued file operations, and transfer replacement.
-// Exercises the library controller independently of editor widgets and browser storage.
+// Checks when the open canvas is saved, and what file actions do to it and to the rest of the library.
 
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/error_matchers.dart';
@@ -17,71 +16,68 @@ import '../support/library_fixtures.dart';
 // ---------- Tests ----------
 
 void main() {
-  late TestLibraryStore store;
+  late TestCanvasStore store;
   late LibraryController controller;
 
   setUp(() async {
-    store = TestLibraryStore.empty();
-    controller = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    await controller.load();
-  });
-  tearDown(() => controller.dispose());
-
-  test('an older successful write cannot acknowledge a newer pending revision', () async {
-    final id = controller.library.currentId;
-    final first = _document(CanvasBackgroundKind.plain);
-    final second = _document(CanvasBackgroundKind.dotGrid);
-    final save = store.pauseNextSave();
-    controller.updateDocument(id, first);
-    final saving = controller.flush();
-    await save.started.future;
-    controller.updateDocument(id, second);
-    expect(store.writes.single.next.current.document, same(first));
-    expect(store.writes.single.previous, isNull);
-    expect(controller.isDirty, isTrue);
-    expect(controller.snapshot.current.document, same(second));
-    save.release.complete();
-    await saving;
-    expect(store.writes.map((write) => write.next.current.document), [first, second]);
-    expect(store.writes.last.previous, same(store.writes.first.next));
-    expect(controller.library.current.document, same(second));
-    expect(controller.isDirty, isFalse);
+    store = TestCanvasStore.holding([
+      testCanvas('a', 'A', document: _text('A1')),
+      testFolder('folder', 'Folder'),
+      testCanvas('b', 'B', parentId: 'folder', document: _text('B1')),
+    ]);
+    controller = await _open(store);
   });
 
-  test('failed autosave remains dirty and an explicit retry clears its error', () async {
-    store.failSaves = true;
-    final document = _document(CanvasBackgroundKind.plain);
-    final failed = Completer<void>();
-    controller.addListener(() {
-      if (controller.saveError != null && !failed.isCompleted) failed.complete();
+  // ---------- Saving ----------
+
+  for (final (name, store) in [
+    ('the first save', TestCanvasStore.empty()),
+    ('a later save', TestCanvasStore(_text('stored'))),
+  ]) {
+    test('an edit during $name is saved too', () async {
+      final controller = await _open(store);
+      final paused = store.pauseNextSave();
+      controller.update(_text('first'));
+      final saving = controller.save();
+      await paused.started.future;
+      final second = _text('second');
+      controller.update(second);
+      paused.release.complete();
+      await saving;
+      expect(controller.document, same(second));
+      await controller.save();
+      expect(store.document(), second);
+      expect(store.writes, hasLength(2));
     });
-    controller.updateDocument(controller.library.currentId, document);
-    await failed.future;
-    expect(controller.isDirty, isTrue);
-    expect(controller.saveError, isNotNull);
-    expect(controller.snapshot.current.document, same(document));
-    store.failSaves = false;
-    await controller.flush();
-    expect(store.writes.map((write) => write.previous), [null, null]);
-    expect(controller.library.current.document, same(document));
-    expect(controller.isDirty, isFalse);
-    expect(controller.saveError, isNull);
+  }
+
+  test('an edit writes only its canvas, and a file action only the list', () async {
+    store.writes.clear();
+    controller.update(_text('A2'));
+    await controller.save();
+    await controller.save();
+    await controller.rename('a', 'New');
+    await controller.move('b', parentId: null);
+    expect(store.writes, [
+      {'documents/a'},
+      {'list'},
+      {'list'},
+    ]);
+    expect(store.document('a'), _text('A2'));
+    expect(store.document('b'), _text('B1'));
   });
 
   for (final (source, start) in <(String, Future<void> Function(LibraryController))>[
-    ('an autosave', (controller) => controller.autosave()),
-    ('a flush', (controller) => controller.flush()),
-    ('a file operation', (controller) => controller.rename(controller.library.currentId, 'Renamed')),
+    ('the background', (controller) => controller.autosave()),
+    ('a requested save', (controller) => controller.save()),
+    ('a file action', (controller) => controller.rename(controller.openId, 'Renamed')),
   ]) {
-    testWidgets('an edit left unsaved by $source is tried again every 5 seconds until it saves', (tester) async {
-      final (store, controller) = await _loadedController();
+    testWidgets('an edit that $source could not save is tried again every 5 seconds', (tester) async {
+      final store = TestCanvasStore.empty();
+      final controller = await _open(store);
       store.failSaves = true;
-      final document = _document(CanvasBackgroundKind.plain);
-      controller.updateDocument(controller.library.currentId, document);
+      final document = _text('typed');
+      controller.update(document);
       unawaited(start(controller).catchError((Object _) {}));
       await tester.pump();
       expect(store.writes, hasLength(1));
@@ -91,267 +87,257 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
       expect(store.writes, hasLength(2));
       expect(controller.saveError, isNotNull);
+      expect(controller.document, same(document));
 
       store.failSaves = false;
       await tester.pump(const Duration(seconds: 5));
-      expect(store.library.current.document, same(document));
-      expect(controller.isDirty, isFalse);
+      expect(store.document(), document);
       expect(controller.saveError, isNull);
       // The test binding also fails this test if a timer is still running here.
     });
   }
 
   testWidgets('a new edit after a failed save does not wait for the retry', (tester) async {
-    final (store, controller) = await _loadedController();
+    final store = TestCanvasStore.empty();
+    final controller = await _open(store);
     store.failSaves = true;
-    final id = controller.library.currentId;
-    controller.updateDocument(id, _document(CanvasBackgroundKind.plain));
+    controller.update(_text('first'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(store.writes, hasLength(1));
 
     store.failSaves = false;
-    final newer = _document(CanvasBackgroundKind.dotGrid);
-    controller.updateDocument(id, newer);
+    controller.update(_text('second'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(store.library.current.document, same(newer));
+    expect(store.document(), _text('second'));
   });
 
-  testWidgets('no retry is left when a queued operation saves the edit', (tester) async {
-    final (store, controller) = await _loadedController();
-    store
-      ..failSaves = true
-      ..saveError = () {
-        store.failSaves = false;
-        return StateError('storage unavailable once');
-      };
-    final id = controller.library.currentId;
-    controller.updateDocument(id, _document(CanvasBackgroundKind.plain));
-    unawaited(controller.autosave());
-    unawaited(controller.rename(id, 'Renamed'));
-    await tester.pump();
-
-    expect(controller.library.current.name, 'Renamed');
-    expect(controller.isDirty, isFalse);
-    // The test binding fails this test if the retry timer is still running here.
-  });
-
-  testWidgets('nothing is tried again after disposal', (tester) async {
-    final (store, controller) = await _loadedController(dispose: false);
+  testWidgets('disposal saves the last edit and ends the retries', (tester) async {
+    final store = TestCanvasStore.empty();
+    final controller = await _open(store, dispose: false);
     store.failSaves = true;
-    controller.updateDocument(controller.library.currentId, _document(CanvasBackgroundKind.plain));
+    controller.update(_text('typed'));
     await tester.pump(const Duration(milliseconds: 300));
     controller.dispose();
     await tester.pump();
-    final attempts = store.writes.length;
+    expect(store.writes, hasLength(2));
     await tester.pump(const Duration(seconds: 10));
-    expect(store.writes, hasLength(attempts));
+    expect(store.writes, hasLength(2));
   });
 
-  test('queued file operations merge current metadata and retain captured file targets', () async {
-    final originalId = controller.library.currentId;
-    final other = CanvasFile(id: 'other', name: 'Other', document: CanvasLibrary.emptyDocument);
-    await controller.create(other, openId: originalId);
-    final save = store.pauseNextSave();
-    final first = _document(CanvasBackgroundKind.plain);
-    controller.updateDocument(originalId, first);
-    final saving = controller.flush();
-    await save.started.future;
-    final renaming = controller.rename(originalId, 'Renamed');
-    final selecting = controller.select(other.id);
-    save.release.complete();
-    await Future.wait([saving, renaming, selecting]);
-    final lateDocument = _document(CanvasBackgroundKind.dotGrid);
-    controller.updateDocument(originalId, lateDocument);
-    await controller.flush();
-    expect(controller.library.currentId, other.id);
-    expect(controller.library.file(originalId).name, 'Renamed');
-    expect(controller.library.file(originalId).document, same(lateDocument));
-    expect(controller.library.current.document, same(other.document));
+  test('a window that lost its canvas keeps its work and never writes it', () async {
+    final newer = await _open(store);
+    newer.update(_text('newer'));
+    await newer.save();
+
+    final late = _text('late');
+    controller.update(late);
+    final refused = throwsStateErrorWith('Could not save canvas');
+    await expectLater(controller.save(), refused);
+    final saved = store.saved;
+    await expectLater(controller.rename('b', 'New'), refused);
+    await expectLater(controller.openCanvas('b'), refused);
+    await controller.autosave();
+    expect(controller.saveError, isNotNull);
+    expect((controller.openId, controller.document), ('a', late));
+
+    newer.update(_text('newest'));
+    await newer.save();
+    expect(store.saved, {...saved, 'documents/a': isNot(saved['documents/a'])});
+    expect(store.document('a'), _text('newest'));
   });
 
-  test('ordinary file operations and edits preserve the GitHub destination', () async {
-    final id = controller.library.currentId;
-    await controller.setGitHubDestination(testGitHubDestination);
-    await controller.create(
-      const CanvasFile(id: 'folder', name: 'Folder'),
-      openId: id,
-    );
-    await controller.create(
-      CanvasFile(id: 'other', name: 'Other', parentId: 'folder', document: CanvasLibrary.emptyDocument),
-    );
-    await controller.rename(id, 'Renamed');
-    await controller.move(id, parentId: 'folder');
-    controller.updateDocument(id, _document(CanvasBackgroundKind.plain));
-    await controller.flush();
-    await controller.select('other');
+  // ---------- The first canvas ----------
 
-    expect(controller.library.githubDestination?.toJson(), testGitHubDestination.toJson());
-    expect(controller.library.file(id).document, isNotNull);
-  });
-
-  test('the first metadata save sends a full library with no previous snapshot', () async {
-    final initial = controller.library;
+  test('moving around an untouched first canvas stores nothing, but its view is stored with it', () async {
+    final store = TestCanvasStore.empty();
+    final controller = await _open(store);
+    const view = (offset: Offset(18, -9), scale: 1.25);
+    controller.update(controller.document.copyWith(viewport: view));
+    await controller.save();
+    expect(store.writes, isEmpty);
 
     await controller.setGitHubDestination(testGitHubDestination);
-
-    expect(store.writes, hasLength(1));
-    expect(store.writes.single.previous, isNull);
-    expect(store.writes.single.next.current.document, same(initial.current.document));
-    expect(store.writes.single.next.githubDestination?.toJson(), testGitHubDestination.toJson());
+    expect(store.document().viewport, view);
+    expect(store.library.githubDestination!.toJson(), testGitHubDestination.toJson());
   });
 
-  test('the first write after load uses the loaded library as previous', () async {
-    controller.dispose();
-    final saved = CanvasLibrary.initial();
-    store = TestLibraryStore.withLibrary(saved);
-    controller = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    await controller.load();
-
-    await controller.rename(saved.currentId, 'Loaded');
-
-    expect(store.writes.single.previous, same(saved));
-    expect(store.writes.single.next.current.name, 'Loaded');
+  test('two untouched new canvases in a row are both stored and open again', () async {
+    final store = TestCanvasStore.empty();
+    final controller = await _open(store);
+    final first = controller.openId;
+    await controller.create(const LibraryEntry(id: 'second', name: 'Second', isFolder: false));
+    await controller.create(const LibraryEntry(id: 'third', name: 'Third', isFolder: false));
+    expect(store.library.canvases.map((file) => file.name), ['Untitled', 'Second', 'Third']);
+    for (final id in [first, 'second']) {
+      await controller.openCanvas(id);
+      controller.update(_text(id));
+      await controller.save();
+      expect(store.document(id), _text(id));
+    }
   });
 
-  test('GitHub baseline saves compare against the published library', () async {
-    final id = controller.library.currentId;
-    await controller.setGitHubDestination(testGitHubDestination);
-    final previous = controller.library;
-    final baseline = GitHubBaseline(
-      testGitHubDestination,
-      '${previous.current.name}.canvas.json',
-      previous.current.document!,
-    );
-
-    await controller.saveGitHubBaseline(id, baseline);
-
-    expect(store.writes.last.previous, same(previous));
-    expect(store.writes.last.next.file(id).githubBaseline, same(baseline));
-    expect(store.writes.last.next.file(id).document, same(previous.file(id).document));
+  test('two windows that start without a library both keep their first canvas', () async {
+    final store = TestCanvasStore.empty();
+    final (first, second) = (await _open(store), await _open(store));
+    for (final (window, text) in [(first, 'one'), (second, 'two')]) {
+      window.update(_text(text));
+      await window.save();
+    }
+    expect(store.library.canvases.map((file) => (file.name, store.document(file.id))), [
+      ('Untitled', _text('one')),
+      ('Untitled 2', _text('two')),
+    ]);
   });
 
-  test('create, rename and move reject names the library does not allow', () async {
-    await controller.create(const CanvasFile(id: 'projects', name: 'Projects'));
-    await controller.create(const CanvasFile(id: 'lower-projects', name: 'projects'));
-    await controller.create(CanvasFile(id: 'map', name: 'Map', document: CanvasLibrary.emptyDocument));
-    await controller.create(
-      CanvasFile(id: 'nested-map', name: 'Map', parentId: 'projects', document: CanvasLibrary.emptyDocument),
-    );
+  // ---------- File actions ----------
+
+  test('opening another canvas saves this one first, and stays if that fails', () async {
+    final typed = _text('typed');
+    controller.update(typed);
+    final saved = store.saved;
+    store.failSaves = true;
+    await expectLater(controller.openCanvas('b'), throwsStateError);
+    expect((controller.openId, controller.document), ('a', typed));
+    expect(store.saved, saved);
+
+    store.failSaves = false;
+    await controller.openCanvas('b');
+    expect((controller.openId, controller.document), ('b', _text('B1')));
+    expect(store.document('a'), typed);
+    expect(store.library.currentId, 'b');
+  });
+
+  test('a file action that cannot save changes nothing and can be repeated', () async {
+    final typed = _text('typed');
+    controller.update(typed);
+    final saved = store.saved;
+    store.failSaves = true;
+    await expectLater(controller.rename('a', 'Renamed'), throwsStateError);
+    expect(store.saved, saved);
+    expect(controller.openPath, 'A.canvas.json');
+
+    store.failSaves = false;
+    await controller.rename('a', 'Renamed');
+    expect(controller.openPath, 'Renamed.canvas.json');
+    expect(store.library.file('a').name, 'Renamed');
+    expect(store.document('a'), typed);
+  });
+
+  test('file actions keep the open canvas and its newest edit', () async {
+    final typed = _text('typed');
+    controller.update(typed);
+    await controller.rename('a', 'Renamed');
+    await controller.create(const LibraryEntry(id: 'new', name: 'New', isFolder: true));
+    await controller.move('a', parentId: 'new');
+    final paused = store.pauseNextSave();
+    final deleting = controller.delete('folder');
+    await paused.started.future;
+    final later = _text('typed later');
+    controller.update(later);
+    paused.release.complete();
+    await deleting;
+    expect(controller.openPath, 'New/Renamed.canvas.json');
+    expect(controller.document, same(later));
+    await controller.save();
+    expect(store.document('a'), later);
+    expect(store.library.files.map((file) => file.id), ['new', 'a']);
+  });
+
+  test('file actions in two windows build on each other', () async {
+    final other = await _open(store);
+    await other.openCanvas('b');
+    await other.create(const LibraryEntry(id: 'c', name: 'C', isFolder: false));
+    await controller.rename('b', 'Renamed');
+    expect(store.library.files.map((file) => file.name), ['A', 'Folder', 'Renamed', 'C']);
+    expect(controller.library.hasCanvas('c'), isTrue);
+  });
+
+  test('create, rename and move refuse names the library does not allow', () async {
+    await controller.create(const LibraryEntry(id: 'lower', name: 'folder', isFolder: true));
     // Only folders reserve this name.
-    await controller.create(
-      CanvasFile(id: 'canvas', name: 'attachments', parentId: 'projects', document: CanvasLibrary.emptyDocument),
-    );
-    final before = controller.library;
+    await controller.create(const LibraryEntry(id: 'canvas', name: 'attachments', isFolder: false, parentId: 'folder'));
+    await controller.create(const LibraryEntry(id: 'nested', name: 'A', isFolder: false, parentId: 'folder'));
+    final saved = store.saved;
 
     for (final (change, message) in [
-      (() => controller.create(const CanvasFile(id: 'new', name: 'Projects')), 'This name is already in use'),
-      (() => controller.create(const CanvasFile(id: 'new', name: '.git')), 'Reserved folder name: .git'),
-      (() => controller.rename('lower-projects', 'Projects'), 'This name is already in use'),
-      (() => controller.rename('lower-projects', 'attachments'), 'Reserved folder name: attachments'),
-      (() => controller.move('nested-map', parentId: null), 'This name is already in use'),
+      (
+        () => controller.create(const LibraryEntry(id: 'new', name: 'Folder', isFolder: true)),
+        'This name is already in use',
+      ),
+      (
+        () => controller.create(const LibraryEntry(id: 'new', name: '.git', isFolder: true)),
+        'Reserved folder name: .git',
+      ),
+      (() => controller.rename('lower', 'Folder'), 'This name is already in use'),
+      (() => controller.rename('lower', 'attachments'), 'Reserved folder name: attachments'),
+      (() => controller.move('nested', parentId: null), 'This name is already in use'),
     ]) {
-      await expectLater(
-        change(),
-        throwsFormatExceptionWith(message),
+      await expectLater(change(), throwsFormatExceptionWith(message));
+    }
+    expect(store.saved, saved);
+  });
+
+  test('deleting the folder of the open canvas opens one that is left', () async {
+    await controller.openCanvas('b');
+    await controller.delete('folder');
+    expect((controller.openId, controller.document), ('a', _text('A1')));
+    expect(store.saved.keys, ['list', 'documents/a']);
+  });
+
+  test('deleting the last canvas opens an empty one under a free name', () async {
+    await controller.create(const LibraryEntry(id: 'untitled', name: 'untitled', isFolder: true));
+    await controller.delete('folder');
+    final paused = store.pauseNextSave();
+    final deleting = controller.delete('a');
+    await paused.started.future;
+    controller.update(_text('too late'));
+    paused.release.complete();
+    await deleting;
+    await controller.save();
+    expect(store.library.files.map((file) => (file.name, file.isFolder)), [('untitled', true), ('Untitled', false)]);
+    expect(controller.openId, store.library.currentId);
+    expect((controller.document, store.document()), (CanvasDocument.empty, CanvasDocument.empty));
+  });
+
+  // ---------- GitHub ----------
+
+  test('a GitHub baseline keeps the document that was committed', () async {
+    const baseline = (destination: testGitHubDestination, path: 'A.canvas.json');
+    await controller.setGitHubDestination(testGitHubDestination);
+    final committed = controller.document;
+    final typed = _text('typed meanwhile');
+    controller.update(typed);
+    await controller.saveGitHubBaseline('a', baseline, committed);
+    expect((controller.committed, controller.document), (committed, typed));
+    expect((store.committed('a'), store.document('a')), (committed, typed));
+
+    final reopened = await _open(store);
+    expect(reopened.committed, committed);
+    expect(reopened.library.file('a').githubBaseline!.path, baseline.path);
+
+    await controller.delete('b');
+    final saved = store.saved;
+    await controller.saveGitHubBaseline('b', baseline, committed);
+    expect(store.saved, saved);
+  });
+
+  test('another GitHub destination leaves every canvas alone', () async {
+    final saved = store.saved;
+    for (final branch in ['main', 'next']) {
+      await controller.setGitHubDestination(
+        GitHubDestination(accountId: 1, repositoryId: 2, owner: 'owner', repository: 'repo', branch: branch),
       );
     }
-    expect(controller.library, same(before));
-  });
-
-  test('last-canvas replacement checks Untitled with exact spelling', () async {
-    await controller.create(const CanvasFile(id: 'lower-folder', name: 'untitled'));
-
-    await controller.delete(controller.library.currentId);
-
-    expect(controller.library.files.where((file) => file.name == 'Untitled' && !file.isFolder), hasLength(1));
-    expect(controller.library.files.where((file) => file.name == 'untitled' && file.isFolder), hasLength(1));
-  });
-
-  test('changing GitHub destination preserves local documents', () async {
-    final id = controller.library.currentId;
-    final document = controller.library.current.document;
-    await controller.setGitHubDestination(testGitHubDestination);
-    await controller.setGitHubDestination(
-      const GitHubDestination(accountId: 1, repositoryId: 2, owner: 'renamed', repository: 'repo', branch: 'main'),
-    );
-    await controller.setGitHubDestination(
-      const GitHubDestination(accountId: 1, repositoryId: 2, owner: 'renamed', repository: 'repo', branch: 'next'),
-    );
-
-    expect(controller.library.files.map((file) => file.id), [id]);
-    expect(controller.library.file(id).document, same(document));
-  });
-
-  test('the editor lifetime changes only after a successful overwrite or switch', () async {
-    final originalToken = controller.documentToken;
-    final id = controller.library.currentId;
-    controller.updateDocument(id, _document(CanvasBackgroundKind.plain));
-    await controller.flush();
-    await controller.rename(id, 'Renamed');
-    expect(controller.documentToken, same(originalToken));
-
-    final candidate = testTransferImport(
-      canvases: {'Renamed.canvas.json': _document(CanvasBackgroundKind.dotGrid)},
-    );
-    var merge = await controller.previewTransferImport(candidate);
-    store.failSaves = true;
-    final failed = await controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
-    expect(failed.failure?.stage, TransferFailureStage.publication);
-    expect(controller.documentToken, same(originalToken));
-    expect(controller.library.file(id).document?.background, CanvasBackgroundKind.plain);
-
-    store.failSaves = false;
-    merge = await controller.previewTransferImport(candidate);
-    final result = await controller.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
-    expect(result.metadataSaved, isTrue);
-    expect(store.writes.last.previous?.file(id).document?.background, CanvasBackgroundKind.plain);
-    expect(store.writes.last.next.file(id).document?.background, CanvasBackgroundKind.dotGrid);
-    expect(controller.documentToken, isNot(same(originalToken)));
-    final replacedToken = controller.documentToken;
-    await controller.create(CanvasFile(id: 'other', name: 'Other', document: CanvasLibrary.emptyDocument));
-    expect(controller.documentToken, isNot(same(replacedToken)));
-  });
-
-  test('a failed flush blocks structural changes and the queue permits retry', () async {
-    final id = controller.library.currentId;
-    final document = _document(CanvasBackgroundKind.plain);
-    controller.updateDocument(id, document);
-    store.failSaves = true;
-    await expectLater(controller.rename(id, 'Renamed'), throwsStateError);
-    expect(controller.library.current.name, 'Untitled');
-    expect(controller.isDirty, isTrue);
-    store.failSaves = false;
-    await controller.rename(id, 'Renamed');
-    expect(controller.library.current.name, 'Renamed');
-    expect(controller.library.current.document, same(document));
-    expect(controller.isDirty, isFalse);
-  });
-
-  test('deletion discards writes queued for the removed file during its metadata commit', () async {
-    final id = controller.library.currentId;
-    final save = store.pauseNextSave();
-    final deleting = controller.delete(id);
-    await save.started.future;
-    controller.updateDocument(id, _document(CanvasBackgroundKind.plain));
-    final staleSave = controller.flush();
-    save.release.complete();
-    await deleting;
-    await staleSave;
-    expect(controller.library.currentId, isNot(id));
-    expect(controller.library.files, hasLength(1));
-    expect(controller.isDirty, isFalse);
+    await controller.rename('b', 'New');
+    expect(store.library.githubDestination!.branch, 'next');
+    expect({...store.saved}..remove('list'), {...saved}..remove('list'));
   });
 }
 
 // ---------- Fixtures ----------
 
-/// A controller created inside the test, so its timers follow the test clock.
-Future<(TestLibraryStore, LibraryController)> _loadedController({bool dispose = true}) async {
-  final store = TestLibraryStore.empty();
+/// A window on [store].
+Future<LibraryController> _open(TestCanvasStore store, {bool dispose = true}) async {
   final controller = LibraryController(
     store: store,
     attachments: Attachments(TestAttachmentStore()),
@@ -359,7 +345,18 @@ Future<(TestLibraryStore, LibraryController)> _loadedController({bool dispose = 
   );
   if (dispose) addTearDown(controller.dispose);
   await controller.load();
-  return (store, controller);
+  return controller;
 }
 
-CanvasDocument _document(CanvasBackgroundKind background) => CanvasDocument(background: background, elements: []);
+CanvasDocument _text(String text) => CanvasDocument(
+  background: CanvasBackgroundKind.dotGrid,
+  elements: [
+    TextElementData(
+      id: 'text',
+      position: Offset.zero,
+      size: const Size(200, 120),
+      markdown: text,
+      style: const TextNodeStyle(fontFamily: 'Inter'),
+    ),
+  ],
+);

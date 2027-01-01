@@ -6,7 +6,6 @@ import 'dart:ui';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,21 +43,11 @@ void main() {
         ),
       ],
     );
-    final library = CanvasLibrary(
-      currentId: 'b',
-      files: [
-        const CanvasFile(id: 'a-folder', name: 'A'),
-        CanvasFile(id: 'a', name: 'Map', parentId: 'a-folder', document: a),
-        const CanvasFile(id: 'b-folder', name: 'B'),
-        CanvasFile(id: 'b', name: 'Map', parentId: 'b-folder', document: b),
-        const CanvasFile(id: 'empty', name: 'Empty', parentId: 'b-folder'),
-      ],
-    );
     final store = TestAttachmentStore({
       imageReference: Uint8List.fromList([2]),
     });
 
-    final current = await encodeTransfer(library.currentTransferCanvas, Attachments(store));
+    final current = await encodeTransfer(singleTransferCanvas('B/Map.canvas.json', b), Attachments(store));
     expect(current.files.keys, {'B/Map.canvas.json', imageB});
     expect(current.directories, {'B'});
     expect(jsonDecode(utf8.decode(current.files['B/Map.canvas.json']!)), b.toJson());
@@ -67,7 +56,10 @@ void main() {
     expect(reimported.canvases['B/Map.canvas.json'], b);
     expect(await reimported.readAttachment(imageB), [2]);
 
-    final whole = await encodeTransfer(library.allTransferCanvases, Attachments(store));
+    final whole = await encodeTransfer((
+      documents: {'A/Map.canvas.json': a, 'B/Map.canvas.json': b},
+      directories: {'A', 'B', 'B/Empty'},
+    ), Attachments(store));
     expect(whole.files.keys, {'A/Map.canvas.json', imageA, 'B/Map.canvas.json', imageB});
     expect(whole.directories, {'A', 'B', 'B/Empty'});
     expect([whole.files[imageA], whole.files[imageB]], everyElement([2]));
@@ -83,17 +75,10 @@ void main() {
       pdf: newPdfView('Notes.pdf'),
     ).withPdfPosition((page: 5, offset: 0.2, zoom: 1.5));
     final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: [pdf]);
-    final library = CanvasLibrary(
-      currentId: 'notes',
-      files: [
-        const CanvasFile(id: 'folder', name: 'Work'),
-        CanvasFile(id: 'notes', name: 'Notes', parentId: 'folder', document: document),
-      ],
-    );
     final store = TestAttachmentStore({
       path: Uint8List.fromList([1, 2, 3]),
     });
-    final tree = await encodeTransfer(library.currentTransferCanvas, Attachments(store));
+    final tree = await encodeTransfer(singleTransferCanvas('Work/Notes.canvas.json', document), Attachments(store));
     final restored = await decodeTransfer(ZipTransferSource(encodeTransferZip(tree)));
     expect(restored.canvases['Work/Notes.canvas.json'], document);
     expect(await restored.readAttachment('Work/$path'), [1, 2, 3]);
@@ -101,13 +86,13 @@ void main() {
 
   test('missing attachments remain references and storage failures propagate', () async {
     final tree = await encodeTransfer(
-      CanvasLibrary.initial(_document(imageReference, 'one')).currentTransferCanvas,
+      singleTransferCanvas('Untitled.canvas.json', _document(imageReference, 'one')),
       Attachments(TestAttachmentStore()),
     );
     expect(tree.files.keys, {'Untitled.canvas.json'});
     expect(
       () => encodeTransfer(
-        CanvasLibrary.initial(_document(imageReference, 'two')).currentTransferCanvas,
+        singleTransferCanvas('Untitled.canvas.json', _document(imageReference, 'two')),
         Attachments(TestAttachmentStore()..failRead = (_) => true),
       ),
       throwsStateError,

@@ -6,7 +6,6 @@ library;
 import 'dart:io';
 
 import 'package:elseplane/attachments/attachments.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:elseplane/theme/starless.dart';
@@ -78,15 +77,7 @@ void main() {
     root = (Directory('${temp.path}/output')..createSync()).path;
     remote = '${temp.path}/remote.git';
     library = LibraryController(
-      store: TestLibraryStore.withLibrary(
-        CanvasLibrary(
-          currentId: 'edited',
-          files: [
-            CanvasFile(id: 'edited', name: 'Edited', document: CanvasLibrary.emptyDocument),
-            CanvasFile(id: 'removed', name: 'Removed', document: CanvasLibrary.emptyDocument),
-          ],
-        ),
-      ),
+      store: TestCanvasStore.holding([testCanvas('edited', 'Edited'), testCanvas('removed', 'Removed')]),
       attachments: Attachments(TestAttachmentStore()),
       files: TestProjectFiles(),
     );
@@ -139,7 +130,7 @@ void main() {
     expect(overwrite, findsNothing);
     expect(find.text('Needs attention'), findsOneWidget);
     expect(tester.widget<FilledButton>(commit).onPressed, isNull);
-    await tester.runAsync(() => library.create(const CanvasFile(id: 'later', name: 'Later')));
+    await tester.runAsync(() => library.create(testFolder('later', 'Later').entry));
     await tester.pumpAndSettle();
     expectExternalFiles();
     expect(Directory('$root/Elseplane/Later').existsSync(), isFalse);

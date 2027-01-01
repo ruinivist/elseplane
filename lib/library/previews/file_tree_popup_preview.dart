@@ -31,20 +31,15 @@ class _FileTreePopupPreviewState extends State<_FileTreePopupPreview> {
   CanvasLibrary _library = CanvasLibrary(
     currentId: 'brainstorm',
     files: [
-      const CanvasFile(id: 'notes', name: 'Notes'),
-      const CanvasFile(id: 'projects', name: 'Projects', parentId: 'notes'),
-      CanvasFile(
-        id: 'brainstorm',
-        name: 'Brainstorm',
-        parentId: 'projects',
-        document: CanvasLibrary.emptyDocument,
-      ),
-      CanvasFile(id: 'design', name: 'Design', parentId: 'projects', document: CanvasLibrary.emptyDocument),
-      CanvasFile(id: 'research', name: 'Research', parentId: 'projects', document: CanvasLibrary.emptyDocument),
-      CanvasFile(id: 'ideas', name: 'Ideas', parentId: 'projects', document: CanvasLibrary.emptyDocument),
-      const CanvasFile(id: 'archive', name: 'Archive'),
-      const CanvasFile(id: 'personal', name: 'Personal'),
-      const CanvasFile(id: 'templates', name: 'Templates'),
+      const LibraryEntry(id: 'notes', name: 'Notes', isFolder: true),
+      const LibraryEntry(id: 'projects', name: 'Projects', isFolder: true, parentId: 'notes'),
+      const LibraryEntry(id: 'brainstorm', name: 'Brainstorm', isFolder: false, parentId: 'projects'),
+      const LibraryEntry(id: 'design', name: 'Design', isFolder: false, parentId: 'projects'),
+      const LibraryEntry(id: 'research', name: 'Research', isFolder: false, parentId: 'projects'),
+      const LibraryEntry(id: 'ideas', name: 'Ideas', isFolder: false, parentId: 'projects'),
+      const LibraryEntry(id: 'archive', name: 'Archive', isFolder: true),
+      const LibraryEntry(id: 'personal', name: 'Personal', isFolder: true),
+      const LibraryEntry(id: 'templates', name: 'Templates', isFolder: true),
     ],
   );
 
