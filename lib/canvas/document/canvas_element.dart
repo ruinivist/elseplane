@@ -210,6 +210,7 @@ final class FrameElementData extends CanvasElementData {
   final String name;
   @JsonKey(includeFromJson: false, includeToJson: false)
   String get displayName => name.trim().isEmpty ? 'Untitled' : name;
+  (Offset, Size, String, CanvasColor) get _fields => (position, size, name, color);
   @override
   Map<String, Object?> toJson() => _$FrameElementDataToJson(this);
   @override
@@ -307,6 +308,9 @@ final class ShapeElementData extends RotatingMemberData {
   final String? labelFontFamily;
   @JsonKey(fromJson: _nullableColorFromJson, toJson: _nullableColorToJson)
   final CanvasColor? labelColor;
+
+  (ShapeKind, Offset, Size, CanvasColor, CanvasColor?, double, String, double?, String?, CanvasColor?) get _fields =>
+      (kind, position, size, strokeColor, fillColor, strokeWidth, text, labelFontSize, labelFontFamily, labelColor);
 
   // ---------- Serialization ----------
 
@@ -416,6 +420,8 @@ final class MediaElementData extends RotatingMemberData {
 
   /// Image width divided by height, or null until the source has been measured.
   final double? aspectRatio;
+
+  (Offset, double, String, PdfView?, double?) get _fields => (position, width, url, pdf, aspectRatio);
 
   // ---------- Serialization ----------
 
@@ -583,6 +589,8 @@ final class TextElementData extends RotatingMemberData {
   final String markdown;
   final TextNodeStyle style;
 
+  (Offset, Size, String, TextNodeStyle) get _fields => (position, size, markdown, style);
+
   // ---------- Serialization ----------
 
   @override
@@ -672,6 +680,9 @@ final class CodeElementData extends RotatingMemberData {
   final bool showLineNumbers;
   @JsonKey(defaultValue: BlockBackgroundKind.card)
   final BlockBackgroundKind background;
+
+  (Offset, Size, CodeLanguage, String, String, bool, BlockBackgroundKind) get _fields =>
+      (position, size, language, source, title, showLineNumbers, background);
 
   // ---------- Serialization ----------
 
@@ -838,6 +849,9 @@ final class PenElementData extends FrameMemberData {
   final double width;
   final double streamline;
 
+  (Offset, CanvasColor, double, double, _ListValue) get _fields =>
+      (position, color, width, streamline, _ListValue(points));
+
   // ---------- Serialization ----------
 
   @override
@@ -997,6 +1011,9 @@ final class ArrowElementData extends FrameMemberData {
   @JsonKey(disallowNullValue: true)
   final ArrowAttachment? endAttachment;
 
+  (Offset, Offset, CanvasColor, ArrowStrokeStyle, double, ArrowAttachment?, ArrowAttachment?, _ListValue) get _fields =>
+      (start, end, color, strokeStyle, strokeWidth, startAttachment, endAttachment, _ListValue(controls));
+
   // ---------- Serialization ----------
 
   @override
@@ -1054,93 +1071,39 @@ bool _valuesEqual<T>(List<T> first, List<T> second) {
   return true;
 }
 
-bool _sameElement(CanvasElementData first, CanvasElementData second) => switch ((first, second)) {
-  (final FrameElementData a, final FrameElementData b) =>
-    (a.position, a.size, a.name, a.color) == (b.position, b.size, b.name, b.color),
-  (final ShapeElementData a, final ShapeElementData b) =>
-    (
-          a.kind,
-          a.position,
-          a.size,
-          a.strokeColor,
-          a.fillColor,
-          a.strokeWidth,
-          a.text,
-          a.labelFontSize,
-          a.labelFontFamily,
-          a.labelColor,
-        ) ==
-        (
-          b.kind,
-          b.position,
-          b.size,
-          b.strokeColor,
-          b.fillColor,
-          b.strokeWidth,
-          b.text,
-          b.labelFontSize,
-          b.labelFontFamily,
-          b.labelColor,
-        ),
-  (final MediaElementData a, final MediaElementData b) =>
-    (a.position, a.width, a.url, a.pdf, a.aspectRatio) == (b.position, b.width, b.url, b.pdf, b.aspectRatio),
-  (final TextElementData a, final TextElementData b) =>
-    (a.position, a.size, a.markdown, a.style) == (b.position, b.size, b.markdown, b.style),
-  (final CodeElementData a, final CodeElementData b) =>
-    (a.position, a.size, a.language, a.source, a.title, a.showLineNumbers, a.background) ==
-        (b.position, b.size, b.language, b.source, b.title, b.showLineNumbers, b.background),
-  (final PenElementData a, final PenElementData b) =>
-    (a.position, a.color, a.width, a.streamline) == (b.position, b.color, b.width, b.streamline) &&
-        _valuesEqual(a.points, b.points),
-  (final ArrowElementData a, final ArrowElementData b) =>
-    (a.start, a.end, a.color, a.strokeStyle, a.strokeWidth, a.startAttachment, a.endAttachment) ==
-            (b.start, b.end, b.color, b.strokeStyle, b.strokeWidth, b.startAttachment, b.endAttachment) &&
-        _valuesEqual(a.controls, b.controls),
-  _ => false,
+/// Gives a list in a record equality and a hash by value, without copying it.
+final class _ListValue {
+  const _ListValue(this.values);
+
+  final List<Object> values;
+
+  @override
+  bool operator ==(Object other) => other is _ListValue && _valuesEqual(values, other.values);
+
+  @override
+  int get hashCode => Object.hashAll(values);
+}
+
+// Each type names its fields once, in `_fields`. Its exact record type keeps the comparison fast during drags.
+
+bool _sameElement(CanvasElementData first, CanvasElementData second) => switch (first) {
+  FrameElementData() => second is FrameElementData && first._fields == second._fields,
+  ShapeElementData() => second is ShapeElementData && first._fields == second._fields,
+  MediaElementData() => second is MediaElementData && first._fields == second._fields,
+  TextElementData() => second is TextElementData && first._fields == second._fields,
+  CodeElementData() => second is CodeElementData && first._fields == second._fields,
+  PenElementData() => second is PenElementData && first._fields == second._fields,
+  ArrowElementData() => second is ArrowElementData && first._fields == second._fields,
 };
 
 int _elementHash(CanvasElementData value) => switch (value) {
-  final FrameElementData a => Object.hash(a.position, a.size, a.name, a.color),
-  final ShapeElementData a => Object.hash(
-    a.kind,
-    a.position,
-    a.size,
-    a.strokeColor,
-    a.fillColor,
-    a.strokeWidth,
-    a.text,
-    a.labelFontSize,
-    a.labelFontFamily,
-    a.labelColor,
-  ),
-  final MediaElementData a => Object.hash(a.position, a.width, a.url, a.pdf, a.aspectRatio),
-  final TextElementData a => Object.hash(a.position, a.size, a.markdown, a.style),
-  final CodeElementData a => Object.hash(
-    a.position,
-    a.size,
-    a.language,
-    a.source,
-    a.title,
-    a.showLineNumbers,
-    a.background,
-  ),
-  final PenElementData a => Object.hash(
-    a.position,
-    a.color,
-    a.width,
-    a.streamline,
-    Object.hashAll(a.points),
-  ),
-  final ArrowElementData a => Object.hash(
-    a.start,
-    a.end,
-    a.color,
-    a.strokeStyle,
-    a.strokeWidth,
-    Object.hashAll(a.controls),
-    a.startAttachment,
-    a.endAttachment,
-  ),
+  FrameElementData() => value._fields.hashCode,
+  ShapeElementData() => value._fields.hashCode,
+  MediaElementData() => value._fields.hashCode,
+  TextElementData() => value._fields.hashCode,
+  CodeElementData() => value._fields.hashCode,
+  PenElementData() => value._fields.hashCode,
+  ArrowElementData() => value._fields.hashCode,
 };
 
 void _validateElement(CanvasElementData value) {

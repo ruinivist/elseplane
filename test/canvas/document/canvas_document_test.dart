@@ -412,6 +412,107 @@ void main() {
     expect(document.elements, [arrow, pen]);
   });
 
+  test('elements are equal when every saved field matches, and only then', () {
+    const moved = {'x': 1.0, 'y': 0.0};
+    const larger = {'width': 500.0, 'height': 500.0};
+    const member = {'id': 'other', 'autoArrange': false, 'locked': true, 'frameId': 'f', 'autoFrame': false};
+    const rotating = {...member, 'rotation': 1.0};
+    const frame = FrameElementData(id: 'f', position: Offset.zero, size: frameMinimumSize, color: ExactColor(0));
+    final pdfMedia = MediaElementData(
+      id: 'pdf',
+      position: Offset.zero,
+      width: 480,
+      url: 'attachments/00000000-0000-4000-8000-000000000000.pdf',
+      pdf: newPdfView('a.pdf'),
+    );
+    for (final (json, changes) in <(Map<String, Object?>, Map<String, Object?>)>[
+      (frame.toJson(), {'id': 'other', 'locked': true, 'position': moved, 'size': larger, 'color': 1, 'name': 'Name'}),
+      (
+        _encodedText(),
+        {
+          ...rotating,
+          'position': moved,
+          'size': larger,
+          'markdown': 'text',
+          'style': {'fontFamily': 'Inter', 'color': 0xff201C1A, 'background': 'card'},
+        },
+      ),
+      (
+        _encodedCode(),
+        {
+          ...rotating,
+          'position': moved,
+          'size': larger,
+          'language': 'go',
+          'source': 'source',
+          'title': 'title',
+          'showLineNumbers': false,
+          'background': 'glass',
+        },
+      ),
+      (_encodedMedia(), {...rotating, 'position': moved, 'width': 500.0, 'url': 'a.png', 'aspectRatio': 2.0}),
+      (
+        pdfMedia.toJson(),
+        {
+          'pdf': pdfMedia.withPdfPosition((page: 2, offset: 0, zoom: 1)).toJson()['pdf'],
+          'url': 'attachments/11111111-1111-4111-8111-111111111111.pdf',
+        },
+      ),
+      (
+        _encodedShape(),
+        {
+          ...rotating,
+          'kind': 'ellipse',
+          'position': moved,
+          'size': larger,
+          'strokeColor': 1,
+          'fillColor': 1,
+          'strokeWidth': 3.0,
+          'text': 'label',
+          'labelFontSize': 18.0,
+          'labelFontFamily': 'Inter',
+          'labelColor': 1,
+        },
+      ),
+      (
+        _encodedPen(),
+        {
+          ...member,
+          'position': moved,
+          'color': 1,
+          'width': 2.0,
+          'streamline': 1.0,
+          'points': [
+            {'x': 0.0, 'y': 0.0, 'pressure': 1.0},
+          ],
+        },
+      ),
+      (
+        _encodedArrow(),
+        {
+          ...member,
+          'start': moved,
+          'controls': [moved],
+          'end': moved,
+          'color': 1,
+          'strokeStyle': 'dashed',
+          'strokeWidth': 3.0,
+          'startAttachment': {'targetId': 'shape', 'side': 'left'},
+          'endAttachment': {'targetId': 'shape', 'side': 'left'},
+        },
+      ),
+    ]) {
+      final element = CanvasElementData.fromJson(json);
+      final copy = CanvasElementData.fromJson(json);
+      expect(copy, element);
+      expect(copy.hashCode, element.hashCode);
+      for (final MapEntry(:key, :value) in changes.entries) {
+        final changed = CanvasElementData.fromJson({...json, key: value});
+        expect(changed, isNot(element), reason: '${element.type} $key');
+      }
+    }
+  });
+
   test('nullable replacements can clear text color and shape fill', () {
     const style = TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff123456));
     final shape = ShapeElementData(
