@@ -34,6 +34,9 @@ About   |
   does not start an import; the user starts it with this action. Import and
   Commit use the default branch saved at selection. If refresh or reload detects
   a new default branch, require reselection before transferring.
+- GitHub does one thing at a time. During a commit, the other GitHub controls in Sync
+  are disabled. Editing, files, local import and export keep working.
+- The selected repository belongs to the library, so it applies in every window.
 
 ## Import
 
@@ -121,6 +124,13 @@ Hover/focus   some new*  [ Commit ]
 - Clicking or tapping the title, including the asterisk and the padding before the button, opens the canvas explorer. If the title is clipped, its tooltip shows the full path and sits clear of the title and **Commit**.
 - Hover over the title or move keyboard focus into the title area to reveal **Commit**. The button appears beside the title when it fits and directly below when it needs its own row. The title stays in place and the button stays visible while the pointer or focus moves onto it.
 - On touch-only browsers, show **Commit** whenever committing is available. **Commit** opens the dialog with the selected repository and branch and asks for a commit message before publishing the current canvas.
+- The commit holds the canvas as it is when the dialog opens. If another window changes
+  or takes the canvas before the message is submitted, nothing is committed and a
+  warning says so. Later edits, renames and imports are not part of the commit and
+  never change what the baseline records.
+  If the canvas is deleted meanwhile, the commit still finishes, without a baseline.
+- A canvas that [another window has](browser-canvas-persistence.md#several-windows)
+  can't be committed here.
 - Use a single-line commit message field. Long messages scroll horizontally to
   keep the caret visible, and pasted line breaks are removed.
 - In the commit dialog, emphasize the submit **Commit** action and keep Cancel secondary.

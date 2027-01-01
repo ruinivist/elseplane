@@ -199,12 +199,10 @@ confirmed behavior.
   blank canvas, then close and check that no library was saved. Repeat after
   an edit and confirm both content and view persist. See the
   [viewport rules](specs/canvas-viewport-restoration.md).
-- **Deferred — Linux export cancellation and local saves:** Export can save
-  the current view before the native destination dialog opens. Pan on the
-  temporary first canvas, start export and cancel. Check whether this creates
-  a durable library and decide whether to change the save order. Distinguish
-  local persistence from writing an archive or reporting export success.
-
+- **Several windows in Safari:** Only Chromium and Firefox were tried. Open one canvas
+  in two Safari windows, type in both and use **Use here**. Resolved if the older
+  window is covered at once and every edit is in the original or a copy. See
+  [ADR 0018](adr/0018-newest-window-saves-a-canvas.md).
 - **Nested-layout browser acceptance remains open.** Manually clear this app's
   browser data, then complete the live acceptance checks in the [active
   transfer plan](plans/folder-based-canvas-transfers.md#verification-and-completion).

@@ -41,6 +41,8 @@ SQLite, which waits for running transactions.
 
 `CanvasStore` holds the rules for reading and saving. Its web and native versions
 only supply transactions, and every function of the store is one of them.
+[ADR 0018](../adr/0018-newest-window-saves-a-canvas.md) records why claims decide who
+may save.
 
 - Opening a canvas stores a new claim for it. A save compares its claim with the
   stored one in the transaction that writes, and writes nothing if they differ.

@@ -13,7 +13,7 @@ supported workflow.
 
 The [notification spec](notifications.md) governs workspace feedback cards.
 The [browser canvas persistence spec](browser-canvas-persistence.md) governs
-local browser saves.
+local browser saves and several windows with one library.
 The [Find in canvas spec](find-in-canvas.md) governs current-canvas text
 search and viewport jumps.
 The [viewport restoration spec](canvas-viewport-restoration.md) governs
@@ -556,7 +556,7 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
 
 ### Canvas files
 
-- Clicking the canvas title or pressing Cmd+P on macOS, Ctrl+P elsewhere, opens the file picker, including while editing. Opening blocks new canvas input and saves completed edits before showing the picker, but does not wait for pending clipboard reads or image uploads. Pending work has no completion or persistence guarantee; switching or disposing the original session prevents late writes to that session. Failed saves leave the current canvas open for retry. Hovering the title reveals its folder path. The shortcut saves and ends editing just like clicking the title; open dropdowns and modal dialogs retain keyboard priority.
+- Clicking the canvas title or pressing Cmd+P on macOS, Ctrl+P elsewhere, opens the file picker, including while editing. Opening ends the current interaction and reads the latest file list. The picker also opens if the canvas can't be saved. Opening and switching do not wait for pending clipboard reads or image uploads. Pending work has no completion or persistence guarantee; switching or disposing the original session prevents late writes to that session. If saving fails on a switch, the current canvas stays open for retry. Hovering the title reveals its folder path. The shortcut ends editing just like clicking the title; open dropdowns and modal dialogs retain keyboard priority.
 - The picker is titled **Explorer**. It initially focuses the current canvas and scrolls it into view. Up and Down move through visible rows without wrapping or switching files. Right expands a folder or enters its first child; Left collapses a folder or moves to its parent. Enter opens the focused canvas or toggles the focused folder. Keyboard focus is separate from the current-file marker; focused rows stay visible. Name fields retain normal editing keys, and menus and confirmation dialogs own keyboard navigation. Tree navigation is disabled while saving.
 - Clicking a canvas saves the current file and opens the chosen one. Each file has separate contents; switching clears undo and selection state.
 - Clicking a folder expands or collapses it. Header actions create root-level canvases and folders; right-click a folder to create items inside it.
@@ -569,7 +569,30 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   current canvas open and preserve entered names for retry.
 - Settings > Data offers one Import action and exports the current canvas or whole library as ZIP. Current-canvas downloads remain `canvas.elseplane.zip`; whole-library downloads remain `library.elseplane.zip`; both use `application/zip`. Local input is a standalone `.canvas.json` or a ZIP. ZIPs contain one root-relative tree of direct versioned `CanvasDocument` JSON files and sibling `attachments/<uuid>.<ext>` files; references stay relative and external URLs stay external. ZIP is a container, not a document format. Base64 JSON transfers are unsupported. See the accepted [canvas document and media decision](../adr/0002-separate-documents-and-media.md) for the enduring separation rationale and the [folder-based transfer specification](folder-based-canvas-transfers.md) for the tree format.
 - Import validates the complete candidate, paths, entry kinds, archive integrity, and [size limits](size-limits.md) before writes. It skips only a canvas with invalid UTF-8, JSON, or document schema; unsafe paths, structural conflicts, read failures, and size or archive failures reject preparation. Local import is additive: local extras and current selection remain. One confirmation lists all valid same-path canvas collisions; **Overwrite and import** keeps existing file IDs, and **Cancel** causes zero import writes. No collisions means no dialog. Available referenced attachments are stored without decoding; missing bytes preserve references. If a name already holds another file, both are kept: the imported canvases use a new name made from the contents, so importing twice gives the same result. A failed write or metadata save leaves the library and every stored file unchanged, and may leave unused new files. The current canvas is replaced only after an overwritten document is durably saved. An imported file that was missing loads in the open canvas without clearing its history.
-- Imports and GitHub actions remain manual. Finish the initiating interaction, use the existing transfer interlock, and flush completed edits, but do not wait for pending clipboard or image work. File switching retains its separate save-before-switch behavior and does not gain a pending-work barrier.
+- Imports and GitHub actions remain manual. First end the open field, so a link that was just typed is included, but do not wait for pending clipboard or image work. An import saves the open canvas before it starts. An export holds the open canvas with its unsaved changes, and exporting the canvas works even while saving fails.
+- Block canvas input only while an edit could get lost, never for a whole upload or
+  export. Input always comes back after a failure or a cancel, and when the person
+  returns to the page with the browser's Back button.
+
+### A canvas open in another window
+
+In the browser, a canvas can be edited in one window at a time, the newest one that
+opened it. See [several windows](browser-canvas-persistence.md#several-windows) for
+what each window shows and when. This section covers the cover itself.
+
+- The cover is a small dialog over the dimmed canvas. The canvas stays visible as it
+  was, and reacts to nothing: no typing, shortcuts, drops, pastes, panning or zooming,
+  and no Commit. Keyboard focus stays in the dialog and starts on its main button.
+- Escape and clicks outside don't dismiss it. It goes away once this window has a
+  canvas again.
+- A drag or typing ends when the canvas is lost, and its result counts as unsaved work.
+  A paste that is still running is dropped, as when
+  [leaving a canvas](../adr/0001-cancel-unfinished-pastes.md).
+- **Use here** takes the canvas back. If that fails, the cover stays and says **Could
+  not open canvas. Please try again.**
+- **Choose canvas** opens Explorer. Closing it without a choice returns to the cover.
+  Choosing the covered canvas does the same as **Use here**.
+- The cover waits behind an Explorer that is already open.
 
 ### GitHub canvas transfers
 
@@ -577,9 +600,9 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   On the production web app, Settings shows [Sync](github-sync-ux.md) when an HTTPS
   mediator and a public GitHub App slug are configured. The Docker app uses
   its own HTTPS origin for the mediator. Sync handles OAuth, account, repository,
-  and import actions. Transfers are manual and block conflicting workspace
-  actions while busy.
-- Connecting saves completed canvas edits before navigation. The authorization
+  and import actions. Transfers are manual, and GitHub does one thing at a time.
+- Connecting ends the open field and saves the canvas before leaving the page. If
+  saving fails, the page stays. The authorization
   URL must use GitHub's expected HTTPS endpoint. On return, the completion marker
   opens Sync and the account is verified. Discovery covers all accessible
   installations and repositories without a broad repository-scope gate. Access
@@ -594,8 +617,7 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   an import automatically.
 - **Manage GitHub access** shows installation choices in an
   [anchored menu](github-sync-ux.md#sync-settings) when applicable.
-  The validated install or management URL opens in a separate tab. Finish
-  interactions and save completed edits before opening the link. Refresh
+  The validated install or management URL opens in a separate tab. Refresh
   discovery after changing access on GitHub.
 - Repository selection verifies the account, repository identity, selected
   installation membership and default branch. Import and Commit read the latest
@@ -608,8 +630,7 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   the shared additive merge. One [GitHub import dialog](github-sync-ux.md#import)
   handles preparation, confirmation, saving, and the result. Confirmation is
   required even without collisions; if any paths collide, list them. Canceling before saving leaves local data
-  untouched and does not leave the workspace locked. Keep the dialog open and
-  hold the transfer interlock while saving. A successful import records
+  untouched. Keep the dialog open while saving. A successful import records
   baselines for the imported canvases. A truncated tree cannot be imported.
 - The signed-in account's selected destination gives the current canvas an
   uncommitted-changes marker when its canvas path or document content
@@ -622,23 +643,19 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   shows a path tooltip only when clipped, with space between the tooltip and
   **Commit**. On touch-only browsers, **Commit** is visible whenever committing
   is available.
-- Commit saves completed edits, captures the canvas, and asks for a commit
-  message before publishing the full local `.canvas.json` path and included
+- Commit captures the canvas, asks for a message, and then publishes the full local
+  `.canvas.json` path and included
   referenced attachments in one commit. If the branch already holds those
   exact files, report that and skip the commit. Existing regular blobs at output paths may be
   overwritten. Unrelated files and paths from before a rename or move stay in the
   repository. Structural conflicts stop before uploads or a branch update.
   External media URLs stay external.
-- Block canvas input through the commit dialog and while preparing the captured
-  document, path, and attachment bytes. Once the package is ready, let the user pan,
-  zoom, edit, and undo as usual while GitHub processes the commit. Later edits
-  autosave locally and do not change the package being published.
-- Keep the transfer interlock until the commit finishes, including the attempt
-  to save the local baseline. During that time, attempts to commit again, open
-  the canvas picker, import, or export show a
-  [workspace notification](notifications.md#github-commit-feedback). Do not
-  start or queue the requested action. Keep the GitHub account and destination
-  unchanged while committing.
+- Once the message is submitted, let the user pan, zoom, edit and undo as usual. Later
+  edits save locally and do not change what is being published.
+- During a commit, switching canvases, Explorer, local import and export work as usual.
+  Another commit shows a [workspace notification](notifications.md#github-commit-feedback)
+  and is not queued. Keep the GitHub account and destination unchanged while
+  committing.
 - A confirmed commit records the captured version. The marker clears when the
   current version matches it. Canvas feedback reports confirmed success; if the
   local baseline save fails, a persistent warning reports both outcomes. Neither

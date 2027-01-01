@@ -200,19 +200,17 @@ The library import is an additive union:
   and import** and **Cancel**. There is no per-canvas question, selective skip, or separate
   image prompt. With no canvas collisions, continue without a dialog. Confirmed
   overwrites replace documents while retaining their file IDs; Cancel aborts
-  the entire import with zero writes. The apply operation still requires the
-  exact confirmed path set.
+  the entire import with zero writes.
 - A file-versus-folder or path-prefix conflict is structural. Stop and report
   its path before overwrite confirmation or writes; do not rename, move, or
   otherwise repair either side automatically.
-- Gather the single overwrite confirmation before writes and outside the
-  persistence queue. Cancel aborts with zero import writes. Capture the
-  monotonic library change revision in preview after flushing prior edits.
-  Recheck it at queue entry before the first image write and immediately before
-  metadata save. A mismatch before writes is a preparation failure; a mismatch
-  after writes is a publication failure, and files already stored remain.
-  Normal saves of completed edits made before the transfer are not rolled back.
-- In the queue, store available referenced files in path order. A stored
+- Ask for the single overwrite confirmation before any write. Cancel aborts with zero
+  import writes. Saves of edits made before the import are not rolled back.
+- Merge into the library as it is when the import is saved, so files that were added,
+  renamed or moved since the confirmation are kept. Replace only confirmed canvases.
+  If another canvas is in the way by then, save no metadata and say **Library changed
+  during import**. This is a publication failure, and files already stored remain.
+- Store available referenced files in path order before saving metadata. A stored
   reference never gets different bytes. If a name already holds another file,
   store the new one under a name made from its contents, and use that name in the
   imported canvases that refer to it. Equal bytes reuse the stored file, so
@@ -223,17 +221,20 @@ The library import is an additive union:
   may leave unused new files. Files that canvases already use never change.
 - `TransferImportResult` has `skippedCanvases`, `metadataSaved`, and optional
   `failure`. A failure has a sanitized `reason`, an optional `path`, and a stage
-  of preparation, image write, or publication. Publication failures cover a late
-  change or a metadata-save failure. The coordinator reports expected
-  preparation errors the same way; it does not turn programmer defects into input
+  of preparation, image write, or publication. Publication failures cover a
+  canvas that would be replaced without confirmation, or a metadata-save failure.
+  The coordinator reports expected preparation errors the same way; it does not turn programmer defects into input
   failures. On cancel, do not apply the merge; keep skipped-canvas issues, with no
   writes, no metadata save, and no failure. Show imported-canvas summaries only
   when `metadataSaved` is true. No automatic retry or rollback is promised.
 - Keep the current file ID and do not select an imported canvas. Overwriting the
   current canvas reinitializes only its editor session after the successful
-  metadata save, resetting its history and tools. Discard pending saved revisions
-  only for replaced canvases after durable success. Do not delete old attachments
+  metadata save, resetting its history and tools. Do not delete old attachments
   or retained history data.
+- In the browser, [another window](browser-canvas-persistence.md#several-windows) that
+  has a replaced canvas open loads the new content, or keeps its unsaved work in a
+  copy. An import that finishes in a window that lost its canvas is kept, and does not
+  take that canvas back.
 - Each stored attachment is announced, so an image or PDF that was missing on the
   open canvas loads. Keep an unchanged editor and its history.
 

@@ -1,6 +1,6 @@
 # Keep the canvas editable during GitHub commits
 
-Status: active
+Status: superseded. The [interaction model](../specs/interaction-model.md#github-canvas-transfers) holds the current rules.
 
 ## Scope
 

@@ -100,8 +100,12 @@ then read the authority relevant to the work. Do not create a separate
 - **Implemented:** [ADR 0007: store canvases
   individually in IndexedDB](adr/0007-store-canvases-individually-in-indexeddb.md).
   The [browser canvas persistence specification](specs/browser-canvas-persistence.md)
-  defines local save and load behavior. The [completed plan](archive/browser-canvas-persistence.md)
+  defines local save and load behavior and several windows. The [completed plan](archive/browser-canvas-persistence.md)
   defines the architecture and worker split.
+- **Implemented:** [ADR 0018: let the newest window save a
+  canvas](adr/0018-newest-window-saves-a-canvas.md). The
+  [persistence rules](arch/persistence.md#several-windows) cover several windows with
+  one library. ADR 0018 supersedes the revision checks of ADR 0005, 0007 and 0013.
 - **Declined:** [ADR 0008: simplify glass at overview zoom](adr/0008-simplify-glass-at-overview-zoom.md).
   Replaced by [ADR 0010: skip blur on clear canvas backdrops](adr/0010-skip-blur-on-clear-canvas-backdrops.md).
 - **Implemented:** the
@@ -124,8 +128,6 @@ then read the authority relevant to the work. Do not create a separate
 - [Plans](plans/) track active work and its checks; they do not
   override architecture or accepted specifications. Completed plans belong in
   [archive](archive/).
-  The [editable canvas during commit plan](plans/editable-canvas-during-commit.md)
-  tracks separating canvas input from the transfer interlock.
   The [active GitHub repository selection plan](plans/github-repository-selection.md)
   tracks GitHub App authorization, repository selection, and empty-repository
   rejection; live discovery and integration checks remain pending.

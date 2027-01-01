@@ -26,6 +26,9 @@ saved, and there is no notification history or system-level delivery.
   Do not add a second card or slide the card to a new position. Local saves that
   keep failing are one event: its card closes when a save succeeds, and once
   dismissed it stays closed until a save succeeds and a later one fails.
+- Say what another window did to the open canvas in a warning. It stays until it is
+  closed, because the person may be looking at the other window when it appears. The
+  [browser specification](browser-canvas-persistence.md#several-windows) has the texts.
 - Show a spinner only if the operation is still running after 300 ms. If it
   finishes sooner, show only the result. Keep visible progress until the
   operation finishes or the user closes the card.
@@ -61,4 +64,4 @@ Never retry automatically.
 See the [interaction model](interaction-model.md#github-canvas-transfers) for
 the commit workflow.
 
-If a user tries to start another commit, open the canvas picker, import, or export while a commit is in progress, show the informational notification **“Wait for the current commit to finish, then try again.”** Keep it separate from commit progress and follow the existing rules for notifications covered by a modal.
+Editing, files, local import and export keep working during a commit. If a user tries to start another commit meanwhile, show the informational notification **“Wait for the current commit to finish, then try again.”** Keep it separate from commit progress and follow the existing rules for notifications covered by a modal.

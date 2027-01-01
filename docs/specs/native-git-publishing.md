@@ -104,10 +104,10 @@ Retry must finish safe changes or report a conflict without losing external work
 
 ### Commit and push
 
-1. **Commit & Push** finishes pending local saves, including the viewport,
-   then waits for the corresponding mirror refresh. Stop on failure.
-   Serialize preparation and commit with other transfers. Later saves
-   belong to the next publication.
+1. **Commit & Push** ends the open field and finishes pending local saves,
+   including the viewport, then waits for the corresponding mirror refresh. Stop on
+   failure. If the library changes while the mirror refreshes, stop and ask the
+   user to review the latest version. Later saves belong to the next publication.
 2. Show the destination, branch, changed paths including deletions, and an
    editable message, initially `Update Elseplane library`. Require a nonblank
    message for a new commit. Warn that a push also publishes earlier unpushed
@@ -135,9 +135,9 @@ Retry must finish safe changes or report a conflict without losing external work
    **Clear retry** lets the user discard the retry record with confirmation
    and review the branch again. It never deletes a commit or pushes anything.
 
-After the local commit, release the workspace before any network request.
-Editing, saving, switching canvases, mirroring, importing and exporting
-remain available during a push. Prevent overlapping Git publishing actions.
+Editing, saving, switching canvases, importing and exporting remain available
+during the commit and the push. The mirror waits for the commit, but not for the
+push. Prevent overlapping Git publishing actions.
 Closing Settings leaves the push running. Allow normal app close without
 waiting for the push or prompting about it. Local save checks still apply.
 An interrupted push has an unknown outcome. Offer **Retry push** on the

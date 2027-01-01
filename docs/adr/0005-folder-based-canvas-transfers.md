@@ -1,6 +1,6 @@
 # Use folder-based canvas transfers
 
-Status: accepted; attachment storage, import replacement and move/paste copying superseded by ADR 0017
+Status: accepted; attachment storage, import replacement and move/paste copying superseded by ADR 0017; revision checks and transfer lock by ADR 0018
 
 Date: 2026-11-11
 
@@ -9,6 +9,10 @@ Date: 2026-11-11
 shared images, file copies for moves and pastes, `sourceDirectory` in the
 clipboard, and cache invalidation by full key. The portable tree, its validation,
 the additive import and the GitHub checkpoint rules remain in force.
+
+[ADR 0018](0018-newest-window-saves-a-canvas.md) superseded the library change
+revision checks and the workspace's transfer lock on 2027-01-01. An import now merges
+into the latest library and replaces only the canvases that were confirmed.
 
 Current limits are in [size limits](../specs/size-limits.md). Numbers below are
 the ones in force when this was decided.

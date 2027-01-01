@@ -4,6 +4,10 @@ Status: accepted for desktop; implementation pending
 
 Date: 2026-12-20
 
+[ADR 0018](0018-newest-window-saves-a-canvas.md) superseded the revision checks on
+2027-01-01. Both platforms now share the rules for reading and saving in
+`CanvasStore`, and supply only its transactions.
+
 ## Context
 
 The [browser store](0007-store-canvases-individually-in-indexeddb.md) keeps

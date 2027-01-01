@@ -32,7 +32,8 @@ The app stores and reads files through
 [`Attachments`](../../lib/attachments/attachments.dart), the only caller of the
 platform stores.
 
-- A reference never gets different bytes. Writes to one reference run one at a time.
+- A reference never gets different bytes. Writes to one reference run one at a time,
+  also when several browser windows store it.
 - Storing equal bytes again writes nothing.
 - Storing other bytes under a used reference gives them a new one made from their
   contents. The caller uses the returned reference.

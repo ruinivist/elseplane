@@ -1,8 +1,12 @@
 # Store canvases individually in IndexedDB
 
-Status: accepted and implemented
+Status: accepted and implemented; revision checks superseded by ADR 0018
 
 Date: 2026-11-21
+
+[ADR 0018](0018-newest-window-saves-a-canvas.md) superseded the revision checks on
+2027-01-01. Each save now checks a claim stored beside the canvas, so several
+windows can use one library.
 
 ## Context
 

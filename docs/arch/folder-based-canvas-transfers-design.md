@@ -159,7 +159,7 @@ report needs no outcome or cancellation field.
 `TransferFailure.path` is optional. For `imageWrite`, it is the tree path of the
 image that could not be stored. Preparation failures
 may identify an invalid or conflicting input path. Publication failures cover a
-change-revision mismatch after writes or a metadata-save failure. Imported canvas
+canvas that would be replaced without confirmation or a metadata-save failure. Imported canvas
 and folder summaries come from the candidate only when `metadataSaved` is true.
 
 Maps, sets, and report lists are unmodifiable copies; byte arrays are copied and

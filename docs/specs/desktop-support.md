@@ -28,6 +28,8 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
   partial image-write failures. Use native dialogs for manual transfers.
   Canceling a dialog must not publish an import, write an export or report
   success. It does not undo ordinary local saves made before the dialog.
+- Linux has one window. The [rules for several browser windows](browser-canvas-persistence.md#several-windows)
+  never come into play.
 
 ### Saving and closing
 
@@ -37,7 +39,10 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
 - Flush completed edits and pending viewport changes before switching canvases
   or accepting a normal window close. On failure, report the problem, keep the
   workspace open and retain edits for retry. Losing focus does not end editing.
-  Panning or zooming an otherwise untouched first-launch canvas and closing
+- Closing first ends the open field, so a link that was just typed is saved too. Say
+  why whenever the window stays open. While an import is being stored, that is
+  **An import is still being saved. Try closing again when it is done.**
+- Panning or zooming an otherwise untouched first-launch canvas and closing
   the window must not create a saved library.
 - Do not promise to finish [pending pastes or uploads](../adr/0001-cancel-unfinished-pastes.md)
   on close. A forced process exit can lose edits that have not committed.
