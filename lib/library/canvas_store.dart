@@ -71,6 +71,14 @@ final class CanvasChanged implements Exception {
   const CanvasChanged();
 }
 
+/// Nobody can read the canvas to open, while [library] lists it. Nothing was written.
+final class UnreadableCanvas extends FormatException {
+  const UnreadableCanvas(this.library, this.id) : super('Unreadable canvas');
+
+  final CanvasLibrary library;
+  final String id;
+}
+
 CanvasDocument decodeStoredCanvas(String text) => CanvasDocument.fromJson(jsonDecode(text));
 String encodeStoredCanvas(CanvasDocument document) => jsonEncode(document.toJson());
 
@@ -106,7 +114,8 @@ abstract class CanvasStore {
   /// [onlyIfFree], nobody chose the canvas, so a new window still opens the one that was chosen last.
   ///
   /// Without an [id], opens the canvas this window had last, or else the library's current one. Returns null if there is
-  /// nothing to open: nothing is saved, the canvas is gone, or a window has it and [onlyIfFree] is set.
+  /// nothing to open: nothing is saved, the canvas is gone, or a window has it and [onlyIfFree] is set. Throws an
+  /// [UnreadableCanvas] if only the canvas is damaged, not the list.
   Future<({CanvasLibrary library, OpenedCanvas canvas})?> open(
     String? id, {
     Claim? leaving,
@@ -122,7 +131,11 @@ abstract class CanvasStore {
 
       final next = onlyIfFree ? library : library.copyWith(currentId: canvasId);
       if (next.currentId != library.currentId) records.writeList(jsonEncode(next.toJson()));
-      return (library: next, canvas: await _open(records, canvasId, leaving: leaving));
+      try {
+        return (library: next, canvas: await _open(records, canvasId, leaving: leaving));
+      } on FormatException {
+        throw UnreadableCanvas(library, canvasId);
+      }
     }, write: true);
     if (opened != null) rememberOpened(opened.canvas.claim.canvasId);
     return opened;

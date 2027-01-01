@@ -56,7 +56,8 @@ may save.
   the document as GitHub has it. An edit writes only its own document, and a file
   action only the list and the contents it changes.
 - One unreadable canvas fails only when that canvas is opened or read, so an export
-  of the whole library and the mirror fail too. An unreadable list fails every
+  of the whole library and the mirror fail too. If it is the one to open at the start,
+  another readable canvas opens, or a new empty one beside them, and a warning names it. An unreadable list fails every
   function and is never replaced.
 - In the browser, records are in IndexedDB. Claims are records in version 3 of the
   database. A commit that changes claims sends an empty `BroadcastChannel` message,

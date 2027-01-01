@@ -112,11 +112,33 @@ class LibraryController extends ChangeNotifier {
 
   // ---------- Opening ----------
 
-  /// Opens the canvas this window had last. If nothing is saved yet, continues with an empty one.
+  /// Opens the canvas this window had last, or another one if nobody can read it. If there is none, continues with an
+  /// empty one. Fails if the list cannot be read.
   Future<void> load() => _inTurn(() async {
-    if (await _store.open(null) case final opened?) _show(opened.library, opened.canvas);
+    try {
+      if (await _store.open(null) case final opened?) _show(opened.library, opened.canvas);
+    } on UnreadableCanvas catch (unreadable) {
+      await _openAnother(unreadable);
+    }
     _notify();
   });
+
+  Future<void> _openAnother(UnreadableCanvas unreadable) async {
+    final UnreadableCanvas(:library, :id) = unreadable;
+    // The empty canvas that is open now goes beside the others. Like any first canvas, it is stored once it is edited.
+    _updateLibrary(library);
+    for (final canvas in library.canvases.where((canvas) => canvas.id != id)) {
+      try {
+        if (await _store.open(canvas.id) case final opened?) {
+          _show(opened.library, opened.canvas);
+          break;
+        }
+      } on UnreadableCanvas {
+        continue;
+      }
+    }
+    _report?.call('Could not open “${library.file(id).name}”. It is still in your files.');
+  }
 
   /// Saves the open canvas and opens another one. If either fails, the open one stays. Takes a canvas back that another
   /// window opened.

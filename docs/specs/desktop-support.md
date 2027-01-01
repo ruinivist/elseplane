@@ -46,8 +46,9 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
   the window must not create a saved library.
 - Do not promise to finish [pending pastes or uploads](../adr/0001-cancel-unfinished-pastes.md)
   on close. A forced process exit can lose edits that have not committed.
-- If saved data is unreadable, incompatible or inaccessible, report the
-  failure. Never open or save a blank replacement. A second launch must not
+- If the library is unreadable, incompatible or inaccessible, report the
+  failure. Never open or save a blank replacement. If only the canvas to open is
+  unreadable, [another one opens](browser-canvas-persistence.md#behavior). A second launch must not
   allow competing writers to overwrite the first workspace, including while
   the first process can still write attachments.
 

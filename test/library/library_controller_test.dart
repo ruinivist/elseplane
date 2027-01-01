@@ -204,6 +204,48 @@ void main() {
     ]);
   });
 
+  // ---------- Unreadable canvases ----------
+
+  test('a start with an unreadable canvas opens another one and says so', () async {
+    store
+      ..damage('a')
+      ..writes.clear();
+    final saved = store.saved;
+    final reports = <String>[];
+    final controller = await _open(store, report: reports.add);
+    expect((controller.openId, controller.document), ('b', _text('B1')));
+    expect(reports, ['Could not open “A”. It is still in your files.']);
+    expect(controller.library.canvasPaths, {'A.canvas.json': 'a', 'Folder/B.canvas.json': 'b'});
+    await expectLater(controller.openCanvas('a'), throwsFormatException);
+    expect(controller.openId, 'b');
+    expect(store.saved['documents/a'], saved['documents/a']);
+    // Only what opens next time changed.
+    expect(store.writes, [
+      {'list'},
+    ]);
+  });
+
+  test('a start without a readable canvas opens an empty one beside them', () async {
+    store
+      ..damage('a')
+      ..damage('b');
+    final saved = store.saved;
+    final reports = <String>[];
+    final controller = await _open(store, report: reports.add);
+    expect(controller.document, CanvasDocument.empty());
+    expect(controller.openPath, 'Untitled.canvas.json');
+    expect(reports, ['Could not open “A”. It is still in your files.']);
+    expect(store.saved, saved);
+
+    controller.update(_text('typed'));
+    await controller.save();
+    expect(store.library.canvasPaths.keys, {'A.canvas.json', 'Folder/B.canvas.json', 'Untitled.canvas.json'});
+    expect(store.document(controller.openId), _text('typed'));
+    for (final id in ['a', 'b']) {
+      expect(store.saved['documents/$id'], saved['documents/$id']);
+    }
+  });
+
   // ---------- File actions ----------
 
   test('opening another canvas saves this one first, and stays if that fails', () async {
@@ -360,11 +402,16 @@ void main() {
 // ---------- Fixtures ----------
 
 /// A window on [store].
-Future<LibraryController> _open(TestCanvasStore store, {bool dispose = true}) async {
+Future<LibraryController> _open(
+  TestCanvasStore store, {
+  bool dispose = true,
+  void Function(String)? report,
+}) async {
   final controller = LibraryController(
     store: store,
     attachments: Attachments(TestAttachmentStore()),
     files: TestProjectFiles(),
+    report: report,
   );
   if (dispose) addTearDown(controller.dispose);
   await controller.load();
