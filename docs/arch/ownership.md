@@ -33,6 +33,7 @@ lib/
     widgets/                          # File picker and file tree
     previews/
   attachments/
+    attachments.dart                  # Store files by reference, never changing their bytes
     media_files.dart                  # Read dropped, pasted and picked files
     attachment_store.dart             # Byte-storage contract
     attachment_reference.dart        # Pure canvas-relative reference validation
