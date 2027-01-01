@@ -128,6 +128,26 @@ void main() {
     expect(ids(), {'b', copies.last});
     await pumpPastSave(tester);
   });
+
+  testWidgets('a press on Delete ends when the selection changes', (tester) async {
+    await _pumpBoxes(tester);
+    final session = canvasSession(tester);
+    session.insert([(session.element('a')! as ShapeElementData).copyWith(id: 'c', position: const Offset(500, 500))]);
+    session.setSelection(['a', 'b']);
+    await tester.pumpAndSettle();
+    final delete = find.descendant(of: find.byType(SelectionPopup), matching: find.byTooltip('Delete'));
+    final press = await tester.startGesture(tester.getCenter(delete), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(session.selectedIds, {'a', 'b', 'c'});
+    expect(session.document.elements, hasLength(3));
+    await pumpPastSave(tester);
+  });
 }
 
 Future<void> _pumpBoxes(WidgetTester tester) async {

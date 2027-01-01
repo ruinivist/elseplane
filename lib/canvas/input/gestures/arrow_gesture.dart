@@ -72,6 +72,8 @@ class ArrowGesture extends CanvasGesture with ChangeNotifier {
   void end(PointerSample sample) {
     // Both points use the current viewport, so panning alone cannot give a click its length.
     if ((sample.canvas - viewport.screenToCanvas(_down.screen)).distance < arrowMinimumLength) return;
+    // A cut that was still being copied may have removed the object that the arrow starts from.
+    if (_startSnap case final snap? when session.layout.anchor(snap.attachment) == null) return;
     final start = _start;
     final snap = _snap(sample.canvas);
     final end = snap?.position ?? sample.canvas;

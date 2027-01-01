@@ -492,6 +492,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     VoidCallback run(VoidCallback command) =>
         () => _input.runCommand(command);
     final popup = SelectionPopup(
+      // A press that began on another selection must not act on this one.
+      key: ObjectKey(ids),
       count: ids.length,
       lock: lock.lock,
       onArrange: (bounds) => _menu.openArrange(_input, bounds),

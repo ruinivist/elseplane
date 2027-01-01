@@ -202,4 +202,17 @@ void main() {
     gesture.end(testSample(pointer.up(), viewport.offset));
     expect(_arrows(session), isEmpty);
   });
+
+  test('an arrow whose start was removed meanwhile is dropped', () {
+    final session = _session([_box('box', const Rect.fromLTWH(0, 0, 100, 80))]);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    final gesture = ArrowGesture(
+      testSample(pointer.down(const Offset(98, 40))),
+      session: session,
+      viewport: TestInputViewport(),
+    )..move(testSample(pointer.move(const Offset(300, 40))));
+    session.delete(['box']);
+    gesture.end(testSample(pointer.up()));
+    expect(session.document.elements, isEmpty);
+  });
 }
