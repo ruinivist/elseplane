@@ -84,7 +84,7 @@ flowchart TB
 | Folder | Lines | Job | Start reading at |
 | --- | ---: | --- | --- |
 | `app/` | 1,500 | Creates everything, connects the features and lays out the page | [workspace.dart](../lib/app/workspace.dart) |
-| `canvas/`, other than the next two | 14,400 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/session/editor_session.dart) |
+| `canvas/`, other than the next two | 13,700 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/session/editor_session.dart) |
 | `canvas/document/` | 1,800 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
 | `canvas/geometry/` | 800 | Pure math on document values | [canvas_layout.dart](../lib/canvas/geometry/canvas_layout.dart) |
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
@@ -121,6 +121,7 @@ flowchart TB
     page["CanvasPage<br/>title, toolbar, options, dialogs"]:::view
     view["<b>CanvasView</b><br/>draws the canvas"]:::view
     grid["LazyCanvasController<br/>pan, zoom, culling"]:::view
+    menu["ObjectMenuController<br/>the open context menu"]:::view
   end
 
   subgraph CANVAS["One open canvas"]
@@ -131,6 +132,8 @@ flowchart TB
     keys["CanvasShortcuts"]:::logic
     clip["CanvasClipboard"]:::logic
     search["CanvasSearchClient<br/>background worker"]:::logic
+    jumps["CanvasJumps<br/>moves the view to an element"]:::logic
+    mounted["MountedElements<br/>the document on the grid"]:::view
     res["ElementResources<br/>one per element, except arrows<br/>text controllers, focus, images"]:::view
   end
 
@@ -146,11 +149,14 @@ flowchart TB
   workspace --> session
   page --> view
   view --> grid
+  view --> menu
   view --> input
   view --> keys
   view --> clip
   view --> search
-  view --> res
+  view --> jumps
+  view --> mounted
+  mounted --> res
   input --> gesture
   session --> history
 
@@ -162,9 +168,10 @@ flowchart TB
 ```
 
 - `Workspace` creates the `EditorSession`, but `CanvasView` creates the input,
-  shortcut, clipboard and search objects around it.
+  shortcut, clipboard, search and jump objects and the mounted elements around it.
 - `Workspace` provides the session, library, sync, attachment store and
-  notifications to the widgets below it. `CanvasView` provides `CanvasInput`.
+  notifications to the widgets below it. `CanvasView` provides
+  `CanvasInput`, the grid controller and the object menu.
   Widgets look these up instead of receiving them as parameters. Provider does
   not own anything: each creator still disposes what it made.
 - Elements scrolled out of view lose their widgets. `ElementResources` live
@@ -256,8 +263,11 @@ imports the input, session, search, geometry and document files directly.
 ```mermaid
 flowchart TB
   subgraph SHELL["view/"]
-    parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
-    view["<b>canvas_view.dart</b><br/>1,600 lines, 38 project imports"]:::view
+    parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart<br/>arrow_handles.dart"]:::view
+    view["<b>canvas_view.dart</b><br/>700 lines, 28 project imports"]:::view
+    mounted["mounted_elements.dart<br/>elements, click margins, controls, glass"]:::view
+    menu["object_menu.dart<br/>context menu and Arrange"]:::view
+    jumps["canvas_jumps.dart<br/>moves the view to an element"]:::logic
     types["element_types.dart<br/>what differs between types"]:::view
     panels["toolbar, outline, zoom,<br/>Find dialog, group popup"]:::view
     clip["canvas_clipboard.dart<br/>copy, paste, file drops<br/>canvas_clipboard_payload.dart<br/>format of copied elements"]:::logic
@@ -287,7 +297,12 @@ flowchart TB
   view --> parts
   parts --> elements
   view --> elements
-  view --> types
+  view --> mounted
+  view --> menu
+  view --> jumps
+  mounted --> types
+  mounted --> menu
+  menu --> clip
   types --> elements
   view --> widgets
   view --> keys
@@ -314,7 +329,7 @@ flowchart TB
   input -.->|"7 callbacks"| view
   clip -.->|"10 callbacks"| view
 
-  linkStyle 26,27,28 stroke:#dc2626,stroke-width:2px
+  linkStyle 31,32,33 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16
@@ -330,14 +345,16 @@ callbacks are what tie the layers back together.
 
 | Job | Rough lines |
 | --- | ---: |
-| Mount and draw elements and controls | 440 |
-| Build context menus | 290 |
-| Create and connect input, clipboard, shortcuts and search | 210 |
-| Rank find results and jump to elements | 155 |
-| Decide which glass cards can skip blur | 30 |
-| Move keyboard focus and end editing | 50 |
+| Create, connect and replace what one open canvas needs | 200 |
+| Compose the grid, overlays, menu and chrome | 140 |
+| Route drops, clipboard events and keys | 90 |
+| Open Find and start jumps | 60 |
+| Measure the viewport for input | 45 |
+| Place the group popup | 45 |
+| Move keyboard focus | 30 |
 
-The rest is transforms, drops, lifecycle and small adapters.
+The rest is construction and small adapters. The other jobs have files of their own, and
+none of them takes more than two callbacks from the view.
 
 ## 5. How an edit happens
 
@@ -356,7 +373,9 @@ flowchart LR
   keys -->|"undo, tools"| input
   keys -->|"arrange, delete, duplicate, frame, lock"| session
 
-  menu(["Context menu"]) --> view
+  menu(["Context menu"]) --> actions["ObjectMenu"]:::view
+  actions -->|"cut, copy, paste"| clip
+  actions --> session
   view --> session["<b>EditorSession</b>"]:::logic
 
   typing(["Typing in a block"]) --> res["Element resources<br/>text controllers"]:::view
@@ -585,15 +604,14 @@ These are observations to discuss, not decisions. The largest come first.
 
 | # | What the code does today | Question for us |
 | --- | --- | --- |
-| 1 | `CanvasView` is the hub. It draws, wires, builds menus and ranks search results. | Which jobs can become plain logic with no widget? |
-| 2 | `CanvasView` passes about 30 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
-| 3 | Each element type is handled in 9 to 15 files outside its folder. | What should an element folder own, and what must stay central? |
-| 4 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
-| 5 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
-| 6 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
+| 1 | `CanvasView` passes about 30 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
+| 2 | Each element type is handled in 9 to 15 files outside its folder. | What should an element folder own, and what must stay central? |
+| 3 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
+| 4 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
+| 5 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 
 The [editor modularity research](research/editor-input-and-command-modularity.md)
-goes deeper on items 1 to 3 and suggests small steps.
+goes deeper on items 1 and 2 and suggests small steps.
 
 ### What already works
 

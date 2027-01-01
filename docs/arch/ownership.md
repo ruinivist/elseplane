@@ -15,7 +15,7 @@ lib/
     document/                        # Saved values, JSON, links, outline edits, attachment discovery
     geometry/                        # Paths, bounds, hit tests, transforms
     session/                         # Document writes, interaction state, undo
-    search/                          # Find's text index and its worker
+    search/                          # Find's text index, its worker and the order of results
     input/                           # Choose, start, end and cancel gestures; keys
       gestures/                      # One class per canvas drag, plus double-clicks
     widgets/                         # Controls and colors elements and the view share

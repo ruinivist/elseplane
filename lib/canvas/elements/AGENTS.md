@@ -8,7 +8,7 @@
   [what to use](../input/gestures/AGENTS.md#what-to-use) in the gesture guide.
 - Views receive immutable element values and session-derived interaction flags.
   Request saved changes through `EditorSession` operations.
-- `CanvasView` retains resources by ID and type outside lazily culled widgets.
+- `MountedElements` retains resources by ID and type outside lazily culled widgets.
   Text, code, media, shape, frame, and pen have resource owners; arrows render directly
   from values. Typing state survives culling.
   Removal invalidates resources immediately; dispose controllers and focus nodes

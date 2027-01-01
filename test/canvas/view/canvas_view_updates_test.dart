@@ -294,6 +294,25 @@ void main() {
     await pumpPastSave(tester);
   });
 
+  testWidgets('controls of the last object animate away while the next object shows its own', (tester) async {
+    final session = await _pump(tester);
+    final controls = find.byType(ElementTransformControls);
+    session.setSelection(['box']);
+    await tester.pumpAndSettle();
+    expect(controls, findsOneWidget);
+
+    session.setSelection(['other']);
+    await tester.pump();
+    expect(controls, findsNWidgets(2));
+    await tester.pumpAndSettle();
+    expect(controls, findsOneWidget);
+    session.setSelection(const []);
+    await tester.pump();
+    expect(controls, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(controls, findsNothing);
+  });
+
   testWidgets('arrow handles work after their arrow is restored within a frame', (tester) async {
     final session = await _pump(tester);
     session.setSelection(['arrow']);

@@ -15,7 +15,8 @@ classDiagram
     EditorSession *-- EditorHistory
     CanvasDocument *-- CanvasElement
     CanvasView --> EditorSession : reads state / requests edits
-    CanvasView *-- ElementResources
+    CanvasView *-- MountedElements
+    MountedElements *-- ElementResources
     CanvasView *-- LazyCanvasController
     CanvasInput --> EditorSession : edit operations
     CanvasInput *-- ActiveGesture : at most one per press
@@ -55,9 +56,12 @@ values and grant no mutation rights.
   background, back-to-front order, and the outline tree. Outline nodes refer
   to Text and Frame elements by ID and store no labels. Persisted changes go through
   editor operations; removing a block updates its outline in the same snapshot.
-- **CanvasView:** owns the grid controller and element resources keyed by ID and
-  type, outside lazily culled widgets. Controllers, focus nodes, scroll
-  positions, and image streams are resources. One `MountedElement` per element
+- **CanvasView:** owns the grid controller and the object menu for its own
+  lifetime, and the input, mounted elements, jumps, clipboard, shortcuts and
+  search of each canvas it shows.
+- **MountedElements:** projects the document into the grid and owns element
+  resources keyed by ID and type, outside lazily culled widgets. Controllers,
+  focus nodes, scroll positions, and image streams are resources. One `MountedElement` per element
   holds its resources, shown state, press target and declared size, and is
   retired as a whole. Elements receive resource objects only when needed. Text
   and code scroll controllers retain offsets across detachment; shape editor resources retain their text
@@ -139,7 +143,7 @@ values and grant no mutation rights.
 ## Input, coordinates, and asynchronous edits
 
 - Element widgets recognize the tap and drag that start on them and hit test
-  their own shape. A box around each element in CanvasView gives thin lines their
+  their own shape. A box around each mounted element gives thin lines their
   [click margin](../specs/interaction-model.md#clicks): it passes a near miss on to
   the closest point of the line. CanvasInput carries out what reaches beyond the widget:
   selection, group movement, duplication, frame drops and undo grouping.
@@ -161,8 +165,9 @@ values and grant no mutation rights.
   gestures cannot restart while their original pointers remain held.
 - Marquee and Alt-drag keep their pending result in the gesture and set the
   selection once, on release. A dragged arrow end stays in the gesture too, and
-  changes the document on release. CanvasView owns the menu and hit tests;
-  EditorSession commits group order and Auto changes together. Menus read the
+  changes the document on release. ObjectMenuController owns the open menu, and
+  MountedElements hit tests the elements. EditorSession commits group order and
+  Auto changes together. Menus read the
   live selection and close when it changes.
 - The grid owns ordinary touch navigation through Flutter's gesture
   recognizer. It has no takeover or touch-ownership callback contract. Finger
