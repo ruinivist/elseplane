@@ -186,8 +186,8 @@ Skip these and list them under **Skipped:** in the result:
 - a link, a submodule, a file with an unknown ZIP compression or anything else that
   Elseplane can't read
 - a canvas and a folder with the same name, or a folder called like the file of a
-  canvas. Within the import the folder wins and the canvas is skipped. In the library
-  the local one wins.
+  canvas. Within the import a folder with canvases wins and the canvas beside it is
+  skipped; an empty folder is skipped instead. In the library the local one wins.
 
 Mention a file only if it has the ending of a canvas or is in an `attachments` folder
 outside `.git`. Ignore every other one like a `README`. List ten and then **and 12 more**.

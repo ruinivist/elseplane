@@ -59,15 +59,17 @@ class GitHubController extends ChangeNotifier {
 
   Future<T> run<T>(Future<T> Function() operation) => _run(() => watch(operation));
 
-  /// Ends the session if GitHub asks for a new sign-in. Unlike [run], it allows other operations meanwhile.
-  Future<T> watch<T>(Future<T> Function() operation) async {
+  /// Ends the session if GitHub asks for a new sign-in. Unlike [run], it allows other operations meanwhile. Ignores the
+  /// result once [isCurrent] returns false.
+  Future<T> watch<T>(Future<T> Function() operation, {bool Function()? isCurrent}) async {
     final generation = _generation;
+    bool current() => _isCurrent(generation) && (isCurrent?.call() ?? true);
     try {
       final result = await operation();
-      if (_isCurrent(generation)) error = null;
+      if (current()) error = null;
       return result;
     } on GitHubApiException catch (failure) {
-      if (_isCurrent(generation) && failure.kind == GitHubErrorKind.reconnect) {
+      if (current() && failure.kind == GitHubErrorKind.reconnect) {
         _clearAccount(error: _message(failure));
       }
       rethrow;

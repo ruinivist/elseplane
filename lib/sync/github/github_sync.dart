@@ -209,7 +209,8 @@ class GitHubSync extends ChangeNotifier {
     try {
       await host.showImport(
         '${saved.owner}/${saved.repository} · ${saved.branch}',
-        (isCurrent) => session.watch(() => session.api.readRepository(saved, isCurrent: isCurrent)),
+        (isCurrent) =>
+            session.watch(() => session.api.readRepository(saved, isCurrent: isCurrent), isCurrent: isCurrent),
         destination: saved,
       );
     } finally {

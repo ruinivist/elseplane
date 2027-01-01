@@ -1426,6 +1426,23 @@ void main() {
     expect(_marker, findsOneWidget);
   });
 
+  testWidgets('an expired sign-in found by a canceled import is ignored', (tester) async {
+    final store = _savedStore(document: CanvasDocument.empty());
+    final pending = Completer<http.Response>();
+    final api = _commitApi(github: (_) => pending.future);
+    await _pumpWorkspace(tester, store, api);
+    await _openSync(tester);
+    await _startImport(tester);
+    await _waitForImportText(tester, 'Preparing import…');
+    await _tapVisible(tester, _importText('Cancel'));
+    await _waitForImportDialogClosed(tester);
+    expect(find.text('Connected as @owner'), findsOneWidget);
+    pending.complete(_json({'message': 'expired'}, status: 401));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pumpAndSettle();
+    expect(find.text('Connected as @owner'), findsOneWidget);
+  });
+
   testWidgets('a repository chosen in another window shows here', (tester) async {
     final store = _savedStore(document: CanvasDocument.empty());
     final api = _commitApi(
