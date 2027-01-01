@@ -7,21 +7,6 @@ import 'package:flutter/widgets.dart';
 
 // ---------- Gestures ----------
 
-GestureRecognizerFactoryWithHandlers<ImmediateMultiDragGestureRecognizer> immediateDragGestureFactory(
-  GestureMultiDragStartCallback onStart,
-) {
-  return GestureRecognizerFactoryWithHandlers<ImmediateMultiDragGestureRecognizer>(
-    () => ImmediateMultiDragGestureRecognizer(
-      supportedDevices: const {
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.invertedStylus,
-      },
-    ),
-    (recognizer) => recognizer.onStart = onStart,
-  );
-}
-
 class CallbackDrag extends Drag {
   CallbackDrag(this.onUpdate, {this.onEnd});
 
@@ -44,14 +29,14 @@ class IconDrag extends StatelessWidget {
     required this.icon,
     required this.semanticLabel,
     required this.onDragStart,
-    this.createGestures,
+    required this.createGestures,
     super.key,
   });
 
   final Widget icon;
   final String semanticLabel;
   final GestureMultiDragStartCallback onDragStart;
-  final Map<Type, GestureRecognizerFactory> Function(BuildContext, GestureMultiDragStartCallback)? createGestures;
+  final Map<Type, GestureRecognizerFactory> Function(BuildContext, GestureMultiDragStartCallback) createGestures;
 
   // ---------- Rendering ----------
 
@@ -64,11 +49,7 @@ class IconDrag extends StatelessWidget {
         label: semanticLabel,
         child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
-          gestures:
-              createGestures?.call(context, onDragStart) ??
-              {
-                ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(onDragStart),
-              },
+          gestures: createGestures(context, onDragStart),
           child: SizedBox.square(
             dimension: BSizes.controlLarge,
             child: Center(

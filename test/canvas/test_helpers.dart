@@ -473,10 +473,4 @@ extension ArrowFixtureGeometry on ElementFixture<ArrowElementData> {
   Offset get start => data.start;
   Offset get end => data.end;
   List<Offset> get controls => data.controls;
-  int get pointCount => data.pointCount;
-  bool setPoint(int index, Offset point) {
-    final previous = data;
-    session.setArrowPoint(id, index, point);
-    return previous != data;
-  }
 }

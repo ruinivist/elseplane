@@ -191,6 +191,7 @@ Widget iconDragPreview() => _surface(
     icon: const Icon(LucideIcons.move),
     semanticLabel: 'Drag',
     onDragStart: (_) => null,
+    createGestures: (_, _) => const {},
   ),
 );
 

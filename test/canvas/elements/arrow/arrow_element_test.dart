@@ -289,14 +289,14 @@ void main() {
 
     final geometry = model.geometry;
     final snapshot = model.data;
-    expect(model.setPoint(1, const Offset(70, 10)), isTrue);
+    model.session.setArrowBend(model.id, 0, const Offset(70, 10));
     expect(model.start, const Offset(10, 20));
     expect(model.controls, const [Offset(70, 10), Offset(80, 20)]);
     expect(geometry.controls, const [Offset(60, 5), Offset(80, 20)]);
     expect(snapshot.controls, geometry.controls);
     expect(model.end, const Offset(110, 40));
 
-    model.setPoint(model.pointCount - 1, model.start);
+    model.session.setArrowEndpoint(model.id, start: false, position: model.start, opposite: model.start);
     expect(
       (model.end - model.start).distance,
       greaterThanOrEqualTo(arrowMinimumLength),

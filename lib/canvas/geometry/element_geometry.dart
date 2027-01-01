@@ -105,12 +105,3 @@ CanvasElementData resizeElement(CanvasElementData value, Rect start, Offset delt
       throw ArgumentError('Element does not resize');
   }
 }
-
-ArrowElementData moveArrowPoint(ArrowElementData value, int index, Offset position) {
-  RangeError.checkValueInInterval(index, 0, value.controls.length + 1, 'index');
-  if (index == 0) return value.copyWith(start: minimumLengthArrowPoint(position, value.end, value.start));
-  if (index == value.controls.length + 1) {
-    return value.copyWith(end: minimumLengthArrowPoint(position, value.start, value.end));
-  }
-  return value.copyWith(controls: List.of(value.controls)..[index - 1] = position);
-}

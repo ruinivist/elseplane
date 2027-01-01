@@ -712,7 +712,7 @@ class CanvasInputTarget {
     if (point > 0 && point < arrow.pointCount - 1) {
       final delta = (globalPosition - gesture.position) / viewport.scale;
       gesture.position = globalPosition;
-      session.setArrowPoint(id, point, arrow.point(point) + delta);
+      session.setArrowBend(id, point - 1, arrow.point(point) + delta);
       return;
     }
     gesture.arrowEnd ??= ArrowEndDrag(

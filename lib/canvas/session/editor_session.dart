@@ -669,8 +669,11 @@ class EditorSession extends ChangeNotifier {
   void rotate(String id, double angle) =>
       _transform([id], (value) => (value as RotatingMemberData).copyWith(rotation: angle), promote: true);
 
-  void setArrowPoint(String id, int index, Offset position) =>
-      _transform([id], (value) => moveArrowPoint(value as ArrowElementData, index, position), promote: true);
+  /// Moves the arrow's control point at [index].
+  void setArrowBend(String id, int index, Offset position) => _transform([id], (value) {
+    final arrow = value as ArrowElementData;
+    return arrow.copyWith(controls: List.of(arrow.controls)..[index] = position);
+  }, promote: true);
 
   void setArrowEndpoint(
     String id, {
