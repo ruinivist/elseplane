@@ -55,7 +55,6 @@ final class GitHubInstallation {
   final Uri managementUri;
   final String contentsPermission;
 
-  bool get canReadContents => contentsPermission == 'read' || contentsPermission == 'write';
   bool get canWriteContents => contentsPermission == 'write';
 
   Record get _details => (accountLogin, managementUri, contentsPermission);

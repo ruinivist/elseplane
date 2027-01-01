@@ -83,7 +83,7 @@ class GitHubSync extends ChangeNotifier {
             repo != null &&
             repo.defaultBranch == destination?.branch &&
             repo.canPull &&
-            _installation(repo)?.canReadContents == true
+            _installation(repo) != null
         ? repo
         : null;
   }
@@ -172,7 +172,7 @@ class GitHubSync extends ChangeNotifier {
       _report('Repository access could not be verified. Refresh and reselect the repository.');
       return;
     }
-    if (!repo.canPull || _installation(repo)?.canReadContents != true) {
+    if (!repo.canPull || _installation(repo) == null) {
       _report('This repository requires Contents read access. Manage GitHub access to continue.');
       return;
     }
