@@ -366,7 +366,7 @@ flowchart LR
 
   paste(["Copy, paste, file drop"]) --> clip["CanvasClipboard"]:::logic
   clip --> session
-  clip -->|"media bytes"| att[("AttachmentStore")]:::io
+  clip -->|"media bytes"| att[("Attachments")]:::io
 
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
@@ -467,12 +467,13 @@ flowchart TB
   idb --> codec
   sql --> codec
 
-  lib -->|"imports, folder moves"| att{{"AttachmentStore"}}:::io
-  clip["CanvasClipboard<br/>paste and drop"]:::logic --> att
-  text["Text editor<br/>paste image"]:::view --> att
-  media["Media block<br/>pick or paste file"]:::view --> att
+  lib -->|"imports"| files{{"Attachments<br/>by reference, never changes bytes"}}:::logic
+  clip["CanvasClipboard<br/>paste and drop"]:::logic --> files
+  text["Text editor<br/>paste image"]:::view --> files
+  media["Media block<br/>pick or paste file"]:::view --> files
+  files --> att{{"AttachmentStore"}}:::io
   att --> opfs["PlatformAttachmentStore"]:::io --> opfsd[("Browser private files")]:::io
-  att --> files["FileAttachmentStore"]:::io --> filesd[("media/ folder")]:::io
+  att --> disk["FileAttachmentStore"]:::io --> filesd[("media/ folder")]:::io
 
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
@@ -485,9 +486,8 @@ flowchart TB
   version at compile time. The rest of the app sees only the two contracts.
 - Pan and zoom changes wait 300 ms in `Workspace`, then go through
   `EditorSession.setViewport` and save like any edit.
-- When `LibraryController` changes media bytes, `Workspace` tells the canvas,
-  GitHub and the publisher. When `CanvasClipboard` copies bytes between folders,
-  only the canvas is told.
+- When an import stores files, `Workspace` tells the canvas, GitHub and the
+  publisher. Pasted and picked files are not announced.
 
 | | Web | Linux |
 | --- | --- | --- |
@@ -588,7 +588,7 @@ These are observations to discuss, not decisions. The largest come first.
 | 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
 | 4 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 5 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
-| 6 | Four places in the app write media bytes, and they do not all send the same change notice. | Should one owner write media and announce it? |
+| 6 | `Attachments` writes all media, but only imports announce it, through callbacks in `Workspace`. | Should everyone listen to `Attachments.added`? |
 | 7 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
 | 8 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 

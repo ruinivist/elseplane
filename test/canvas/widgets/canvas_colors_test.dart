@@ -1,5 +1,6 @@
 // Verifies how presets, custom colors and shape labels follow the theme on the canvas.
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
@@ -58,7 +59,7 @@ void main() {
       expect(decodeCanvasClipboard(payload)!.elements, document.elements);
       final exported = TestLibraryStore(document).library;
       final tree = await tester.runAsync(
-        () => encodeTransfer(exported.currentTransferCanvas, TestAttachmentStore()),
+        () => encodeTransfer(exported.currentTransferCanvas, Attachments(TestAttachmentStore())),
       );
       final imported = await tester.runAsync(() => decodeTransfer(ZipTransferSource(encodeTransferZip(tree!))));
       expect(imported!.canvases.values.single.elements, document.elements);

@@ -58,11 +58,10 @@ values and grant no mutation rights.
   offsets across detachment; shape editor resources retain their text
   controllers, focus nodes, and scroll positions. Culling does not retire these
   resources. Inline Markdown images load lazily and retain reads and image
-  streams keyed by resolved full storage path with text resources; preview
-  widgets only render those resources. Local media and Markdown image loads resolve
-  relative references against the owning canvas directory; the resolved full
-  storage key identifies the retained read and cache entry. Context changes
-  refresh affected local attachments and preserve history and controllers.
+  streams keyed by reference with text resources; preview
+  widgets only render those resources. A local attachment's reference is its
+  storage key and identifies the retained read and cache entry. Storing a missing
+  file refreshes it and preserves history and controllers.
   Media resources keep the image source but listen to its stream only until the
   first frame is measured, then save the aspect ratio through the session as
   view state, like the PDF position. The mounted `Image` widget owns decoded
@@ -174,15 +173,11 @@ values and grant no mutation rights.
   [asynchronous edit decision](../adr/0001-cancel-unfinished-pastes.md).
   Field, selection, tool, focus, and history changes do not cancel them; they
   apply to the live selection or original surviving target. Session end and
-  target removal or disposal still prevent writes. Upload cleanup removes only
-  new, unpublished attachment paths. Transfer and cross-folder copy writes use
-  their separate best-effort failure rules and are not rolled back. Navigation
+  target removal or disposal still prevent writes. An upload checks its target
+  before storing the file; one that was already being stored stays, unused. Navigation
   flushes completed snapshots without
   waiting for pending clipboard reads or uploads; pending work has no persistence
-  guarantee. Image operations capture their parent context and resolved full key
-  before awaiting and retain that key through reads, writes, and cleanup. A
-  durable move changes context only for later work; pending operations remain
-  bound to the captured old key and cannot retarget the new folder. Media
+  guarantee. Moving the canvas does not affect pending image work. Media
   metadata and thumbnail completions retain their separate
   source and document lifetime checks, and image display loads track source
   identity independently.

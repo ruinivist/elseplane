@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -40,7 +41,7 @@ class MediaResources extends ElementResources<MediaElementData> {
   MediaResources(
     EditorSession session,
     MediaElementData data,
-    this.attachmentStore, {
+    this.attachments, {
     String canvasDirectory = '',
     http.Client? previewClient,
   }) : canvasDirectory = canvasDirectory,
@@ -52,7 +53,7 @@ class MediaResources extends ElementResources<MediaElementData> {
     _loadMedia();
   }
 
-  final AttachmentStore attachmentStore;
+  final Attachments attachments;
   String canvasDirectory;
   final http.Client? _injectedPreviewClient;
   http.Client? _ownedPreviewClient;
@@ -142,7 +143,7 @@ class MediaResources extends ElementResources<MediaElementData> {
   void applyDeviceImage(Uint8List bytes, double ratio, String path) {
     _detachImage();
     _image = MemoryImage(bytes);
-    _attachmentKey = resolveAttachmentPath(canvasDirectory, path);
+    _attachmentKey = path;
     _applyingDeviceImage = true;
     try {
       importSource(path, aspectRatio: ratio);
@@ -157,8 +158,7 @@ class MediaResources extends ElementResources<MediaElementData> {
       if (file.extension == 'pdf') {
         final reference = await importCanvasPdf(
           file.bytes,
-          attachmentStore,
-          canvasDirectory: canvasDirectory,
+          attachments,
           isLive: () => attached,
         );
         if (reference == null || !attached) return;
@@ -168,16 +168,11 @@ class MediaResources extends ElementResources<MediaElementData> {
       final image = await importCanvasImage(
         file.bytes,
         file.extension,
-        attachmentStore,
-        canvasDirectory: canvasDirectory,
+        attachments,
         isLive: () => attached,
       );
       if (image == null || !attached) return;
-      if (canvasDirectory == this.canvasDirectory) {
-        applyDeviceImage(file.bytes, image.size.aspectRatio, image.reference);
-      } else {
-        importSource(image.reference, aspectRatio: image.size.aspectRatio);
-      }
+      applyDeviceImage(file.bytes, image.size.aspectRatio, image.reference);
       finishEditing();
     } on Object {
       if (!attached) return;
@@ -234,11 +229,10 @@ class MediaResources extends ElementResources<MediaElementData> {
     pdfDocument = null;
     if (data.pdf case final pdf?) {
       titleController.text = pdf.title;
-      final path = resolveAttachmentPath(canvasDirectory, source);
-      _attachmentKey = path;
+      _attachmentKey = source;
       pdfDocument = PdfDocumentRefByLoader(
-        (_) async => await openCanvasPdf(await attachmentStore.read(path)),
-        key: PdfDocumentRefKey(path, [Object()]),
+        (_) async => await openCanvasPdf(await _readAttachment(source)),
+        key: PdfDocumentRefKey(source, [Object()]),
       );
       if (evictCurrent) notifyListeners();
       return;
@@ -247,18 +241,20 @@ class MediaResources extends ElementResources<MediaElementData> {
     final identity = Object();
     _imageIdentity = identity;
     if (isCanvasAttachmentReference(source)) {
-      final fullPath = resolveAttachmentPath(canvasDirectory, source);
-      _attachmentKey = fullPath;
-      unawaited(_loadAttachment(fullPath, identity));
+      _attachmentKey = source;
+      unawaited(_loadAttachment(source, identity));
       return;
     }
     final uri = resolveMediaUri(source);
     if (uri != null) _attachImage(NetworkImage(uri.toString()), identity);
   }
 
-  Future<void> _loadAttachment(String path, Object load) async {
+  Future<Uint8List> _readAttachment(String reference) async =>
+      await attachments.read(reference) ?? (throw StateError('Missing attachment: $reference'));
+
+  Future<void> _loadAttachment(String reference, Object load) async {
     try {
-      final bytes = await attachmentStore.read(path);
+      final bytes = await _readAttachment(reference);
       if (!identical(_imageIdentity, load) || !attached) return;
       _attachImage(MemoryImage(bytes), load);
     } on Object {

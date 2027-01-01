@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
@@ -123,7 +123,7 @@ void main() {
       ),
     );
     await pumpUntil(tester, () => find.byType(CanvasPage).evaluate().isNotEmpty);
-    final sharedImages = canvasProvided<AttachmentStore>(tester);
+    final sharedImages = canvasProvided<Attachments>(tester);
     final sharedMessages = canvasProvided<NotificationController>(tester);
 
     final text = textBlock(tester);
@@ -131,7 +131,7 @@ void main() {
       () => text.field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: text.field.images.canvasDirectory),
     );
     final pasted = canvasAttachmentPaths([text.data]).singleWhere((path) => path != _image);
-    expect(await sharedImages.read('Guides/$pasted'), onePixelPngBytes);
+    expect(await sharedImages.read(pasted), onePixelPngBytes);
     expect(persistentImages.writes, isEmpty);
 
     sharedMessages.showError('Shared canvas message');
@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open my library'));
     await tester.pumpAndSettle();
-    expect(canvasProvided<AttachmentStore>(tester), same(persistentImages));
+    expect(canvasProvided<Attachments>(tester), isNot(same(sharedImages)));
     expect(canvasProvided<NotificationController>(tester), isNot(same(sharedMessages)));
     expect(find.text('Shared canvas message'), findsNothing);
     expect(persistentImages.writes, isEmpty);

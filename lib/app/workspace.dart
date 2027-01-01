@@ -7,6 +7,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:elseplane/app/app_platform.dart' as platform;
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
@@ -66,11 +67,12 @@ class _WorkspaceState extends State<Workspace> {
   // ---------- Lifetime ----------
 
   late final platform.WorkspaceEvents _events;
+  late final _attachments = Attachments(widget.attachmentStore);
   late final _library = LibraryController(
     store: widget.libraryStore,
-    attachments: widget.attachmentStore,
+    attachments: _attachments,
     files: widget.projectFiles,
-    onAttachmentPathsChanged: _invalidateAttachments,
+    onAttachmentsChanged: _invalidateAttachments,
   );
   late final _notifications = NotificationController();
   Publisher? _publisher;
@@ -80,7 +82,7 @@ class _WorkspaceState extends State<Workspace> {
           api: widget.githubApi!,
           appSlug: widget.githubAppSlug!,
           library: _library,
-          attachmentStore: widget.attachmentStore,
+          attachments: _attachments,
           notifications: _notifications,
           beginTransfer: _beginTransfer,
           endTransfer: _endTransfer,
@@ -139,7 +141,7 @@ class _WorkspaceState extends State<Workspace> {
       _replaceEditor();
       final publisher = widget.publisher?.call(
         library: _library,
-        attachments: widget.attachmentStore,
+        attachments: _attachments,
         beginTransfer: _beginTransfer,
         endTransfer: _endTransfer,
         resumeInput: _resumeCanvasInput,
@@ -191,10 +193,10 @@ class _WorkspaceState extends State<Workspace> {
     _github?.updateCanvas();
   }
 
-  void _invalidateAttachments(Set<String> paths) {
-    _attachmentInvalidator?.call(paths);
+  void _invalidateAttachments(Set<String> references) {
+    _attachmentInvalidator?.call(references);
     _github?.attachmentsChanged();
-    _publisher?.attachmentsChanged(paths);
+    _publisher?.attachmentsChanged(references);
   }
 
   // Keep a stable callback tear-off so CanvasView does not re-register on every rebuild.
@@ -355,7 +357,6 @@ class _WorkspaceState extends State<Workspace> {
       await _showTransferReport(
         TransferImportResult(
           skippedCanvases: const [],
-          writtenImagePaths: const [],
           metadataSaved: false,
           failure: const TransferFailure(reason: 'Could not prepare transfer', stage: TransferFailureStage.preparation),
         ),
@@ -441,7 +442,6 @@ class _WorkspaceState extends State<Workspace> {
     TransferFailure? failure,
   }) => TransferImportResult(
     skippedCanvases: skipped,
-    writtenImagePaths: const [],
     metadataSaved: false,
     failure: failure,
   );
@@ -454,7 +454,7 @@ class _WorkspaceState extends State<Workspace> {
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('The following canvas paths already exist. Shared attachments may also change in other canvases.'),
+          const Text('The following canvas paths already exist.'),
           const SizedBox(height: 12),
           for (final path in paths.toList()..sort()) Text(path),
         ],
@@ -474,18 +474,13 @@ class _WorkspaceState extends State<Workspace> {
       if (cancelled) 'Import canceled.',
       if (!cancelled && result.metadataSaved)
         'Imported ${candidate?.canvases.length ?? 0} ${candidate?.canvases.length == 1 ? 'canvas' : 'canvases'}.',
-      if (!cancelled && !result.metadataSaved && result.writtenImagePaths.isNotEmpty && result.failure == null)
-        'Images changed; the library metadata was unchanged.',
       if (result.failure case final failure?) ...[
-        if (failure.stage == TransferFailureStage.imageWrite ||
-            (failure.stage == TransferFailureStage.publication && result.writtenImagePaths.isNotEmpty))
-          'Attachments may have changed. Imported canvases were not saved.',
+        if (failure.stage != TransferFailureStage.preparation) 'Imported canvases were not saved.',
         '${failure.reason}${failure.path == null ? '' : ': ${failure.path}'}',
       ],
       if (result.skippedCanvases.isNotEmpty) 'Skipped canvases:',
       for (final issue in result.skippedCanvases) '${issue.path}: ${issue.reason}',
-      if (!cancelled && result.failure == null && !result.metadataSaved && result.writtenImagePaths.isEmpty)
-        'No changes to import.',
+      if (!cancelled && result.failure == null && !result.metadataSaved) 'No changes to import.',
     ];
     await showScaleDialog<void>(
       context: context,
@@ -503,7 +498,7 @@ class _WorkspaceState extends State<Workspace> {
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       ChangeNotifierProvider<NotificationController>.value(value: _notifications),
-      Provider<AttachmentStore>.value(value: widget.attachmentStore),
+      Provider<Attachments>.value(value: _attachments),
       ChangeNotifierProvider<EditorSession?>.value(value: _editor),
       ChangeNotifierProvider<LibraryController>.value(value: _library),
       ChangeNotifierProvider<GitHubSync?>.value(value: _github),

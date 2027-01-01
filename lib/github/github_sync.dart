@@ -3,7 +3,7 @@
 
 import 'dart:async';
 
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_commit_dialog.dart';
 import 'package:elseplane/github/github_controller.dart';
@@ -38,7 +38,7 @@ class GitHubSync extends ChangeNotifier {
   GitHubSync({
     required GitHubApi api,
     required this.library,
-    required this.attachmentStore,
+    required this.attachments,
     required this.notifications,
     required this.beginTransfer,
     required this.endTransfer,
@@ -56,7 +56,7 @@ class GitHubSync extends ChangeNotifier {
 
   final GitHubController session;
   final LibraryController library;
-  final AttachmentStore attachmentStore;
+  final Attachments attachments;
   final NotificationController notifications;
   final bool Function() beginTransfer;
   final VoidCallback endTransfer;
@@ -361,13 +361,8 @@ class GitHubSync extends ChangeNotifier {
     if (result.metadataSaved) {
       lines.add('Imported $canvasCount ${canvasCount == 1 ? 'canvas' : 'canvases'}.');
     } else if (result.failure case final failure?) {
-      if (failure.stage == TransferFailureStage.imageWrite ||
-          (failure.stage == TransferFailureStage.publication && result.writtenImagePaths.isNotEmpty)) {
-        lines.add('Attachments may have changed. Imported canvases were not saved.');
-      }
+      if (failure.stage != TransferFailureStage.preparation) lines.add('Imported canvases were not saved.');
       lines.add('${failure.reason}${failure.path == null ? '' : ': ${failure.path}'}');
-    } else if (result.writtenImagePaths.isNotEmpty) {
-      lines.add('Images changed; the library metadata was unchanged.');
     } else {
       lines.add('No canvases to import.');
     }
@@ -402,7 +397,7 @@ class GitHubSync extends ChangeNotifier {
         );
         if (_disposed || message == null) return;
         final progress = notification = notifications.begin('Committing canvas…');
-        final tree = await encodeTransfer(captured.currentTransferCanvas, attachmentStore);
+        final tree = await encodeTransfer(captured.currentTransferCanvas, attachments);
         if (_disposed) return;
         final baseline = GitHubBaseline.capture(saved, path, captured.current.document!, tree.files);
         resumeCanvasInput();
@@ -542,7 +537,7 @@ class GitHubSync extends ChangeNotifier {
     unawaited(() async {
       var matches = false;
       try {
-        matches = await baseline.matchesAttachments(attachmentStore);
+        matches = await baseline.matchesAttachments(attachments);
       } on Object {
         // Unreadable bytes cannot establish a match.
       }

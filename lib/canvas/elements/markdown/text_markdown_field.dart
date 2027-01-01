@@ -3,7 +3,7 @@
 
 import 'dart:async';
 
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
@@ -15,8 +15,8 @@ import 'package:flutter/widgets.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 
 class TextMarkdownField {
-  TextMarkdownField(this.resources, String source, AttachmentStore attachmentStore, {required String canvasDirectory})
-    : images = TextMarkdownImages(source, attachmentStore, canvasDirectory: canvasDirectory),
+  TextMarkdownField(this.resources, String source, Attachments attachments, {required String canvasDirectory})
+    : images = TextMarkdownImages(source, attachments, canvasDirectory: canvasDirectory),
       controller = TextEditingController(text: source) {
     controller.addListener(_save);
   }
@@ -59,8 +59,7 @@ class TextMarkdownField {
     final image = await importCanvasImage(
       bytes,
       extension,
-      images.attachmentStore,
-      canvasDirectory: canvasDirectory,
+      images.attachments,
       isLive: () => resources.attached,
     );
     if (image == null || !resources.attached) return;

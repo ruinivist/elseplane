@@ -1,7 +1,7 @@
 // Retains the Markdown field of a shape label.
 // Owned by CanvasView across lazy culling.
 
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/markdown/text_markdown_field.dart';
@@ -14,10 +14,10 @@ class ShapeEditorResources extends ElementResources<ShapeElementData> {
   ShapeEditorResources(
     EditorSession session,
     ShapeElementData data,
-    AttachmentStore attachmentStore, {
+    Attachments attachments, {
     String canvasDirectory = '',
   }) : super(session, data) {
-    field = TextMarkdownField(this, data.text, attachmentStore, canvasDirectory: canvasDirectory);
+    field = TextMarkdownField(this, data.text, attachments, canvasDirectory: canvasDirectory);
   }
 
   late final TextMarkdownField field;

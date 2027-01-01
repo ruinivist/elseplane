@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
@@ -27,9 +28,9 @@ void main() {
     attachmentNotifications.clear();
     controller = LibraryController(
       store: store,
-      attachments: attachments,
+      attachments: Attachments(attachments),
       files: files,
-      onAttachmentPathsChanged: attachmentNotifications.add,
+      onAttachmentsChanged: attachmentNotifications.add,
     );
     await controller.load();
   });
@@ -76,10 +77,9 @@ void main() {
 
     expect(result.failure, isNull);
     expect(result.metadataSaved, isTrue);
-    expect(result.writtenImagePaths, ['Archive/$_referenceB', 'Local/$_referenceA']);
-    expect(attachments.writes, result.writtenImagePaths);
+    expect(attachments.writes, [_referenceB, _referenceA]);
     expect(attachmentNotifications, [
-      {...result.writtenImagePaths},
+      {_referenceA, _referenceB},
     ]);
     expect(store.writes, hasLength(1));
     expect(controller.library.currentId, selectedId);
@@ -116,12 +116,11 @@ void main() {
     final stale = await controller.importTransfer(staleMerge, confirmedOverwritePaths: const {});
     expect(stale.failure?.stage, TransferFailureStage.preparation);
     expect(stale.failure?.reason, 'Library changed since preview');
-    expect(stale.writtenImagePaths, isEmpty);
     expect(attachments.writes, isEmpty);
     expect(controller.library.files.any((file) => file.name == 'Imported'), isFalse);
   });
 
-  test('image failure stops in sorted order and reports only closed writes', () async {
+  test('image failure stops in sorted order and leaves the library alone', () async {
     final candidate = testTransferImport(
       canvases: {
         'Imported.canvas.json': _imageDocument([_referenceC, _referenceA, _referenceB]),
@@ -138,14 +137,13 @@ void main() {
     final result = await controller.importTransfer(merge, confirmedOverwritePaths: const {});
 
     expect(attachments.writes, [_referenceA, _referenceB]);
-    expect(result.writtenImagePaths, [_referenceA]);
     expect(result.metadataSaved, isFalse);
     expect(result.failure?.stage, TransferFailureStage.imageWrite);
     expect(result.failure?.path, _referenceB);
     expect(result.failure?.reason, 'Image write failed');
     expect(store.writes, isEmpty);
     expect(attachmentNotifications, [
-      {_referenceA, _referenceB},
+      {_referenceA},
     ]);
   });
 
@@ -169,7 +167,6 @@ void main() {
 
     expect(result.failure?.stage, TransferFailureStage.publication);
     expect(result.failure?.reason, 'Library changed during import');
-    expect(result.writtenImagePaths, [_referenceA]);
     expect(result.metadataSaved, isFalse);
     expect(store.writes, isEmpty);
     expect(controller.library.files.any((file) => file.name == 'Imported'), isFalse);
@@ -202,7 +199,6 @@ void main() {
 
     expect(result.failure?.stage, TransferFailureStage.publication);
     expect(result.failure?.reason, 'Library save failed');
-    expect(result.writtenImagePaths, [_referenceA]);
     expect(controller.documentToken, same(originalToken));
     expect(controller.library.file(currentId).document, isNot(same(candidate.canvases['Untitled.canvas.json'])));
     expect(controller.isDirty, isTrue);
@@ -215,40 +211,94 @@ void main() {
     expect(controller.library.file(currentId).document?.background, CanvasBackgroundKind.dotGrid);
   });
 
-  test('moving canvases copies images and same-parent rename copies nothing', () async {
+  test('moving and renaming canvases and folders touches no pictures', () async {
     await controller.create(const CanvasFile(id: 'source', name: 'Source'));
     await controller.create(const CanvasFile(id: 'destination', name: 'Destination'));
     await controller.create(
       CanvasFile(id: 'map', name: 'Map', parentId: 'source', document: _imageDocument([_referenceA])),
     );
-    const sourcePath = 'Source/$_referenceA';
-    const destinationPath = 'Destination/$_referenceA';
-    attachments.files[sourcePath] = Uint8List.fromList([9]);
-    attachments.writes.clear();
-    store.writes.clear();
+    attachments.files[_referenceA] = Uint8List.fromList([9]);
 
     await controller.move('map', parentId: 'destination');
-    expect(attachments.files[sourcePath], [9]);
-    expect(attachments.files[destinationPath], [9]);
-    expect(attachments.writes, [destinationPath]);
-    expect(attachmentNotifications, [
-      {destinationPath},
-    ]);
-    expect(controller.library.parentDirectory('map'), 'Destination');
-
     await controller.rename('map', 'Renamed');
-    expect(attachments.writes, [destinationPath]);
-    expect(attachmentNotifications, [
-      {destinationPath},
-    ]);
+    await controller.rename('destination', 'Work');
+
+    expect(attachments.reads, isEmpty);
+    expect(attachments.writes, isEmpty);
+    expect(attachmentNotifications, isEmpty);
+    await controller.exportCanvas('map');
+    final exported = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
+    expect(exported.canvases.keys, {'Work/Renamed.canvas.json'});
+    expect(await exported.readAttachment('Work/$_referenceA'), [9]);
   });
+
+  for (final same in [false, true]) {
+    test('two folders with one picture name and ${same ? 'equal' : 'different'} bytes import twice alike', () async {
+      final first = Uint8List.fromList([1]);
+      final second = Uint8List.fromList(same ? [1] : [2]);
+      final candidate = testTransferImport(
+        canvases: {
+          'A/Map.canvas.json': _imageDocument([_referenceA]),
+          'B/Map.canvas.json': _imageDocument([_referenceA, _referenceB]),
+        },
+        attachments: {
+          'A/$_referenceA': first,
+          'B/$_referenceA': second,
+          'B/$_referenceB': Uint8List.fromList([3]),
+        },
+      );
+      Future<CanvasLibrary> import() async {
+        final merge = await controller.previewTransferImport(candidate);
+        final result = await controller.importTransfer(
+          merge,
+          confirmedOverwritePaths: merge.overwritePaths,
+          githubDestination: testGitHubDestination,
+        );
+        expect(result.metadataSaved, isTrue);
+        return controller.library;
+      }
+
+      CanvasFile map(CanvasLibrary library, String folder) => library.files.singleWhere(
+        (file) => !file.isFolder && library.serializedPath(file.id) == '$folder/Map.canvas.json',
+      );
+      List<String> urls(CanvasFile file) => [
+        for (final media in file.document!.elements.cast<MediaElementData>()) media.url,
+      ];
+
+      final imported = await import();
+      expect(urls(map(imported, 'A')), [_referenceA]);
+      final [renamed, other] = urls(map(imported, 'B'));
+      expect(renamed == _referenceA, same);
+      expect(other, _referenceB);
+      expect(attachments.files, hasLength(same ? 2 : 3));
+      expect(attachments.files[_referenceA], first);
+      expect(attachments.files[renamed], second);
+      // Each baseline is the document as GitHub has it.
+      for (final folder in ['A', 'B']) {
+        expect(map(imported, folder).githubBaseline!.document, candidate.canvases['$folder/Map.canvas.json']);
+      }
+
+      attachments.writes.clear();
+      final again = await import();
+      expect(attachments.writes, isEmpty);
+      for (final folder in ['A', 'B']) {
+        expect(map(again, folder).id, map(imported, folder).id);
+        expect(map(again, folder).document, map(imported, folder).document);
+      }
+
+      await controller.exportLibrary();
+      final exported = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
+      expect(await exported.readAttachment('A/$_referenceA'), first);
+      expect(await exported.readAttachment('B/$renamed'), second);
+    });
+  }
 
   test('current and library exports use one root-relative transfer ZIP', () async {
     await controller.create(const CanvasFile(id: 'projects', name: 'Projects'));
     await controller.create(
       CanvasFile(id: 'map', name: 'Map', parentId: 'projects', document: _imageDocument([_referenceA])),
     );
-    attachments.files['Projects/$_referenceA'] = Uint8List.fromList([7]);
+    attachments.files[_referenceA] = Uint8List.fromList([7]);
 
     expect(await controller.exportCanvas('map'), isFalse);
     expect(files.saved?.name, 'canvas.elseplane.zip');
@@ -263,42 +313,6 @@ void main() {
     final whole = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(whole.canvases.keys.toSet(), {'Untitled.canvas.json', 'Projects/Map.canvas.json'});
     expect(whole.attachmentPaths, {'Projects/$_referenceA'});
-  });
-
-  test('folder rename keeps source bytes and invalidates attempted copies after save failure', () async {
-    await controller.create(const CanvasFile(id: 'projects', name: 'Projects'));
-    await controller.create(
-      CanvasFile(id: 'map', name: 'Map', parentId: 'projects', document: _imageDocument([_referenceA])),
-    );
-    const sourcePath = 'Projects/$_referenceA';
-    const destinationPath = 'Work/$_referenceA';
-    attachments.files[sourcePath] = Uint8List.fromList([8]);
-    store.failSaves = true;
-
-    await expectLater(controller.rename('projects', 'Work'), throwsStateError);
-
-    expect(controller.library.file('projects').name, 'Projects');
-    expect(attachments.files[sourcePath], [8]);
-    expect(attachments.files[destinationPath], [8]);
-    expect(attachmentNotifications, [
-      {destinationPath},
-    ]);
-  });
-
-  test('move preflights different destination bytes before writing', () async {
-    await controller.create(const CanvasFile(id: 'source', name: 'Source'));
-    await controller.create(const CanvasFile(id: 'destination', name: 'Destination'));
-    await controller.create(
-      CanvasFile(id: 'map', name: 'Map', parentId: 'source', document: _imageDocument([_referenceA])),
-    );
-    attachments.files['Source/$_referenceA'] = Uint8List.fromList([1]);
-    attachments.files['Destination/$_referenceA'] = Uint8List.fromList([2]);
-
-    await expectLater(controller.move('map', parentId: 'destination'), throwsFormatException);
-
-    expect(attachments.writes, isEmpty);
-    expect(controller.library.parentDirectory('map'), 'Source');
-    expect(attachmentNotifications, isEmpty);
   });
 }
 

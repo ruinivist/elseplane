@@ -4,23 +4,21 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:pdfrx/pdfrx.dart';
-import 'package:uuid/uuid.dart';
 
-/// Returns null if the target disappears before the image can be published.
+/// Returns null if the target disappears meanwhile. A file that was already being stored then stays, unused.
 Future<({String reference, Size size})?> importCanvasImage(
   Uint8List bytes,
   String extension,
-  AttachmentStore store, {
-  required String canvasDirectory,
+  Attachments attachments, {
   required bool Function() isLive,
 }) async {
   final suffix = extension.toLowerCase();
-  final reference = 'attachments/${const Uuid().v4()}.${suffix == 'jpeg' ? 'jpg' : suffix}';
-  if (!isImageReference(reference)) throw const FormatException('Unsupported image type');
   final size = await readCanvasImageSize(bytes);
-  if (!await _store(bytes, store, canvasDirectory, reference, isLive)) return null;
-  return (reference: reference, size: size);
+  if (!isLive()) return null;
+  final reference = await attachments.add(bytes, suffix == 'jpeg' ? 'jpg' : suffix);
+  return isLive() ? (reference: reference, size: size) : null;
 }
 
 Future<PdfDocument> openCanvasPdf(Uint8List bytes) async {
@@ -40,38 +38,14 @@ Future<PdfDocument> openCanvasPdf(Uint8List bytes) async {
 
 Future<String?> importCanvasPdf(
   Uint8List bytes,
-  AttachmentStore store, {
-  required String canvasDirectory,
+  Attachments attachments, {
   required bool Function() isLive,
 }) async {
   final document = await openCanvasPdf(bytes);
   await document.dispose();
-  final reference = 'attachments/${const Uuid().v4()}.pdf';
-  return await _store(bytes, store, canvasDirectory, reference, isLive) ? reference : null;
-}
-
-Future<bool> _store(
-  Uint8List bytes,
-  AttachmentStore store,
-  String canvasDirectory,
-  String reference,
-  bool Function() isLive,
-) async {
-  final path = resolveAttachmentPath(canvasDirectory, reference);
-  if (!isLive()) return false;
-  var written = false;
-  try {
-    await store.write(path, bytes);
-    return written = isLive();
-  } finally {
-    if (!written) {
-      try {
-        await store.delete(path);
-      } on Object {
-        // Cleanup must not hide the original failure.
-      }
-    }
-  }
+  if (!isLive()) return null;
+  final reference = await attachments.add(bytes, 'pdf');
+  return isLive() ? reference : null;
 }
 
 // ---------- Image validation ----------

@@ -1,7 +1,7 @@
 // Retains the Markdown field of a Text block.
 // Used by text views, clipboard insertion, and editing controls.
 
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/markdown/text_markdown_field.dart';
@@ -16,10 +16,10 @@ class TextEditorResources extends ElementResources<TextElementData> {
   TextEditorResources(
     EditorSession session,
     TextElementData data,
-    AttachmentStore attachmentStore, {
+    Attachments attachments, {
     String canvasDirectory = '',
   }) : super(session, data) {
-    field = TextMarkdownField(this, data.markdown, attachmentStore, canvasDirectory: canvasDirectory);
+    field = TextMarkdownField(this, data.markdown, attachments, canvasDirectory: canvasDirectory);
   }
 
   // ---------- State and geometry ----------

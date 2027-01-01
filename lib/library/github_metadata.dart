@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/portable_paths.dart';
@@ -116,11 +117,11 @@ final class GitHubBaseline {
       : this;
 
   /// Reads and hashes every attachment of the committed canvas.
-  Future<bool> matchesAttachments(AttachmentStore store) async {
+  Future<bool> matchesAttachments(Attachments attachments) async {
     final committed = document;
     if (committed == null) return false;
     for (final key in transferImagePaths(path, committed)) {
-      final bytes = await store.readIfExists(key);
+      final bytes = await readTransferImage(attachments, key);
       if ((bytes == null ? null : sha256.convert(bytes).toString()) != attachmentHashes[key]) return false;
     }
     return true;

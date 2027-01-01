@@ -44,8 +44,9 @@ as resuming it.
 Refresh on setup, successful library load and durable changes to exported
 content. Switching canvases alone does not trigger a scan. Never publish
 the temporary first canvas, pending edits or failed document changes.
-In both modes, refresh changed attachment bytes referenced by the saved library
-even if a related metadata save failed. Keep reporting the save failure.
+In both modes, also refresh when an attachment that the saved library refers to
+was missing and is stored, even if a related metadata save failed. Keep
+reporting the save failure.
 Coalesce saves while a refresh runs. Local saving
 does not wait for copying, Git or the network. Resume unfinished work on
 the next launch without automatically committing or pushing.
@@ -162,8 +163,8 @@ repository browser, conflict editor or native share routes are included.
 
 - A folder-only user without Git can publish, restart, rename and delete
   content. Compare files and empty directories with the unpacked ZIP.
-- A failed metadata save publishes no failed edits, but a replacement image
-  already referenced by the saved document refreshes in both modes.
+- A failed metadata save publishes no failed edits and changes no mirrored
+  image. A missing image that the import stored is added in both modes.
 - A disconnected destination, interrupted copy or rejected push does not
   prevent saving or reopening.
 - External edits and unexpected files survive automatic refresh and prevent

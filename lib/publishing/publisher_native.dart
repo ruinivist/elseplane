@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/publishing/git_repository_native.dart';
@@ -39,7 +39,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   NativePublisher({
     required this.supportPath,
     required this.library,
-    required AttachmentStore attachments,
+    required Attachments attachments,
     required this.beginTransfer,
     required this.endTransfer,
     required this.resumeInput,
@@ -152,9 +152,9 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   }
 
   @override
-  void attachmentsChanged(Set<String> paths) {
+  void attachmentsChanged(Set<String> references) {
     if (root == null) return;
-    _images.addAll(paths);
+    _images.addAll(references);
     _schedule();
   }
 

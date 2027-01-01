@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
@@ -164,7 +165,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   );
   EditorSession get _session => widget.session;
   CanvasBackgroundKind get _canvasBackgroundKind => _session.document.background;
-  AttachmentStore get _attachmentStore => context.read<AttachmentStore>();
+  Attachments get _attachments => context.read<Attachments>();
   final _elements = <CanvasElementData>[];
   CanvasDocument? _projectedDocument;
   late CanvasSearchClient _search;
@@ -287,7 +288,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       ..rawPointerCancelListener = _input.pointerCancel;
     _clipboard = CanvasClipboard(
       session: _session,
-      attachments: _attachmentStore,
+      attachments: _attachments,
       enabled: () => mounted && _documentLoaded && ModalRoute.of(context)?.isCurrent != false,
       editing: () => _editingElement,
       pressing: () => _input.pressing,
@@ -974,21 +975,21 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final TextElementData a => TextEditorResources(
       _session,
       a,
-      _attachmentStore,
+      _attachments,
       canvasDirectory: widget.canvasDirectory,
     ),
     final CodeElementData a => CodeEditorResources(_session, a),
     final MediaElementData a => MediaResources(
       _session,
       a,
-      _attachmentStore,
+      _attachments,
       canvasDirectory: widget.canvasDirectory,
     ),
     final PenElementData a => PenResources(_session, a),
     final ShapeElementData a => ShapeEditorResources(
       _session,
       a,
-      _attachmentStore,
+      _attachments,
       canvasDirectory: widget.canvasDirectory,
     ),
     _ => null,

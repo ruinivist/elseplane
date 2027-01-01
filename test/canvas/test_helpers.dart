@@ -4,6 +4,7 @@ import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/code/code_editor_resources.dart';
@@ -89,6 +90,7 @@ Widget provideEditor({
   required Widget child,
   EditorSession? session,
   AttachmentStore? attachmentStore,
+  Attachments? attachments,
   NotificationController? notifications,
 }) => MultiProvider(
   providers: [
@@ -96,7 +98,7 @@ Widget provideEditor({
       ChangeNotifierProvider<NotificationController>(create: (_) => NotificationController())
     else
       ChangeNotifierProvider<NotificationController>.value(value: notifications),
-    Provider<AttachmentStore>.value(value: attachmentStore ?? TestAttachmentStore()),
+    Provider<Attachments>.value(value: attachments ?? Attachments(attachmentStore ?? TestAttachmentStore())),
     ChangeNotifierProvider<EditorSession?>.value(value: session),
   ],
   child: child,
@@ -319,16 +321,16 @@ EditorSession _elementSession(CanvasElementData data) =>
     testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [data]));
 
 TextEditorResources testTextModel(TextElementData data, {AttachmentStore? attachmentStore}) =>
-    TextEditorResources(_elementSession(data), data, attachmentStore ?? TestAttachmentStore());
+    TextEditorResources(_elementSession(data), data, Attachments(attachmentStore ?? TestAttachmentStore()));
 
 TextMarkdownImages testMarkdownImages([String source = '']) {
-  final images = TextMarkdownImages(source, TestAttachmentStore());
+  final images = TextMarkdownImages(source, Attachments(TestAttachmentStore()));
   addTearDown(images.dispose);
   return images;
 }
 
 MediaResources testMediaModel(MediaElementData data, AttachmentStore store, {http.Client? previewClient}) =>
-    MediaResources(_elementSession(data), data, store, previewClient: previewClient);
+    MediaResources(_elementSession(data), data, Attachments(store), previewClient: previewClient);
 ElementFixture<ArrowElementData> testArrowFixture(ArrowElementData data) =>
     ElementFixture(_elementSession(data), data.id);
 
@@ -359,7 +361,7 @@ Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) asy
       theme: buildThemeData(starlessLight),
       home: provideEditor(
         session: testSession(document),
-        attachmentStore: canvasProvided<AttachmentStore>(tester),
+        attachments: canvasProvided<Attachments>(tester),
         child: CanvasPage(
           libraryPath: page.libraryPath,
           onOpenLibrary: page.onOpenLibrary,

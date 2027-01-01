@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
@@ -172,7 +173,6 @@ void main() {
         scale: () => zoom,
         mediaWidth: 200,
         onError: errors.add,
-        canvasDirectory: 'Notes',
       );
     });
 
@@ -196,7 +196,7 @@ void main() {
       expect(blocks.first.pdf, isNull);
       expect(blocks.last.pdf!.title, 'Research.v2');
       expect(blocks.last.position + const Offset(240, 320 - elementTitleHeight / 2), point + const Offset(12, 12));
-      expect(store.files['Notes/${blocks.last.url}'], bytes);
+      expect(store.files[blocks.last.url], bytes);
       expect(store.files, hasLength(2));
       expect(errors, hasLength(1));
       session.undo();
@@ -211,13 +211,12 @@ void main() {
           attached: () => true,
         );
         zoom = 1;
-        clipboard.canvasDirectory = 'Other';
         await pending;
         final placed = session.document.elements.cast<MediaElementData>();
         expect(placed, hasLength(count));
         for (final (index, element) in placed.indexed) {
           expect(element.position, const Offset(200, 100) + const Offset(12, 12) * index.toDouble());
-          expect(store.files, contains('Notes/${element.url}'));
+          expect(store.files, contains(element.url));
         }
         expect(session.selectedIds, unorderedEquals(placed.map((element) => element.id)));
         expect(errors, isEmpty);
@@ -250,7 +249,7 @@ void main() {
       expect(session.document.elements, isEmpty);
     });
 
-    test('session end discards the entire unpublished batch', () async {
+    test('session end adds nothing of a batch and stores no more of it', () async {
       final started = Completer<void>();
       final last = Completer<MediaFile?>();
       final pending = clipboard.dropMedia(
@@ -270,7 +269,7 @@ void main() {
       session.endLifetime();
       last.complete(image);
       await pending;
-      expect(store.files, isEmpty);
+      expect(store.files, hasLength(2));
       expect(session.document.elements, isEmpty);
       expect(errors, isEmpty);
     });
@@ -417,7 +416,7 @@ void main() {
   ]) {
     test('pasting canvas data with $defect reports an error before attachment I/O', () async {
       const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
-      final attachments = TestAttachmentStore({'Source/$path': onePixelPngBytes});
+      final attachments = TestAttachmentStore({path: onePixelPngBytes});
       final session = testSession(_emptyDocument);
       final errors = <String>[];
       final media = MediaElementData(id: 'b', position: Offset.zero, width: 280, url: path);
@@ -433,7 +432,7 @@ void main() {
       await clipboard.paste(null);
       expect(errors, ['Could not paste canvas elements']);
       expect(attachments.reads, isEmpty);
-      expect(attachments.files.keys, ['Source/$path']);
+      expect(attachments.files.keys, [path]);
       expect(session.document.elements, isEmpty);
     });
   }
@@ -542,111 +541,26 @@ void main() {
     expect(decodeCanvasClipboard(payload!)!.sourceDirectory, 'Before/Move');
   });
 
-  test('cross-folder paste copies images to its destination before insert', () async {
-    const first = 'attachments/11111111-1111-4111-8111-111111111111.png';
-    const second = 'attachments/22222222-2222-4222-8222-222222222222.jpg';
-    final elements = [
-      TextElementData(
-        id: 'text',
-        position: Offset.zero,
-        size: const Size(280, 120),
-        markdown: '![one]($first)\n![two]($second)',
-        style: const TextNodeStyle(fontFamily: 'Inter'),
-      ),
-      MediaElementData(id: 'media', position: Offset.zero, width: 280, url: first),
-    ];
-    final sourceBytes = <String, Uint8List>{
-      'Source/$first': onePixelPngBytes,
-      'Source/$second': onePixelPngBytes,
-    };
-    final attachments = TestAttachmentStore(sourceBytes);
-    final session = testSession(_emptyDocument);
-    final read = Completer<CanvasClipboardSnapshot>();
-    final invalidations = <Set<String>>[];
-    final clipboard = _clipboard(
-      session,
-      attachments: attachments,
-      canvasDirectory: 'Destination',
-      invalidateAttachments: invalidations.add,
-      readClipboard: () => read.future,
-    );
-
-    final paste = clipboard.paste(null);
-    read.complete((
-      text: encodeCanvasClipboard(elements, sourceDirectory: 'Source'),
-      file: null,
-    ));
-    await paste;
-
-    expect(attachments.files['Destination/$first'], onePixelPngBytes);
-    expect(attachments.files['Destination/$second'], onePixelPngBytes);
-    expect(attachments.files['Source/$first'], onePixelPngBytes);
-    expect(invalidations, [
-      {'Destination/$first', 'Destination/$second'},
-    ]);
-    expect(session.document.elements, hasLength(2));
-    expect((session.document.elements.first as TextElementData).markdown, (elements.first as TextElementData).markdown);
-    expect((session.document.elements.last as MediaElementData).url, first);
-  });
-
-  test('failed cross-folder copy inserts nothing and invalidates attempted keys', () async {
-    const first = 'attachments/11111111-1111-4111-8111-111111111111.png';
-    const second = 'attachments/22222222-2222-4222-8222-222222222222.png';
-    final elements = [
-      MediaElementData(id: 'first', position: Offset.zero, width: 280, url: first),
-      MediaElementData(id: 'second', position: Offset.zero, width: 280, url: second),
-    ];
-    final attachments = _FailSecondCopyWrite({
-      'Source/$first': onePixelPngBytes,
-      'Source/$second': onePixelPngBytes,
-    });
-    final session = testSession(_emptyDocument);
-    final invalidations = <Set<String>>[];
-    final errors = <String>[];
-    final clipboard = _clipboard(
-      session,
-      attachments: attachments,
-      canvasDirectory: 'Destination',
-      onError: errors.add,
-      invalidateAttachments: invalidations.add,
-      readClipboard: () async => (
-        text: encodeCanvasClipboard(elements, sourceDirectory: 'Source'),
-        file: null,
-      ),
-    );
-
-    await clipboard.paste(null);
-    expect(session.document.elements, isEmpty);
-    expect(errors, ['Could not paste canvas elements']);
-    expect(invalidations, [
-      {'Destination/$first', 'Destination/$second'},
-    ]);
-    expect(attachments.files['Source/$first'], onePixelPngBytes);
-    expect(attachments.files['Destination/$first'], onePixelPngBytes);
-    expect(attachments.files.containsKey('Destination/$second'), isFalse);
-  });
-
-  test('same-parent paste shares attachment paths without reads or writes', () async {
+  test('pasting into another folder shares the pictures without reads or writes', () async {
     const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
     final element = MediaElementData(id: 'image', position: Offset.zero, width: 280, url: path);
     final attachments = TestAttachmentStore();
     final session = testSession(_emptyDocument);
-    var invalidated = false;
     final clipboard = _clipboard(
       session,
       attachments: attachments,
-      canvasDirectory: 'Same',
-      invalidateAttachments: (_) => invalidated = true,
+      canvasDirectory: 'Destination',
       readClipboard: () async => (
-        text: encodeCanvasClipboard([element], sourceDirectory: 'Same'),
+        text: encodeCanvasClipboard([element], sourceDirectory: 'Source'),
         file: null,
       ),
     );
 
     await clipboard.paste(null);
     expect(session.document.elements, hasLength(1));
-    expect(attachments.files, isEmpty);
-    expect(invalidated, isFalse);
+    expect((session.document.elements.single as MediaElementData).url, path);
+    expect(attachments.reads, isEmpty);
+    expect(attachments.writes, isEmpty);
   });
 
   for (final cut in [false, true]) {
@@ -1273,36 +1187,30 @@ void main() {
     });
   }
 
-  for (final failDelete in [false, true]) {
-    testWidgets(
-      'canvas image paste after session end ${failDelete ? 'ignores cleanup failure' : 'deletes its unpublished attachment'}',
-      (tester) async {
-        final attachments = (await tester.runAsync(() async => _PausedImageWrite(failDeletes: failDelete)))!;
-        final store = TestLibraryStore(_emptyDocument);
-        await pumpCanvas(
-          tester,
-          store,
-          attachmentStore: attachments,
-          readClipboard: () async => (text: null, file: (name: null, bytes: onePixelPngBytes, extension: 'png')),
-        );
-        await tester.runAsync(() async {
-          await pressCommand(tester, LogicalKeyboardKey.keyV);
-          await attachments.started.future;
-        });
-        await replaceTestEditor(tester, _emptyDocument);
-        await tester.runAsync(() async {
-          attachments.release.complete();
-          await attachments.finished.future;
-          await Future<void>.delayed(Duration.zero);
-        });
-        await tester.pumpAndSettle();
-        expect(find.byType(MediaElementView), findsNothing);
-        expect(attachments.files, hasLength(failDelete ? 1 : 0));
-        expect(find.text('Could not paste canvas elements'), findsNothing);
-        expect(store.persisted, isNull);
-      },
+  testWidgets('canvas image paste after session end adds nothing and reports nothing', (tester) async {
+    final attachments = (await tester.runAsync(() async => _PausedImageWrite()))!;
+    final store = TestLibraryStore(_emptyDocument);
+    await pumpCanvas(
+      tester,
+      store,
+      attachmentStore: attachments,
+      readClipboard: () async => (text: null, file: (name: null, bytes: onePixelPngBytes, extension: 'png')),
     );
-  }
+    await tester.runAsync(() async {
+      await pressCommand(tester, LogicalKeyboardKey.keyV);
+      await attachments.started.future;
+    });
+    await replaceTestEditor(tester, _emptyDocument);
+    await tester.runAsync(() async {
+      attachments.release.complete();
+      await attachments.finished.future;
+      await Future<void>.delayed(Duration.zero);
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaElementView), findsNothing);
+    expect(find.text('Could not paste canvas elements'), findsNothing);
+    expect(store.persisted, isNull);
+  });
 
   for (final group in [false, true]) {
     testWidgets('context menu converts blocks in place (group $group)', (tester) async {
@@ -1691,7 +1599,7 @@ CanvasClipboard _clipboard(
   void Function(Iterable<String>)? removeElements,
 }) => CanvasClipboard(
   session: session,
-  attachments: attachments ?? TestAttachmentStore(),
+  attachments: Attachments(attachments ?? TestAttachmentStore()),
   canvasDirectory: canvasDirectory,
   enabled: enabled ?? () => true,
   editing: editing ?? () => false,
@@ -1875,9 +1783,6 @@ final _menuDocument = CanvasDocument(
 );
 
 class _PausedImageWrite extends TestAttachmentStore {
-  _PausedImageWrite({required this.failDeletes});
-
-  final bool failDeletes;
   final started = Completer<void>();
   final release = Completer<void>();
   final finished = Completer<void>();
@@ -1887,26 +1792,7 @@ class _PausedImageWrite extends TestAttachmentStore {
     started.complete();
     await release.future;
     await super.write(path, bytes);
-  }
-
-  @override
-  Future<void> delete(String path) async {
-    try {
-      if (failDeletes) throw StateError('delete failed');
-      await super.delete(path);
-    } finally {
-      finished.complete();
-    }
-  }
-}
-
-class _FailSecondCopyWrite extends TestAttachmentStore {
-  _FailSecondCopyWrite(super.initial);
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    if (writes.isNotEmpty) throw StateError('copy failed');
-    await super.write(path, bytes);
+    finished.complete();
   }
 }
 

@@ -14,7 +14,7 @@ import 'package:path_provider/path_provider.dart';
 LibraryStore createLibraryStore() => throw StateError('Native startup must supply a library store.');
 AttachmentStore createAttachmentStore() => throw StateError('Native startup must supply an attachment store.');
 
-// Attachment cleanup can outlive the document queue. Keep the lock until process exit.
+// Attachment writes can outlive the document queue. Keep the lock until process exit.
 RandomAccessFile? _processLock;
 
 Future<

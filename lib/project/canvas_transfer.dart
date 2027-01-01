@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/project/portable_paths.dart';
@@ -122,14 +123,11 @@ final class TransferMerge {
 final class TransferImportResult {
   TransferImportResult({
     required List<TransferIssue> skippedCanvases,
-    required List<String> writtenImagePaths,
     required this.metadataSaved,
     this.failure,
-  }) : skippedCanvases = List.unmodifiable(skippedCanvases),
-       writtenImagePaths = List.unmodifiable(writtenImagePaths);
+  }) : skippedCanvases = List.unmodifiable(skippedCanvases);
 
   final List<TransferIssue> skippedCanvases;
-  final List<String> writtenImagePaths;
   final bool metadataSaved;
   final TransferFailure? failure;
 }
@@ -147,6 +145,7 @@ final class TransferFailure {
 Uint8List encodeTransferDocument(CanvasDocument document) =>
     utf8.encode(const JsonEncoder.withIndent('  ').convert(document.toJson()));
 
+/// Where a tree holds the attachments of the canvas at [documentPath].
 Set<String> transferImagePaths(String documentPath, CanvasDocument document) {
   final directory = parentPath(documentPath);
   return {
@@ -154,14 +153,15 @@ Set<String> transferImagePaths(String documentPath, CanvasDocument document) {
   };
 }
 
-Future<Uint8List?> readTransferImage(AttachmentStore attachments, String path) async {
-  final bytes = await attachments.readIfExists(path);
+/// Reads the stored file that belongs at [path] in a tree.
+Future<Uint8List?> readTransferImage(Attachments attachments, String path) async {
+  final bytes = await attachments.read(attachmentReference(path));
   if (bytes != null) validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
   return bytes;
 }
 
 /// Encodes canvases as JSON files, together with the images they use.
-Future<TransferTree> encodeTransfer(TransferCanvases canvases, AttachmentStore attachments) async {
+Future<TransferTree> encodeTransfer(TransferCanvases canvases, Attachments attachments) async {
   final files = <String, Uint8List>{};
   final imagePaths = <String>{};
   for (final MapEntry(key: path, value: document) in canvases.documents.entries) {

@@ -263,5 +263,5 @@ class _DelayedAttachment extends TestAttachmentStore {
   final bytes = Completer<Uint8List>();
 
   @override
-  Future<Uint8List> read(String path) => bytes.future;
+  Future<Uint8List?> readIfExists(String path) => bytes.future;
 }

@@ -60,7 +60,6 @@ it.
 |                                                      |
 | Will replace 1 local canvas:                         |
 |   Untitled.canvas.json                               |
-| Shared images may also change in other canvases.     |
 |                       [ Cancel ]  [ Import canvases ]|
 +------------------------------------------------------+
 
@@ -87,8 +86,7 @@ it.
    canvases and images untouched. An in-flight request may finish, but its
    result is ignored and must not block the workspace or affect a later import.
 2. **Confirm.** Show how many canvases are ready to import. If any local canvases
-   would be replaced, show their count and paths and warn that shared images
-   may also change in other canvases. Let long lists scroll without moving the
+   would be replaced, show their count and paths. Let long lists scroll without moving the
    buttons. Cancel, Close, or Escape returns to Sync without import writes.
    **Import canvases** starts saving, with or without replacements.
 3. **Saving.** Keep the dialog open. Show a spinner with **Saving canvases…**,
@@ -97,8 +95,8 @@ it.
 4. **Result.** Show **Imported 1 canvas.** or **Imported N canvases.** on success,
    without a replacement count or list. If nothing can be imported or
    preparation fails, go straight to the result without confirmation. On
-   failure, explain what failed and warn if shared images may already have
-   changed even though canvases were not saved. **Done**, Close, or Escape
+   failure, explain what failed and say that the canvases were not saved.
+   **Done**, Close, or Escape
    returns to Sync.
 
 Do not focus an action automatically when the dialog opens or changes phase.

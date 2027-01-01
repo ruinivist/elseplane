@@ -4,9 +4,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/app/canvas_page.dart';
+import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
@@ -217,7 +219,6 @@ void main() {
     await _waitForOverwrite(tester);
     expect(find.text('Current.canvas.json'), findsOneWidget);
     expect(find.text('Other.canvas.json'), findsOneWidget);
-    expect(find.textContaining('Shared attachments may also change in other canvases.'), findsOneWidget);
     await tester.tap(find.text('Cancel').last);
     await _waitForReport(tester);
 
@@ -256,12 +257,12 @@ void main() {
     expect(oldSession.isLive, isFalse);
     expect(canvasController(tester).offset, importedView.offset);
     expect(canvasController(tester).scale, importedView.scale);
-    expect(attachments.files[_path0], orderedEquals(_newBytes));
+    expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
     expect(find.text('Imported 1 canvas.'), findsOneWidget);
     await _closeReport(tester);
   });
 
-  testWidgets('overwriting another canvas refreshes shared bytes without clearing active history', (tester) async {
+  testWidgets('overwriting another canvas keeps the picture and history of the active one', (tester) async {
     final current = _imageDocument('Current');
     final store = TestLibraryStore.withLibrary(
       _library(
@@ -282,7 +283,10 @@ void main() {
     await _importAndOverwrite(tester);
 
     expect(identical(canvasSession(tester), session), isTrue);
-    expect(attachments.files[_path0], orderedEquals(_newBytes));
+    expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
+    final imported = canvasAttachmentPaths(store.library.file('other').document!.elements).single;
+    expect(imported, isNot(_path0));
+    expect(attachments.files[imported], orderedEquals(_newBytes));
     session.undo();
     expect(
       session.document.elements.whereType<TextElementData>().single.markdown,
@@ -291,7 +295,7 @@ void main() {
     await _closeReport(tester);
   });
 
-  testWidgets('metadata failure reports possible image changes and retains the current editor', (tester) async {
+  testWidgets('metadata failure keeps the stored picture and retains the current editor', (tester) async {
     final store = TestLibraryStore.withLibrary(_library(_document('Current')));
     final attachments = TestAttachmentStore({_path0: onePixelPngBytes});
     final files = _FakeProjectFiles()
@@ -301,9 +305,9 @@ void main() {
     store.failSaves = true;
     await _importAndOverwrite(tester);
 
-    expect(find.textContaining('Attachments may have changed. Imported canvases were not saved.'), findsOneWidget);
+    expect(find.textContaining('Imported canvases were not saved.'), findsOneWidget);
     expect(find.textContaining('Library save failed'), findsOneWidget);
-    expect(attachments.files[_path0], orderedEquals(_newBytes));
+    expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, contains('Current'));
     expect(identical(canvasSession(tester), session), isTrue);
     await _closeReport(tester);
@@ -318,9 +322,9 @@ void main() {
     final session = canvasSession(tester);
     await _importAndOverwrite(tester);
 
-    expect(find.textContaining('Attachments may have changed. Imported canvases were not saved.'), findsOneWidget);
+    expect(find.textContaining('Imported canvases were not saved.'), findsOneWidget);
     expect(find.textContaining('Image write failed: $_path0'), findsOneWidget);
-    expect(attachments.files[_path0], orderedEquals(_newBytes));
+    expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
     expect(store.library.current.document!.elements.whereType<TextElementData>().single.markdown, 'Current');
     expect(identical(canvasSession(tester), session), isTrue);
     expect(store.persisted, isNull);
@@ -339,7 +343,7 @@ void main() {
     await pumpElseplaneApp(
       tester,
       libraryStore: store,
-      attachmentStore: TestAttachmentStore({'Work/$_path0': onePixelPngBytes}),
+      attachmentStore: TestAttachmentStore({_path0: onePixelPngBytes}),
       projectFiles: files,
     );
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).canvasDirectory, 'Work');
@@ -361,7 +365,7 @@ void main() {
         currentParentId: 'folder',
       ),
     );
-    final attachments = TestAttachmentStore({'Work/$_path0': onePixelPngBytes});
+    final attachments = TestAttachmentStore({_path0: onePixelPngBytes});
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments);
     final session = canvasSession(tester);
     await tester.tap(find.byType(CanvasTitle));
@@ -377,6 +381,72 @@ void main() {
     expect(identical(canvasSession(tester), session), isTrue);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a picture pasted while its canvas moves is shown, saved and exported', (tester) async {
+    final store = TestLibraryStore.withLibrary(
+      _library(
+        _document('Text'),
+        extras: [const CanvasFile(id: 'folder', name: 'Work')],
+      ),
+    );
+    final attachments = TestAttachmentStore();
+    final write = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
+    final files = _FakeProjectFiles();
+    await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
+    final field = textBlock(tester).field;
+    late Future<void> paste;
+    await tester.runAsync(() async {
+      paste = field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: field.images.canvasDirectory);
+      await write.started.future;
+    });
+    final library = canvasProvided<LibraryController>(tester);
+    await library.move('current', parentId: 'folder');
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      write.release.complete();
+      await paste;
+    });
+    await tester.pumpAndSettle();
+
+    final pasted = canvasAttachmentPaths(canvasSession(tester).document.elements).single;
+    expect(field.images.resolve(Uri.parse(pasted)).provider, isA<MemoryImage>());
+    await library.flush();
+    expect(canvasAttachmentPaths(store.library.current.document!.elements), {pasted});
+    await library.exportCanvas('current');
+    final exported = await decodeTransfer(ZipTransferSource(files.saved!));
+    expect(await exported.readAttachment('Work/$pasted'), onePixelPngBytes);
+  });
+
+  testWidgets('undo brings back a picture that was deleted before its canvas moved', (tester) async {
+    final document = _document('Text').withElements(
+      (elements) => elements.add(
+        MediaElementData(id: 'media', position: const Offset(100, 200), width: 200, url: _path0),
+      ),
+    );
+    final store = TestLibraryStore.withLibrary(
+      _library(
+        document,
+        extras: [const CanvasFile(id: 'folder', name: 'Work')],
+      ),
+    );
+    await pumpElseplaneApp(
+      tester,
+      libraryStore: store,
+      attachmentStore: TestAttachmentStore({_path0: onePixelPngBytes}),
+    );
+    final session = canvasSession(tester)
+      ..remove(['media'])
+      ..finishOperation();
+    await pumpPastSave(tester);
+    await canvasProvided<LibraryController>(tester).move('current', parentId: 'folder');
+    await tester.pumpAndSettle();
+
+    session.undo();
+    await tester.pumpAndSettle();
+    expect(mediaBlock(tester).image, isA<MemoryImage>());
+    expect(mediaBlock(tester).imageFailed, isFalse);
+    await pumpPastSave(tester);
   });
 
   testWidgets('the workspace blocks editor actions while import writes are pending', (tester) async {

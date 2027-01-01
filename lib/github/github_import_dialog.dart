@@ -118,8 +118,6 @@ class _GitHubImportDialog extends StatelessWidget {
           Text('Will replace ${paths.length} local ${paths.length == 1 ? 'canvas' : 'canvases'}:'),
           const SizedBox(height: 8),
           for (final path in paths) Text(path),
-          const SizedBox(height: 8),
-          const Text('Shared attachments may also change in other canvases.'),
         ],
       ],
     );

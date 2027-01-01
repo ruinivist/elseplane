@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/github/github_public_share_client.dart';
@@ -10,6 +11,7 @@ import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
+import 'package:elseplane/project/portable_paths.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -37,7 +39,8 @@ class SharedCanvas extends StatefulWidget {
 }
 
 class _SharedCanvasState extends State<SharedCanvas> {
-  final _attachments = _TemporaryAttachments();
+  final _store = _TemporaryStore();
+  late final _attachments = Attachments(_store);
   final _unresolved = <String>{};
   final _missing = <String>{};
   final _notifications = NotificationController();
@@ -66,10 +69,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
       client = _client = GitHubPublicShareClient(widget.createHttpClient());
       final document = await client.loadDocument(link);
       if (!mounted || !identical(_client, client)) return;
-      _unresolved.addAll(
-        canvasAttachmentPaths(document.elements)
-            .map((reference) => resolveAttachmentPath(link.canvasDirectory, reference)),
-      );
+      _unresolved.addAll(canvasAttachmentPaths(document.elements));
       setState(() => _editor = EditorSession(document));
       unawaited(_loadImages());
     } on FormatException {
@@ -88,13 +88,16 @@ class _SharedCanvasState extends State<SharedCanvas> {
     _fetchingImages = true;
     var loaded = false;
     try {
-      await client.loadAttachments(_link, _unresolved.toList(), (path, bytes) {
+      final paths = [for (final reference in _unresolved) resolveAttachmentPath(_link.canvasDirectory, reference)];
+      await client.loadAttachments(_link, paths, (path, bytes) async {
+        final reference = attachmentReference(path);
+        if (bytes != null) await _attachments.adopt(reference, bytes);
         if (!mounted || !identical(_client, client)) return;
-        _unresolved.remove(path);
+        _unresolved.remove(reference);
         if (bytes == null) {
-          _missing.add(path);
-        } else if (_attachments.acceptRemote(path, bytes)) {
-          _invalidate?.call({path});
+          _missing.add(reference);
+        } else {
+          _invalidate?.call({reference});
         }
       });
       loaded = true;
@@ -155,9 +158,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
     final document = _editor!.document;
     final unknown = [
       for (final reference in canvasAttachmentPaths(document.elements))
-        if (resolveAttachmentPath(link.canvasDirectory, reference) case final path
-            when !_missing.contains(path) && !_attachments.hasResolved(path))
-          path,
+        if (!_missing.contains(reference) && !_store.holds(reference)) reference,
     ];
     if (unknown.isNotEmpty) {
       _unresolved.addAll(unknown);
@@ -215,7 +216,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<NotificationController>.value(value: _notifications),
-        Provider<AttachmentStore>.value(value: _attachments),
+        Provider<Attachments>.value(value: _attachments),
         ChangeNotifierProvider<EditorSession?>.value(value: editor),
       ],
       child: CanvasPage(
@@ -230,40 +231,24 @@ class _SharedCanvasState extends State<SharedCanvas> {
   }
 }
 
-class _TemporaryAttachments implements AttachmentStore {
-  final _bytes = <String, Uint8List>{};
-  final _local = <String>{};
+/// Keeps the files of a shared canvas in memory until the page closes.
+class _TemporaryStore implements AttachmentStore {
+  final _files = <String, Uint8List>{};
 
-  bool hasResolved(String path) => _bytes.containsKey(path) || _local.contains(path);
-
-  bool acceptRemote(String path, Uint8List bytes) {
-    if (_local.contains(path)) return false;
-    _bytes[path] = bytes;
-    return true;
-  }
+  bool holds(String path) => _files.containsKey(path);
 
   @override
   Future<void> write(String path, Uint8List bytes) async {
-    validateAttachmentPath(path);
     validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel.');
-    _local.add(path);
-    _bytes[path] = Uint8List.fromList(bytes);
+    _files[path] = Uint8List.fromList(bytes);
   }
 
   @override
-  Future<void> delete(String path) async {
-    validateAttachmentPath(path);
-    _local.add(path);
-    _bytes.remove(path);
-  }
+  Future<void> delete(String path) async => _files.remove(path);
 
   @override
-  Future<Uint8List> read(String path) async =>
-      await readIfExists(path) ?? (throw StateError('Attachment does not exist.'));
+  Future<Uint8List> read(String path) async => _files[path] ?? (throw StateError('Attachment does not exist.'));
 
   @override
-  Future<Uint8List?> readIfExists(String path) async {
-    validateAttachmentPath(path);
-    return _bytes[path];
-  }
+  Future<Uint8List?> readIfExists(String path) async => _files[path];
 }

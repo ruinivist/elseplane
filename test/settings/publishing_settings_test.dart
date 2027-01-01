@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
@@ -38,7 +39,7 @@ void main() {
       publisher = NativePublisher(
         supportPath: (Directory('${temp.path}/private')..createSync()).path,
         library: library,
-        attachments: TestAttachmentStore(),
+        attachments: Attachments(TestAttachmentStore()),
         beginTransfer: () => true,
         endTransfer: () {},
         resumeInput: () {},
@@ -86,7 +87,7 @@ void main() {
           ],
         ),
       ),
-      attachments: TestAttachmentStore(),
+      attachments: Attachments(TestAttachmentStore()),
       files: TestProjectFiles(),
     );
   });

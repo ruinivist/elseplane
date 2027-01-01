@@ -35,7 +35,6 @@ void main() {
     expect(merge.overwritePaths.clear, throwsUnsupportedError);
     final result = TransferImportResult(
       skippedCanvases: candidate.skippedCanvases,
-      writtenImagePaths: const ['Projects/attachments/image.png'],
       metadataSaved: false,
       failure: const TransferFailure(
         path: 'Projects/attachments/image.png',
@@ -43,7 +42,7 @@ void main() {
         stage: TransferFailureStage.imageWrite,
       ),
     );
-    expect(result.writtenImagePaths.clear, throwsUnsupportedError);
+    expect(result.skippedCanvases.clear, throwsUnsupportedError);
   });
 
   test('an export tree refuses stray files and oversized attachments', () {

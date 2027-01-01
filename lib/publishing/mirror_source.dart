@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
@@ -11,7 +11,7 @@ import 'package:elseplane/project/portable_paths.dart';
 final class MirrorSource {
   MirrorSource(this._attachments);
 
-  final AttachmentStore _attachments;
+  final Attachments _attachments;
   Map<String, String> _files = const {};
   Set<String> _directories = const {};
   Map<String, CanvasDocument> _documents = const {};
@@ -21,12 +21,13 @@ final class MirrorSource {
   Map<String, String> get files => _files;
   Set<String> get directories => _directories;
 
+  /// [changedImages] holds references, not paths in the tree.
   Future<void> prepare(CanvasLibrary library, Set<String> changedImages, {bool full = false}) async {
     // Invalidate even cached absences before any operation that can fail.
     if (full) {
       _checkedImages.clear();
     } else {
-      _checkedImages.removeAll(changedImages);
+      _checkedImages.removeWhere((path) => changedImages.contains(attachmentReference(path)));
     }
     final canvases = library.allTransferCanvases;
     final files = <String, String>{};

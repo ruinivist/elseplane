@@ -847,5 +847,5 @@ class _DeferredAttachmentStore extends TestAttachmentStore {
   final image = Completer<Uint8List>();
 
   @override
-  Future<Uint8List> read(String path) => image.future;
+  Future<Uint8List?> readIfExists(String path) => image.future;
 }

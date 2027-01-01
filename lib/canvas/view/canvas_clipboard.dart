@@ -6,9 +6,9 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/attachments/media_files.dart';
-import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
@@ -102,7 +102,7 @@ class CanvasClipboard {
     validateAttachmentDirectory(canvasDirectory);
   }
   final EditorSession session;
-  final AttachmentStore attachments;
+  final Attachments attachments;
   final bool Function() enabled;
   final bool Function() editing;
   final bool Function() pressing;
@@ -179,7 +179,6 @@ class CanvasClipboard {
   }) async {
     if (!enabled()) return;
     session.chooseTool(CanvasTool.select);
-    final destinationDirectory = canvasDirectory;
     final pointer = this.pointerPosition();
     final scale = this.scale();
     final pointerPosition = pointer == null ? null : screenToCanvas(pointer);
@@ -195,7 +194,7 @@ class CanvasClipboard {
       if (decoded == null) {
         FrameMemberData? block;
         if (clipboard.file case final file?) {
-          block = await _importMedia(file, destinationDirectory, () => session.isLive);
+          block = await _importMedia(file, () => session.isLive);
         } else if (text case final source? when isCanvasLinkPasteCandidate(source)) {
           block = _newMediaData(source);
         } else if (text != null && text.trim().isNotEmpty) {
@@ -209,9 +208,6 @@ class CanvasClipboard {
       }
       final payload = text!;
       final elements = decoded.elements;
-
-      await _copyAttachments(decoded, destinationDirectory);
-      if (!session.isLive) return;
 
       final placeAtPointer = position != null || (pointer != null && (payload, pointer) != _pointerReference);
       final pasted = cloneElements(elements).elements;
@@ -234,36 +230,9 @@ class CanvasClipboard {
     }
   }
 
-  Future<void> _copyAttachments(
-    ({List<CanvasElementData> elements, String sourceDirectory}) clipboard,
-    String destinationDirectory,
-  ) async {
-    if (clipboard.sourceDirectory == destinationDirectory) return;
-    final pairs = <String, String>{
-      for (final reference in canvasAttachmentPaths(clipboard.elements))
-        resolveAttachmentPath(clipboard.sourceDirectory, reference): resolveAttachmentPath(
-          destinationDirectory,
-          reference,
-        ),
-    };
-    final attempted = <String>{};
-    late List<String> written;
-    try {
-      written = await copyAttachmentPaths(
-        attachments,
-        pairs,
-        beforeWrite: attempted.add,
-      );
-    } on Object {
-      if (attempted.isNotEmpty) invalidateAttachments?.call(Set.unmodifiable(attempted));
-      rethrow;
-    }
-    if (written.isNotEmpty) invalidateAttachments?.call(written.toSet());
-  }
-
-  Future<MediaElementData?> _importMedia(MediaFile file, String directory, bool Function() isLive) async {
+  Future<MediaElementData?> _importMedia(MediaFile file, bool Function() isLive) async {
     if (file.extension == 'pdf') {
-      final reference = await importCanvasPdf(file.bytes, attachments, canvasDirectory: directory, isLive: isLive);
+      final reference = await importCanvasPdf(file.bytes, attachments, isLive: isLive);
       if (reference == null) return null;
       return _newMediaData(reference).copyWith(width: pdfDefaultSize.width, pdf: newPdfView(file.name ?? ''));
     }
@@ -271,7 +240,6 @@ class CanvasClipboard {
       file.bytes,
       file.extension,
       attachments,
-      canvasDirectory: directory,
       isLive: isLive,
     );
     if (imported == null) return null;
@@ -285,7 +253,6 @@ class CanvasClipboard {
   }) async {
     if (!enabled()) return;
     session.chooseTool(CanvasTool.select);
-    final directory = canvasDirectory;
     final step = const Offset(24, 24) / scale();
     final placed = <MediaElementData>[];
     bool live() => session.isLive && attached();
@@ -300,7 +267,7 @@ class CanvasClipboard {
           failed = true;
           continue;
         }
-        final media = await _importMedia(file, directory, live);
+        final media = await _importMedia(file, live);
         if (media == null) break;
         placed.add(media);
       } on AttachmentTooLarge {
@@ -309,16 +276,7 @@ class CanvasClipboard {
         failed = true;
       }
     }
-    if (!live()) {
-      for (final file in placed) {
-        try {
-          await attachments.delete(resolveAttachmentPath(directory, file.url));
-        } on Object {
-          // Continue cleaning up the rest of the unpublished batch.
-        }
-      }
-      return;
-    }
+    if (!live()) return;
     if (placed.isNotEmpty) {
       _insert([for (final (i, media) in placed.indexed) _centerAt(media, position + step * i.toDouble())]);
     }

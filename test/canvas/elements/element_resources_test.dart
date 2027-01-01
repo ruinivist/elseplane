@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/elements/frame/frame_editor_resources.dart';
@@ -278,14 +279,12 @@ void main() {
 
   for (final label in [false, true]) {
     testWidgets(
-      'directory changes and full-key invalidation refresh images in ${label ? 'a label' : 'a Text'} and Media',
+      'a stored file refreshes its images in ${label ? 'a label' : 'a Text'} and Media',
       (tester) async {
         await _cacheImage(tester);
         const reference = 'attachments/11111111-1111-4111-8111-111111111111.png';
-        const oldPath = 'Old/Folder/$reference';
-        const newPath = 'New/Folder/$reference';
-        final delayedOldRead = Completer<Uint8List>();
-        final attachments = _ContextAttachments(oldPath, delayedOldRead);
+        final firstRead = Completer<Uint8List>();
+        final attachments = _DelayedAttachments({}, delay: firstRead);
         final document = CanvasDocument(
           background: CanvasBackgroundKind.plain,
           elements: [
@@ -296,7 +295,7 @@ void main() {
         final session = testSession(document);
         void Function(Set<String>)? invalidate;
         void registerInvalidator(void Function(Set<String>)? value) => invalidate = value;
-        Widget canvas(String directory) => provideEditor(
+        final canvas = provideEditor(
           session: session,
           attachmentStore: attachments,
           child: MaterialApp(
@@ -305,7 +304,6 @@ void main() {
               body: CanvasView(
                 key: const ValueKey('canvas-view'),
                 session: session,
-                canvasDirectory: directory,
                 onAttachmentInvalidatorChanged: registerInvalidator,
                 chrome: const SizedBox.shrink(),
                 onOpenLibrary: (_) async {},
@@ -314,7 +312,7 @@ void main() {
           ),
         );
 
-        await tester.pumpWidget(canvas('Old/Folder'));
+        await tester.pumpWidget(canvas);
         await tester.pumpAndSettle();
         TextMarkdownField field() => label
             ? tester.widget<ShapeElementView>(find.byType(ShapeElementView)).resources.field
@@ -324,45 +322,38 @@ void main() {
         markdown.images.resolve(Uri.parse(reference));
         await tester.pumpAndSettle();
         expect(invalidate, isNotNull);
-        expect(attachments.reads, contains(oldPath));
+        expect(attachments.reads, [reference, reference]);
 
-        await tester.pumpWidget(canvas('New/Folder'));
+        attachments
+          ..delay = null
+          ..files[reference] = onePixelPngBytes;
+        invalidate!({reference});
         await tester.pumpAndSettle();
         expect(field(), same(markdown));
         expect(mediaBlock(tester), same(media));
-        expect(markdown.images.canvasDirectory, 'New/Folder');
-        expect(media.canvasDirectory, 'New/Folder');
-        expect(attachments.reads, contains(newPath));
-        expect(media.hasImage, isTrue);
-        expect(media.imageFailed, isTrue);
-        expect(markdown.images.resolve(Uri.parse(reference)).failed, isTrue);
-
-        delayedOldRead.complete(onePixelPngBytes);
-        await tester.pumpAndSettle();
-        expect(media.imageFailed, isTrue, reason: 'the old-folder read must not replace the current source');
-        expect(media.image, isNull);
-        expect(markdown.images.resolve(Uri.parse(reference)).failed, isTrue);
-
-        attachments.files[newPath] = onePixelPngBytes;
-        invalidate!({newPath});
-        await tester.pumpAndSettle();
-        expect(media.hasImage, isTrue);
         expect(media.imageFailed, isFalse);
+        final provider = media.image;
+        expect(provider, isA<MemoryImage>());
         expect(markdown.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
-        expect(attachments.reads.where((path) => path == newPath), hasLength(4));
+        expect(attachments.reads, hasLength(4));
         expect(media.data.aspectRatio, 1);
+
+        firstRead.completeError(StateError('late failure'));
+        await tester.pumpAndSettle();
+        expect(media.image, same(provider), reason: 'the first read must not replace the current one');
+        expect(markdown.images.resolve(Uri.parse(reference)).failed, isFalse);
 
         final oldMediaProvider = media.image;
         await _pan(tester, -20000);
         expect(find.byType(TextMarkdownPreview), findsNothing);
         expect(find.byType(MediaElementView), findsNothing);
-        invalidate!({newPath});
+        invalidate!({reference});
         await tester.pumpAndSettle();
         expect(media.image, isNot(same(oldMediaProvider)));
-        expect(attachments.reads.where((path) => path == newPath), hasLength(5));
+        expect(attachments.reads, hasLength(5));
         await _pan(tester, 20000);
         expect(markdown.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
-        expect(attachments.reads.where((path) => path == newPath), hasLength(6));
+        expect(attachments.reads, hasLength(6));
 
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();
@@ -417,13 +408,13 @@ void main() {
     final attachments = _DelayedAttachments({}, delay: result);
     final value = MediaElementData(id: 'image', position: ui.Offset.zero, width: 120, url: path);
     final session = testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: [value]));
-    final old = MediaResources(session, value, attachments);
+    final old = MediaResources(session, value, Attachments(attachments));
     addTearDown(old.dispose);
     session.remove([value.id]);
     expect(old.attached, isFalse);
     expect(old.disposed, isFalse);
     session.insert([value]);
-    final current = MediaResources(session, value, attachments);
+    final current = MediaResources(session, value, Attachments(attachments));
     addTearDown(current.dispose);
     result.complete(onePixelPngBytes);
     await tester.pumpAndSettle();
@@ -504,7 +495,7 @@ Future<({EditorSession session, ShapeEditorResources shape, FrameEditorResources
   final session = testSession(
     CanvasDocument(background: CanvasBackgroundKind.plain, elements: [frameData, shapeData]),
   );
-  final shape = ShapeEditorResources(session, shapeData, TestAttachmentStore());
+  final shape = ShapeEditorResources(session, shapeData, Attachments(TestAttachmentStore()));
   final frame = FrameEditorResources(session, frameData);
   addTearDown(shape.dispose);
   addTearDown(frame.dispose);
@@ -554,28 +545,14 @@ TextElementData _text(String markdown) => TextElementData(
 class _DelayedAttachments extends TestAttachmentStore {
   _DelayedAttachments(super.initial, {this.delay});
 
-  final Completer<Uint8List>? delay;
+  Completer<Uint8List>? delay;
 
   @override
-  Future<Uint8List> read(String path) {
+  Future<Uint8List?> readIfExists(String path) {
     final delay = this.delay;
-    if (delay == null) return super.read(path);
+    if (delay == null) return super.readIfExists(path);
     reads.add(path);
     return delay.future;
-  }
-}
-
-class _ContextAttachments extends TestAttachmentStore {
-  _ContextAttachments(this.delayedPath, this.delayedRead);
-
-  final String delayedPath;
-  final Completer<Uint8List> delayedRead;
-
-  @override
-  Future<Uint8List> read(String path) {
-    if (path != delayedPath) return super.read(path);
-    reads.add(path);
-    return delayedRead.future;
   }
 }
 

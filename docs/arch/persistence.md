@@ -25,19 +25,20 @@ after its writer closes; failures propagate after a best-effort abort. See the
 accepted [attachment path specification](../specs/attachment-paths.md) for path
 validation and operation details.
 
-Canvas-relative references remain unchanged. Owners derive a full storage key
-from the canvas parent and relative reference, capture it before asynchronous
-work, and use that key consistently for reads, writes, cleanup, and resource
-identity. Root-level keys remain valid for root canvases. The accepted
-[transfer specification](../specs/folder-based-canvas-transfers.md) defines
-caller behavior and import publication; remaining integration and verification
-are tracked in the [active plan](../plans/folder-based-canvas-transfers.md).
+`Attachments` stores and reads files by the document's reference,
+`attachments/<uuid>.<ext>`, and is the only caller of `AttachmentStore.write`. A
+reference never gets different bytes. The canvas's folder plays no part, so moving,
+renaming or duplicating canvases and folders copies nothing. Folders appear only
+in an exported tree, a GitHub tree or the folder mirror, where each canvas's files
+sit in an `attachments` folder beside it. The
+[transfer specification](../specs/folder-based-canvas-transfers.md) defines how
+import handles two files with one name.
 
 ## Saving
 
 Linux startup takes an exclusive file lock in the application support
 directory before opening `library.sqlite3` and `media/`. Keep the lock until
-process exit so attachment cleanup cannot overlap another writer. A normal
+process exit so attachment writes cannot overlap another writer. A normal
 close checkpoints the viewport and waits for the library queue. If a save
 fails, keep the editor live and allow retry. On success end the editor
 lifetime and close SQLite.
@@ -106,10 +107,11 @@ geometry; provider metadata and thumbnails remain runtime-only. See the accepted
 
 `LibraryController` owns additive import publication through the existing queue.
 After complete validation and one collision confirmation outside the queue, it
-writes available referenced attachments to exact full keys, stops on the first
-write failure, and saves merged metadata once only after all attachment writes
-succeed. Failure can leave attachment bytes changed while the previously published
-library remains unchanged; no rollback or multi-file atomicity is promised.
+stores available referenced attachments, stops on the first write failure, and
+saves merged metadata once only after all of them are stored. If a name already
+holds another file, the new one gets a name made from its contents, which the
+imported canvases then use. A failure leaves the library and every stored file
+unchanged and may leave unused new files.
 Local extras and current selection remain. Import and export sizes, ZIP
 integrity, path validation, skips, and UI behavior are specified in the accepted
 transfer specification.
@@ -149,8 +151,6 @@ Storage-key validation follows the accepted
 [attachment path specification](../specs/attachment-paths.md).
 
 Preserve path, byte-size, archive-entry, image-upload, and
-attachment-reference validation. Import may overwrite referenced bytes at an
-exact shared key as specified by ADR 0005; move and clipboard-copy operations
-use their separate non-overwriting policy. Validate external structure and
+attachment-reference validation. Validate external structure and
 attachment data at the boundary. User-facing transfer behavior is specified in
 the [interaction model](../specs/interaction-model.md).

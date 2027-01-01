@@ -3,7 +3,7 @@
 
 import 'dart:async';
 
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
@@ -22,9 +22,9 @@ import 'package:uuid/uuid.dart';
 class LibraryController extends ChangeNotifier {
   LibraryController({
     required LibraryStore store,
-    required AttachmentStore attachments,
+    required Attachments attachments,
     required CanvasProjectFiles files,
-    this.onAttachmentPathsChanged,
+    this.onAttachmentsChanged,
   }) : // Public names cannot use private initializing formals.
        // Public named parameters must stay separate from private fields.
        // ignore: prefer_initializing_formals
@@ -39,9 +39,11 @@ class LibraryController extends ChangeNotifier {
   // ---------- State ----------
 
   final LibraryStore _store;
-  final AttachmentStore _attachments;
+  final Attachments _attachments;
   final CanvasProjectFiles _files;
-  final void Function(Set<String> paths)? onAttachmentPathsChanged;
+
+  /// Receives the references that an import stored.
+  final void Function(Set<String> references)? onAttachmentsChanged;
   late CanvasLibrary _library;
   final _pending = <String, ({int revision, CanvasDocument document})>{};
   final _durableRevisions = <String, int>{};
@@ -169,14 +171,14 @@ class LibraryController extends ChangeNotifier {
     _validateName(name, file.parentId, exceptId: id, isFolder: file.isFolder);
     var next = library.replace(file.copyWith(name: name.trim()));
     if (openId != null) next = next.select(openId);
-    await _persistHierarchy(next);
+    await _persist(next);
   });
 
   Future<void> select(String id) => _change(() => _persist(library.select(id)));
 
   Future<void> move(String id, {required String? parentId, String? beforeId}) => _change(() async {
     final next = library.move(id, parentId: parentId, beforeId: beforeId);
-    if (!identical(next, library)) await _persistHierarchy(next);
+    if (!identical(next, library)) await _persist(next);
   });
 
   Future<String?> delete(String id) => _change(() async {
@@ -238,13 +240,8 @@ class LibraryController extends ChangeNotifier {
     GitHubDestination? githubDestination,
   }) {
     final confirmedPaths = Set<String>.of(confirmedOverwritePaths);
-    TransferImportResult result({
-      required List<String> written,
-      required bool saved,
-      TransferFailure? failure,
-    }) => TransferImportResult(
+    TransferImportResult result({bool saved = false, TransferFailure? failure}) => TransferImportResult(
       skippedCanvases: merge.candidate.skippedCanvases,
-      writtenImagePaths: written,
       metadataSaved: saved,
       failure: failure,
     );
@@ -257,39 +254,14 @@ class LibraryController extends ChangeNotifier {
       };
       if (changeRevision != merge.expectedChangeRevision) {
         return result(
-          written: const [],
-          saved: false,
           failure: const TransferFailure(
             reason: 'Library changed since preview',
             stage: TransferFailureStage.preparation,
           ),
         );
       }
-
-      late final _TransferCandidateMerge prepared;
-      try {
-        prepared = _mergeTransferCandidate(
-          library,
-          candidate,
-          githubDestination: githubDestination,
-          baselineFiles: baselineFiles,
-        );
-      } on FormatException {
+      if (!setEquals(confirmedPaths, merge.overwritePaths)) {
         return result(
-          written: const [],
-          saved: false,
-          failure: const TransferFailure(
-            reason: 'Invalid transfer hierarchy',
-            stage: TransferFailureStage.preparation,
-          ),
-        );
-      }
-
-      if (!_samePaths(merge.overwritePaths, prepared.overwritePaths) ||
-          !_samePaths(confirmedPaths, prepared.overwritePaths)) {
-        return result(
-          written: const [],
-          saved: false,
           failure: const TransferFailure(
             reason: 'Overwrite confirmation does not match preview',
             stage: TransferFailureStage.preparation,
@@ -297,69 +269,84 @@ class LibraryController extends ChangeNotifier {
         );
       }
 
-      final written = <String>[];
-      final affected = <String>{};
+      final Map<String, CanvasDocument> documents;
       try {
-        for (final path in candidate.attachmentPaths.toList()..sort()) {
-          affected.add(path);
-          try {
-            await _attachments.write(path, await candidate.readAttachment(path));
-          } on Object {
-            return result(
-              written: written,
-              saved: false,
-              failure: TransferFailure(
-                reason: 'Image write failed',
-                path: path,
-                stage: TransferFailureStage.imageWrite,
-              ),
-            );
-          }
-          written.add(path);
-        }
-
-        if (changeRevision != merge.expectedChangeRevision) {
-          return result(
-            written: written,
-            saved: false,
-            failure: const TransferFailure(
-              reason: 'Library changed during import',
-              stage: TransferFailureStage.publication,
-            ),
-          );
-        }
-
-        if (!prepared.changed) return result(written: written, saved: false);
-
-        final replacedIds = prepared.overwritePaths
-            .map((path) => prepared.existingCanvasIds[path])
-            .whereType<String>()
-            .toList();
-        final activeOverwritten = prepared.overwritePaths.contains(library.serializedPath(library.currentId));
-        try {
-          await _persist(prepared.library, replaceDocument: activeOverwritten);
-        } on Object {
-          return result(
-            written: written,
-            saved: false,
-            failure: const TransferFailure(
-              reason: 'Library save failed',
-              stage: TransferFailureStage.publication,
-            ),
-          );
-        }
-        _discardPending(replacedIds);
-        return result(written: written, saved: true);
-      } finally {
-        if (affected.isNotEmpty) onAttachmentPathsChanged?.call(Set.unmodifiable(affected));
+        documents = await _storeAttachments(candidate);
+      } on _AttachmentNotStored catch (error) {
+        return result(
+          failure: TransferFailure(
+            reason: 'Image write failed',
+            path: error.path,
+            stage: TransferFailureStage.imageWrite,
+          ),
+        );
       }
+      if (changeRevision != merge.expectedChangeRevision) {
+        return result(
+          failure: const TransferFailure(
+            reason: 'Library changed during import',
+            stage: TransferFailureStage.publication,
+          ),
+        );
+      }
+
+      // The library is the one that was previewed, so the same paths are overwritten.
+      final prepared = _mergeTransferCandidate(
+        library,
+        candidate,
+        documents: documents,
+        githubDestination: githubDestination,
+        baselineFiles: baselineFiles,
+      );
+      if (!prepared.changed) return result();
+
+      final activeOverwritten = prepared.overwritePaths.contains(library.serializedPath(library.currentId));
+      try {
+        await _persist(prepared.library, replaceDocument: activeOverwritten);
+      } on Object {
+        return result(
+          failure: const TransferFailure(
+            reason: 'Library save failed',
+            stage: TransferFailureStage.publication,
+          ),
+        );
+      }
+      _discardPending(prepared.overwritePaths.map((path) => prepared.existingCanvasIds[path]!).toList());
+      return result(saved: true);
     });
+  }
+
+  /// Stores the attachments of [candidate] and returns its documents. Where a name already holds another file, the
+  /// documents that use it get the name that the new file was stored under.
+  Future<Map<String, CanvasDocument>> _storeAttachments(TransferImport candidate) async {
+    final documents = {...candidate.canvases};
+    final stored = <String>{};
+    try {
+      for (final path in candidate.attachmentPaths.toList()..sort()) {
+        try {
+          final reference = attachmentReference(path);
+          final used = await _attachments.adopt(reference, await candidate.readAttachment(path));
+          stored.add(used);
+          if (used == reference) continue;
+          for (final MapEntry(key: canvas, value: document) in candidate.canvases.entries) {
+            if (!transferImagePaths(canvas, document).contains(path)) continue;
+            documents[canvas] = renameAttachment(documents[canvas]!, from: reference, to: used);
+          }
+        } on Object {
+          throw _AttachmentNotStored(path);
+        }
+      }
+      return documents;
+    } finally {
+      if (stored.isNotEmpty) onAttachmentsChanged?.call(Set.unmodifiable(stored));
+    }
   }
 
   _TransferCandidateMerge _mergeTransferCandidate(
     CanvasLibrary current,
     TransferImport candidate, {
     GitHubDestination? githubDestination,
+    Map<String, CanvasDocument>? documents,
     Map<String, Uint8List> baselineFiles = const {},
   }) {
     final folderIds = <String, String>{};
@@ -393,10 +380,12 @@ class LibraryController extends ChangeNotifier {
     final overwritePaths = <String>{};
     for (final path in candidate.canvases.keys.toList()..sort()) {
       final existingId = existingCanvasIds[path];
-      final document = candidate.canvases[path]!;
+      // The baseline keeps the document as GitHub has it.
+      final imported = candidate.canvases[path]!;
+      final document = documents?[path] ?? imported;
       final baseline = githubDestination == null
           ? null
-          : GitHubBaseline.capture(githubDestination, path, document, baselineFiles);
+          : GitHubBaseline.capture(githubDestination, path, imported, baselineFiles);
       if (existingId != null) {
         final index = files.indexWhere((file) => file.id == existingId);
         files[index] = files[index].copyWith(document: document, githubBaseline: baseline);
@@ -425,37 +414,6 @@ class LibraryController extends ChangeNotifier {
     );
   }
 
-  Future<void> _persistHierarchy(CanvasLibrary next) async {
-    final attempted = <String>{};
-    try {
-      await copyAttachmentPaths(
-        _attachments,
-        _hierarchyAttachmentCopies(library, next),
-        beforeWrite: attempted.add,
-      );
-      await _persist(next);
-    } finally {
-      if (attempted.isNotEmpty) onAttachmentPathsChanged?.call(Set.unmodifiable(attempted));
-    }
-  }
-
-  Map<String, String> _hierarchyAttachmentCopies(CanvasLibrary before, CanvasLibrary after) {
-    final copies = <String, String>{};
-    for (final oldCanvas in before.files.where((file) => !file.isFolder)) {
-      final newCanvas = after.files.where((file) => file.id == oldCanvas.id).firstOrNull;
-      if (newCanvas == null || newCanvas.isFolder) continue;
-      final oldParent = before.parentDirectory(oldCanvas.id);
-      final newParent = after.parentDirectory(newCanvas.id);
-      if (oldParent == newParent) continue;
-      for (final reference in canvasAttachmentPaths(oldCanvas.document!.elements)) {
-        final source = resolveAttachmentPath(oldParent, reference);
-        final destination = resolveAttachmentPath(newParent, reference);
-        if (source != destination) copies[source] = destination;
-      }
-    }
-    return copies;
-  }
-
   String _newLocalId(Set<String> usedIds) {
     String id;
     do {
@@ -463,8 +421,6 @@ class LibraryController extends ChangeNotifier {
     } while (usedIds.contains(id));
     return id;
   }
-
-  bool _samePaths(Set<String> first, Set<String> second) => first.length == second.length && first.containsAll(second);
 
   Future<bool> exportCanvas(String fileId) async {
     final captured = snapshot.select(fileId);
@@ -489,27 +445,18 @@ class LibraryController extends ChangeNotifier {
     }
     final usedIds = library.files.map((file) => file.id).toSet();
     final id = _newLocalId(usedIds);
-    final document = demo.canvases['Demo.canvas.json']!;
-    final attempted = <String>{};
-    try {
-      for (final path in demo.attachmentPaths) {
-        attempted.add(path);
-        await _attachments.write(path, await demo.readAttachment(path));
-      }
-      await _persist(
-        library.copyWith(
-          files: [
-            ...library.files,
-            CanvasFile(id: id, name: name, document: document),
-          ],
-          currentId: id,
-        ),
-        replaceDocument: true,
-      );
-      return id;
-    } finally {
-      if (attempted.isNotEmpty) onAttachmentPathsChanged?.call(Set.unmodifiable(attempted));
-    }
+    final document = (await _storeAttachments(demo))['Demo.canvas.json']!;
+    await _persist(
+      library.copyWith(
+        files: [
+          ...library.files,
+          CanvasFile(id: id, name: name, document: document),
+        ],
+        currentId: id,
+      ),
+      replaceDocument: true,
+    );
+    return id;
   });
 
   // ---------- Queue and lifetime ----------
@@ -574,4 +521,10 @@ final class _TransferCandidateMerge {
   final Set<String> overwritePaths;
   final Map<String, String> existingCanvasIds;
   final bool changed;
+}
+
+final class _AttachmentNotStored implements Exception {
+  const _AttachmentNotStored(this.path);
+
+  final String path;
 }

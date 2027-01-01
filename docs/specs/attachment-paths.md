@@ -7,7 +7,7 @@ The accepted [document and media decision](../adr/0002-separate-documents-and-me
 [persistence contract](../arch/persistence.md), and
 [interaction model](interaction-model.md) define caller and import behavior.
 The accepted [folder-based transfer specification](folder-based-canvas-transfers.md)
-adopts parent-aware keys in callers, and that adoption is implemented. This
+defines import, export and name clashes. This
 specification remains limited to the byte-store foundation.
 
 For [PDF viewing](interaction-model.md#pdf-viewing), web and Linux accept
@@ -17,13 +17,10 @@ Markdown images retain their image-only allowlist.
 
 ## Scope
 
-This specification lets the byte-only `AttachmentStore` address attachments
-beneath their canvas folders in the browser's Origin Private File System (OPFS). It
-retains each existing UUID-based filename and keeps document references
-relative to their canvas. Caller and import behavior is defined by the accepted
-[folder-based transfer specification](folder-based-canvas-transfers.md); source
-callers adopted nested keys after the recorded pre-implementation baseline
-`1c4839a`.
+This specification covers the paths that the byte-only `AttachmentStore` accepts
+and how it keeps files in the browser's Origin Private File System (OPFS). Import
+and export behavior is defined by the accepted
+[folder-based transfer specification](folder-based-canvas-transfers.md).
 
 Storage and validation live in
 [`attachment_reference.dart`](../../lib/attachments/attachment_reference.dart),
@@ -56,9 +53,8 @@ to another filename. The key is not an operating-system absolute path or a URL.
 
 Saved media continues to use its current canvas-relative reference, for
 example `attachments/123e4567-e89b-42d3-a456-426614174000.png`. A root-level
-canvas can use that same string as its full storage key. Callers resolve nested
-storage keys from explicit canvas-directory context; see
-[caller adoption status](#caller-adoption-status).
+canvas uses that same string as its storage key. Trees use the canvas folder as
+well; see [callers](#callers).
 
 ### Reference recognition and resolution
 
@@ -121,36 +117,14 @@ on a best-effort basis and propagate the original failure. Do not report an
 empty successful read or successful write after failure. This defines no
 store-wide transaction, crash rollback, or concurrent-writer guarantee.
 
-### Caller adoption status
+### Callers
 
-The `AttachmentStore` does not supply canvas context. The pre-implementation
-baseline `1c4839a` used root-level keys even when a canvas was nested in the
-explorer; parent-aware caller adoption is now implemented under the accepted
-folder-based transfer contract. Each caller captures the canvas directory and
-resolves a full key before asynchronous work, then uses that same key for reads,
-writes, and cleanup. Navigation must not let a delayed operation retarget a
-different folder. Retained image caches and asynchronous resource identity
-include the resolved key or its captured canvas context, not only the relative
-source string.
-
-| Caller area | Parent-aware handling |
-| --- | --- |
-| Media and Markdown rendering ([`media_resources.dart`](../../lib/canvas/elements/media/media_resources.dart), [`text_markdown_images.dart`](../../lib/canvas/elements/markdown/text_markdown_images.dart)) | Resolve the saved relative source using the owning canvas directory; key retained reads by the resolved storage identity. |
-| Upload and clipboard edits ([`canvas_clipboard.dart`](../../lib/canvas/view/canvas_clipboard.dart), [`text_markdown_editor.dart`](../../lib/canvas/elements/markdown/text_markdown_editor.dart)) | Resolve the target's captured canvas directory once; write and clean up only that full, unpublished key. |
-| Transfer codec ([`canvas_transfer.dart`](../../lib/project/canvas_transfer.dart), [`canvas_transfer_zip.dart`](../../lib/project/canvas_transfer_zip.dart), [`attachment_references.dart`](../../lib/canvas/document/attachment_references.dart)) | Resolve each reference against its document path before reading bytes; preserve the portable reference separately. |
-| Library import and upload staging ([`library_controller.dart`](../../lib/library/library_controller.dart)) | `LibraryController` owns publication. Transfer import writes to exact full keys under its accepted best-effort policy; uploads and pending editor operations retain cleanup limited to their own new unpublished keys. |
-| All callers | Capture explicit canvas-directory context and resolve full keys, including for nested explorer folders; the store does not infer keys from explorer paths. |
-
-Full-path keys distinguish files in different canvas folders, but do not by
-themselves make replacement of already-published bytes at the same key safe.
-The accepted folder-based transfer contract defines same-key import writes and
-their best-effort failure behavior. This storage specification does not define
-that multi-file import policy or make import atomic.
-
-### Caller acceptance criterion
-
-- Cleanup uses the originally captured full key and cannot delete or retarget a
-  file in another canvas directory.
+Callers store and read attachments through
+[`Attachments`](../../lib/attachments/attachments.dart) with the document's
+reference as the key, whatever folder the canvas is in. `Attachments` is the only
+caller of the store's `write`, and a reference never gets different bytes. Only
+[exported trees](folder-based-canvas-transfers.md), GitHub trees and the folder
+mirror place a file under its canvas's folder.
 
 ## Acceptance criteria
 

@@ -43,7 +43,7 @@ final class GitHubPublicShareClient {
   Future<void> loadAttachments(
     GitHubShareLink link,
     Iterable<String> fullPaths,
-    void Function(String, Uint8List?) onResult,
+    FutureOr<void> Function(String, Uint8List?) onResult,
   ) async {
     final paths = fullPaths.toSet().iterator;
     GitHubShareFailure? failure;
@@ -53,7 +53,7 @@ final class GitHubPublicShareClient {
         final path = paths.current;
         try {
           final bytes = await _read(link.rawUri(path), attachmentMaximumBytes, allowMissing: true);
-          if (!_disposed) onResult(path, bytes);
+          if (!_disposed) await onResult(path, bytes);
         } on GitHubShareFailure catch (error) {
           failure ??= error;
         } on FormatException {

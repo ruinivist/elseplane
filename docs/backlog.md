@@ -157,19 +157,6 @@ confirmed behavior.
   workloads. See [transfer tree
   adapter rules](arch/folder-based-canvas-transfers-design.md#tree-adapters-and-path-rules)
   and [failure boundaries](specs/folder-based-canvas-transfers.md#validation-and-failure-boundaries).
-- **Deferred — moving a canvas during pending image work:** Moving a canvas in
-  the file tree, or moving or renaming a containing folder, while an upload or
-  attachment-backed paste is pending can leave a broken image reference. Bytes
-  stay at the captured old-folder key; the late relative reference resolves in
-  the new folder. The current [async-edit policy](arch/editor-lifecycles.md)
-  deliberately keeps captured keys and allows late publication. Retain that
-  policy for now; frequency is unmeasured. Next: decide whether a directory
-  change should suppress late attachment-backed edits before changing the
-  contract and tests.
-- **Deferred — debug Demo image collision:** Demo creation can replace existing
-  bytes at its fixed attachment key. This affects debug builds only and does not
-  block release. If addressed later, preserve existing image bytes. Tests should
-  not require overwriting them or redundant writes.
 - **Deferred — late edit during overwrite publication:** An edit accepted while
   overwrite metadata save is awaited can be discarded after successful
   publication, leaving the controller clean. This is an unresolved race, not an
@@ -208,7 +195,7 @@ confirmed behavior.
   [upstream scheduling work](https://github.com/flutter/flutter/issues/191245)
   if the target remains fixed.
 - **Deferred — Linux shutdown during attachment writes:** The document save
-  queue does not cover image writes or cleanup. Close during a delayed write
+  queue does not cover image writes. Close during a delayed write
   and relaunch immediately. Verify the two processes cannot modify files at
   the same time. Also let a paste or upload finish during a failed close and
   confirm the completed edit survives a successful retry.

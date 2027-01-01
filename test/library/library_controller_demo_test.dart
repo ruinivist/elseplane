@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
@@ -29,9 +30,9 @@ void main() {
     invalidations.clear();
     controller = LibraryController(
       store: store,
-      attachments: attachments,
+      attachments: Attachments(attachments),
       files: TestProjectFiles(),
-      onAttachmentPathsChanged: invalidations.add,
+      onAttachmentsChanged: invalidations.add,
     );
     await controller.load();
   });
@@ -61,18 +62,16 @@ void main() {
     expect(attachments.files[_demoImagePath], await source.readAttachment(_demoImagePath));
   });
 
-  test('failed image close keeps library unpublished and invalidates attempted key', () async {
+  test('failed image write keeps the library unpublished', () async {
     final before = controller.library;
     attachments.failWrite = (_) => true;
 
-    await expectLater(controller.createDemo(), throwsStateError);
+    await expectLater(controller.createDemo(), throwsA(anything));
 
     expect(controller.library, same(before));
     expect(store.writes, isEmpty);
     expect(attachments.writes, [_demoImagePath]);
-    expect(invalidations, [
-      {_demoImagePath},
-    ]);
+    expect(invalidations, isEmpty);
     expect(await (await loadDemoCanvas()).readAttachment(_demoImagePath), _demoImageBytes);
   });
 

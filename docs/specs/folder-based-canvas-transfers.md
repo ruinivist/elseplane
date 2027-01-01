@@ -8,9 +8,8 @@ and [architecture design](../arch/folder-based-canvas-transfers-design.md).
 ## PDF attachments
 
 All local image transfer rules below also apply to referenced
-[PDFs](interaction-model.md#pdf-viewing). This includes discovery, size limits, missing files, shared-file
-warnings, partial failures, invalidation, folder moves, clipboard and GitHub
-checkpoints. Preserve PDF bytes without opening them during transfer. Keep
+[PDFs](interaction-model.md#pdf-viewing). This includes discovery, size limits, missing files, name
+clashes, partial failures, folder moves, clipboard and GitHub checkpoints. Preserve PDF bytes without opening them during transfer. Keep
 inline Markdown image discovery image-only. Include the title and reading
 position in the document snapshot.
 
@@ -31,8 +30,8 @@ and add recognized content to the local library.
 
 - ZIP and GitHub transfers use one root-relative format and preserve canvas
   hierarchy and valid document content; a standalone `.canvas.json` imports at
-  the root. Local imports retain literal attachment filenames and relative
-  references; external media URLs remain unchanged.
+  the root. Local imports retain attachment references unless a name already
+  holds another file; external media URLs remain unchanged.
 - Local ZIP exports retain the download names `canvas.elseplane.zip` and
   `library.elseplane.zip` for current-canvas and whole-library scope,
   respectively, and use the `application/zip` media type.
@@ -47,19 +46,16 @@ and add recognized content to the local library.
   sanitized reason. Never use a broad parse catch to hide source or size
   failures, and never load skipped document state.
 - Check image paths and byte limits without decoding or sniffing image content.
-  Write available bytes only for references in valid imported canvases, once per
-  full source path. Unreferenced images and images referenced only by skipped
+  Store available bytes only for references in valid imported canvases. Unreferenced images and images referenced only by skipped
   canvases do not change local storage. Missing source bytes preserve the saved
-  reference and never delete destination bytes.
+  reference and never delete stored bytes.
 - Local imports are additive. List all valid canvas-path collisions in one
-  confirmation dialog with **Overwrite and import** and **Cancel**; the warning
-  says shared images may change in other canvases. Do not ask per canvas or ask
+  confirmation dialog with **Overwrite and import** and **Cancel**. Do not ask per canvas or ask
   separately about images. With no canvas collisions, proceed without a dialog.
   Cancel aborts all import writes. One `TransferImportResult` reports
-  skipped canvases, confirmed closed image writes, whether metadata was saved,
-  and an optional failure with stage, path, and sanitized reason. A write or
-  metadata failure may leave image bytes changed and does not trigger rollback
-  or cleanup.
+  skipped canvases, whether metadata was saved, and an optional failure with
+  stage, path, and sanitized reason. A write or metadata failure may leave
+  unused new files and never changes a stored one.
 - A local merge keeps unrelated local content. GitHub commits preserve unrelated
   repository content and publish the document and included images in one commit.
 - Repository import and current-canvas checkpoint are separate user-triggered
@@ -93,21 +89,8 @@ and add recognized content to the local library.
   a missing or broken image state rather than crashing.
 - Transfers remain manual, bounded, and free of credentials or synchronization
   metadata in portable transfers.
-- Canvas rename within its parent copies no image bytes. Moving a canvas or
-  moving or renaming a folder copies available referenced images to the affected
-  canvases' destination-parent keys without changing UUID filenames or document
-  references. Source bytes remain available.
-- Move and cross-folder paste reuse a destination only when its bytes match the
-  source; they never overwrite or rename a differing destination. Preflight all
-  known byte conflicts, and do not publish hierarchy changes or pasted elements
-  until required copies succeed. Failed writes may leave newly copied bytes.
-- Internal canvas clipboard JSON carries a required validated root-relative
-  `sourceDirectory`; portable `CanvasDocument` JSON does not. Cross-folder paste
-  copies referenced images, while same-parent paste shares them. The clipboard
-  remains local and does not embed image bytes.
-- Before testing the new layout locally, the user will manually clear the app's
-  browser data, including existing canvases and images. No migration or automatic
-  reset is part of this MVP.
+- Moving, renaming and duplicating canvases or folders, and pasting into another
+  folder, copy no attachments. The reference is the storage key.
 
 ## Behavior
 
@@ -149,28 +132,10 @@ represent empty directories, so GitHub transfers omit them and do not add marker
 files. Portable transfers contain no local file IDs, GitHub destination, access
 token, baseline, or pending-write state.
 
-Local import preserves canvas-relative references and writes available image
-bytes to their exact full paths beneath the import root. A same-parent reference
-identifies the same shared bytes; the same relative reference in another parent
-identifies different bytes. A write can therefore replace bytes used by another
-canvas at that full path, including replacing valid bytes with corrupt bytes.
-This is shared-byte replacement, not automatic forking or a new image-editing
-behavior. There is no fresh-name allocation, rebasing, or filename map. Missing
-source bytes do not delete or replace destination bytes. External media URLs
-remain untouched.
-
-This accepted specification adopts nested keys in transfer and editor callers.
-ADR 0006 remains the byte-store foundation. At pre-implementation baseline
-`1c4839a`, callers still used root-level keys; parent-aware caller adoption is
-now implemented. The [design's caller
-adoption and remaining integration gates](../arch/folder-based-canvas-transfers-design.md#caller-adoption-and-remaining-integration-gates)
-records the selected ownership and behavior. The MVP uses only the new nested
-layout: there is no old-layout fallback, dual-layout branch, migration, persisted
-mode, detection, or reset. Existing root-canvas keys such as
-`attachments/<uuid>.<ext>` remain valid at the same root path; do not add a
-folder prefix or silently lose their bytes. For local testing of the new layout,
-the user will manually clear the app's browser data, including existing canvases
-and images. This does not authorize automatic deletion by the app.
+The app stores attachments by reference alone, so folders appear only in trees.
+Two folders of a tree can hold different files under one name; import keeps both
+and renames one, as described [below](#import-and-local-merge). Missing source
+bytes do not delete or replace stored bytes. External media URLs remain untouched.
 
 ### Export
 
@@ -208,7 +173,7 @@ exact duplicate paths, path-prefix conflicts, local hierarchy conflicts,
 and size limits before asking for confirmation or writing. Every ZIP entry a
 canvas uses must also pass bounded inflation and checksum checks. Validate every recognized
 image's path and size, but do not decode its bytes. Missing referenced images
-are allowed: preserve the reference, use existing destination bytes if present,
+are allowed: preserve the reference, use the stored file if there is one,
 and otherwise show a missing image.
 
 Decode every supported canvas before writes. Invalid UTF-8, JSON, or document
@@ -232,8 +197,7 @@ The library import is an additive union:
   transfers do not supply those settings or local IDs.
 - Compare full paths case-sensitively, matching only exact spelling. List all
   valid same-path canvas collisions in one dialog. Its buttons are **Overwrite
-  and import** and **Cancel**; the warning says shared images may also change in
-  other canvases. There is no per-canvas question, selective skip, or separate
+  and import** and **Cancel**. There is no per-canvas question, selective skip, or separate
   image prompt. With no canvas collisions, continue without a dialog. Confirmed
   overwrites replace documents while retaining their file IDs; Cancel aborts
   the entire import with zero writes. The apply operation still requires the
@@ -246,95 +210,44 @@ The library import is an additive union:
   monotonic library change revision in preview after flushing prior edits.
   Recheck it at queue entry before the first image write and immediately before
   metadata save. A mismatch before writes is a preparation failure; a mismatch
-  after writes is a publication failure, and already-written image bytes remain.
+  after writes is a publication failure, and files already stored remain.
   Normal saves of completed edits made before the transfer are not rolled back.
-- In the queue, write available referenced image bytes at their exact full paths
-  in deterministic path order. Stop at the first operational write failure. The
-  report includes only writes whose close completed. The failure path for an
-  image-write failure is the actual attempted key and may have effects; later
-  eligible paths are derived from the candidate's deterministic key order and
-  are not stored as another report list. Do not remove or roll back any changed
-  bytes and do not save metadata after an image-write failure. If all image
-  writes succeed, save merged metadata once. A metadata-save failure leaves image
-  changes in place and the previously published library unchanged.
-- `TransferImportResult` has `skippedCanvases`, `writtenImagePaths`,
-  `metadataSaved`, and optional `failure`. A failure has a sanitized `reason`,
-  an optional `path`, and a stage of preparation, image write, or publication.
-  Only an image-write failure has a path that is an attempted image key; it may
-  have effects but is not included in `writtenImagePaths`. Preparation failures
-  can identify a bad input path, while publication failures cover a late change
-  or metadata-save failure. The coordinator catches expected operational
-  preparation errors and returns this same report; it does not turn programmer
-  defects into input failures. The user interface retains its own knowledge of
-  cancellation and does not encode it as another result outcome. On cancel, do
-  not apply the merge; retain skipped-canvas issues, with no writes, no metadata
-  save, and no failure. Derive a no-changes state from candidate changes and
-  confirmed writes, not as a success outcome. Show imported-canvas or folder
-  summaries from the candidate only when `metadataSaved` is true. Empty-folder
-  additions can save metadata even without image writes. No automatic retry or
-  rollback is promised.
+- In the queue, store available referenced files in path order. A stored
+  reference never gets different bytes. If a name already holds another file,
+  store the new one under a name made from its contents, and use that name in the
+  imported canvases that refer to it. Equal bytes reuse the stored file, so
+  importing the same tree twice gives the same result. A GitHub baseline keeps
+  the document as GitHub has it, so a canvas with a new name shows as uncommitted.
+- Stop at the first failed write and do not save metadata. If all files are
+  stored, save merged metadata once. A failure leaves the library unchanged and
+  may leave unused new files. Files that canvases already use never change.
+- `TransferImportResult` has `skippedCanvases`, `metadataSaved`, and optional
+  `failure`. A failure has a sanitized `reason`, an optional `path`, and a stage
+  of preparation, image write, or publication. Publication failures cover a late
+  change or a metadata-save failure. The coordinator reports expected
+  preparation errors the same way; it does not turn programmer defects into input
+  failures. On cancel, do not apply the merge; keep skipped-canvas issues, with no
+  writes, no metadata save, and no failure. Show imported-canvas summaries only
+  when `metadataSaved` is true. No automatic retry or rollback is promised.
 - Keep the current file ID and do not select an imported canvas. Overwriting the
   current canvas reinitializes only its editor session after the successful
   metadata save, resetting its history and tools. Discard pending saved revisions
   only for replaced canvases after durable success. Do not delete old attachments
   or retained history data.
-- Image-only changes, including writes that may have taken effect before a
-  failure, invalidate loaded media and Markdown image resources by full storage
-  key through existing Workspace composition callbacks. Always invalidate
-  confirmed written keys, including after a publication failure; on an
-  image-write failure, also invalidate its failed key because it may have
-  changed. Do not infer attempted paths for preparation
-  or publication failures. This includes refreshing Flutter image-cache identity
-  when needed. Keep an unchanged editor and its history; reopening is not
-  required. Missing or broken cached entries must be retried after invalidation.
-  Pending uploads and pastes keep their captured key and lifetime; the transfer
-  interlock does not cancel work already in flight.
+- After storing attachments, tell the open canvas their references, so an image
+  or PDF that was missing loads. Keep an unchanged editor and its history.
 
-### Moves and cross-folder clipboard paste
+### Moves and clipboard paste
 
-Library rename or move behavior keeps canvas-relative image references
-unchanged. Renaming a canvas within its parent does not change any image key and
-copies no bytes. Moving a canvas copies each available referenced image to its
-destination parent's full key. Moving or renaming a folder does the same for
-every descendant canvas using each canvas's remapped full parent path. Keep the
-UUID filename, retain source bytes for other canvases, history, or clipboard
-content, and deduplicate identical source/destination key pairs. Never remove
-source bytes as cleanup.
+Attachments are stored by reference, without the canvas folder. Moving or
+renaming a canvas or folder therefore changes only the hierarchy. Undo after a
+move and a paste that finishes after one still find their files. Export puts the
+files beside the canvas's current path.
 
-Validate all source and destination paths and image sizes before I/O. If source
-bytes are missing, keep the reference unchanged and do not delete destination
-files; as with imports, bytes already present at the resulting full destination
-key may still resolve that reference. A source read I/O error is a failure, not
-absence. Copy corrupt but available bytes unchanged without image decoding.
-When the destination is absent, copy the bytes. When it contains identical
-bytes, reuse it without rewriting. When it contains different bytes, stop and
-report the conflicting full path; do not rename, overwrite, or ask for a
-conflict-resolution choice. Compare bytes directly, within the
-[file size limit](size-limits.md), without hashing or a new dependency. Deduplicate source/destination pairs.
-
-Preflight all known destination-byte conflicts before writing. A later write
-failure may leave newly copied bytes, but the hierarchy change or pasted
-elements must not be published until every required copy succeeds. Do not add
-rollback machinery or delete existing paths. Save a successful hierarchy change
-through the existing `LibraryController` queue only after copying succeeds. On
-copy or metadata-save failure, keep the original hierarchy and editor state.
-Existing cycle, exact sibling-name, reserved-name, and serialized-path conflict
-rules reject the operation with the offending path where applicable.
-
-The internal canvas clipboard JSON adds a required, validated
-`sourceDirectory`: the source canvas's root-relative parent path, with `''` for
-the root. Advance the internal payload version and do not add a legacy decoder.
-This origin context is local clipboard metadata, not a field in portable
-`CanvasDocument` JSON. Image bytes are not embedded. Copy captures the source
-parent; paste captures its destination parent before awaiting the clipboard,
-then resolves destination full keys from the decoded elements before awaiting
-copies. Retain the existing captured destination and session-lifetime checks.
-Same-parent paste shares image paths without copying; cross-folder paste copies
-referenced images under the policy above. External URLs remain unchanged.
-Keep selected-element geometry, generated IDs, undo behavior, and Cut's
-delete-after-successful-clipboard-write rule unchanged. Do not wait for pending
-asynchronous work under a new policy. This is not cross-device clipboard support
-or an embedded-image bundle.
+Pasting into another folder shares the stored files. The internal clipboard JSON
+does not embed image bytes, and it is not cross-device clipboard support. Keep
+selected-element geometry, generated IDs, undo behavior, and Cut's
+delete-after-successful-clipboard-write rule unchanged.
 
 ### GitHub checkpoints
 
@@ -405,7 +318,7 @@ Use the returned root tree SHA as `base_tree`, create one commit parented by
 the captured head, and update only the selected branch with force disabled.
 Unrelated repository files remain in the tree.
 Renaming or moving a local canvas publishes the new path and leaves the old
-remote path in place; no delete or cleanup is performed. Local best-effort image
+remote path in place; no delete or cleanup is performed. Local image
 writes do not weaken GitHub's one-commit branch update or add local rollback,
 remote cleanup, or retry behavior.
 

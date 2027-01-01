@@ -17,6 +17,9 @@ void validatePortablePath(String path) {
 /// The folder that holds [path], or '' for the root.
 String parentPath(String path) => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
 
+/// The reference that canvases use for the attachment at [path].
+String attachmentReference(String path) => 'attachments/${path.split('/').last}';
+
 String joinPath(String parent, String name) => parent.isEmpty ? name : '$parent/$name';
 
 /// Every folder above [path], outermost first.

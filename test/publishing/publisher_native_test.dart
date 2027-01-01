@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
@@ -51,6 +52,7 @@ void main() {
   late LibraryController library;
   late NativePublisher publisher;
   late _Images images;
+  late Attachments attachments;
   late TestLibraryStore store;
   late List<String> errors;
   late bool interlocked;
@@ -59,7 +61,7 @@ void main() {
     publisher = NativePublisher(
       supportPath: support,
       library: library,
-      attachments: images,
+      attachments: attachments,
       beginTransfer: () => interlocked = true,
       endTransfer: () => interlocked = false,
       resumeInput: () {},
@@ -79,14 +81,15 @@ void main() {
     support = temp.createTempSync('private-').path;
     root = temp.createTempSync('output-').path;
     images = _Images();
+    attachments = Attachments(images);
     errors = [];
     interlocked = false;
     store = TestLibraryStore();
     library = LibraryController(
       store: store,
-      attachments: images,
+      attachments: attachments,
       files: TestProjectFiles(),
-      onAttachmentPathsChanged: (paths) => publisher.attachmentsChanged(paths),
+      onAttachmentsChanged: (references) => publisher.attachmentsChanged(references),
     );
     await library.load();
     await start();
@@ -122,7 +125,7 @@ void main() {
     expect(Directory('$root/Elseplane/Projects').existsSync(), isTrue);
   });
 
-  test('selection does not refresh; failed metadata publishes only stored image bytes', () async {
+  test('selection does not refresh; a failed import leaves the mirrored picture and canvases alone', () async {
     const key = 'attachments/00000000-0000-4000-8000-000000000001.png';
     final document = CanvasDocument(
       background: CanvasBackgroundKind.plain,
@@ -158,7 +161,7 @@ void main() {
     final result = await library.importTransfer(merge, confirmedOverwritePaths: merge.overwritePaths);
     expect(result.failure, isNotNull);
     await _until(publisher, () => !publisher.busy);
-    expect(File('$root/Elseplane/$key').readAsBytesSync(), [2]);
+    expect(File('$root/Elseplane/$key').readAsBytesSync(), [1]);
     expect(file.readAsStringSync(), saved);
     expect(File('$root/Elseplane/New.canvas.json').existsSync(), isFalse);
     expect(errors, isEmpty);

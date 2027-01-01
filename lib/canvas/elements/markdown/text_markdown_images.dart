@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_markdown_plus/latex.dart';
@@ -11,13 +12,13 @@ import 'package:markdown/markdown.dart' as md;
 
 /// Lazily loads referenced images and keeps their streams alive across culling.
 class TextMarkdownImages extends ChangeNotifier {
-  TextMarkdownImages(String source, this.attachmentStore, {String canvasDirectory = ''})
+  TextMarkdownImages(String source, this.attachments, {String canvasDirectory = ''})
     : canvasDirectory = canvasDirectory {
     validateAttachmentDirectory(canvasDirectory);
     synchronize(source);
   }
 
-  final AttachmentStore attachmentStore;
+  final Attachments attachments;
   String canvasDirectory;
   Set<String> _sources = {};
   final _images = <String, _RetainedImage>{};
@@ -28,14 +29,13 @@ class TextMarkdownImages extends ChangeNotifier {
   ({ImageProvider<Object>? provider, bool failed}) resolve(Uri uri) {
     final source = uri.toString();
     if (_retired || !_sources.contains(source)) return (provider: null, failed: true);
-    final identity = _identityForSource(source);
-    if (isImageReference(source)) _localImages.add(identity);
-    final image = _images.putIfAbsent(identity, () {
+    if (isImageReference(source)) _localImages.add(source);
+    final image = _images.putIfAbsent(source, () {
       final image = _RetainedImage(notifyListeners);
       if (isImageReference(source)) {
-        unawaited(_loadAttachment(identity, image));
+        unawaited(_loadAttachment(source, image));
       } else {
-        image.attach(NetworkImage(identity));
+        image.attach(NetworkImage(source));
       }
       return image;
     });
@@ -53,10 +53,9 @@ class TextMarkdownImages extends ChangeNotifier {
       encodeHtml: false,
     );
     _sources = _imageSources(document.parse(source)).toSet();
-    final identities = _sources.map(_identityForSource).toSet();
-    for (final identity in _images.keys.where((identity) => !identities.contains(identity)).toList()) {
-      _images.remove(identity)!.retire();
-      _localImages.remove(identity);
+    for (final source in _images.keys.where((source) => !_sources.contains(source)).toList()) {
+      _images.remove(source)!.retire();
+      _localImages.remove(source);
     }
   }
 
@@ -74,21 +73,17 @@ class TextMarkdownImages extends ChangeNotifier {
   void invalidateAttachmentPaths(Set<String> paths) {
     var changed = false;
     for (final source in _sources.where(isImageReference)) {
-      final key = resolveAttachmentPath(canvasDirectory, source);
-      if (!paths.contains(key)) continue;
-      _images.remove(key)?.retire(evict: true);
-      _localImages.remove(key);
+      if (!paths.contains(source)) continue;
+      _images.remove(source)?.retire(evict: true);
+      _localImages.remove(source);
       changed = true;
     }
     if (changed) notifyListeners();
   }
 
-  String _identityForSource(String source) =>
-      isImageReference(source) ? resolveAttachmentPath(canvasDirectory, source) : source;
-
   Future<void> _loadAttachment(String source, _RetainedImage image) async {
     try {
-      final bytes = await attachmentStore.read(source);
+      final bytes = await attachments.read(source) ?? (throw StateError('Missing attachment: $source'));
       if (image.retired) return;
       image.attach(MemoryImage(bytes));
     } on Object {

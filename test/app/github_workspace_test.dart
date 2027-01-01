@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/app/workspace.dart';
+import 'package:elseplane/attachments/attachments.dart';
+import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
@@ -316,7 +318,6 @@ void main() {
     expect(requests.where(_isBlobRead), ['GET /repos/owner/repo/git/blobs/${_gitBlobSha(remote)}']);
     expect(requests.where((request) => request == 'GET /user/installations/23/repositories'), hasLength(1));
     expect(find.textContaining('Will replace'), findsNothing);
-    expect(find.textContaining('Shared attachments may also change'), findsNothing);
     expect(_importConfirm.hitTestable(), findsOneWidget);
     expect(store.library, same(beforeImport));
     expect(store.persisted, isNull);
@@ -379,7 +380,6 @@ void main() {
       await _waitForImportText(tester, '1 canvas ready to import.');
       expect(_importText('Will replace 1 local canvas:').hitTestable(), findsOneWidget);
       expect(_importText('Physics.canvas.json').hitTestable(), findsOneWidget);
-      expect(_importText('Shared attachments may also change in other canvases.').hitTestable(), findsOneWidget);
       await _tapImportBarrier(tester);
       expect(_importDialog, findsOneWidget);
       expect(store.library, same(beforeImport));
@@ -408,12 +408,18 @@ void main() {
     await _waitForImportText(tester, 'Imported 1 canvas.');
     expect(_importText('Physics.canvas.json'), findsNothing);
     expect(find.textContaining('Will replace'), findsNothing);
-    expect(attachments.files[_imagePath], orderedEquals(importedImage));
+    expect(attachments.files[_imagePath], orderedEquals(originalImage));
     await _tapVisible(tester, _importText('Done'));
     await _waitForImportDialogClosed(tester);
 
-    expect(store.library.current.document, remote);
-    expect(store.library.current.githubBaseline?.isFor(_destination), isTrue);
+    // The name already holds the local picture, so the imported one is stored under another.
+    final renamed = attachments.files.keys.singleWhere((reference) => reference != _imagePath);
+    expect(attachments.files[renamed], orderedEquals(importedImage));
+    final current = store.library.current;
+    expect(current.document, renameAttachment(remote, from: _imagePath, to: renamed));
+    expect(current.githubBaseline?.isFor(_destination), isTrue);
+    expect(current.githubBaseline?.document, remote, reason: 'The baseline is what GitHub holds.');
+    expect(_marker, findsOneWidget);
   });
 
   testWidgets('canceling a pending import by keyboard leaves the canvas editable', (tester) async {
@@ -992,7 +998,7 @@ void main() {
     final requests = <String>[];
     final content = (await encodeTransfer(
       store.library.currentTransferCanvas,
-      TestAttachmentStore(),
+      Attachments(TestAttachmentStore()),
     )).files['Physics.canvas.json']!;
     final api = _commitApi(
       requests: requests,
@@ -1223,7 +1229,7 @@ void main() {
     expect(_marker, findsOneWidget);
     expect(store.library.current.document, same(document));
 
-    final exported = await encodeTransfer(store.library.currentTransferCanvas, attachments);
+    final exported = await encodeTransfer(store.library.currentTransferCanvas, Attachments(attachments));
     final portable = jsonDecode(utf8.decode(exported.files['Physics.canvas.json']!));
     expect(portable, document.toJson());
     expect(exported.files[_imagePath], changedBytes);

@@ -44,7 +44,7 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
 - If saved data is unreadable, incompatible or inaccessible, report the
   failure. Never open or save a blank replacement. A second launch must not
   allow competing writers to overwrite the first workspace, including while
-  the first process can still write or clean up attachments.
+  the first process can still write attachments.
 
 ### Publishing
 

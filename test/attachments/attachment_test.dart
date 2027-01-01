@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
@@ -18,18 +19,17 @@ import '../canvas/test_helpers.dart';
 // ---------- Tests ----------
 
 void main() {
-  test('image import normalizes JPEG and writes under the captured directory', () async {
+  test('image import normalizes JPEG and stores the original bytes', () async {
     final store = TestAttachmentStore();
     final image = await importCanvasImage(
       onePixelPngBytes,
       'JPEG',
-      store,
-      canvasDirectory: 'Notes',
+      Attachments(store),
       isLive: () => true,
     );
     expect(image!.size, const Size(1, 1));
     expect(image.reference, endsWith('.jpg'));
-    expect(store.files, {'Notes/${image.reference}': onePixelPngBytes});
+    expect(store.files, {image.reference: onePixelPngBytes});
   });
 
   test('image import rejects unsupported, oversized and corrupt images before writing', () async {
@@ -40,38 +40,19 @@ void main() {
       (Uint8List(3), 'jpg'),
     ]) {
       await expectLater(
-        importCanvasImage(bytes, extension, store, canvasDirectory: '', isLive: () => true),
+        importCanvasImage(bytes, extension, Attachments(store), isLive: () => true),
         throwsFormatException,
       );
     }
     expect(store.writes, isEmpty);
   });
 
-  test('image import removes an unpublished write when the target disappears', () async {
+  test('image import stores nothing once the target is gone', () async {
     final store = TestAttachmentStore();
-    final result = await importCanvasImage(
-      onePixelPngBytes,
-      'png',
-      store,
-      canvasDirectory: '',
-      isLive: () => store.writes.isEmpty,
-    );
+    final result = await importCanvasImage(onePixelPngBytes, 'png', Attachments(store), isLive: () => false);
     expect(result, isNull);
-    expect(store.writes, hasLength(1));
-    expect(store.files, isEmpty);
+    expect(store.writes, isEmpty);
   });
-
-  for (final failDelete in [false, true]) {
-    test('image import preserves the write error during cleanup (delete failure $failDelete)', () async {
-      final store = _PartialWriteStore(failDelete);
-      await expectLater(
-        importCanvasImage(onePixelPngBytes, 'png', store, canvasDirectory: '', isLive: () => true),
-        throwsA(same(store.error)),
-      );
-      expect(store.deleted, isTrue);
-      if (!failDelete) expect(store.files, isEmpty);
-    });
-  }
 
   for (final media in [false, true]) {
     for (final failure in [false, true]) {
@@ -151,7 +132,7 @@ void main() {
     ('corrupt', Uint8List.fromList([1, 2, 3]), false, isFormatException),
     ('unwritable', onePixelPngBytes, true, isStateError),
   ]) {
-    test('$name pasted image leaves no file and keeps the text and selection', () async {
+    test('$name pasted image keeps the text and selection', () async {
       final store = TestAttachmentStore()..failWrite = (_) => failWrites;
       final model = _model('before after', store)
         ..field.controller.selection = const TextSelection(baseOffset: 7, extentOffset: 12);
@@ -162,7 +143,6 @@ void main() {
       await expectLater(model.field.insertPastedImage(bytes, 'png', canvasDirectory: ''), throwsA(error));
 
       expect(store.writes, hasLength(failWrites ? 1 : 0));
-      expect(store.files, isEmpty);
       expect(model.field.controller.value, value);
       expect(model.session.document, same(document));
     });
@@ -213,25 +193,4 @@ class _TextReader extends ClipboardReader {
 
   @override
   Future<T?> readValue<T extends Object>(ValueFormat<T> format) async => await value as T;
-}
-
-class _PartialWriteStore extends TestAttachmentStore {
-  _PartialWriteStore(this.failDelete);
-
-  final bool failDelete;
-  final error = StateError('write failed');
-  bool deleted = false;
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    await super.write(path, bytes);
-    throw error;
-  }
-
-  @override
-  Future<void> delete(String path) async {
-    deleted = true;
-    if (failDelete) throw StateError('delete failed');
-    await super.delete(path);
-  }
 }

@@ -1,6 +1,7 @@
 // Checks file creation, naming, switching, and persistence failure behavior.
 // Exercises the file picker through the canvas title and browser-backed UI.
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/widgets/toolbar_button.dart';
@@ -335,7 +336,11 @@ void main() {
         ],
       ),
     );
-    final controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
+    final controller = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
     await controller.load();
     addTearDown(controller.dispose);
     await tester.pumpWidget(

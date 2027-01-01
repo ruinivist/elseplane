@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
@@ -37,15 +38,14 @@ void main() {
 
   test('only readable PDFs are stored and rendered locally', () async {
     final store = TestAttachmentStore();
-    Future<String?> upload(Uint8List bytes) =>
-        importCanvasPdf(bytes, store, canvasDirectory: 'Notes', isLive: () => true);
+    Future<String?> upload(Uint8List bytes) => importCanvasPdf(bytes, Attachments(store), isLive: () => true);
     await expectLater(upload(onePixelPngBytes), throwsA(isA<PdfException>()));
     await expectLater(upload(Uint8List(attachmentMaximumBytes + 1)), throwsFormatException);
     expect(store.files, isEmpty);
     final bytes = samplePdf();
     final path = await upload(bytes);
     expect(path, endsWith('.pdf'));
-    expect(store.files['Notes/$path'], bytes);
+    expect(store.files[path], bytes);
     final doc = await openCanvasPdf(bytes);
     addTearDown(doc.dispose);
     expect(doc.pages.map((page) => page.height), [600, 800]);
@@ -178,7 +178,7 @@ void main() {
     final model = mediaBlock(tester);
     final first = model.pdfDocument;
     attachments.files[_path] = samplePdf();
-    model.invalidateAttachmentPaths({'Elsewhere/$_path'});
+    model.invalidateAttachmentPaths({_path.replaceFirst('.pdf', '.png')});
     expect(model.pdfDocument, same(first));
     model.invalidateAttachmentPaths({_path});
     await _waitForPages(tester);

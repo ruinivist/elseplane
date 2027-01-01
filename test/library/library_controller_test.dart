@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/github_metadata.dart';
@@ -21,7 +22,11 @@ void main() {
 
   setUp(() async {
     store = TestLibraryStore.empty();
-    controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
+    controller = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
     await controller.load();
   });
   tearDown(() => controller.dispose());
@@ -199,7 +204,11 @@ void main() {
     controller.dispose();
     final saved = CanvasLibrary.initial();
     store = TestLibraryStore.withLibrary(saved);
-    controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
+    controller = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
     await controller.load();
 
     await controller.rename(saved.currentId, 'Loaded');
@@ -247,7 +256,11 @@ void main() {
       ],
     );
     store = TestLibraryStore.withLibrary(saved);
-    controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
+    controller = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
     await controller.load();
 
     expect(store.writes.single.previous, same(saved));
@@ -262,7 +275,11 @@ void main() {
       initial.current.copyWith(githubBaseline: legacyGitHubBaseline('Untitled.canvas.json', document)),
     );
     store = TestLibraryStore.withLibrary(saved)..failSaves = true;
-    controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
+    controller = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
     await controller.load();
     expect(controller.library, same(saved));
     expect(controller.saveError, isNull);
@@ -386,7 +403,11 @@ void main() {
 /// A controller created inside the test, so its timers follow the test clock.
 Future<(TestLibraryStore, LibraryController)> _loadedController({bool dispose = true}) async {
   final store = TestLibraryStore.empty();
-  final controller = LibraryController(store: store, attachments: TestAttachmentStore(), files: TestProjectFiles());
+  final controller = LibraryController(
+    store: store,
+    attachments: Attachments(TestAttachmentStore()),
+    files: TestProjectFiles(),
+  );
   if (dispose) addTearDown(controller.dispose);
   await controller.load();
   return (store, controller);

@@ -83,53 +83,52 @@ void main() {
   }
 
   for (final media in [false, true]) {
-    for (final failDelete in [false, true]) {
-      testWidgets(
-        '${media ? 'media' : 'text'} upload cleans up after disposal ${failDelete ? 'when deletion fails' : ''}',
-        (tester) async {
-          final attachments = (await tester.runAsync(() async => _PausedWrite(failDeletes: failDelete)))!;
-          var document = _textDocument();
-          if (media) {
-            document = document.withElements(
-              (elements) => elements[0] = MediaElementData(
-                id: 'media',
-                position: const Offset(200, 240),
-                width: 280,
-                url: _unusableMediaSource,
-              ),
-            );
-          }
-          await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
-          final text = media ? null : textBlock(tester);
-          final image = media ? mediaBlock(tester) : null;
-          late Future<void> pending;
-          await tester.runAsync(() async {
-            pending = media
-                ? image!.importFile(
-                    (bytes: onePixelPngBytes, extension: 'png', name: null),
-                    canvasDirectory: image.canvasDirectory,
-                  )
-                : text!.field.insertPastedImage(
-                    onePixelPngBytes,
-                    'png',
-                    canvasDirectory: text.field.images.canvasDirectory,
-                  );
-            await attachments.started.future;
-          });
-          await tester.pumpWidget(const SizedBox());
-          await tester.runAsync(() async {
-            attachments.release.complete();
-            await pending;
-          });
-          expect(media ? image!.data.url : text!.data.markdown, media ? _unusableMediaSource : 'original');
-          expect(attachments.files, hasLength(failDelete ? 1 : 0));
-        },
-      );
-    }
+    testWidgets(
+      '${media ? 'media' : 'text'} upload changes nothing after disposal',
+      (tester) async {
+        final attachments = (await tester.runAsync(() async => _PausedWrite()))!;
+        var document = _textDocument();
+        if (media) {
+          document = document.withElements(
+            (elements) => elements[0] = MediaElementData(
+              id: 'media',
+              position: const Offset(200, 240),
+              width: 280,
+              url: _unusableMediaSource,
+            ),
+          );
+        }
+        await pumpCanvas(tester, TestLibraryStore(document), attachmentStore: attachments);
+        final text = media ? null : textBlock(tester);
+        final image = media ? mediaBlock(tester) : null;
+        late Future<void> pending;
+        await tester.runAsync(() async {
+          pending = media
+              ? image!.importFile(
+                  (bytes: onePixelPngBytes, extension: 'png', name: null),
+                  canvasDirectory: image.canvasDirectory,
+                )
+              : text!.field.insertPastedImage(
+                  onePixelPngBytes,
+                  'png',
+                  canvasDirectory: text.field.images.canvasDirectory,
+                );
+          await attachments.started.future;
+        });
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(() async {
+          attachments.release.complete();
+          await pending;
+        });
+        expect(media ? image!.data.url : text!.data.markdown, media ? _unusableMediaSource : 'original');
+      },
+    );
   }
 
   for (final removal in [false, true]) {
-    testWidgets('pending write cleans up on ${removal ? 'target removal' : 'document replacement'}', (tester) async {
+    testWidgets('pending write changes nothing after ${removal ? 'target removal' : 'document replacement'}', (
+      tester,
+    ) async {
       final attachments = (await tester.runAsync(() async => _PausedWrite()))!;
       final store = TestLibraryStore(_textDocument());
       await pumpCanvas(tester, store, attachmentStore: attachments);
@@ -155,7 +154,6 @@ void main() {
         await pending;
       });
       expect(text.data.markdown, 'original');
-      expect(attachments.files, isEmpty);
       await tester.pumpAndSettle();
     });
   }
@@ -971,16 +969,6 @@ Future<void> _cacheAttachmentImage() async {
 }
 
 class _PausedWrite extends TestAttachmentStore {
-  _PausedWrite({this.failDeletes = false});
-
-  final bool failDeletes;
-
-  @override
-  Future<void> delete(String path) async {
-    if (failDeletes) throw StateError('delete failed');
-    await super.delete(path);
-  }
-
   final started = Completer<void>();
   final release = Completer<void>();
 
@@ -996,7 +984,7 @@ class _PausedRead extends TestAttachmentStore {
   final bytes = Completer<Uint8List>();
 
   @override
-  Future<Uint8List> read(String path) {
+  Future<Uint8List?> readIfExists(String path) {
     reads.add(path);
     return bytes.future;
   }

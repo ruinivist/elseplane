@@ -8,6 +8,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store_native.dart';
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/github/github_sync_settings.dart';
 import 'package:elseplane/library/canvas_library.dart';
@@ -29,7 +30,7 @@ void main() {
     final store = SqliteLibraryStore.open(path);
     final images = FileAttachmentStore(Directory('${directory.path}/media'));
     final files = _ExportFiles();
-    final controller = LibraryController(store: store, attachments: images, files: files);
+    final controller = LibraryController(store: store, attachments: Attachments(images), files: files);
     const image = 'attachments/00000000-0000-4000-8000-000000000001.png';
     final bytes = Uint8List.fromList([1, 2, 3]);
     await controller.load();
@@ -48,12 +49,12 @@ void main() {
 
     final reopened = SqliteLibraryStore.open(path);
     addTearDown(reopened.close);
-    final restored = LibraryController(store: reopened, attachments: images, files: files);
+    final restored = LibraryController(store: reopened, attachments: Attachments(images), files: files);
     addTearDown(restored.dispose);
     await restored.load();
     expect(restored.library.currentId, 'map');
     expect(restored.library.current.document, document);
-    expect(await images.read('Projects/$image'), bytes);
+    expect(await images.read(image), bytes);
     expect(await restored.exportLibrary(), isTrue);
     final archive = ZipTransferSource(files.bytes);
     expect(

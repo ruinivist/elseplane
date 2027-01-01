@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/markdown/text_markdown_preview.dart';
 import 'package:elseplane/canvas/elements/shape/shape_editor_resources.dart';
@@ -292,7 +293,7 @@ void main() {
     final value = _stylingShape().copyWith(size: const Size.square(32), strokeWidth: 1000);
     final model = _shapeFixture(value);
     final session = model.session;
-    final resources = ShapeEditorResources(session, value, TestAttachmentStore());
+    final resources = ShapeEditorResources(session, value, Attachments(TestAttachmentStore()));
     addTearDown(resources.dispose);
     expect(shapeTextBounds(value.kind, value.size, value.strokeWidth).isEmpty, isTrue);
 
@@ -348,7 +349,7 @@ void main() {
     final model = _shapeFixture(
       _stylingShape().copyWith(kind: ShapeKind.ellipse, size: const Size(200, 100)),
     );
-    final resources = ShapeEditorResources(model.session, model.data, TestAttachmentStore());
+    final resources = ShapeEditorResources(model.session, model.data, Attachments(TestAttachmentStore()));
     addTearDown(resources.dispose);
     var backgroundTaps = 0;
     var shapeTaps = 0;
