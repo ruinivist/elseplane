@@ -608,4 +608,5 @@ Any new design should keep these:
 - Saved values are immutable and know nothing about widgets or storage.
 - Storage sits behind two small contracts, so web and Linux share everything
   above them.
-- [Tests](../test/architecture/) check several of the import rules.
+- [One test](../test/architecture/import_boundaries_test.dart) lists which folder may
+  import which, and today's exceptions.
