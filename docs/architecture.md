@@ -429,7 +429,7 @@ sequenceDiagram
   W->>I: pointerDown (starts an object gesture)
   loop each pointer move
     User->>W: drag
-    W->>I: move(delta)
+    W->>I: moveTo(pointer position)
     I->>S: move(ids, canvas delta)
     S->>S: build a new CanvasDocument
     S-->>V: any change
@@ -439,8 +439,7 @@ sequenceDiagram
   end
   User->>W: release
   W->>I: finish
-  I->>V: onDrop (join or leave a frame)
-  V->>S: applyDrop
+  I->>S: drop (join or leave a frame)
   I->>S: finishOperation (one undo step)
   Note over L: 300 ms without edits
   L->>D: save(next, previous)

@@ -24,6 +24,7 @@ import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_tool_options.dart';
 import 'package:elseplane/canvas/widgets/canvas_actions.dart';
+import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_store.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
@@ -415,6 +416,35 @@ class TestInputViewport implements CanvasInputViewport {
   void updatePan(Offset position, Offset delta) => deltas.add(delta);
   @override
   void endPan(Velocity velocity) => ends++;
+}
+
+/// Lets [child], the widget of element [id], be clicked and dragged without a mounted canvas.
+Widget testPress(EditorSession session, String id, {required Widget child}) {
+  final input = CanvasInput(
+    session: session,
+    viewport: TestInputViewport(),
+    enabled: () => true,
+    panSlop: (kind) => computePanSlop(kind, null),
+    onCloseMenu: () {},
+    onOpenMenu: (_, _) {},
+    onPlace: (_) {},
+    onAddText: (_) {},
+    isOpenFieldAt: (_) => false,
+    onStroke: (_) {},
+    onArrow: (_) {},
+    onShape: (_) {},
+    onFrame: (_) {},
+    onMarquee: () {},
+    onArrowEnd: () {},
+  );
+  addTearDown(input.dispose);
+  final entry = input.elementEntry(id);
+  return Listener(
+    onPointerDown: entry.pointerDown,
+    onPointerUp: input.pointerUp,
+    onPointerCancel: input.pointerCancel,
+    child: CanvasPressScope(entry: entry, child: child),
+  );
 }
 
 // ---------- Value-only element fixtures ----------

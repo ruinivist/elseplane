@@ -19,14 +19,12 @@ import 'package:material_ui/material_ui.dart';
 
 /// Renders and handles movement and resizing for a persisted shape.
 /// Used by the canvas element stack.
-class ShapeElementView extends StatefulWidget {
+class ShapeElementView extends StatelessWidget {
   const ShapeElementView({
     required this.data,
     required this.resources,
     required this.selected,
     required this.onActivate,
-    required this.onMove,
-    this.onChangeEnd,
     super.key,
   });
 
@@ -34,22 +32,13 @@ class ShapeElementView extends StatefulWidget {
   final ShapeEditorResources resources;
   final bool selected;
   final VoidCallback onActivate;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback? onChangeEnd;
-
-  @override
-  State<ShapeElementView> createState() => _ShapeElementViewState();
-}
-
-class _ShapeElementViewState extends State<ShapeElementView> {
-  Offset? _dragPosition;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.resources,
+      listenable: resources,
       builder: (context, _) {
-        final data = widget.resources.data;
+        final data = resources.data;
         final path = shapePath(data.kind, Offset.zero & data.size);
         final textBounds = shapeTextBounds(data.kind, data.size, data.strokeWidth);
         final labelSize = data.labelFontSize ?? defaultShapeLabelFontSize;
@@ -65,24 +54,13 @@ class _ShapeElementViewState extends State<ShapeElementView> {
           child: Semantics(
             container: true,
             label: data.kind.label,
-            selected: widget.selected,
+            selected: selected,
             child: SelectionRing(
-              outline: widget.selected ? (_) => path : null,
+              outline: selected ? (_) => path : null,
               strokeWidth: data.strokeWidth,
               child: CanvasBodyGesture(
                 behavior: HitTestBehavior.deferToChild,
-                onTap: widget.onActivate,
-                onPanStart: (details) => _dragPosition = details.globalPosition,
-                onPanUpdate: (details) {
-                  final previous = _dragPosition!;
-                  _dragPosition = details.globalPosition;
-                  widget.onMove(details.globalPosition - previous);
-                },
-                onPanEnd: (_) {
-                  _dragPosition = null;
-                  widget.onChangeEnd?.call();
-                },
-                onPanCancel: () => _dragPosition = null,
+                onTap: onActivate,
                 child: Stack(
                   children: [
                     Positioned.fill(
@@ -95,11 +73,11 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                         ),
                       ),
                     ),
-                    if (widget.resources.editing)
+                    if (resources.editing)
                       Positioned.fromRect(
                         rect: textBounds,
                         child: TextMarkdownEditor(
-                          field: widget.resources.field,
+                          field: resources.field,
                           fontSize: labelSize,
                           color: labelColor,
                           centered: true,
@@ -121,12 +99,12 @@ class _ShapeElementViewState extends State<ShapeElementView> {
                               child: SingleChildScrollView(
                                 child: TextMarkdownPreview(
                                   source: data.text,
-                                  images: widget.resources.field.images,
+                                  images: resources.field.images,
                                   fontFamily: data.labelFontFamily ?? defaultFontFamily,
                                   fontSize: labelSize,
                                   color: labelColor,
                                   centered: true,
-                                  onActivate: widget.onActivate,
+                                  onActivate: onActivate,
                                 ),
                               ),
                             ),

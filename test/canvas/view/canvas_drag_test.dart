@@ -1,6 +1,7 @@
 // Verifies what the keyboard does while a drag is held: Escape undoes the drag and canvas commands wait.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/eraser_gesture.dart';
@@ -181,6 +182,32 @@ void main() {
       expect(box.text, 'typed at $start');
       expect(box.position, _box.position);
     }
+    await pumpPastSave(tester);
+  });
+
+  testWidgets('a dragged object that scrolls out of view keeps its move as one undo step', (tester) async {
+    final session = await _pump(tester);
+    final input = tester.element(find.byType(CanvasToolOptions)).read<CanvasInput>();
+    Offset position() => (session.element('box')! as ShapeElementData).position;
+    final drag = await tester.startGesture(_boxCenter, kind: PointerDeviceKind.mouse);
+    await drag.moveBy(const Offset(40, 30));
+    await drag.moveBy(const Offset(40, 30));
+    canvasController(tester).scrollBy(const Offset(20000, 0));
+    await tester.pumpAndSettle();
+    expect(find.byType(ShapeElementView), findsNothing);
+    expect(input.gesture, isNull);
+    await drag.moveBy(const Offset(40, 30));
+    await drag.up();
+    canvasController(tester).scrollBy(const Offset(-20000, 0));
+    await tester.pumpAndSettle();
+    expect(position(), _box.position + const Offset(80, 60));
+
+    session.undo();
+    await tester.pumpAndSettle();
+    expect(position(), _box.position);
+    await tester.dragFrom(_boxCenter, const Offset(40, 30), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(position(), _box.position + const Offset(40, 30));
     await pumpPastSave(tester);
   });
 

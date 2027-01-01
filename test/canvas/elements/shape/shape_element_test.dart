@@ -307,12 +307,15 @@ void main() {
           body: Center(
             child: SizedBox.fromSize(
               size: model.canvasSize,
-              child: ShapeElementView(
-                data: model.data,
-                resources: resources,
-                selected: model.selected,
-                onActivate: () {},
-                onMove: (_) {},
+              child: testPress(
+                session,
+                value.id,
+                child: ShapeElementView(
+                  data: model.data,
+                  resources: resources,
+                  selected: model.selected,
+                  onActivate: () {},
+                ),
               ),
             ),
           ),
@@ -373,12 +376,15 @@ void main() {
                 size: model.canvasSize,
                 child: Listener(
                   onPointerDown: (_) => shapeTaps++,
-                  child: ShapeElementView(
-                    data: model.data,
-                    resources: resources,
-                    selected: model.selected,
-                    onActivate: () {},
-                    onMove: (_) {},
+                  child: testPress(
+                    model.session,
+                    model.data.id,
+                    child: ShapeElementView(
+                      data: model.data,
+                      resources: resources,
+                      selected: model.selected,
+                      onActivate: () {},
+                    ),
                   ),
                 ),
               ),

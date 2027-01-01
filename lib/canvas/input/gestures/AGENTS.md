@@ -12,7 +12,7 @@ behavior.
 | You're adding | Use |
 | --- | --- |
 | A drag the canvas carries out, like drawing, even if it starts over an element | A new `CanvasGesture` in this folder |
-| A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../../widgets/canvas_press.dart` |
+| A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../../widgets/canvas_press.dart`. It moves the element itself, so the view only says what a click opens. `onDrag` replaces the move, as for the points of an arrow |
 | A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)`. Releasing a control ends typing, and a button whose press was interrupted does nothing if its command goes through `runCommand`, so a plain button needs nothing else |
 | An option in the top-right panel, including a slider or color field | `CanvasInput.editOption`. `OptionsGesture` covers any press on the panel, so the control needs no start or end callback |
 | A tool that acts on one click | A function in the tool switch, like `_place` |
@@ -39,6 +39,8 @@ behavior.
 - `CanvasInputTarget.resize` resizes every kind of object from its body at the first
   change and the total movement in canvas units. `WidgetGesture` keeps both. Never
   keep the whole element, which can change during the drag.
+- `CanvasInputTarget.moveTo` follows the pointer's global position, which
+  `WidgetGesture` keeps from the press on. Never keep drag positions in a widget.
 - A dragged arrow end is an `ArrowEndDrag` in the `WidgetGesture`, and the document
   gets it on release. `CanvasInput` updates it when the view or the document
   changes. Views only draw it, and dropping the gesture discards it.

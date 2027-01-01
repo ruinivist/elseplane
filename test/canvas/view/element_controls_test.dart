@@ -2,6 +2,7 @@
 // Covers the Delete tooltip and click, and keyboard use of the buttons.
 
 import 'package:elseplane/canvas/view/element_transform_controls.dart';
+import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
@@ -9,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../test_helpers.dart';
 
 // ---------- Tests ----------
 
@@ -20,15 +23,19 @@ void main() {
         theme: buildThemeData(starlessLight),
         home: Scaffold(
           body: Center(
-            child: ElementTransformControls(
-              elementName: 'text',
-              rotation: 0,
-              onMove: (_) {},
-              onRotate: (_) {},
-              onDelete: () => deleted = true,
-              onArrange: (_) {},
-              onTransformEnd: () {},
-              rotationCenter: () => Offset.zero,
+            child: testPress(
+              testSession(CanvasLibrary.emptyDocument),
+              'text',
+              child: ElementTransformControls(
+                elementName: 'text',
+                rotation: 0,
+                onMove: (_) {},
+                onRotate: (_) {},
+                onDelete: () => deleted = true,
+                onArrange: (_) {},
+                onTransformEnd: () {},
+                rotationCenter: () => Offset.zero,
+              ),
             ),
           ),
         ),
@@ -58,14 +65,18 @@ void main() {
       MaterialApp(
         theme: buildThemeData(starlessLight),
         home: Scaffold(
-          body: ElementTransformControls(
-            elementName: 'text',
-            rotation: 0,
-            onMove: (_) {},
-            onDelete: () => deleted++,
-            onArrange: (_) => arranged++,
-            onTransformEnd: () {},
-            rotationCenter: () => Offset.zero,
+          body: testPress(
+            testSession(CanvasLibrary.emptyDocument),
+            'text',
+            child: ElementTransformControls(
+              elementName: 'text',
+              rotation: 0,
+              onMove: (_) {},
+              onDelete: () => deleted++,
+              onArrange: (_) => arranged++,
+              onTransformEnd: () {},
+              rotationCenter: () => Offset.zero,
+            ),
           ),
         ),
       ),

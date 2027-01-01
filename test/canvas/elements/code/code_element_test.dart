@@ -119,7 +119,6 @@ void main() {
         model,
         onEdit: () => fail('Active code must not be reactivated'),
         onInteract: () => interactions++,
-        onMove: (_) => fail('Editor selection must not move the block'),
       ),
     );
     await tester.pumpAndSettle();
@@ -141,6 +140,7 @@ void main() {
     expect(selection.isCollapsed, isFalse);
     await drag.up();
     await tester.pumpAndSettle();
+    expect(model.data.position, Offset.zero);
     expect(model.controller.selection, selection);
     expect(model.focusNode.hasFocus, isTrue);
     expect(interactions, 1);
@@ -215,12 +215,10 @@ void main() {
       final model = _codeModel(source: 'first line\nsecond line')
         ..session.editOption<CodeElementData>('code', (code) => code.copyWith(background: background));
       addTearDown(model.dispose);
-      var movement = Offset.zero;
       await tester.pumpWidget(
         _codeView(
           model,
           onEdit: () => model.session.editField((id: 'code', field: EditorField.source)),
-          onMove: (delta) => movement += delta,
         ),
       );
       await tester.pump();
@@ -273,7 +271,7 @@ void main() {
       await drag.up();
       await tester.pump();
 
-      expect(movement, delta);
+      expect(model.data.position, delta);
       expect(model.focusNode.hasFocus, isFalse);
       await tester.pump(const Duration(milliseconds: 600));
     });
@@ -297,12 +295,11 @@ void _mockClipboardRead(Future<Map<String, Object>> Function() read) {
   );
 }
 
-/// Mounts one code block without a canvas. Moving fails the test unless [onMove] is set.
+/// Mounts one code block without a canvas.
 Widget _codeView(
   CodeEditorResources model, {
   VoidCallback? onEdit,
   VoidCallback? onInteract,
-  ValueChanged<Offset>? onMove,
   ThemeDefinition theme = starlessLight,
 }) => provideEditor(
   session: model.session,
@@ -311,18 +308,20 @@ Widget _codeView(
     home: Scaffold(
       body: Align(
         alignment: Alignment.topLeft,
-        child: ListenableBuilder(
-          listenable: model.session,
-          builder: (context, _) => CodeElementView(
-            resources: model,
-            data: model.data,
-            selected: model.selected,
-            showControls: model.showControls,
-            onActivate: () {},
-            onEdit: onEdit ?? () => fail('Code must not be activated'),
-            onInteract: onInteract,
-            onMove: onMove ?? (_) => fail('Code must not move'),
-            onChangeBoundary: () {},
+        child: testPress(
+          model.session,
+          model.data.id,
+          child: ListenableBuilder(
+            listenable: model.session,
+            builder: (context, _) => CodeElementView(
+              resources: model,
+              data: model.data,
+              selected: model.selected,
+              showControls: model.showControls,
+              onActivate: () {},
+              onEdit: onEdit ?? () => fail('Code must not be activated'),
+              onInteract: onInteract,
+            ),
           ),
         ),
       ),

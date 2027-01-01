@@ -31,9 +31,7 @@ class TextElementView extends StatefulWidget {
     required this.selected,
     required this.onActivate,
     required this.onEdit,
-    required this.onMove,
     this.onInteract,
-    this.onChangeEnd,
     this.blurEnabled = true,
     super.key,
   });
@@ -45,8 +43,6 @@ class TextElementView extends StatefulWidget {
   final VoidCallback onActivate;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback? onChangeEnd;
 
   @override
   State<TextElementView> createState() => _TextElementViewState();
@@ -55,7 +51,6 @@ class TextElementView extends StatefulWidget {
 class _TextElementViewState extends State<TextElementView> {
   // Moves open text to its new background with its undo history.
   final GlobalKey _bodyKey = GlobalKey();
-  Offset? _dragPosition;
 
   @override
   Widget build(BuildContext context) {
@@ -85,17 +80,6 @@ class _TextElementViewState extends State<TextElementView> {
               : CanvasBodyGesture(
                   key: const ValueKey('text-markdown-preview-surface'),
                   onTap: widget.onEdit,
-                  onPanStart: (details) => _dragPosition = details.globalPosition,
-                  onPanUpdate: (details) {
-                    final position = details.globalPosition;
-                    widget.onMove(position - _dragPosition!);
-                    _dragPosition = position;
-                  },
-                  onPanEnd: (_) {
-                    _dragPosition = null;
-                    widget.onChangeEnd?.call();
-                  },
-                  onPanCancel: () => _dragPosition = null,
                   child: SingleChildScrollView(
                     controller: model.field.scrollController,
                     padding: _padding,

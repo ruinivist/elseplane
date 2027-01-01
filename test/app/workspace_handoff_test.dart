@@ -187,7 +187,6 @@ void main() {
       await pumpCanvas(tester, _twoCanvases(_codeDocument()));
       final model = await _focusCode(tester, intoTitle: intoTitle);
       await _pasteCode(tester, intoTitle: intoTitle);
-      tester.widget<CodeElementView>(find.byType(CodeElementView)).onMove(const Offset(20, 10));
       final node = (intoTitle ? model.titleFocusNode : model.focusNode)..unfocus();
       await tester.pump();
       node.requestFocus();

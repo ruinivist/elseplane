@@ -36,11 +36,8 @@ class CodeElementView extends StatefulWidget {
     required this.showControls,
     required this.onActivate,
     required this.onEdit,
-    required this.onMove,
-    required this.onChangeBoundary,
     this.onInteract,
     this.onOptionPointerDown,
-    this.canHandlePointer,
     this.blurEnabled = true,
     super.key,
   });
@@ -53,10 +50,7 @@ class CodeElementView extends StatefulWidget {
   final VoidCallback onActivate;
   final VoidCallback onEdit;
   final VoidCallback? onInteract;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback onChangeBoundary;
   final ValueChanged<PointerDownEvent>? onOptionPointerDown;
-  final bool Function(PointerEvent event)? canHandlePointer;
 
   @override
   State<CodeElementView> createState() => _CodeElementViewState();
@@ -65,11 +59,9 @@ class CodeElementView extends StatefulWidget {
 class _CodeElementViewState extends State<CodeElementView> {
   // Moves the open editor to its new background. re_editor 0.10.0 throws if it is recreated while typing.
   final GlobalKey _bodyKey = GlobalKey();
-  int? _previewPointer;
-  CanvasInputTarget? _previewPress;
-  Offset? _previewPointerStart;
-  Offset? _previewPointerPosition;
-  double _previewDragSlop = 0;
+
+  /// The press that the closed preview follows, until it ends or something interrupts it.
+  PointerDownEvent? _previewDown;
   bool _previewDragging = false;
 
   Future<void> _paste({bool intoTitle = false}) async {
@@ -81,51 +73,45 @@ class _CodeElementViewState extends State<CodeElementView> {
     }
   }
 
+  // re_editor handles pointers itself, so the closed preview cannot use CanvasBodyGesture.
+
   void _handlePreviewPointerDown(PointerDownEvent event, EditorField field) {
-    if (widget.resources.openField == field || widget.canHandlePointer?.call(event) == false) return;
-    if (event.buttons != kPrimaryButton || _previewPointer != null) return;
-    _previewPointer = event.pointer;
-    _previewPointerStart = event.position;
-    _previewPointerPosition = event.position;
-    _previewDragSlop = computePanSlop(
-      event.kind,
-      MediaQuery.maybeGestureSettingsOf(context),
-    );
+    if (widget.resources.openField == field || event.buttons != kPrimaryButton) return;
+    // A finger down is not a press for the canvas, so it must not keep the mouse out.
+    if (_previewDown case final down? when _bindPreview(down) != null) return;
+    _previewDown = event;
     _previewDragging = false;
   }
 
   void _handlePreviewPointerMove(PointerMoveEvent event) {
-    if (event.pointer != _previewPointer) return;
-    if (widget.canHandlePointer?.call(event) == false || !_hasPreviewPress(event.pointer)) {
-      _clearPreviewPointer();
+    final down = _previewDown;
+    if (event.pointer != down?.pointer) return;
+    final press = _bindPreview(event);
+    if (press == null) {
+      _previewDown = null;
       return;
     }
-    final start = _previewPointerStart!;
-    final previous = _previewPointerPosition!;
     if (!_previewDragging) {
-      if ((event.position - start).distance <= _previewDragSlop) return;
+      final slop = computePanSlop(event.kind, MediaQuery.maybeGestureSettingsOf(context));
+      if ((event.position - down!.position).distance <= slop) return;
       _previewDragging = true;
-      widget.onMove(event.position - start);
-    } else {
-      widget.onMove(event.position - previous);
     }
+    press.moveTo(event.position);
     // re_editor still performs text-selection drags while read-only.
     // Collapse that transient selection after every canvas drag update.
     widget.resources.controller.cancelSelection();
-    _previewPointerPosition = event.position;
   }
 
   void _handlePreviewPointerUp(PointerUpEvent event, EditorField field, VoidCallback onClick) {
-    if (event.pointer != _previewPointer) {
+    if (event.pointer != _previewDown?.pointer) {
       if (widget.resources.openField == field) widget.onInteract?.call();
       return;
     }
-    final dragging = _previewDragging;
-    final accepted = _hasPreviewPress(event.pointer);
-    _clearPreviewPointer();
-    if (widget.canHandlePointer?.call(event) == false || !accepted) return;
-    if (dragging) {
-      widget.onChangeBoundary();
+    _previewDown = null;
+    final press = _bindPreview(event);
+    if (press == null) return;
+    if (_previewDragging) {
+      press.finish();
       widget.resources.controller.cancelSelection();
     } else {
       onClick();
@@ -133,25 +119,13 @@ class _CodeElementViewState extends State<CodeElementView> {
   }
 
   void _handlePreviewPointerCancel(PointerCancelEvent event) {
-    if (event.pointer != _previewPointer) return;
-    _clearPreviewPointer();
-    if (widget.canHandlePointer?.call(event) == false) return;
-    widget.resources.controller.cancelSelection();
+    if (event.pointer != _previewDown?.pointer) return;
+    _previewDown = null;
+    if (_bindPreview(event) != null) widget.resources.controller.cancelSelection();
   }
 
-  void _clearPreviewPointer() {
-    _previewPointer = null;
-    _previewPress = null;
-    _previewPointerStart = null;
-    _previewPointerPosition = null;
-    _previewDragging = false;
-  }
-
-  bool _hasPreviewPress(int pointer) {
-    final scope = CanvasPressScope.read(context);
-    if (scope == null) return true;
-    return (_previewPress ??= scope.entry.bindPress(pointer))?.current == true;
-  }
+  /// The press as the canvas accepted it, or null once it no longer counts.
+  CanvasInputTarget? _bindPreview(PointerEvent event) => CanvasPressScope.of(context).entry.bindPress(event.pointer);
 
   Widget _previewInteraction(
     Widget child, {
@@ -308,7 +282,7 @@ class _CodeElementViewState extends State<CodeElementView> {
         return Semantics(
           container: true,
           selected: widget.selected,
-          onTap: CanvasPressScope.of(context)?.onSemanticTap,
+          onTap: CanvasPressScope.of(context).onSemanticTap,
           child: SelectionRing(
             outline: widget.selected
                 ? titledBlockOutline(

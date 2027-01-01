@@ -30,14 +30,12 @@ FrameGeometry frameLayout(BuildContext context, FrameElementData frame, FrameEdi
   return FrameGeometry(frame, width, BGeo.radiusMedium.topLeft.x);
 }
 
-class FrameElementView extends StatefulWidget {
+class FrameElementView extends StatelessWidget {
   const FrameElementView({
     required this.frame,
     required this.resources,
     required this.onActivate,
     required this.onActivateWithoutPress,
-    required this.onMove,
-    required this.onChangeEnd,
     required this.selected,
     required this.highlight,
     super.key,
@@ -46,21 +44,11 @@ class FrameElementView extends StatefulWidget {
   final FrameEditorResources resources;
   final VoidCallback onActivate;
   final VoidCallback onActivateWithoutPress;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback onChangeEnd;
   final bool selected;
   final bool highlight;
 
   @override
-  State<FrameElementView> createState() => _FrameElementViewState();
-}
-
-class _FrameElementViewState extends State<FrameElementView> {
-  late Offset _dragPosition;
-
-  @override
   Widget build(BuildContext context) {
-    final FrameElementView(:frame, :resources, :selected, :highlight) = widget;
     final theme = BTheme.of(context);
     final geometry = frameLayout(context, frame, resources);
     final color = highlight ? theme.colors.accent : frame.color.resolve(theme.colors);
@@ -85,14 +73,7 @@ class _FrameElementViewState extends State<FrameElementView> {
       outline: selected ? (_) => geometry.outline : null,
       child: CanvasBodyGesture(
         behavior: HitTestBehavior.deferToChild,
-        onTap: widget.onActivate,
-        onPanStart: (details) => _dragPosition = details.globalPosition,
-        onPanUpdate: (details) {
-          final previous = _dragPosition;
-          _dragPosition = details.globalPosition;
-          widget.onMove(_dragPosition - previous);
-        },
-        onPanEnd: (_) => widget.onChangeEnd(),
+        onTap: onActivate,
         child: SizedBox.fromSize(
           size: geometry.bounds.size,
           child: CustomPaint(
@@ -108,7 +89,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                   : Semantics(
                       button: true,
                       label: frame.displayName,
-                      onTap: widget.onActivateWithoutPress,
+                      onTap: onActivateWithoutPress,
                       excludeSemantics: true,
                       child: Focus(
                         onKeyEvent: (_, event) {
@@ -116,7 +97,7 @@ class _FrameElementViewState extends State<FrameElementView> {
                               event.logicalKey != LogicalKeyboardKey.space) {
                             return KeyEventResult.ignored;
                           }
-                          if (event is KeyDownEvent) widget.onActivateWithoutPress();
+                          if (event is KeyDownEvent) onActivateWithoutPress();
                           return KeyEventResult.handled;
                         },
                         child: tab,

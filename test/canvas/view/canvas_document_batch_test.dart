@@ -4,6 +4,7 @@
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
+import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:flutter/gestures.dart';
@@ -23,12 +24,11 @@ void main() {
         final snapshots = <CanvasDocument>[];
         await _pumpEditor(tester, document, snapshots.add);
         await _selectGroup(tester);
-        final stroke = tester
-            .widgetList<PenElementView>(find.byType(PenElementView))
-            .firstWhere((stroke) => stroke.resources.data.id == 'p0');
-        final pointer = await tester.startGesture(const Offset(110, 210), kind: PointerDeviceKind.mouse);
+        final stroke = find.byWidgetPredicate((widget) => widget is PenElementView && widget.data.id == 'p0');
+        final pointer = await tester.startGesture(const Offset(110, 210), pointer: 71, kind: PointerDeviceKind.mouse);
+        final press = CanvasPressScope.of(tester.element(stroke)).entry.bindPress(71)!;
         for (var update = 1; update <= 3; update++) {
-          stroke.onMove(const Offset(4, 3));
+          press.move(const Offset(4, 3));
           expect(snapshots, hasLength(update));
           final snapshot = snapshots.last;
           final movedById = {for (final element in snapshot.elements) element.id: element as PenElementData};
@@ -44,7 +44,7 @@ void main() {
           );
           await tester.pump();
         }
-        stroke.onMove(Offset.zero);
+        press.move(Offset.zero);
         expect(snapshots, hasLength(3));
         expect(
           (snapshots.first.elements.firstWhere((element) => element.id == 'p0') as PenElementData).position,

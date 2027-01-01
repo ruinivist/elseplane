@@ -59,7 +59,10 @@ A new drag needs one class and one line in the tool switch. A canceled gesture
 cannot leak state into the next one. Previews listen to the gesture, so samples
 do not notify every widget that watches `CanvasInput`.
 
-A `WidgetGesture` keeps the end of a dragged arrow, which its editor only draws.
+A `WidgetGesture` keeps the pointer's last position and the end of a dragged
+arrow, so the views of elements hold no drag state. Code blocks still recognize
+their own drags, because their editor handles pointers itself, but pass the
+positions on in the same way.
 
 It also keeps the body of a resized object from before the drag and the
 total movement, so the corner returns under the pointer after going past the

@@ -3,7 +3,6 @@
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
@@ -14,7 +13,7 @@ class CanvasPressScope extends InheritedWidget {
   final CanvasInputTarget entry;
   final VoidCallback? onSemanticTap;
 
-  static CanvasPressScope? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CanvasPressScope>();
+  static CanvasPressScope of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<CanvasPressScope>()!;
 
   static CanvasPressScope? read(BuildContext context) => context.getInheritedWidgetOfExactType<CanvasPressScope>();
 
@@ -78,6 +77,7 @@ const Set<PointerDeviceKind> _devices = {
 };
 
 /// Uses Flutter's tap and pan arbitration, but keeps edits on the accepted press.
+/// A drag moves the element, unless [onDrag] does something else with the pointer.
 class CanvasBodyGesture extends StatelessWidget {
   const CanvasBodyGesture({
     required this.child,
@@ -85,11 +85,7 @@ class CanvasBodyGesture extends StatelessWidget {
     this.onTap,
     this.excludeSemanticTap = false,
     this.onTapCancel,
-    this.onPanStart,
-    this.onPress,
-    this.onPanUpdate,
-    this.onPanEnd,
-    this.onPanCancel,
+    this.onDrag = _move,
     super.key,
   });
 
@@ -98,29 +94,13 @@ class CanvasBodyGesture extends StatelessWidget {
   final GestureTapCallback? onTap;
   final bool excludeSemanticTap;
   final GestureTapCancelCallback? onTapCancel;
-  final GestureDragStartCallback? onPanStart;
-  final ValueChanged<CanvasInputTarget>? onPress;
-  final GestureDragUpdateCallback? onPanUpdate;
-  final GestureDragEndCallback? onPanEnd;
-  final GestureDragCancelCallback? onPanCancel;
+  final CanvasDragCallback onDrag;
+
+  static void _move(CanvasInputTarget press, Offset globalPosition) => press.moveTo(globalPosition);
 
   @override
   Widget build(BuildContext context) {
     final scope = CanvasPressScope.of(context);
-    if (scope == null) {
-      return GestureDetector(
-        behavior: behavior,
-        dragStartBehavior: DragStartBehavior.down,
-        supportedDevices: _devices,
-        onTap: onTap,
-        onTapCancel: onTapCancel,
-        onPanStart: onPanStart,
-        onPanUpdate: onPanUpdate,
-        onPanEnd: onPanEnd,
-        onPanCancel: onPanCancel,
-        child: child,
-      );
-    }
     final detector = RawGestureDetector(
       behavior: behavior,
       excludeFromSemantics: true,
@@ -133,18 +113,10 @@ class CanvasBodyGesture extends StatelessWidget {
               ..onTap = onTap
               ..onTapCancel = onTapCancel,
           ),
-        if (onPanStart != null || onPanUpdate != null)
-          _CanvasPan: GestureRecognizerFactoryWithHandlers<_CanvasPan>(
-            _CanvasPan.new,
-            (recognizer) => recognizer.configure(
-              scope.entry.bindPress,
-              onPress,
-              onPanStart,
-              onPanUpdate,
-              onPanEnd,
-              onPanCancel,
-            ),
-          ),
+        _CanvasPan: GestureRecognizerFactoryWithHandlers<_CanvasPan>(
+          _CanvasPan.new,
+          (recognizer) => recognizer.configure(scope.entry.bindPress, onDrag),
+        ),
       },
       child: child,
     );
@@ -153,6 +125,7 @@ class CanvasBodyGesture extends StatelessWidget {
   }
 }
 
+typedef CanvasDragCallback = void Function(CanvasInputTarget press, Offset globalPosition);
 typedef _BindPress = CanvasInputTarget? Function(int);
 
 class _CanvasTap extends TapGestureRecognizer {
@@ -222,43 +195,25 @@ class _CanvasPan extends PanGestureRecognizer with _SinglePress {
 
   CanvasInputTarget? _press;
 
-  void configure(
-    _BindPress bind,
-    ValueChanged<CanvasInputTarget>? onPress,
-    GestureDragStartCallback? start,
-    GestureDragUpdateCallback? update,
-    GestureDragEndCallback? end,
-    GestureDragCancelCallback? cancel,
-  ) {
-    onStart = (details) {
-      final press = _press = bind(pointer!);
-      if (press == null) return;
-      onPress?.call(press);
-      start?.call(details);
-    };
+  void configure(_BindPress bind, CanvasDragCallback drag) {
+    onStart = (_) => _press = bind(pointer!);
     onUpdate = (details) {
-      if (_press?.current == true) update?.call(details);
+      if (_press case final press?) drag(press, details.globalPosition);
     };
-    onEnd = (details) {
-      final press = _press;
-      _press = null;
-      if (press?.current == true) end?.call(details);
-    };
-    onCancel = () {
-      final press = _press;
-      _press = null;
-      if (press?.current == true) {
-        cancel?.call();
-        press!.cancel();
-      }
-    };
+    onEnd = (_) => _take()?.finish();
+    onCancel = () => _take()?.cancel();
+  }
+
+  CanvasInputTarget? _take() {
+    final press = _press;
+    _press = null;
+    return press;
   }
 
   /// A dragged element unmounts when it is scrolled away, and then never hears the release.
   @override
   void dispose() {
-    final press = _press;
-    _press = null;
+    final press = _take();
     // Canceling notifies widgets, which is not allowed while the tree is being unmounted.
     if (press != null) WidgetsBinding.instance.addPostFrameCallback((_) => press.cancel());
     super.dispose();
@@ -266,25 +221,23 @@ class _CanvasPan extends PanGestureRecognizer with _SinglePress {
 }
 
 Map<Type, GestureRecognizerFactory> canvasDragGestures(BuildContext context, GestureMultiDragStartCallback start) {
-  final scope = CanvasPressScope.of(context);
-  return scope == null
-      ? {ImmediateMultiDragGestureRecognizer: immediateDragGestureFactory(start)}
-      : {
-          _CanvasMultiDrag: GestureRecognizerFactoryWithHandlers<_CanvasMultiDrag>(
-            _CanvasMultiDrag.new,
-            (recognizer) {
-              recognizer.onStart = (position) {
-                final press = scope.entry.bindPress(recognizer.pointer!);
-                final drag = press == null ? null : start(position);
-                if (drag == null) {
-                  recognizer.releasePointer();
-                  return null;
-                }
-                return _BoundDrag(press!, drag);
-              };
-            },
-          ),
+  final entry = CanvasPressScope.of(context).entry;
+  return {
+    _CanvasMultiDrag: GestureRecognizerFactoryWithHandlers<_CanvasMultiDrag>(
+      _CanvasMultiDrag.new,
+      (recognizer) {
+        recognizer.onStart = (position) {
+          final press = entry.bindPress(recognizer.pointer!);
+          final drag = press == null ? null : start(position);
+          if (drag == null) {
+            recognizer.releasePointer();
+            return null;
+          }
+          return _BoundDrag(press!, drag);
         };
+      },
+    ),
+  };
 }
 
 class _CanvasMultiDrag extends ImmediateMultiDragGestureRecognizer {

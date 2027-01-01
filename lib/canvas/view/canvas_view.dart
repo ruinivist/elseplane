@@ -30,10 +30,10 @@ import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
-import 'package:elseplane/canvas/input/gestures/arrow_end_drag.dart';
-import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/input/canvas_shortcuts.dart';
+import 'package:elseplane/canvas/input/gestures/arrow_end_drag.dart';
+import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/marquee_gesture.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
@@ -444,8 +444,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (_draggedArrowId != _arrowEnd?.id) _syncDraggedArrow();
   }
 
-  bool _canHandleCanvasPointer(PointerEvent event) => _input.canHandle(event);
-
   bool _isOpenFieldAt(Offset globalPosition) {
     final editing = _session.editing;
     final field = _resources[editing?.id]?.fields[editing?.field]?.context;
@@ -735,8 +733,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Element transforms ----------
 
-  void _moveSelectedChildren(CanvasElementData model, Offset delta) => _target(model).move(delta);
-
   Offset _elementCenter(CanvasElementData model) {
     final renderObject = _selectionKeys[model.id]?.currentContext?.findRenderObject();
     if (renderObject is! RenderBox) return Offset.zero;
@@ -876,8 +872,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         resources: _resources[a.id]! as FrameEditorResources,
         onActivate: target.activate,
         onActivateWithoutPress: target.activateWithoutPress,
-        onMove: target.move,
-        onChangeEnd: target.finish,
         selected: selected,
         highlight: state.candidate,
       ),
@@ -889,8 +883,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         onActivate: target.activate,
         onEdit: () => target.activate(edit: EditorField.markdown),
         onInteract: target.interact,
-        onMove: target.move,
-        onChangeEnd: target.finish,
       ),
       final CodeElementData a => CodeElementView(
         data: a,
@@ -901,11 +893,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         onActivate: target.activate,
         onEdit: () => target.activate(edit: EditorField.source),
         onInteract: target.interact,
-        onMove: target.move,
-        onChangeBoundary: target.finish,
         // An option counts as part of whichever field is open, so it stays open.
         onOptionPointerDown: (event) => target.pointerDown(event, control: true, field: _session.editing?.field),
-        canHandlePointer: _canHandleCanvasPointer,
       ),
       final MediaElementData a => MediaElementView(
         data: a,
@@ -917,8 +906,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         onEditUrl: () => target.activate(edit: EditorField.mediaUrl),
         onActivateLink: (openLink, {required fromPointer}) =>
             fromPointer ? target.activate(onReselect: openLink) : target.activateWithoutPress(onReselect: openLink),
-        onMove: target.move,
-        onChangeEnd: target.finish,
         onControlPointerDown: (event) => target.pointerDown(event, control: true),
       ),
       final ShapeElementData a => ShapeElementView(
@@ -926,24 +913,18 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         resources: _resources[a.id]! as ShapeEditorResources,
         selected: selected,
         onActivate: target.activate,
-        onMove: target.move,
-        onChangeEnd: target.finish,
       ),
       final PenElementData a => PenElementView(
         data: a,
         resources: _resources[a.id]! as PenResources,
         selected: selected,
         onTap: target.activate,
-        onMove: target.move,
-        onChangeEnd: target.finish,
       ),
       final ArrowElementData a => ArrowElementView(
         data: a,
         geometry: state.arrowGeometry!,
         selected: selected,
         onActivate: target.activate,
-        onMove: target.move,
-        onChangeEnd: target.finish,
       ),
     };
     return _CanvasElementHost(
@@ -1472,7 +1453,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                                         ..toggleLock({anchor.id}),
                                     ),
                               rotation: _rotation(anchor),
-                              onMove: (delta) => _moveSelectedChildren(anchor, delta),
+                              onMove: target.move,
                               onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
                               onRotate: _canRotate(anchor)
                                   ? (angle) => target.transform(() => _session.rotate(anchor.id, angle))

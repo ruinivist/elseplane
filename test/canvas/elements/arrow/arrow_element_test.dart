@@ -96,7 +96,7 @@ void main() {
     );
     await canceled.moveTo(const Offset(546, 308));
     await tester.pump();
-    final oldPress = CanvasPressScope.read(tester.element(tip))!.entry.bindPress(canceledPointer)!;
+    final oldPress = CanvasPressScope.of(tester.element(tip)).entry.bindPress(canceledPointer)!;
     expect(view().geometry.end, const Offset(540, 310));
     expect(tester.widget<ArrowEditor>(find.byType(ArrowEditor)).snapPoint, const Offset(540, 310));
     expect(model.session.document, same(before));

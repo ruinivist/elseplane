@@ -57,13 +57,11 @@ class MediaElementView extends StatefulWidget {
     required this.data,
     required this.selected,
     required this.showControls,
-    required this.onMove,
     required this.onActivate,
     required this.onEditUrl,
     required this.onActivateLink,
     this.blurEnabled = true,
     this.onControlPointerDown,
-    this.onChangeEnd,
     super.key,
   });
 
@@ -72,8 +70,6 @@ class MediaElementView extends StatefulWidget {
   final bool selected;
   final bool showControls;
   final bool blurEnabled;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback? onChangeEnd;
   final VoidCallback onActivate;
   final VoidCallback onEditUrl;
   final void Function(VoidCallback openLink, {required bool fromPointer}) onActivateLink;
@@ -276,8 +272,6 @@ class _MediaElementViewState extends State<MediaElementView> {
                     onActivate: widget.onActivate,
                     onActivateLink: widget.onActivateLink,
                     onOpenLink: _openLink,
-                    onMove: widget.onMove,
-                    onChangeEnd: widget.onChangeEnd,
                     onControlPointerDown: widget.onControlPointerDown,
                   )
                 : SelectionRing(
@@ -291,8 +285,6 @@ class _MediaElementViewState extends State<MediaElementView> {
                       onActivate: widget.onActivate,
                       onEdit: widget.onEditUrl,
                       onOpenLink: _openLink,
-                      onMove: widget.onMove,
-                      onChangeEnd: widget.onChangeEnd,
                       onPickFile: _pickFile,
                       onPaste: _pasteFromClipboard,
                       onControlPointerDown: widget.onControlPointerDown,
@@ -314,8 +306,6 @@ class _MediaBody extends StatefulWidget {
     required this.onActivate,
     required this.onActivateLink,
     required this.onOpenLink,
-    required this.onMove,
-    this.onChangeEnd,
     this.onControlPointerDown,
   });
 
@@ -326,8 +316,6 @@ class _MediaBody extends StatefulWidget {
   final VoidCallback onActivate;
   final void Function(VoidCallback, {required bool fromPointer}) onActivateLink;
   final VoidCallback onOpenLink;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback? onChangeEnd;
   final PointerDownEventListener? onControlPointerDown;
 
   @override
@@ -335,7 +323,6 @@ class _MediaBody extends StatefulWidget {
 }
 
 class _MediaBodyState extends State<_MediaBody> {
-  Offset? _dragPosition;
   String? _tapSource;
 
   void _activateBody() {
@@ -415,17 +402,6 @@ class _MediaBodyState extends State<_MediaBody> {
         excludeSemanticTap: model.isLink,
         onTap: _activateBody,
         onTapCancel: () => _tapSource = null,
-        onPanStart: (details) => _dragPosition = details.globalPosition,
-        onPanUpdate: (details) {
-          final position = details.globalPosition;
-          widget.onMove(position - _dragPosition!);
-          _dragPosition = position;
-        },
-        onPanEnd: (_) {
-          _dragPosition = null;
-          widget.onChangeEnd?.call();
-        },
-        onPanCancel: () => _dragPosition = null,
         child: child,
       ),
     );
@@ -514,7 +490,7 @@ class _MediaBodyState extends State<_MediaBody> {
 
 // ---------- URL panel ----------
 
-class _MediaUrlPanel extends StatefulWidget {
+class _MediaUrlPanel extends StatelessWidget {
   const _MediaUrlPanel({
     required this.resources,
     required this.showControls,
@@ -524,8 +500,6 @@ class _MediaUrlPanel extends StatefulWidget {
     required this.onPaste,
     this.blurEnabled = true,
     this.onActivate,
-    this.onMove,
-    this.onChangeEnd,
     this.onControlPointerDown,
   });
 
@@ -535,40 +509,30 @@ class _MediaUrlPanel extends StatefulWidget {
   final MediaResources resources;
   final bool showControls;
   final bool blurEnabled;
+
+  /// Set for the panel of an empty block, which is the block itself. The one below a picture only edits its link.
   final VoidCallback? onActivate;
   final VoidCallback onEdit;
   final VoidCallback onOpenLink;
   final VoidCallback onPickFile;
   final VoidCallback onPaste;
-  final ValueChanged<Offset>? onMove;
-  final VoidCallback? onChangeEnd;
   final PointerDownEventListener? onControlPointerDown;
 
-  @override
-  State<_MediaUrlPanel> createState() => _MediaUrlPanelState();
-}
-
-class _MediaUrlPanelState extends State<_MediaUrlPanel> {
-  Offset? _dragPosition;
-
-  void _finishDrag() {
-    if (_dragPosition == null) return;
-    _dragPosition = null;
-    widget.onChangeEnd?.call();
-  }
+  bool get _isBlock => onActivate != null;
 
   @override
   Widget build(BuildContext context) {
     final theme = BTheme.of(context);
     final colors = theme.colors;
-    final editing = widget.resources.openField == EditorField.mediaUrl;
-    final compact = widget.onMove == null || MediaQuery.textScalerOf(context).scale(theme.typo.body.fontSize!) > 24;
+    final entry = CanvasPressScope.of(context).entry;
+    final editing = resources.openField == EditorField.mediaUrl;
+    final compact = !_isBlock || MediaQuery.textScalerOf(context).scale(theme.typo.body.fontSize!) > 24;
     final panel = SizedBox(
       key: const ValueKey('media-url-panel'),
-      width: widget.resources.urlPanelWidth,
-      height: widget.resources.urlPanelHeight,
+      width: resources.urlPanelWidth,
+      height: resources.urlPanelHeight,
       child: Surface(
-        blurEnabled: widget.blurEnabled,
+        blurEnabled: blurEnabled,
         child: Stack(
           fit: StackFit.passthrough,
           children: [
@@ -584,22 +548,22 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                   child: CanvasFieldRegion(
                     field: EditorField.mediaUrl,
                     // A closed field leaves paste to the canvas.
-                    onPaste: editing ? widget.onPaste : null,
+                    onPaste: editing ? onPaste : null,
                     child: Row(
                       children: [
                         Expanded(
                           child: IgnorePointer(
                             // Until it opens, the free-standing panel moves by dragging anywhere on it.
-                            ignoring: !editing && widget.onMove != null,
+                            ignoring: !editing && _isBlock,
                             child: TextField(
                               key: const ValueKey('media-url-field'),
                               contextMenuBuilder: null,
-                              controller: widget.resources.controller,
-                              focusNode: widget.resources.focusNode,
+                              controller: resources.controller,
+                              focusNode: resources.focusNode,
                               readOnly: !editing,
                               canRequestFocus: editing,
-                              onTap: widget.onEdit,
-                              onSubmitted: (_) => widget.resources.finishEditing(),
+                              onTap: onEdit,
+                              onSubmitted: (_) => resources.finishEditing(),
                               keyboardType: TextInputType.url,
                               textInputAction: TextInputAction.done,
                               cursorColor: colors.accent,
@@ -615,11 +579,11 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                             ),
                           ),
                         ),
-                        if (widget.showControls && widget.resources.isLink)
+                        if (showControls && resources.isLink)
                           IconButton(
                             key: const ValueKey('media-open-link'),
                             tooltip: 'Open link',
-                            onPressed: widget.onOpenLink,
+                            onPressed: onOpenLink,
                             icon: const Icon(LucideIcons.externalLink),
                           ),
                         Tooltip(
@@ -627,12 +591,12 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                           child: compact
                               ? IconButton(
                                   key: const ValueKey('media-device-picker'),
-                                  onPressed: widget.onPickFile,
+                                  onPressed: onPickFile,
                                   icon: const Icon(LucideIcons.upload),
                                 )
                               : TextButton.icon(
                                   key: const ValueKey('media-device-picker'),
-                                  onPressed: widget.onPickFile,
+                                  onPressed: onPickFile,
                                   icon: const Icon(LucideIcons.upload),
                                   label: const Text('Choose file'),
                                 ),
@@ -643,14 +607,14 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                 ),
               ],
             ),
-            if (widget.showControls && !widget.resources.locked && widget.onMove != null)
+            if (showControls && !resources.locked && _isBlock)
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
                 height: 8,
                 child: Listener(
-                  onPointerDown: widget.onControlPointerDown,
+                  onPointerDown: onControlPointerDown,
                   child: MouseRegion(
                     cursor: SystemMouseCursors.grab,
                     child: RawGestureDetector(
@@ -658,7 +622,7 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                       behavior: HitTestBehavior.opaque,
                       gestures: canvasDragGestures(
                         context,
-                        (_) => CallbackDrag(widget.onMove!, onEnd: widget.onChangeEnd),
+                        (_) => CallbackDrag(entry.move, onEnd: entry.finish),
                       ),
                     ),
                   ),
@@ -668,17 +632,9 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
         ),
       ),
     );
-    if (widget.onMove == null) return panel;
+    if (!_isBlock) return panel;
     return CanvasBodyGesture(
-      onTap: editing ? widget.onActivate : widget.onEdit,
-      onPanStart: (details) => _dragPosition = details.globalPosition,
-      onPanUpdate: (details) {
-        final position = details.globalPosition;
-        widget.onMove!(position - _dragPosition!);
-        _dragPosition = position;
-      },
-      onPanEnd: (_) => _finishDrag(),
-      onPanCancel: () => _dragPosition = null,
+      onTap: editing ? onActivate : onEdit,
       child: panel,
     );
   }

@@ -1166,15 +1166,18 @@ Widget _mediaView(
   child: MaterialApp(
     theme: buildThemeData(starlessLight),
     home: Scaffold(
-      body: MediaElementView(
-        resources: model,
-        data: model.data,
-        selected: false,
-        showControls: false,
-        onMove: (_) {},
-        onActivate: () => model.session.setSelection([model.data.id]),
-        onEditUrl: () {},
-        onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
+      body: testPress(
+        model.session,
+        model.data.id,
+        child: MediaElementView(
+          resources: model,
+          data: model.data,
+          selected: false,
+          showControls: false,
+          onActivate: () => model.session.setSelection([model.data.id]),
+          onEditUrl: () {},
+          onActivateLink: onActivateLink ?? (_, {required fromPointer}) {},
+        ),
       ),
     ),
   ),

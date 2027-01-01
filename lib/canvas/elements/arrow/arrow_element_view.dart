@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
-import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/widgets/canvas_colors.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
@@ -19,14 +18,12 @@ import 'package:flutter/widgets.dart';
 
 /// Renders a persisted arrow and handles its activation and movement.
 /// Used by the canvas element stack.
-class ArrowElementView extends StatefulWidget {
+class ArrowElementView extends StatelessWidget {
   const ArrowElementView({
     required this.data,
     required this.geometry,
     required this.selected,
     required this.onActivate,
-    required this.onMove,
-    required this.onChangeEnd,
     super.key,
   });
 
@@ -34,51 +31,31 @@ class ArrowElementView extends StatefulWidget {
   final ArrowGeometry geometry;
   final bool selected;
   final VoidCallback onActivate;
-  final ValueChanged<Offset> onMove;
-  final VoidCallback onChangeEnd;
-
-  @override
-  State<ArrowElementView> createState() => _ArrowElementViewState();
-}
-
-class _ArrowElementViewState extends State<ArrowElementView> {
-  Offset? _dragPosition;
 
   @override
   Widget build(BuildContext context) {
-    final bounds = widget.geometry.bounds(widget.data.strokeWidth);
-    final localGeometry = widget.geometry.shift(-bounds.topLeft);
+    final bounds = geometry.bounds(data.strokeWidth);
+    final localGeometry = geometry.shift(-bounds.topLeft);
     return SizedBox.fromSize(
       size: bounds.size,
       child: Semantics(
         container: true,
         label: 'Arrow',
-        selected: widget.selected,
+        selected: selected,
         child: SelectionRing(
-          outline: widget.selected ? (_) => localGeometry.outlinePath : null,
-          strokeWidth: widget.data.strokeWidth,
+          outline: selected ? (_) => localGeometry.outlinePath : null,
+          strokeWidth: data.strokeWidth,
           filled: false,
           rounded: true,
           child: CanvasBodyGesture(
             behavior: HitTestBehavior.deferToChild,
-            onTap: widget.onActivate,
-            onPanStart: (details) => _dragPosition = details.globalPosition,
-            onPanUpdate: (details) {
-              final previous = _dragPosition!;
-              _dragPosition = details.globalPosition;
-              widget.onMove(details.globalPosition - previous);
-            },
-            onPanEnd: (_) {
-              _dragPosition = null;
-              widget.onChangeEnd();
-            },
-            onPanCancel: () => _dragPosition = null,
+            onTap: onActivate,
             child: CustomPaint(
               painter: _ArrowPainter(
                 geometry: localGeometry,
-                color: widget.data.color.resolve(BTheme.of(context).colors),
-                strokeStyle: widget.data.strokeStyle,
-                strokeWidth: widget.data.strokeWidth,
+                color: data.color.resolve(BTheme.of(context).colors),
+                strokeStyle: data.strokeStyle,
+                strokeWidth: data.strokeWidth,
               ),
             ),
           ),
@@ -150,7 +127,7 @@ class ArrowEditor extends StatelessWidget {
   }
 }
 
-class _ArrowPointHandle extends StatefulWidget {
+class _ArrowPointHandle extends StatelessWidget {
   const _ArrowPointHandle({
     required this.label,
     required this.isControl,
@@ -163,14 +140,7 @@ class _ArrowPointHandle extends StatefulWidget {
 
   final String label;
   final bool isControl;
-  final void Function(CanvasInputTarget press, Offset globalPosition) onDrag;
-
-  @override
-  State<_ArrowPointHandle> createState() => _ArrowPointHandleState();
-}
-
-class _ArrowPointHandleState extends State<_ArrowPointHandle> {
-  late CanvasInputTarget _press;
+  final CanvasDragCallback onDrag;
 
   @override
   Widget build(BuildContext context) {
@@ -179,17 +149,15 @@ class _ArrowPointHandleState extends State<_ArrowPointHandle> {
       cursor: SystemMouseCursors.move,
       child: Semantics(
         button: true,
-        label: 'Move arrow ${widget.label} point',
+        label: 'Move arrow $label point',
         child: CanvasBodyGesture(
-          onPress: (press) => _press = press,
-          onPanUpdate: (details) => widget.onDrag(_press, details.globalPosition),
-          onPanEnd: (_) => _press.finish(),
+          onDrag: onDrag,
           child: SizedBox.square(
             dimension: _ArrowPointHandle.size,
             child: Center(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: widget.isControl ? colors.accent : colors.surface,
+                  color: isControl ? colors.accent : colors.surface,
                   shape: BoxShape.circle,
                   border: Border.all(color: colors.accent, width: 2),
                 ),

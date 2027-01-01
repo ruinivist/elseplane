@@ -670,6 +670,15 @@ class CanvasInputTarget {
     if (before.singleOrNull == id) onReselect?.call();
   }
 
+  /// Moves the object with the pointer.
+  void moveTo(Offset globalPosition) {
+    if (_sequence case final WidgetGesture gesture when current) {
+      final delta = globalPosition - gesture.position;
+      gesture.position = globalPosition;
+      move(delta);
+    }
+  }
+
   void move(Offset delta) {
     if (_sequence case final WidgetGesture gesture when current) {
       // A copy appears only once the pointer is clearly away from the press. Move handles
