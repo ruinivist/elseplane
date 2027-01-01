@@ -223,7 +223,7 @@ class LibraryController extends ChangeNotifier {
       metadataSaved: saved,
       failure: failure,
     );
-    return _change(() async {
+    Future<TransferImportResult> run() async {
       final candidate = merge.candidate;
       if (changeRevision != merge.expectedChangeRevision) {
         return result(
@@ -285,20 +285,26 @@ class LibraryController extends ChangeNotifier {
       }
       _discardPending(prepared.overwritePaths.map((path) => prepared.existingCanvasIds[path]!).toList());
       return result(saved: true);
-    });
+    }
+
+    return _change(() => _attachments.holdAdded(run));
   }
 
   /// Stores the attachments of [candidate] and returns its documents. Where a name already holds another file, the
   /// documents that use it get the name that the new file was stored under.
   Future<Map<String, CanvasDocument>> _storeAttachments(TransferImport candidate) async {
     final documents = {...candidate.canvases};
+    late final imagePaths = {
+      for (final MapEntry(key: canvas, value: document) in candidate.canvases.entries)
+        canvas: transferImagePaths(canvas, document),
+    };
     for (final path in candidate.attachmentPaths.toList()..sort()) {
       try {
         final reference = attachmentReference(path);
         final used = await _attachments.adopt(reference, await candidate.readAttachment(path));
         if (used == reference) continue;
-        for (final MapEntry(key: canvas, value: document) in candidate.canvases.entries) {
-          if (!transferImagePaths(canvas, document).contains(path)) continue;
+        for (final MapEntry(key: canvas, value: paths) in imagePaths.entries) {
+          if (!paths.contains(path)) continue;
           documents[canvas] = renameAttachment(documents[canvas]!, from: reference, to: used);
         }
       } on Object {

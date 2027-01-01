@@ -330,6 +330,54 @@ void main() {
     await _closeReport(tester);
   });
 
+  for (final secondFails in [false, true]) {
+    final outcome = secondFails ? 'load after a failed import' : 'do not stop the import';
+    testWidgets('missing pictures of the open canvas that arrive slowly $outcome', (tester) async {
+      final document = CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [
+          for (final (index, path) in [_path0, _path1].indexed)
+            MediaElementData(id: path, position: Offset(20, 20 + index * 200), width: 120, url: path),
+        ],
+      );
+      final store = TestLibraryStore.withLibrary(_library(document));
+      final attachments = TestAttachmentStore()..failWrite = (path) => secondFails && path == _path1;
+      final first = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
+      final files = _FakeProjectFiles()
+        ..opened = _transferZip(
+          {'Current.canvas.json': document},
+          attachments: {_path0: onePixelPngBytes, _path1: onePixelPngBytes},
+        );
+      await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
+      final session = canvasSession(tester);
+      double? shape() => canvasSession(tester).document.elements.whereType<MediaElementData>().first.aspectRatio;
+      await _openCanvasSettings(tester);
+      await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
+      await _waitForOverwrite(tester);
+      await tester.tap(find.text('Overwrite and import'));
+      await pumpUntil(tester, () => first.started.isCompleted);
+      final second = (await tester.runAsync(() async => attachments.pauseNextWrite()))!;
+      first.release.complete();
+      await pumpUntil(tester, () => second.started.isCompleted);
+      // Long enough to read, decode and measure the first picture.
+      await tester.runAsync(() async {
+        for (var round = 0; round < 20; round++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
+      second.release.complete();
+      await _waitForReport(tester);
+
+      expect(find.text('Imported 1 canvas.'), secondFails ? findsNothing : findsOneWidget);
+      expect(find.textContaining('Image write failed: $_path1'), secondFails ? findsOneWidget : findsNothing);
+      expect(identical(canvasSession(tester), session), secondFails);
+      await _closeReport(tester);
+      await pumpUntil(tester, () => shape() == 1);
+      await pumpPastSave(tester);
+    });
+  }
+
   testWidgets('exporting a canvas keeps its folder', (tester) async {
     final store = TestLibraryStore.withLibrary(
       _library(
@@ -617,6 +665,7 @@ Uint8List _transferZip(
 Uint8List _rawTransferZip(Map<String, Uint8List> files) => encodeTransferZip(TransferTree(files: files));
 
 const _path0 = 'attachments/00000000-0000-4000-8000-000000000000.png';
+const _path1 = 'attachments/00000000-0000-4000-8000-000000000001.png';
 final _newBytes = Uint8List.fromList(
   base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'),
 );

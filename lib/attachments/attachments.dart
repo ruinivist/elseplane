@@ -16,8 +16,9 @@ class Attachments {
   final AttachmentStore _store;
   final _added = StreamController<String>.broadcast();
   final _writing = <String, Future<void>>{};
+  List<String>? _held;
 
-  /// The reference of each file once it is stored.
+  /// The reference of each file once it is stored, or once the [holdAdded] it was stored in has ended.
   Stream<String> get added => _added.stream;
 
   /// Null if there is no such file. An empty file counts as missing, because a browser write that fails leaves one.
@@ -41,6 +42,18 @@ class Attachments {
     throw StateError('Attachment holds other bytes: $renamed');
   }
 
+  /// Announces files stored during [action] only when it has finished or failed. An open canvas saves the shape of a
+  /// picture that arrives, which an import would take for an edit. Run one at a time.
+  Future<T> holdAdded<T>(Future<T> Function() action) async {
+    final held = _held = [];
+    try {
+      return await action();
+    } finally {
+      _held = null;
+      held.forEach(_added.add);
+    }
+  }
+
   /// Returns false if [reference] holds other bytes. Calls for one reference run one at a time.
   Future<bool> _put(String reference, Uint8List bytes) async {
     while (_writing[reference] != null) {
@@ -52,7 +65,7 @@ class Attachments {
       final existing = await read(reference);
       if (existing != null) return listEquals(existing, bytes);
       await _store.write(reference, bytes);
-      _added.add(reference);
+      (_held?.add ?? _added.add)(reference);
       return true;
     } finally {
       unawaited(_writing.remove(reference));
