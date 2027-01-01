@@ -1,5 +1,6 @@
 import 'package:elseplane/app/canvas_chrome.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/document/outline_edits.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/view/canvas_view.dart';

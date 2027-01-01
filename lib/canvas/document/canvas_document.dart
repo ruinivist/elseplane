@@ -129,7 +129,7 @@ final class CanvasDocument {
   /// Whether everything except the saved view matches, including stacking order.
   /// Elements shared between snapshots compare by identity.
   bool hasSameContentAs(CanvasDocument other) =>
-      background == other.background && _valuesEqual(elements, other.elements) && _valuesEqual(outline, other.outline);
+      background == other.background && valuesEqual(elements, other.elements) && valuesEqual(outline, other.outline);
 
   @override
   int get hashCode => Object.hash(background, viewport, Object.hashAll(elements), Object.hashAll(outline));
@@ -194,7 +194,7 @@ final class CanvasOutlineNode {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is CanvasOutlineNode && elementId == other.elementId && _valuesEqual(children, other.children);
+      other is CanvasOutlineNode && elementId == other.elementId && valuesEqual(children, other.children);
 
   @override
   int get hashCode => Object.hash(elementId, Object.hashAll(children));

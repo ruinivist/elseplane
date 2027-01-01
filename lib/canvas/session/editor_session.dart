@@ -4,6 +4,7 @@
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/document/outline_edits.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
@@ -21,8 +22,6 @@ import 'package:uuid/uuid.dart';
 enum CanvasTool { select, text, code, media, shape, frame, pen, arrow, eraser }
 
 enum EditorField { markdown, source, title, mediaUrl, frameName }
-
-enum CanvasOutlineDropPosition { before, inside, after }
 
 typedef EditorContext = ({String id, EditorField field});
 
@@ -255,82 +254,28 @@ class EditorSession extends ChangeNotifier {
     return true;
   }
 
-  bool isElementInOutline(String id) => _findOutlineNode(document.outline, id) != null;
+  bool isElementInOutline(String id) => findOutlineNode(document.outline, id) != null;
 
   void setElementInOutline(String id, {required bool included}) {
     final target = element(id);
     if (!_live || target == null || !isOutlineTarget(target) || included == isElementInOutline(id)) return;
     _commitOutline(
-      included ? [...document.outline, CanvasOutlineNode(elementId: id)] : _pruneOutline(document.outline, {id}),
+      included ? addToOutline(document.outline, id) : removeFromOutline(document.outline, {id}),
     );
   }
 
   bool canMoveOutlineNode(String sourceId, String targetId, CanvasOutlineDropPosition position) =>
-      _movedOutline(sourceId, targetId, position) != null;
+      _live && moveInOutline(document.outline, sourceId, targetId, position) != null;
 
   bool moveOutlineNode(String sourceId, String targetId, CanvasOutlineDropPosition position) {
-    final outline = _movedOutline(sourceId, targetId, position);
+    if (!_live) return false;
+    final outline = moveInOutline(document.outline, sourceId, targetId, position);
     if (outline == null) return false;
     _commitOutline(outline);
     return true;
   }
 
-  List<CanvasOutlineNode>? _movedOutline(String sourceId, String targetId, CanvasOutlineDropPosition position) {
-    if (!_live || sourceId == targetId) return null;
-    final root = document.outline;
-    final source = _findOutlineNode(root, sourceId);
-    if (source == null ||
-        _findOutlineNode(source.children, targetId) != null ||
-        _findOutlineNode(root, targetId) == null) {
-      return null;
-    }
-    final withoutSource = _rewriteOutline(root, (node) => node.elementId == sourceId ? [] : [node]);
-    final next = _rewriteOutline(withoutSource, (node) {
-      if (node.elementId != targetId) return [node];
-      return switch (position) {
-        CanvasOutlineDropPosition.before => [source, node],
-        CanvasOutlineDropPosition.inside => [
-          CanvasOutlineNode(elementId: node.elementId, children: [...node.children, source]),
-        ],
-        CanvasOutlineDropPosition.after => [node, source],
-      };
-    });
-
-    bool fits(List<CanvasOutlineNode> nodes, int depth) =>
-        nodes.isEmpty || depth <= canvasOutlineMaxDepth && nodes.every((node) => fits(node.children, depth + 1));
-
-    return listEquals(root, next) || !fits(next, 1) ? null : next;
-  }
-
   void _commitOutline(List<CanvasOutlineNode> outline) => _commit(document.copyWith(outline: outline));
-
-  static CanvasOutlineNode? _findOutlineNode(List<CanvasOutlineNode> nodes, String id) {
-    for (final node in nodes) {
-      if (node.elementId == id) return node;
-      if (_findOutlineNode(node.children, id) case final found?) return found;
-    }
-    return null;
-  }
-
-  static List<CanvasOutlineNode> _pruneOutline(List<CanvasOutlineNode> nodes, Set<String> removed) =>
-      _rewriteOutline(nodes, (node) => removed.contains(node.elementId) ? node.children : [node]);
-
-  static List<CanvasOutlineNode> _rewriteOutline(
-    List<CanvasOutlineNode> nodes,
-    Iterable<CanvasOutlineNode> Function(CanvasOutlineNode) replace,
-  ) {
-    if (nodes.isEmpty) return nodes;
-    final next = <CanvasOutlineNode>[];
-    for (final node in nodes) {
-      final children = _rewriteOutline(node.children, replace);
-      next.addAll(
-        replace(
-          identical(children, node.children) ? node : CanvasOutlineNode(elementId: node.elementId, children: children),
-        ),
-      );
-    }
-    return listEquals(nodes, next) ? nodes : next;
-  }
 
   /// With a [result], also returns to Select and applies it in the same operation.
   void insert(List<CanvasElementData> values, {CanvasInteraction? result}) {
@@ -399,7 +344,7 @@ class EditorSession extends ChangeNotifier {
     _commit(
       document.copyWith(
         elements: [for (final value in document.elements) converted[value.id] ?? value],
-        outline: _pruneOutline(document.outline, ids),
+        outline: removeFromOutline(document.outline, ids),
       ),
       result: Selection(converted.keys),
     );
@@ -437,7 +382,7 @@ class EditorSession extends ChangeNotifier {
       Typing(:final field) when removed.contains(field.id) => Selection(),
       final unaffected => unaffected,
     };
-    _publish(document.copyWith(elements: elements, outline: _pruneOutline(document.outline, removed)));
+    _publish(document.copyWith(elements: elements, outline: removeFromOutline(document.outline, removed)));
   }
 
   ArrowElementData _detachRemovedTargets(ArrowElementData arrow, Set<String> removed) {
@@ -638,10 +583,7 @@ class EditorSession extends ChangeNotifier {
         for (final v in document.elements)
           if (v is FrameMemberData && adopted.contains(v.id)) v.copyWith(frameId: frame.id, autoFrame: auto) else v,
       ],
-      outline: [
-        ...document.outline,
-        CanvasOutlineNode(elementId: frame.id),
-      ],
+      outline: addToOutline(document.outline, frame.id),
     );
     _validateDocument(next);
     _commit(next, result: Selection([frame.id]));

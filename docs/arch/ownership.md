@@ -12,7 +12,7 @@ lib/
     canvas_chrome.dart               # Place the floating controls
   github/                             # GitHub UI, API, session, and browser boundary
   canvas/
-    document/                        # Saved values, JSON, links, attachment discovery
+    document/                        # Saved values, JSON, links, outline edits, attachment discovery
     geometry/                        # Paths, bounds, hit tests, transforms
     session/                         # Document writes, interaction state, undo
     search/                          # Find's text index and its worker

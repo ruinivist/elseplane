@@ -240,6 +240,7 @@ classDiagram
 
 - Elements sit in one flat list. Frames, arrows and the outline point at other
   elements by ID, never by nesting.
+- Functions in `outline_edits.dart` work out a changed outline. `EditorSession` commits it.
 - Media elements hold a URL or an `attachments/<id>` path. The bytes are stored
   separately, under that same path. A path never gets different bytes.
 - The library stores GitHub details: the chosen repository, plus the last

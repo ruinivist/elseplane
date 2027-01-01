@@ -5,6 +5,7 @@ import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
+import 'package:elseplane/canvas/document/outline_edits.dart';
 import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -356,62 +357,38 @@ void main() {
     expect(session.document.outline, same(outline));
   });
 
-  test('outline moves preserve subtrees and reject cycles, no-ops, and depth overflow without clearing redo', () {
+  test('outline moves are one undo step and rejected moves keep redo', () {
     final session = _session([
-      for (final id in ['a', 'b', 'c', 'd']) _text(id),
+      for (final id in ['a', 'b', 'c']) _text(id),
     ]);
-    for (final id in ['a', 'b', 'c', 'd']) {
+    for (final id in ['a', 'b', 'c']) {
       session.setElementInOutline(id, included: true);
     }
     const editing = (id: 'a', field: EditorField.markdown);
     session.editField(editing);
-    final elements = session.document.elements;
+    final before = session.document;
+    expect(session.canMoveOutlineNode('c', 'b', CanvasOutlineDropPosition.inside), isTrue);
     expect(session.moveOutlineNode('c', 'b', CanvasOutlineDropPosition.inside), isTrue);
-    final subtree = session.document.outline[1];
-    expect(session.moveOutlineNode('b', 'd', CanvasOutlineDropPosition.after), isTrue);
-    expect(session.document.outline.map((node) => node.elementId), ['a', 'd', 'b']);
-    expect(session.document.outline.last, same(subtree));
-    expect(session.canMoveOutlineNode('d', 'c', CanvasOutlineDropPosition.before), isTrue);
-    expect(session.moveOutlineNode('d', 'c', CanvasOutlineDropPosition.before), isTrue);
-    expect(session.document.outline.last.children.map((node) => node.elementId), ['d', 'c']);
-    expect(session.document.elements, same(elements));
-    expect(session.editing, editing);
     final moved = session.document;
+    expect(moved.outline.last.children.single.elementId, 'c');
+    expect(moved.elements, same(before.elements));
+    expect(session.editing, editing);
+
     session.undo();
-    final restored = session.document;
-    for (final (source, target, position) in [
-      ('b', 'c', CanvasOutlineDropPosition.inside),
-      ('b', 'c', CanvasOutlineDropPosition.before),
-      ('b', 'b', CanvasOutlineDropPosition.after),
-      ('d', 'b', CanvasOutlineDropPosition.before),
-      ('c', 'b', CanvasOutlineDropPosition.inside),
-      ('missing', 'a', CanvasOutlineDropPosition.after),
-      ('a', 'missing', CanvasOutlineDropPosition.after),
-    ]) {
-      expect(session.canMoveOutlineNode(source, target, position), isFalse);
-      expect(session.moveOutlineNode(source, target, position), isFalse);
-    }
+    expect(session.document, same(before));
+    expect(session.canMoveOutlineNode('c', 'b', CanvasOutlineDropPosition.after), isFalse);
+    expect(session.moveOutlineNode('c', 'b', CanvasOutlineDropPosition.after), isFalse);
     session.setElementInOutline('b', included: true);
-    expect(session.document, same(restored));
+    expect(session.document, same(before));
     session.redo();
     expect(session.document, same(moved));
-    expect(session.moveOutlineNode('c', 'd', CanvasOutlineDropPosition.inside), isTrue);
-    final nested = session.document;
-    expect(nested.outline.last.children.single.children.single.elementId, 'c');
-    expect(session.moveOutlineNode('a', 'b', CanvasOutlineDropPosition.after), isTrue);
-    final reordered = session.document;
-    session.undo();
-    expect(session.canMoveOutlineNode('b', 'a', CanvasOutlineDropPosition.inside), isFalse);
-    expect(session.moveOutlineNode('b', 'a', CanvasOutlineDropPosition.inside), isFalse);
-    expect(session.document, same(nested));
-    session.redo();
-    expect(session.document, same(reordered));
+
     session
       ..endLifetime()
       ..setElementInOutline('a', included: false);
-    expect(session.canMoveOutlineNode('a', 'b', CanvasOutlineDropPosition.before), isFalse);
-    expect(session.moveOutlineNode('a', 'b', CanvasOutlineDropPosition.before), isFalse);
-    expect(session.document, same(reordered));
+    expect(session.canMoveOutlineNode('a', 'b', CanvasOutlineDropPosition.after), isFalse);
+    expect(session.moveOutlineNode('a', 'b', CanvasOutlineDropPosition.after), isFalse);
+    expect(session.document, same(moved));
   });
 
   test('rejects invalid programmatic outlines at session entry', () {
@@ -457,7 +434,7 @@ void main() {
       ..moveOutlineNode('b', 'a', CanvasOutlineDropPosition.inside);
     final original = session.document;
     session.setElementInOutline('b', included: false);
-    expect(session.document.outline[1].children.single, same(original.outline[1].children.single.children.single));
+    expect(session.isElementInOutline('b'), isFalse);
     expect(session.element('b'), isNotNull);
     session.undo();
     expect(session.document, same(original));

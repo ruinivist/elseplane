@@ -1062,7 +1062,7 @@ final class ArrowElementData extends FrameMemberData {
 
 // ---------- Value comparison and edit validation ----------
 
-bool _valuesEqual<T>(List<T> first, List<T> second) {
+bool valuesEqual<T>(List<T> first, List<T> second) {
   if (identical(first, second)) return true;
   if (first.length != second.length) return false;
   for (var index = 0; index < first.length; index++) {
@@ -1078,7 +1078,7 @@ final class _ListValue {
   final List<Object> values;
 
   @override
-  bool operator ==(Object other) => other is _ListValue && _valuesEqual(values, other.values);
+  bool operator ==(Object other) => other is _ListValue && valuesEqual(values, other.values);
 
   @override
   int get hashCode => Object.hashAll(values);
