@@ -124,9 +124,10 @@ Hover/focus   some new*  [ Commit ]
 - Clicking or tapping the title, including the asterisk and the padding before the button, opens the canvas explorer. If the title is clipped, its tooltip shows the full path and sits clear of the title and **Commit**.
 - Hover over the title or move keyboard focus into the title area to reveal **Commit**. The button appears beside the title when it fits and directly below when it needs its own row. The title stays in place and the button stays visible while the pointer or focus moves onto it.
 - On touch-only browsers, show **Commit** whenever committing is available. **Commit** opens the dialog with the selected repository and branch and asks for a commit message before publishing the current canvas.
-- The commit holds the canvas as it is when the dialog opens. If another window changes
-  or takes the canvas before the message is submitted, nothing is committed and a
-  warning says so. Later edits, renames and imports are not part of the commit and
+- The commit holds the canvas as it is when the message is submitted, including a
+  picture that finished loading behind the dialog. If another window changed the canvas
+  meanwhile, nothing is committed: **Nothing was committed, because this canvas may have
+  changed in another window. Check it and commit again.** Later edits, renames and imports are not part of the commit and
   never change what the baseline records.
   If the canvas is deleted meanwhile, the commit still finishes, without a baseline.
 - A canvas that [another window has](browser-canvas-persistence.md#several-windows)

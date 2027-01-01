@@ -34,6 +34,7 @@ explains how a window finds out and what it stores.
 | The canvas is lost while this window has unsaved work | No cover. The window continues in a new canvas and says so: **This canvas was opened in another window. Your unsaved changes are in “Plan copy”.** It says *deleted* or *replaced* where that is the reason |
 | A file or folder in Explorer was deleted elsewhere | Using it says **This no longer exists.**, and the list updates |
 | A folder gained something that this window didn't show | Deleting it says **This folder changed in another window. Check it and delete it again.** Nothing is deleted |
+| A canvas gets newer work while this window asks whether to delete it or its folder | The same message, for the canvas or the folder. Nothing is deleted |
 
 - A new window opens the canvas that was opened last, in any window. It therefore
   covers the first window until one of them opens another canvas.

@@ -602,7 +602,8 @@ what each window shows and when. This section covers the cover itself.
   its own HTTPS origin for the mediator. Sync handles OAuth, account, repository,
   and import actions. Transfers are manual, and GitHub does one thing at a time.
 - Connecting ends the open field and saves the canvas before leaving the page. If
-  saving fails, the page stays. The authorization
+  saving fails or an import or export is still being stored, the page stays and says
+  why. The authorization
   URL must use GitHub's expected HTTPS endpoint. On return, the completion marker
   opens Sync and the account is verified. Discovery covers all accessible
   installations and repositories without a broad repository-scope gate. Access
@@ -643,8 +644,8 @@ what each window shows and when. This section covers the cover itself.
   shows a path tooltip only when clipped, with space between the tooltip and
   **Commit**. On touch-only browsers, **Commit** is visible whenever committing
   is available.
-- Commit captures the canvas, asks for a message, and then publishes the full local
-  `.canvas.json` path and included
+- Commit asks for a message, then captures the canvas as it is at that moment and
+  publishes the full local `.canvas.json` path and included
   referenced attachments in one commit. If the branch already holds those
   exact files, report that and skip the commit. Existing regular blobs at output paths may be
   overwritten. Unrelated files and paths from before a rename or move stay in the

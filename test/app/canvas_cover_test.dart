@@ -97,7 +97,7 @@ void main() {
   testWidgets('a deleted canvas only offers another one', (tester) async {
     final (store, other) = await _twoWindows(tester);
     await _take(tester, store, other);
-    await other.delete('a', seen: other.library);
+    await other.delete('a', seen: await other.see());
     store.announce();
     await tester.pumpAndSettle();
     expect(_deleted, findsOneWidget);

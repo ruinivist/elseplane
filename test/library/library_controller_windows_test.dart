@@ -6,7 +6,6 @@ import 'dart:ui';
 
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
@@ -471,6 +470,52 @@ void main() {
     expect(store.library.files.map((file) => file.id), ['other']);
   });
 
+  for (final (name, id, error) in [
+    ('canvas', 'plan', 'This canvas changed in another window. Check it and delete it again.'),
+    ('folder', 'folder', 'This folder changed in another window. Check it and delete it again.'),
+  ]) {
+    test('a $name with newer work from another window is not deleted', () async {
+      await first.openCanvas('other');
+      await second.openCanvas('plan');
+      final seen = await first.see();
+      second.update(_text('newer'));
+      await second.save();
+      await expectLater(first.delete(id, seen: seen), throwsFormatExceptionWith(error));
+      expect(store.document('plan'), _text('newer'));
+      await first.delete(id);
+      expect(store.library.hasCanvas('plan'), isFalse);
+    });
+  }
+
+  test('a view that another window moved does not keep a canvas from being deleted', () async {
+    await first.openCanvas('other');
+    await second.openCanvas('plan');
+    final seen = await first.see();
+    second.update(second.document.copyWith(viewport: (offset: const Offset(5, 5), scale: 2)));
+    await second.save();
+    await first.delete('plan', seen: seen);
+    expect(store.library.hasCanvas('plan'), isFalse);
+  });
+
+  test('a canvas that this window changed since the question is deleted, unless it was away meanwhile', () async {
+    await first.openCanvas('plan');
+    var seen = await first.see();
+    first.update(_text('a picture that arrived'));
+    await first.delete('plan', seen: seen);
+    expect(store.library.hasCanvas('plan'), isFalse);
+
+    await openWindows();
+    await first.openCanvas('plan');
+    seen = await first.see();
+    await second.openCanvas('plan');
+    second.update(_text('newer'));
+    await second.openCanvas('other');
+    await first.look();
+    expect(first.document, _text('newer'));
+    await expectLater(first.delete('plan', seen: seen), throwsFormatException);
+    expect(store.document('plan'), _text('newer'));
+  });
+
   test('an import asks about a canvas that another window just added', () async {
     await second.create(testCanvas('new', 'New').entry);
     final merge = await first.previewTransferImport(testTransferImport(canvases: {'New.canvas.json': _text('new')}));
@@ -517,7 +562,7 @@ class _Window extends LibraryController {
   }
 
   @override
-  Future<void> delete(String id, {CanvasLibrary? seen}) => super.delete(id, seen: library);
+  Future<void> delete(String id, {SeenLibrary? seen}) async => await super.delete(id, seen: seen ?? await see());
 
   /// A canvas of the last export.
   Future<CanvasDocument> exported(String path) async =>

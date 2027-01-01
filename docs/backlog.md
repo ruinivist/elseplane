@@ -34,6 +34,10 @@ confirmed behavior.
 - **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
   only canvases in an old format skips them, but still creates their empty folders.
   See `lib/library/library_controller.dart` and `lib/project/canvas_transfer.dart`.
+- **Reproduced — a typed link is lost on reload:** Type an address into the link field
+  of a picture or web page and reload without pressing Enter or clicking elsewhere. The
+  field saves only when it ends, and hiding the page leaves it open so that typing can go
+  on after a look at another tab. Next: save the typed address without ending the field.
 - **Seen in code — pictures that arrive after a commit don't offer Commit:** If a
   canvas is committed while a picture is missing and the picture arrives later,
   **Commit** stays hidden until the next edit, so GitHub still lacks the picture.

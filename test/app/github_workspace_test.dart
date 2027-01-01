@@ -771,6 +771,37 @@ void main() {
     await pumpUntilBusySafe(tester, () => navigations == 1, 'authorization navigation');
   });
 
+  testWidgets('signing in does not leave the page while an export is being saved', (tester) async {
+    final files = TestProjectFiles()..saving = Completer();
+    var navigations = 0;
+    await _pumpWorkspace(
+      tester,
+      TestCanvasStore(_document('saved')),
+      _signedOutApi(),
+      navigate: (_) => navigations++,
+      projectFiles: files,
+    );
+    await tester.tap(find.byKey(const ValueKey('settings-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('canvas-export-button')));
+    await pumpUntilBusySafe(tester, () => files.saved != null, 'the export');
+    await tester.tap(find.byKey(const ValueKey('settings-close')));
+    await tester.pumpAndSettle();
+    await _openSync(tester);
+    await _waitForEnabledButton(tester, _connectButton);
+    await _tapVisible(tester, _connectButton);
+    await pumpUntil(
+      tester,
+      () => find.text('An export is still being saved. Try again when it is done.').evaluate().isNotEmpty,
+    );
+    expect(navigations, 0);
+
+    files.saving!.complete();
+    await _waitForEnabledButton(tester, _connectButton);
+    await _tapVisible(tester, _connectButton);
+    await pumpUntilBusySafe(tester, () => navigations == 1, 'authorization navigation');
+  });
+
   testWidgets('signing in saves a typed link, and the page works after coming back', (tester) async {
     final store = TestCanvasStore(
       CanvasDocument(
@@ -1113,6 +1144,18 @@ void main() {
     expect(store.current.githubBaseline, isNull);
   });
 
+  testWidgets('a commit includes what this window finished during the commit dialog', (tester) async {
+    final store = _savedStore();
+    final server = _CommitServer()..confirm();
+    await _pumpWorkspace(tester, store, server.api);
+    await _openCommitDialog(tester);
+    canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
+    await _submitCommitMessage(tester);
+    await pumpUntil(tester, () => find.text('Canvas committed to GitHub.').evaluate().isNotEmpty);
+    expect(store.committed('local')!.background, CanvasBackgroundKind.dotGrid);
+    expect(_marker, findsNothing);
+  });
+
   testWidgets('a canvas opened in another window during the commit dialog is not committed', (tester) async {
     final store = _savedStore();
     final server = _CommitServer();
@@ -1264,7 +1307,7 @@ void main() {
       },
       true,
     ),
-    ('deleted', (library) => library.delete('local', seen: library.library), false),
+    ('deleted', (library) async => await library.delete('local', seen: await library.see()), false),
   ]) {
     testWidgets('a canvas that is $name during its commit keeps the right baseline', (tester) async {
       final store = _savedStore();

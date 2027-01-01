@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
@@ -189,13 +190,30 @@ void main() {
     await pumpUntilBusySafe(tester, () => save.started.isCompleted, 'the import to be saved');
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.cancel);
     await tester.pump();
-    expect(find.text('An import is still being saved. Try closing again when it is done.'), findsOneWidget);
+    expect(find.text('An import is still being saved. Try again when it is done.'), findsOneWidget);
 
     save.release.complete();
     await pumpUntil(tester, () => find.text('Imported 1 canvas.').evaluate().isNotEmpty);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
     expect(store.library.canvasPaths, contains('New.canvas.json'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('closing waits for an export, which may be replacing an older file', (tester) async {
+    final files = TestProjectFiles()..saving = Completer();
+    await pumpElseplaneApp(tester, libraryStore: TestCanvasStore(), projectFiles: files);
+    await tester.tap(find.byKey(const ValueKey('settings-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('library-export-button')));
+    await pumpUntilBusySafe(tester, () => files.saved != null, 'the export');
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.cancel);
+    await tester.pump();
+    expect(find.text('An export is still being saved. Try again when it is done.'), findsOneWidget);
+
+    files.saving!.complete();
+    await tester.pumpAndSettle();
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
     await tester.pumpWidget(const SizedBox());
   });
 

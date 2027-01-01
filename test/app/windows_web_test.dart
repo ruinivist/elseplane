@@ -42,7 +42,7 @@ void main() {
     await heard(() => first.state == OpenCanvasState.taken);
     await second.openCanvas('a');
     await heard(() => first.state == OpenCanvasState.open);
-    await first.delete('a', seen: first.library);
+    await first.delete('a', seen: await first.see());
     await heard(() => second.state == OpenCanvasState.deleted);
   });
 

@@ -570,8 +570,9 @@ sequenceDiagram
       W->>L: additive merge
     end
   else User checkpoints current canvas
+    F->>L: end the open field
     F->>U: ask for a commit message
-    F->>L: end the open field and capture the canvas
+    F->>L: look whether another window changed the canvas, then capture it
     L-->>F: immutable current-canvas snapshot
     F->>C: encodeTransfer(captured canvas)
     C-->>F: TransferTree

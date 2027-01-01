@@ -156,7 +156,7 @@ void main() {
       await tester.tap(find.text('Rename'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'New name');
-      await other.delete('gone', seen: other.library);
+      await other.delete('gone', seen: await other.see());
       if (announced) store.announce();
       await tester.pump();
       await tester.tapAt(const Offset(790, 590));

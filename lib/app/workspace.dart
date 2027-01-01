@@ -89,6 +89,7 @@ class _WorkspaceState extends State<Workspace> {
           attachments: _attachments,
           notifications: _notifications,
           whileBlocked: _whileBlocked,
+          mayLeave: _mayLeave,
           prepareImport: _prepareGitHubImport,
           applyImport: _saveImport,
           navigate: widget.navigateGitHubAuthorization!,
@@ -105,7 +106,9 @@ class _WorkspaceState extends State<Workspace> {
 
   /// How many actions block the canvas now.
   var _blockers = 0;
-  var _importsSaving = 0;
+
+  /// The imports and exports that leaving now would cut off.
+  final _unfinished = <String>[];
   Future<AppExitResponse>? _closing;
   var _returnToSync = false;
   Route<void>? _cover;
@@ -124,10 +127,7 @@ class _WorkspaceState extends State<Workspace> {
 
   Future<AppExitResponse> _close() async {
     if (_editor == null) return AppExitResponse.exit;
-    if (_importsSaving > 0) {
-      _notifications.show('An import is still being saved. Try closing again when it is done.');
-      return AppExitResponse.cancel;
-    }
+    if (!_mayLeave()) return AppExitResponse.cancel;
     return await _whileBlocked(() async {
       try {
         await _library.save();
@@ -158,6 +158,22 @@ class _WorkspaceState extends State<Workspace> {
       if (mounted) {
         _notifications.showError('Could not load saved canvas');
       }
+    }
+  }
+
+  /// Otherwise says what has to finish first.
+  bool _mayLeave() {
+    if (_unfinished.isEmpty) return true;
+    _notifications.show('An ${_unfinished.first} is still being saved. Try again when it is done.');
+    return false;
+  }
+
+  Future<T> _finishFirst<T>(String name, Future<T> Function() action) async {
+    _unfinished.add(name);
+    try {
+      return await action();
+    } finally {
+      _unfinished.remove(name);
     }
   }
 
@@ -370,15 +386,10 @@ class _WorkspaceState extends State<Workspace> {
     return await _library.previewTransferImport(candidate);
   }
 
-  Future<TransferImportResult> _saveImport(TransferMerge merge, [GitHubDestination? githubDestination]) =>
-      _whileBlocked(() async {
-        _importsSaving++;
-        try {
-          return await _library.importTransfer(merge, githubDestination: githubDestination);
-        } finally {
-          _importsSaving--;
-        }
-      });
+  Future<TransferImportResult> _saveImport(TransferMerge merge, [GitHubDestination? githubDestination]) => _finishFirst(
+    'import',
+    () => _whileBlocked(() => _library.importTransfer(merge, githubDestination: githubDestination)),
+  );
 
   TransferImportResult _transferResult(
     List<TransferIssue> skipped, {
@@ -461,8 +472,8 @@ class _WorkspaceState extends State<Workspace> {
       libraryPath: openPath.substring(0, openPath.length - canvasFileSuffix.length).split('/'),
       onOpenLibrary: _showPicker,
       onImport: _import,
-      onExportCanvas: _library.exportCanvas,
-      onExportLibrary: _library.exportLibrary,
+      onExportCanvas: () => _finishFirst('export', _library.exportCanvas),
+      onExportLibrary: () => _finishFirst('export', _library.exportLibrary),
       readClipboard: widget.readClipboard,
       writeClipboardText: widget.writeClipboardText,
       syncSettings: github == null ? _publisher?.settings ?? platform.syncNotice : GitHubSyncSettings(sync: github),

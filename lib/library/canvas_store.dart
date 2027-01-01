@@ -32,7 +32,7 @@ final class LibraryChange {
   const LibraryChange(
     this.library, {
     this.documents = const {},
-    this.replaced = const {},
+    this.expected = const {},
     this.committed = const {},
     this.open,
   });
@@ -42,9 +42,9 @@ final class LibraryChange {
   /// The contents of every new and replaced canvas, by canvas ID.
   final Map<String, CanvasDocument> documents;
 
-  /// The stored text that someone agreed to replace, by canvas ID. If a canvas holds another one by now, the change
-  /// fails with a [CanvasChanged].
-  final Map<String, String> replaced;
+  /// The stored text that someone agreed to replace or delete, by canvas ID. If a canvas has other content by now, the
+  /// change fails with a [CanvasChanged].
+  final Map<String, String> expected;
 
   /// The document of every new GitHub baseline, by canvas ID.
   final Map<String, CanvasDocument> committed;
@@ -66,12 +66,13 @@ final class StoredCanvases {
   CanvasDocument document(String id) => decodeStoredCanvas(text(id));
 }
 
-/// A canvas is not the one that someone agreed to replace.
+/// A canvas is not the one that someone agreed to replace or delete.
 final class CanvasChanged implements Exception {
   const CanvasChanged();
 }
 
 CanvasDocument decodeStoredCanvas(String text) => CanvasDocument.fromJson(jsonDecode(text));
+String encodeStoredCanvas(CanvasDocument document) => jsonEncode(document.toJson());
 
 // ---------- Store ----------
 
@@ -129,7 +130,7 @@ abstract class CanvasStore {
 
   /// Returns false if [claim] is gone. Then nothing was written.
   Future<bool> saveDocument(Claim claim, CanvasDocument document) {
-    final text = _encode(document);
+    final text = encodeStoredCanvas(document);
     return transaction((records) async {
       if (await records.read(RecordKind.claims, claim.canvasId) != claim.token) return false;
       records.put(RecordKind.documents, claim.canvasId, text);
@@ -161,8 +162,9 @@ abstract class CanvasStore {
         throw ArgumentError('Every new GitHub baseline needs its document');
       }
 
-      for (final MapEntry(key: id, value: text) in change.replaced.entries) {
-        if (await records.read(RecordKind.documents, id) != text) throw const CanvasChanged();
+      for (final MapEntry(key: id, value: text) in change.expected.entries) {
+        final now = await records.read(RecordKind.documents, id);
+        if (now == null || !_hasSameContent(now, text)) throw const CanvasChanged();
       }
 
       final deleted = before.difference(after);
@@ -172,10 +174,10 @@ abstract class CanvasStore {
           ..delete(RecordKind.committed, id);
       }
       for (final MapEntry(key: id, value: document) in documents.entries) {
-        records.put(RecordKind.documents, id, _encode(document));
+        records.put(RecordKind.documents, id, encodeStoredCanvas(document));
       }
       for (final MapEntry(key: id, value: document) in committed.entries) {
-        records.put(RecordKind.committed, id, _encode(document));
+        records.put(RecordKind.committed, id, encodeStoredCanvas(document));
       }
       for (final id in {...deleted, ...documents.keys}) {
         if (await records.read(RecordKind.claims, id) != null) records.delete(RecordKind.claims, id);
@@ -261,5 +263,14 @@ Set<String> _baselineIds(CanvasLibrary? library) => {
     if (file.githubBaseline != null) file.id,
 };
 
-String _encode(CanvasDocument document) => jsonEncode(document.toJson());
+/// A moved view is no other content. A text that nobody can read equals only itself.
+bool _hasSameContent(String a, String b) {
+  if (a == b) return true;
+  try {
+    return decodeStoredCanvas(a).hasSameContentAs(decodeStoredCanvas(b));
+  } on FormatException {
+    return false;
+  }
+}
+
 FormatException _missing(String id) => FormatException('Canvas has no document: $id');

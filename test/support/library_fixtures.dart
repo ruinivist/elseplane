@@ -259,12 +259,16 @@ class TestAttachmentStore extends AttachmentStore {
 class TestProjectFiles implements CanvasProjectFiles {
   ({Uint8List bytes, String name, String mimeType})? saved;
 
+  /// Holds each save until it completes.
+  Completer<void>? saving;
+
   @override
   Future<({String name, Uint8List bytes})?> open() async => null;
 
   @override
   Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async {
     saved = (bytes: bytes, name: suggestedName, mimeType: mimeType);
+    await saving?.future;
     return false;
   }
 }

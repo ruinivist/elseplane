@@ -28,30 +28,18 @@ enum OpenCanvasState {
   deleted,
 }
 
+/// What a person looks at while agreeing to delete something.
+typedef SeenLibrary = ({CanvasLibrary library, StoredCanvases? stored, Claim? claim});
+
 /// The open canvas is the only thing that may be unsaved. The store decides whether this window may still save it.
 class LibraryController extends ChangeNotifier {
   LibraryController({
-    required CanvasStore store,
-    required Attachments attachments,
-    required CanvasProjectFiles files,
-    VoidCallback? endField,
-    ValueChanged<String>? report,
-  }) : // Public names cannot use private initializing formals.
-       // Public named parameters must stay separate from private fields.
-       // ignore: prefer_initializing_formals
-       _store = store,
-       // Public names cannot use private initializing formals.
-       // ignore: prefer_initializing_formals
-       _attachments = attachments,
-       // Public names cannot use private initializing formals.
-       // ignore: prefer_initializing_formals
-       _files = files,
-       // Public names cannot use private initializing formals.
-       // ignore: prefer_initializing_formals
-       _endField = endField,
-       // Public names cannot use private initializing formals.
-       // ignore: prefer_initializing_formals
-       _report = report {
+    required this._store,
+    required this._attachments,
+    required this._files,
+    this._endField,
+    this._report,
+  }) {
     _stored = _document;
     _changedElsewhere = _store.changedElsewhere.listen((_) => unawaited(look()));
   }
@@ -79,6 +67,7 @@ class LibraryController extends ChangeNotifier {
 
   /// The canvas that this window opened last. The open canvas is another one until it is stored for the first time.
   Claim? _claim;
+  Claim? get claim => _claim;
   bool get _isStored => _claim?.canvasId == _openId;
   OpenCanvasState _state = OpenCanvasState.open;
 
@@ -112,6 +101,12 @@ class LibraryController extends ChangeNotifier {
 
   /// Every canvas as stored, without unsaved work. Null if nothing is saved yet.
   Future<StoredCanvases?> readStored() => _store.readAll();
+
+  /// What [delete] needs. Call it before asking, because another window may save newer work meanwhile.
+  Future<SeenLibrary> see() async {
+    final (library, claim) = (_library, _claim);
+    return (library: library, stored: await readStored(), claim: claim);
+  }
 
   // ---------- Opening ----------
 
@@ -366,13 +361,20 @@ class LibraryController extends ChangeNotifier {
   Future<void> move(String id, {required String? parentId, String? beforeId}) =>
       _change((library) => LibraryChange(library.move(id, parentId: parentId, beforeId: beforeId)));
 
-  /// Deletes a canvas or a folder with everything in it, unless another window added something that [seen] lacks. If the
-  /// open canvas goes too, opens the first one left, or a new one.
-  Future<void> delete(String id, {required CanvasLibrary seen}) => _change((library) {
-    final deleted = library.idsWithin(library.file(id).id);
-    if (!seen.idsWithin(id).containsAll(deleted)) {
-      throw const FormatException('This folder changed in another window. Check it and delete it again.');
+  /// Deletes a canvas or a folder with everything in it, unless another window added something or saved newer work since
+  /// [seen]. If the open canvas goes too, opens the first one left, or a new one.
+  Future<void> delete(String id, {required SeenLibrary seen}) async {
+    try {
+      await _change((library) => _deletion(library, id, seen));
+    } on CanvasChanged {
+      final kind = seen.library.file(id).isFolder ? 'folder' : 'canvas';
+      throw LibraryRefusal('This $kind changed in another window. Check it and delete it again.');
     }
+  }
+
+  LibraryChange _deletion(CanvasLibrary library, String id, SeenLibrary seen) {
+    final deleted = library.idsWithin(library.file(id).id);
+    if (!seen.library.idsWithin(id).containsAll(deleted)) throw const CanvasChanged();
     var remaining = library.copyWith(files: library.files.where((file) => !deleted.contains(file.id)).toList());
     final blank = remaining.canvases.isEmpty
         ? LibraryEntry(id: const Uuid().v4(), name: remaining.freeName('Untitled'), isFolder: false)
@@ -382,9 +384,20 @@ class LibraryController extends ChangeNotifier {
     return LibraryChange(
       remaining.hasCanvas(remaining.currentId) ? remaining : remaining.copyWith(currentId: open),
       documents: {?blank?.id: CanvasDocument.empty()},
+      expected: {
+        for (final canvas in library.canvases)
+          if (deleted.contains(canvas.id)) canvas.id: ?_seenText(canvas.id, seen),
+      },
       open: deleted.contains(_openId) ? open : null,
     );
-  });
+  }
+
+  /// The stored text that the person saw. As long as this window has kept its canvas, that is what it stored last.
+  String? _seenText(String id, SeenLibrary seen) {
+    if (id == _openId && _state == OpenCanvasState.open && _claim == seen.claim) return encodeStoredCanvas(_stored!);
+    final stored = seen.stored;
+    return stored != null && stored.library.hasCanvas(id) ? stored.text(id) : null;
+  }
 
   void _checkName(CanvasLibrary library, String name, String? parentId, {required bool isFolder, String? exceptId}) {
     final error = library.nameError(name, parentId, exceptId: exceptId, isFolder: isFolder);
@@ -419,9 +432,9 @@ class LibraryController extends ChangeNotifier {
           throw LibraryRefusal(error.message);
         }
       }, leaving: _claim);
-    } on LibraryRefusal catch (error, stackTrace) {
+    } on Exception catch (error, stackTrace) {
       // Another window may have changed what the person sees.
-      await _look();
+      if (error is LibraryRefusal || error is CanvasChanged) await _look();
       Error.throwWithStackTrace(error, stackTrace);
     }
     if (result.opened case final opened?) {
@@ -490,7 +503,7 @@ class LibraryController extends ChangeNotifier {
           return LibraryChange(
             change.library,
             documents: change.documents,
-            replaced: {for (final (:id, :text) in merge.overwrites.values) id: ?text},
+            expected: {for (final (:id, :text) in merge.overwrites.values) id: ?text},
             committed: change.committed,
             open: change.open,
           );

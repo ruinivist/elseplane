@@ -235,7 +235,8 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
   }
 
   Future<void> _delete(LibraryEntry file) async {
-    final seen = _library;
+    // Another window may save newer work while the question is open.
+    final seen = widget.controller.see()..ignore();
     final confirmed = await showConfirmation(
       context,
       title: 'Delete “${file.name}”?',
@@ -245,7 +246,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     );
     if (!confirmed || !mounted) return;
     final openId = widget.controller.openId;
-    if (!await _save(() => widget.controller.delete(file.id, seen: seen)) || !mounted) return;
+    if (!await _save(() async => await widget.controller.delete(file.id, seen: await seen)) || !mounted) return;
     setState(() => _editing = null);
     if (widget.controller.openId != openId) Navigator.of(context).pop();
   }

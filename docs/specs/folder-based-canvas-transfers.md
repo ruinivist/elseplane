@@ -208,8 +208,8 @@ The library import is an additive union:
   import writes. Saves of edits made before the import are not rolled back.
 - Merge into the library as it is when the import is saved, so files that were added,
   renamed or moved since the confirmation are kept. Replace only confirmed canvases.
-  If another canvas is in the way by then, save no metadata and say **Library changed
-  during import**. This is a publication failure, and files already stored remain.
+  If another canvas is in the way by then, or a confirmed one has newer work from
+  another window, save no metadata and say **Library changed during import**. This is a publication failure, and files already stored remain.
 - Store available referenced files in path order before saving metadata. A stored
   reference never gets different bytes. If a name already holds another file,
   store the new one under a name made from its contents, and use that name in the

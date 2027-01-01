@@ -41,6 +41,7 @@ class GitHubSync extends ChangeNotifier {
     required this.attachments,
     required this.notifications,
     required this.whileBlocked,
+    required this.mayLeave,
     required this.prepareImport,
     required this.applyImport,
     required String appSlug,
@@ -59,6 +60,9 @@ class GitHubSync extends ChangeNotifier {
 
   /// Blocks the canvas while an action runs.
   final Future<void> Function(Future<void> Function() action) whileBlocked;
+
+  /// Whether nothing would be cut off by leaving the page. Otherwise tells the person why.
+  final bool Function() mayLeave;
   final Future<TransferMerge?> Function(TransferSource source, bool Function() isCurrent) prepareImport;
   final Future<TransferImportResult> Function(
     TransferMerge merge,
@@ -183,7 +187,7 @@ class GitHubSync extends ChangeNotifier {
       } on Object {
         return _report('Could not save canvas. GitHub authorization was not started.');
       }
-      if (!_disposed) navigate(authorization);
+      if (!_disposed && mayLeave()) navigate(authorization);
     });
   });
 
@@ -365,7 +369,7 @@ class GitHubSync extends ChangeNotifier {
       () async {
         final repo = _readableRepository!;
         final saved = destination!;
-        final (id, path, document) = (library.openId, library.openPath, library.captureDocument());
+        final (claim, id, path, seen) = (library.claim, library.openId, library.openPath, library.captureDocument());
         final message = await showGitHubCommitDialog(
           context,
           repository: repo.fullName,
@@ -373,12 +377,12 @@ class GitHubSync extends ChangeNotifier {
           newPath: path,
         );
         if (_disposed || message == null) return;
-        // Commit only what the person saw when they asked for it, and nothing that another window has newer.
+        // Another window may have taken the canvas and given it back with other content behind the dialog.
         final unchanged =
             await library.look() &&
             library.state == OpenCanvasState.open &&
             library.openId == id &&
-            library.document.hasSameContentAs(document);
+            (library.claim == claim || library.document.hasSameContentAs(seen));
         if (_disposed) return;
         if (!unchanged) {
           notifications.show(
@@ -387,6 +391,8 @@ class GitHubSync extends ChangeNotifier {
           );
           return;
         }
+        // This window may have finished an upload meanwhile.
+        final document = library.captureDocument();
         final progress = notification = notifications.begin('Committing canvas…');
         final tree = await encodeTransfer(singleTransferCanvas(path, document), attachments);
         if (_disposed) return;
