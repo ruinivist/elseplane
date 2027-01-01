@@ -7,12 +7,12 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
-import 'package:elseplane/library/debug/demo_canvas.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/transfer/canvas_project_files.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
-import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
+import 'package:elseplane/project/canvas_project_files.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer_zip.dart';
+import 'package:elseplane/project/demo_canvas.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 

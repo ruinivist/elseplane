@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:path/path.dart' as p;
 

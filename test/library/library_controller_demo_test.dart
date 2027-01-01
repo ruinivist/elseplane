@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/debug/demo_canvas.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
-import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer_zip.dart';
+import 'package:elseplane/project/demo_canvas.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/library_fixtures.dart';

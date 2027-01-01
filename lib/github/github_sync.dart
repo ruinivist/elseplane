@@ -11,7 +11,7 @@ import 'package:elseplane/github/github_installation.dart';
 import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/widgets.dart';
 

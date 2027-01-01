@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 
 /// Reads a ZIP transfer after validating all headers. Unpacks a file only when it is read.
 final class ZipTransferSource implements TransferSource {

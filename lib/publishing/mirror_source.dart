@@ -4,7 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 
 /// Keeps a portable inventory, materializing only one file at a time.
 final class MirrorSource {

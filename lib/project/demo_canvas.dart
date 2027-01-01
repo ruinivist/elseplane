@@ -1,8 +1,8 @@
 // Loads the bundled demo project for debug builds.
-// Used by the canvas picker to populate a new canvas.
+// Used by the library to create the Demo canvas.
 
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
-import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 

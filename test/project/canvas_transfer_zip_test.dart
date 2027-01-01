@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
-import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/error_matchers.dart';
+import '../support/error_matchers.dart';
 
 void main() {
   test('ZIP round-trip retains literal paths, bytes, and explicit empty directories', () async {

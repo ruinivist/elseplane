@@ -7,7 +7,7 @@ import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/transfer/canvas_project_files.dart';
+import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/theme/theme_data.dart';

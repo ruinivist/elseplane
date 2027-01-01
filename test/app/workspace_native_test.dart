@@ -13,7 +13,7 @@ import 'package:elseplane/github/github_sync_settings.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/library_store_native.dart';
-import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
+import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';

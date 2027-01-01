@@ -7,7 +7,7 @@ library;
 import 'dart:js_interop';
 import 'dart:typed_data';
 
-import 'package:elseplane/library/transfer/canvas_project_files.dart';
+import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 

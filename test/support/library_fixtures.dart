@@ -12,8 +12,8 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_store.dart';
-import 'package:elseplane/library/transfer/canvas_project_files.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_project_files.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 
 const testGitHubDestination = GitHubDestination(
   accountId: 1,

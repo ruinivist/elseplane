@@ -41,7 +41,7 @@ const _mediaSource = 'canvas/editor/media_source.dart';
 const _clipboard = 'canvas/editor/canvas_clipboard.dart';
 // What element types and the view both build on.
 const Set<String> _shared = {..._editing, ..._input, ..._widgets, _resources, _mediaSource, 'attachments', ..._ui};
-const Set<String> _library = {'library', 'library/transfer', 'attachments', ..._document};
+const Set<String> _library = {'library', 'project', 'attachments', ..._document};
 
 // ---------- Tables ----------
 
@@ -70,9 +70,8 @@ final Map<String, Set<String>> _mayImport = {
   _clipboard: {..._editing, _mediaSource, 'attachments'},
   'canvas/editor': {..._shared, ..._elementTypes, ..._search, _clipboard},
   'canvas/editor/previews': {..._shared, ..._elementTypes, 'ui/previews'},
-  'library/transfer': {'attachments', ..._document},
-  'library/debug': {'library/transfer'},
-  'library': {..._library, 'library/debug'},
+  'project': {'attachments', ..._document},
+  'library': _library,
   'library/widgets': {..._library, ..._ui},
   'library/previews': {..._library, 'library/widgets', ..._ui, 'ui/previews'},
   'github': {..._library, ..._ui},
@@ -89,7 +88,7 @@ const Map<(String, String), String> _exceptions = {
   ('canvas/editor/elements/text', _clipboard): 'Text fields share the paste code.',
   ('canvas/editor/elements/text', 'canvas/editor/elements/code/code_language.dart'): 'Code in Text is highlighted too.',
   ('canvas/editor/elements/shape', 'canvas/editor/elements/text'): 'Shape labels use the Markdown field and preview.',
-  ('library/transfer/canvas_transfer.dart', 'library/canvas_library.dart'): 'It encodes files from a whole library.',
+  ('project/canvas_transfer.dart', 'library/canvas_library.dart'): 'It encodes files from a whole library.',
 };
 
 /// The only outside libraries these may import.

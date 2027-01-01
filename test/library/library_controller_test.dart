@@ -7,7 +7,7 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/error_matchers.dart';

@@ -9,7 +9,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/github/github_share_link.dart' show isValidGitHubBranch, isValidGitHubRepositoryName;
 import 'package:elseplane/github/transfer_timeout.dart';
 import 'package:elseplane/library/github_metadata.dart';
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:http/http.dart' as http;
 
 const Duration _discoveryTimeout = Duration(seconds: 60);

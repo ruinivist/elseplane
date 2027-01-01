@@ -1,4 +1,4 @@
-import 'package:elseplane/library/transfer/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 
 const _canvasSuffix = '.canvas.json';
 
