@@ -108,7 +108,11 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     );
     if (!mounted) return false;
     if (!saved) {
-      if (_editingGone) setState(() => _editing = null);
+      if (_editingGone) {
+        setState(() => _editing = null);
+      } else {
+        _nameFocus.requestFocus();
+      }
       return false;
     }
     setState(() => _editing = null);

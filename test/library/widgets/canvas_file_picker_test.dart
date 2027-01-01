@@ -168,6 +168,40 @@ void main() {
     }
   });
 
+  testWidgets('naming a folder goes on when another window adds files', (tester) async {
+    final store = _withNext();
+    await pumpCanvas(tester, store);
+    final other = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
+    addTearDown(other.dispose);
+    await other.load();
+    await _open(tester);
+    await tester.tap(find.byTooltip('New folder'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Tak');
+
+    await other.create(testFolder('first', 'First').entry, open: false);
+    store.announce();
+    await tester.pumpAndSettle();
+    expect(find.text('First'), findsOneWidget);
+    expect(tester.testTextInput.hasAnyClients, isTrue, reason: 'typing must still reach the field');
+
+    await other.create(testFolder('taken', 'Taken').entry, open: false);
+    await tester.enterText(find.byType(TextField), 'Taken');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('This name is already in use'), findsOneWidget);
+    expect(tester.testTextInput.hasAnyClients, isTrue, reason: 'typing must still reach the field');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(store.library.files.where((file) => file.name == 'Taken'), hasLength(1));
+  });
+
   testWidgets('switching identical documents still resets tool choice and undo', (tester) async {
     final store = _withNext();
     await pumpCanvas(tester, store);

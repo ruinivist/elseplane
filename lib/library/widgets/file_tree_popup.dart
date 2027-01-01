@@ -271,6 +271,8 @@ class _FileTreePopupState extends State<FileTreePopup> {
     final isSelected = !isFolder && widget.selectedId == node.id;
 
     return Column(
+      // The list can change while a name is typed. The field and its focus stay with the row.
+      key: ValueKey(node.id),
       mainAxisSize: MainAxisSize.min,
       children: [
         TreeDropRow(
