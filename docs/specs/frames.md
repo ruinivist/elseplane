@@ -153,8 +153,8 @@ Additional membership rules:
 ### Stacking order and selective glass
 
 - **Usual Arrange flow:** frames live in the same single back-to-front element
-  list and use the existing Arrange flow (no separate frame band and no changes
-  to `infinite_lazy_grid`'s `arrangedOrder`).
+  list and use the same `CanvasLayout.arrangedOrder` as every other element (no
+  separate frame band).
 - **Back default, no promotion, no foreground lift:** new frames insert at the
   back (index `0`) with `autoArrange = false` fixed (never promoted on click or
   drag). The temporary lift while typing skips frames, so renaming a frame never

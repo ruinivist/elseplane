@@ -1,5 +1,4 @@
-// Calculates saved element translation and bounds from supplied layout measurements.
-// Used by editor movement and clipboard placement without constructing views.
+// Moves saved elements and works out their bounds from given title and media sizes.
 
 import 'dart:math' as math;
 import 'dart:ui';

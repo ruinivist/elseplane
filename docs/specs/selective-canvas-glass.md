@@ -53,8 +53,7 @@ Exclude frames entirely from backdrop detection, including their tabs and border
   behind the glass is still softened. Moving a block across those backdrops,
   or changing stack order, does not leave a stale unblurred state.
 - Generic and rich link cards and the inline URL card can skip blur over
-  clear canvas. An inline URL card wrapped to three lines still blurs content
-  behind its lower edge and counts as earlier paint for cards above it.
+  clear canvas. An inline URL card counts as earlier paint for cards above it.
   The floating URL editor keeps live blur.
 - Unknown bounds retain blur. Card and PDF blocks always use the opaque fill,
   whatever is behind them. Transparent backgrounds and other glass surfaces
