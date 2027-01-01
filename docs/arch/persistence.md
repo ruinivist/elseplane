@@ -115,7 +115,8 @@ Opening a covered canvas again keeps the editor and its Undo if the stored conte
 what the editor shows. File actions check the latest list, and the picker shows why one
 was refused. Deleting a folder is refused if it holds something that was not in the list
 when the person confirmed. An import that finishes in a covered window is kept, but does
-not take its canvas back.
+not take its canvas back. An import stops if another window saved newer work in a canvas
+that it would replace, and a commit stops if the canvas changed while its dialog was open.
 
 Known limits:
 

@@ -381,7 +381,7 @@ class GitHubSync extends ChangeNotifier {
         if (_disposed || !context.mounted || !canCommit || library.state != OpenCanvasState.open) return;
         final repo = _readableRepository!;
         final saved = destination!;
-        final (id, path) = (library.openId, library.openPath);
+        final (id, path, document) = (library.openId, library.openPath, library.document);
         final message = await showGitHubCommitDialog(
           context,
           repository: repo.fullName,
@@ -389,10 +389,20 @@ class GitHubSync extends ChangeNotifier {
           newPath: path,
         );
         if (_disposed || message == null) return;
-        // Another window may have taken the canvas since, and would hold newer work.
-        await library.look();
-        if (_disposed || library.state != OpenCanvasState.open || library.openId != id) return;
-        final document = library.document;
+        // Commit only what the person saw when they asked for it, and nothing that another window has newer.
+        final unchanged =
+            await library.look() &&
+            library.state == OpenCanvasState.open &&
+            library.openId == id &&
+            library.document.hasSameContentAs(document);
+        if (_disposed) return;
+        if (!unchanged) {
+          notifications.show(
+            'Nothing was committed, because this canvas may have changed in another window. Check it and commit again.',
+            severity: NotificationSeverity.warning,
+          );
+          return;
+        }
         final progress = notification = notifications.begin('Committing canvas…');
         final tree = await encodeTransfer(singleTransferCanvas(path, document), attachments);
         if (_disposed) return;

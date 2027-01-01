@@ -111,15 +111,19 @@ final class TransferIssue {
   final String reason;
 }
 
+/// A canvas as it was stored when the person agreed to replace it. An untouched first canvas has no text yet.
+typedef ReplacedCanvas = ({String id, String? text});
+
 /// An import, and the canvases of the library that it replaces.
 final class TransferMerge {
-  TransferMerge({required this.candidate, required Map<String, String> overwrites})
+  TransferMerge({required this.candidate, required Map<String, ReplacedCanvas> overwrites})
     : overwrites = Map.unmodifiable(overwrites);
 
   final TransferImport candidate;
 
-  /// The ID of each replaced canvas by its path. By the time the import runs, another canvas may have that path.
-  final Map<String, String> overwrites;
+  /// Each replaced canvas by its path. By the time the import runs, it may hold newer work, or another canvas may have
+  /// that path.
+  final Map<String, ReplacedCanvas> overwrites;
   Set<String> get overwritePaths => overwrites.keys.toSet();
 }
 

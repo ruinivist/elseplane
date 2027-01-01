@@ -325,6 +325,21 @@ void main() {
     expect((second.state, second.document), (OpenCanvasState.open, _text('imported')));
   });
 
+  test('an import does not replace work that another window saved after the confirmation', () async {
+    await first.openCanvas('other');
+    final merge = await first.previewTransferImport(
+      testTransferImport(canvases: {'Folder/Plan.canvas.json': _text('imported')}),
+    );
+    await second.openCanvas('plan');
+    second.update(_text('newer'));
+    await second.save();
+
+    final result = await first.importTransfer(merge);
+    expect(result.failure?.reason, 'Library changed during import');
+    expect(store.document('plan'), _text('newer'));
+    expect((second.state, second.document), (OpenCanvasState.open, _text('newer')));
+  });
+
   test('a commit that finishes in a window without the canvas is known in the other one', () async {
     const baseline = (destination: testGitHubDestination, path: 'Folder/Plan.canvas.json');
     await first.look();

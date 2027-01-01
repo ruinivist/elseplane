@@ -436,10 +436,19 @@ class LibraryController extends ChangeNotifier {
   Future<TransferMerge> previewTransferImport(TransferImport candidate) async {
     await look();
     await save();
-    return TransferMerge(candidate: candidate, overwrites: _merge(_library, candidate).overwrites);
+    final overwrites = _merge(_library, candidate).overwrites;
+    final stored = overwrites.isEmpty ? null : await readStored();
+    return TransferMerge(
+      candidate: candidate,
+      overwrites: overwrites.map((path, id) {
+        final isStored = stored != null && stored.library.hasCanvas(id);
+        return MapEntry(path, (id: id, text: isStored ? stored.text(id) : null));
+      }),
+    );
   }
 
-  /// Adds the canvases and folders of [merge] to the library. It replaces only the canvases that [merge] names.
+  /// Adds the canvases and folders of [merge] to the library. It replaces only the canvases that [merge] names, and only
+  /// while they hold what they held then.
   Future<TransferImportResult> importTransfer(TransferMerge merge, {GitHubDestination? githubDestination}) async {
     final candidate = merge.candidate;
     TransferImportResult result({bool saved = false, TransferFailure? failure}) => TransferImportResult(
@@ -465,10 +474,16 @@ class LibraryController extends ChangeNotifier {
             documents: documents,
             githubDestination: githubDestination,
           );
-          if (overwrites.entries.any((entry) => merge.overwrites[entry.key] != entry.value)) {
-            throw const _UnconfirmedOverwrite();
+          if (overwrites.entries.any((entry) => merge.overwrites[entry.key]?.id != entry.value)) {
+            throw const CanvasChanged();
           }
-          return change;
+          return LibraryChange(
+            change.library,
+            documents: change.documents,
+            replaced: {for (final (:id, :text) in merge.overwrites.values) id: ?text},
+            committed: change.committed,
+            open: change.open,
+          );
         });
         return result(saved: true);
       } on _AttachmentNotStored catch (error) {
@@ -482,7 +497,7 @@ class LibraryController extends ChangeNotifier {
       } on Object catch (error) {
         return result(
           failure: TransferFailure(
-            reason: error is _UnconfirmedOverwrite ? 'Library changed during import' : 'Library save failed',
+            reason: error is CanvasChanged ? 'Library changed during import' : 'Library save failed',
             stage: TransferFailureStage.publication,
           ),
         );
@@ -627,11 +642,6 @@ class LibraryController extends ChangeNotifier {
 /// A file action that the latest list does not allow. The person reads [message].
 final class LibraryRefusal extends FormatException {
   const LibraryRefusal(super.message);
-}
-
-/// Another window added a canvas where the import would put one.
-final class _UnconfirmedOverwrite implements Exception {
-  const _UnconfirmedOverwrite();
 }
 
 final class _AttachmentNotStored implements Exception {

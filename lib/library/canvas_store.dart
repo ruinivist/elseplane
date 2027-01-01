@@ -29,12 +29,22 @@ typedef OpenedCanvas = ({Claim claim, CanvasDocument document, CanvasDocument? c
 
 /// What [CanvasStore.change] writes. Canvases missing from the new list are deleted.
 final class LibraryChange {
-  const LibraryChange(this.library, {this.documents = const {}, this.committed = const {}, this.open});
+  const LibraryChange(
+    this.library, {
+    this.documents = const {},
+    this.replaced = const {},
+    this.committed = const {},
+    this.open,
+  });
 
   final CanvasLibrary library;
 
   /// The contents of every new and replaced canvas, by canvas ID.
   final Map<String, CanvasDocument> documents;
+
+  /// The stored text that someone agreed to replace, by canvas ID. If a canvas holds another one by now, the change
+  /// fails with a [CanvasChanged].
+  final Map<String, String> replaced;
 
   /// The document of every new GitHub baseline, by canvas ID.
   final Map<String, CanvasDocument> committed;
@@ -54,6 +64,11 @@ final class StoredCanvases {
   /// Equal texts hold equal documents.
   String text(String id) => _documents[id] ?? (throw _missing(id));
   CanvasDocument document(String id) => decodeStoredCanvas(text(id));
+}
+
+/// A canvas is not the one that someone agreed to replace.
+final class CanvasChanged implements Exception {
+  const CanvasChanged();
 }
 
 CanvasDocument decodeStoredCanvas(String text) => CanvasDocument.fromJson(jsonDecode(text));
@@ -144,6 +159,10 @@ abstract class CanvasStore {
       final newBaselines = _baselineIds(library).difference(_baselineIds(latest));
       if (!committed.keys.toSet().containsAll(newBaselines)) {
         throw ArgumentError('Every new GitHub baseline needs its document');
+      }
+
+      for (final MapEntry(key: id, value: text) in change.replaced.entries) {
+        if (await records.read(RecordKind.documents, id) != text) throw const CanvasChanged();
       }
 
       final deleted = before.difference(after);

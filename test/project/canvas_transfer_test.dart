@@ -29,7 +29,7 @@ void main() {
 
     final merge = TransferMerge(
       candidate: candidate,
-      overwrites: {'Projects/Map.canvas.json': 'map'},
+      overwrites: {'Projects/Map.canvas.json': (id: 'map', text: null)},
     );
     expect(merge.overwrites.clear, throwsUnsupportedError);
     final result = TransferImportResult(

@@ -302,7 +302,7 @@ Future<TransferImportResult> importTransfer(TransferMerge merge, {GitHubDestinat
 
 final class TransferMerge {
   final TransferImport candidate;
-  final Map<String, String> overwrites; // canvas IDs by path, which need confirmation
+  final Map<String, ReplacedCanvas> overwrites; // ID and stored text by path, which need confirmation
 }
 ```
 
@@ -328,7 +328,7 @@ one dialog listing every colliding full path, with **Overwrite and import** and
 **Cancel**. Do not ask per canvas or ask separately about images. With no collisions, do not
 show a dialog. Cancel aborts with zero import writes. Apply
 merges the candidate again, inside the store change, into the
-latest list. If that would replace a canvas that was not confirmed, including another one that now has a confirmed path, it returns a
+latest list. If that would replace a canvas that was not confirmed, including another one that now has a confirmed path or newer work saved in another window, it returns a
 publication-stage failure and leaves stored files in place; it does not trigger
 cleanup or recalculation of overwrite choices. Other changes since the preview do
 not matter, because the merge keeps them.
