@@ -7,12 +7,12 @@ import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
+import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:elseplane/canvas/view/canvas_clipboard.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:pdfrx/pdfrx.dart';

@@ -248,11 +248,9 @@ classDiagram
 ## 4. Inside the canvas
 
 Solid arrows are imports. Dashed red arrows point back up: callbacks that
-`CanvasView` passes down, so the logic can ask the view to do things, and the
-Markdown and Media elements, which read pasted and picked files with the
-clipboard's code. To keep the lines
-readable, arrows that skip a layer are left out: `canvas_view.dart` also imports
-the input, session, search, geometry and document files directly.
+`CanvasView` passes down, so the logic can ask the view to do things. To keep the
+lines readable, arrows that skip a layer are left out: `canvas_view.dart` also
+imports the input, session, search, geometry and document files directly.
 
 ```mermaid
 flowchart TB
@@ -311,9 +309,8 @@ flowchart TB
   keys -.->|"20 callbacks"| view
   input -.->|"17 callbacks"| view
   clip -.->|"14 callbacks"| view
-  elements -.->|"reads files with it"| clip
 
-  linkStyle 24,25,26,27 stroke:#dc2626,stroke-width:2px
+  linkStyle 24,25,26 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16
@@ -322,9 +319,8 @@ flowchart TB
 ```
 
 `CanvasPage` in `app/` sits above all of this. It adds the title, the Settings
-button and the dialogs. Apart from the file reading above, imports flow one way:
-view, element UI, logic, values. The callbacks are what tie the layers back
-together.
+button and the dialogs. Imports flow one way: view, element UI, logic, values. The
+callbacks are what tie the layers back together.
 
 ### What CanvasView does today
 
@@ -608,4 +604,4 @@ Any new design should keep these:
 - Storage sits behind two small contracts, so web and Linux share everything
   above them.
 - [One test](../test/architecture/import_boundaries_test.dart) lists which folder may
-  import which, and today's exceptions.
+  import which.

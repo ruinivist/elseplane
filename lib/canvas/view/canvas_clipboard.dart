@@ -1,13 +1,13 @@
-// Encodes canvas elements and reads compatible clipboard content.
+// Encodes canvas elements and turns clipboard content into canvas edits.
 // Used by the editor's copy, cut, paste, and image insertion flows.
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
+import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
@@ -27,35 +27,6 @@ final _formatMarker = RegExp(
 );
 
 const canvasClipboardVersion = 7;
-
-const canvasImageFormats = <FileFormat, String>{
-  Formats.png: 'png',
-  Formats.jpeg: 'jpg',
-  Formats.gif: 'gif',
-  Formats.webp: 'webp',
-};
-
-// ---------- Types ----------
-
-const Map<FileFormat, String> canvasMediaFormats = {...canvasImageFormats, Formats.pdf: 'pdf'};
-
-typedef MediaFile = ({Uint8List bytes, String extension, String? name});
-typedef CanvasClipboardSnapshot = ({String? text, MediaFile? file});
-
-// ---------- Clipboard reading ----------
-
-/// Reads plain text and an image, or a PDF if [pdf] is set and there is no image.
-/// Used by canvas paste handling before interpreting internal payloads.
-Future<CanvasClipboardSnapshot> readCanvasClipboard(
-  ClipboardReader reader, {
-  required bool pdf,
-}) async {
-  final file =
-      await readCanvasFile(reader, canvasImageFormats) ??
-      (pdf ? await readCanvasFile(reader, const {Formats.pdf: 'pdf'}) : null);
-  final text = reader.canProvide(Formats.plainText) ? await reader.readValue(Formats.plainText) : null;
-  return (text: text, file: file);
-}
 
 // ---------- Element serialization ----------
 
@@ -99,35 +70,6 @@ String encodeCanvasClipboard(
   }
   validateElementRelationships(elements);
   return (elements: elements, sourceDirectory: sourceDirectory);
-}
-
-// ---------- Private helpers ----------
-
-Future<MediaFile?> readCanvasFile(DataReader? reader, Map<FileFormat, String> types) async {
-  if (reader == null) return null;
-  final formats = reader.getFormats(types.keys.toList());
-  if (formats.isEmpty) return null;
-  final format = formats.first as FileFormat;
-  final result = Completer<MediaFile?>();
-  // getFile synthesizes files from desktop file:// URIs by default.
-  final progress = reader.getFile(
-    format,
-    (file) async {
-      try {
-        validateAttachmentSize(file.fileSize ?? 0, 'File exceeds $attachmentMaximumLabel');
-        final bytes = await file.readAll();
-        validateAttachmentSize(bytes.length, 'File exceeds $attachmentMaximumLabel');
-        if (!result.isCompleted) result.complete((bytes: bytes, extension: types[format]!, name: file.fileName));
-      } on Object catch (error, stackTrace) {
-        if (!result.isCompleted) result.completeError(error, stackTrace);
-      }
-    },
-    onError: (error) {
-      if (!result.isCompleted) result.completeError(error);
-    },
-  );
-  if (progress == null && !result.isCompleted) result.complete(null);
-  return await result.future;
 }
 
 // ---------- Canvas clipboard workflow ----------

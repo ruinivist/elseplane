@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/elements/code/code_editor_resources.dart';

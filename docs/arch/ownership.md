@@ -33,6 +33,7 @@ lib/
     widgets/                          # File picker and file tree
     previews/
   attachments/
+    media_files.dart                  # Read dropped, pasted and picked files
     attachment_store.dart             # Byte-storage contract
     attachment_reference.dart        # Pure canvas-relative reference validation
     image_import.dart                 # Validate local images and PDFs before upload
@@ -52,7 +53,7 @@ empty scaffolding.
 Code folders carry a short `README.md` that says what belongs there and what
 goes elsewhere. Keep file lists and allowed imports out of it. The
 [import test](../../test/architecture/import_boundaries_test.dart) holds the
-exact imports and the remaining exceptions.
+exact imports.
 
 ## Allowed dependencies
 
@@ -74,7 +75,7 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | `library` | Document, attachment discovery, attachments, GitHub destination values, `project`, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
 | `github` | GitHub/mediator HTTP and browser APIs, library, `project` and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
 | `settings` | Flutter, theme, shared UI, canvas background values | Owns the appearance controller and Settings UI. Receives sync content and transfer callbacks. |
-| `attachments` | Byte, image and PDF primitives and platform storage | Browser imports stay in the browser implementation. |
+| `attachments` | Byte, image and PDF primitives, the system clipboard and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter, theme and `provider` | Never imports a feature. |
 | `theme` | Flutter, font and highlighting dependencies | Never imports features or app composition. |
 

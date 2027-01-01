@@ -4,11 +4,11 @@
 import 'dart:async';
 
 import 'package:elseplane/app/canvas_chrome.dart';
+import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:elseplane/canvas/view/canvas_clipboard.dart';
 import 'package:elseplane/canvas/view/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/view/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/view/canvas_tool_button.dart';

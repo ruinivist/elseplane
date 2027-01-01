@@ -5,9 +5,9 @@ import 'dart:async';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/image_import.dart';
+import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/markdown/text_markdown_images.dart';
-import 'package:elseplane/canvas/view/canvas_clipboard.dart';
 import 'package:elseplane/ui/common/paste_into_field.dart';
 import 'package:elseplane/ui/common/retained_scroll_controller.dart';
 import 'package:flutter/services.dart';

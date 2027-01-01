@@ -74,12 +74,6 @@ final Map<String, Set<String>> _mayImport = {
   'main.dart': {'*'},
 };
 
-/// Imports the table forbids but the code still needs: (file or folder, what it imports): reason.
-const Map<(String, String), String> _exceptions = {
-  ('canvas/elements/markdown', _clipboard): 'Markdown fields read pasted pictures with it.',
-  ('canvas/elements/media', _clipboard): 'Media reads picked and pasted files with it.',
-};
-
 /// The only outside libraries these may import.
 const Map<String, Set<String>> _onlyOutside = {
   'canvas/document': {..._values, 'package:json_annotation/json_annotation.dart'},
@@ -104,7 +98,6 @@ void main() {
   test('every import follows the boundary tables', () {
     final problems = <String>{};
     final usedKeys = <String>{};
-    final usedExceptions = <(String, String)>{};
 
     for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
       final path = file.path.substring('lib/'.length);
@@ -144,12 +137,7 @@ void main() {
         final targetOwner = _owner(target);
         final allowed = _mayImport[owner]!;
         if (targetOwner == owner || allowed.contains(targetOwner) || allowed.contains('*')) continue;
-        final exception = _exceptions.keys.where((a) => _covers(a.$1, path) && _covers(a.$2, target)).firstOrNull;
-        if (exception == null) {
-          problem('belongs to $targetOwner, which $owner may not import');
-        } else {
-          usedExceptions.add(exception);
-        }
+        problem('belongs to $targetOwner, which $owner may not import');
       }
     }
 
@@ -159,9 +147,6 @@ void main() {
     final named = {..._mayImport.values.expand((a) => a), ..._onlyOutside.keys, ..._noPresentation};
     for (final name in named.difference({..._mayImport.keys, '*'})) {
       problems.add('$name is named in a rule but has no entry in the table.');
-    }
-    for (final (from, to) in _exceptions.keys.toSet().difference(usedExceptions)) {
-      problems.add('The exception $from -> $to is no longer needed. Remove it.');
     }
     if (problems.isNotEmpty) fail(problems.join('\n'));
   });
@@ -188,5 +173,3 @@ String _owner(String path) {
   if (_mayImport.containsKey(source) || !source.contains('/')) return source;
   return source.substring(0, source.lastIndexOf('/'));
 }
-
-bool _covers(String rule, String path) => path == rule || path.startsWith('$rule/');

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
 import 'package:elseplane/canvas/elements/media/media_link_card.dart';
@@ -12,7 +13,6 @@ import 'package:elseplane/canvas/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/elements/media/pdf_reader.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:elseplane/canvas/view/canvas_clipboard.dart';
 import 'package:elseplane/canvas/widgets/block_title_tab.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/widgets/selection_ring.dart';
