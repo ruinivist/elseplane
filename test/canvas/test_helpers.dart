@@ -345,6 +345,7 @@ extension SessionFixture on EditorSession {
 /// Sets up editor fixtures through the same operations used by presentation.
 /// Keeps tests from writing presentation snapshots directly.
 extension CanvasModelFixture on ElementResources {
+  Offset get canvasPosition => session.layout.bounds(data).topLeft;
   void setSelected({required bool value}) =>
       session.setSelection(value ? {...session.selectedIds, data.id} : ({...session.selectedIds}..remove(data.id)));
   void moveBy(Offset delta) {

@@ -1,8 +1,6 @@
 // Retains code controllers and synchronizes accepted editor snapshots.
 // Used by code views, clipboard insertion, and editing controls.
 
-import 'dart:math' as math;
-
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
@@ -42,17 +40,6 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
   late final fields = {EditorField.source: focusNode, EditorField.title: titleFocusNode};
 
   // ---------- Geometry and language ----------
-
-  @override
-  Offset get canvasPosition {
-    // The title extends above the body without moving its rotation center.
-    const halfTitle = elementTitleHeight / 2;
-    return data.position +
-        Offset(
-          math.sin(rotation) * halfTitle,
-          -halfTitle - math.cos(rotation) * halfTitle,
-        );
-  }
 
   @override
   Size get canvasSize => Size(size.width, size.height + elementTitleHeight);

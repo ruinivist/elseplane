@@ -29,9 +29,6 @@ class TextEditorResources extends ElementResources<TextElementData> {
   late final fields = {EditorField.markdown: field.focusNode};
 
   @override
-  Offset get canvasPosition => data.position;
-
-  @override
   Size get canvasSize => data.size;
 
   @override

@@ -45,8 +45,5 @@ class PenResources extends ElementResources<PenElementData> {
   }
 
   @override
-  Offset get canvasPosition => data.position + bounds.topLeft;
-
-  @override
   Size get canvasSize => bounds.size;
 }

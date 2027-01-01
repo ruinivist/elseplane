@@ -70,7 +70,6 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
   @protected
   void synchronizeData(T previous, {required bool restored}) {}
 
-  Offset get canvasPosition;
   Size get canvasSize;
 
   // ---------- Text fields ----------
