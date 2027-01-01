@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store_native.dart';
 import 'package:elseplane/attachments/attachments.dart';
@@ -17,6 +18,7 @@ import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:elseplane/sync/github/github_sync_settings.dart';
+import 'package:elseplane/sync/sync.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -196,6 +198,40 @@ void main() {
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
     expect(await tester.runAsync(tester.binding.handleRequestAppExit), AppExitResponse.exit);
     expect(store.library.canvasPaths, contains('New.canvas.json'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('closing stops for work that starts while it saves', (tester) async {
+    final store = TestCanvasStore();
+    late SyncHost host;
+    Sync createSync(SyncHost lent) {
+      host = lent;
+      return Sync(changes: ChangeNotifier(), start: () => false, settings: const SizedBox(), dispose: () {});
+    }
+
+    await tester.pumpWidget(
+      ElseplaneApp(
+        services: testServices(library: store, createSync: createSync),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final save = store.pauseNextSave();
+    canvasSession(tester).setBackground(CanvasBackgroundKind.plain);
+    final closing = tester.binding.handleRequestAppExit();
+    await tester.pump();
+    expect(save.started.isCompleted, isTrue);
+    final commit = Completer<void>();
+    unawaited(host.finishFirst('Still committing.', () => commit.future));
+    save.release.complete();
+    await tester.pumpAndSettle();
+    expect(await closing, AppExitResponse.cancel);
+    expect(find.text('Still committing. Try again when it is done.'), findsOneWidget);
+
+    commit.complete();
+    await tester.pump();
+    final again = tester.binding.handleRequestAppExit();
+    await tester.pumpAndSettle();
+    expect(await again, AppExitResponse.exit);
     await tester.pumpWidget(const SizedBox());
   });
 

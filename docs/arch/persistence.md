@@ -153,8 +153,8 @@ per-file digests,
 interrupted writes and pending push information in private `publishing.json`.
 Saving never waits for publication. The mirror shares
 portable encoding with ZIP but processes one file at a time. A manual commit
-pins the mirror through index and commit verification. Neither the commit nor the
-network push is required for application exit.
+pins the mirror through index and commit verification. The app waits for it before it
+closes, but never for the network push.
 
 ## Folder-based transfers
 
@@ -184,8 +184,8 @@ The library stores the selected GitHub destination. Each canvas
 can store one baseline with its account, repository, branch, canvas path and the
 document exactly as GitHub has it. That document has its own record beside the
 canvas document, so edits and renames do not rewrite it. Loading ignores the
-hashes that older baselines hold, and a canvas whose baseline has no document counts
-as changed. A missing baseline represents an uncommitted
+hashes that older baselines hold, and a canvas whose baseline has no readable
+document counts as changed. A missing baseline represents an uncommitted
 canvas once a destination is selected. Portable transfers contain no GitHub
 metadata.
 

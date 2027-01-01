@@ -103,6 +103,8 @@ class _WorkspaceState extends State<Workspace> {
         _notifications.showError('Could not save canvas. Try closing again.');
         return AppExitResponse.cancel;
       }
+      // Something else may have started during the save.
+      if (!_mayLeave()) return AppExitResponse.cancel;
       _editor?.endLifetime();
       await platform.closeLibrary(widget.services.library);
       return AppExitResponse.exit;
