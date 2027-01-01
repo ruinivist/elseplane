@@ -1,8 +1,6 @@
 // Synchronizes retained rendering resources with accepted editor snapshots.
 // Owned by CanvasView outside lazily culled element widgets.
 
-import 'dart:ui';
-
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter/foundation.dart';
@@ -69,8 +67,6 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
 
   @protected
   void synchronizeData(T previous, {required bool restored}) {}
-
-  Size get canvasSize;
 
   // ---------- Text fields ----------
 

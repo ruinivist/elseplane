@@ -101,7 +101,6 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   double get urlPanelHeight => session.layout.urlPanelHeight;
 
-  @override
   Size get canvasSize => mediaBlockSize(data, urlPanelHeight: urlPanelHeight);
 
   // ---------- Image updates ----------

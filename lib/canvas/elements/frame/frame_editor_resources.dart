@@ -20,9 +20,6 @@ class FrameEditorResources extends ElementResources<FrameElementData> {
   @override
   late final fields = {EditorField.frameName: focusNode};
 
-  @override
-  Size get canvasSize => data.size;
-
   (String, bool, TextStyle, TextScaler, TextDirection, String, double, double, double)? _tabKey;
   late double _tabWidth;
 

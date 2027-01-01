@@ -43,7 +43,4 @@ class PenResources extends ElementResources<PenElementData> {
     }
     _measure();
   }
-
-  @override
-  Size get canvasSize => bounds.size;
 }

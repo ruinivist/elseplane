@@ -41,7 +41,6 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
 
   // ---------- Geometry and language ----------
 
-  @override
   Size get canvasSize => Size(size.width, size.height + elementTitleHeight);
 
   Size get size => data.size;

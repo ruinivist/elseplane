@@ -285,6 +285,7 @@ flowchart TB
   view --> panels
   view --> parts
   parts --> elements
+  view --> elements
   view --> types
   types --> elements
   view --> widgets
@@ -312,7 +313,7 @@ flowchart TB
   input -.->|"7 callbacks"| view
   clip -.->|"10 callbacks"| view
 
-  linkStyle 25,26,27 stroke:#dc2626,stroke-width:2px
+  linkStyle 26,27,28 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16

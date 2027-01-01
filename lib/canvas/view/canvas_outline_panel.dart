@@ -235,7 +235,12 @@ class _OutlineRow extends StatelessWidget {
       (session) => switch (session.element(id)) {
         TextElementData(:final markdown) => (markdown: markdown, frameName: null),
         FrameElementData(:final displayName) => (markdown: null, frameName: displayName),
-        _ => (markdown: null, frameName: null),
+        ShapeElementData() ||
+        CodeElementData() ||
+        MediaElementData() ||
+        PenElementData() ||
+        ArrowElementData() ||
+        null => (markdown: null, frameName: null),
       },
     );
     final label = markdown == null ? frameName : canvasOutlineLabel(markdown);

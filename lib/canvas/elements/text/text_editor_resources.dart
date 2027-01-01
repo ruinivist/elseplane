@@ -6,7 +6,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/markdown/text_markdown_field.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
-import 'package:flutter/widgets.dart';
 
 // ---------- Resources ----------
 
@@ -27,9 +26,6 @@ class TextEditorResources extends ElementResources<TextElementData> {
 
   @override
   late final fields = {EditorField.markdown: field.focusNode};
-
-  @override
-  Size get canvasSize => data.size;
 
   @override
   void synchronizeData(TextElementData previous, {required bool restored}) {

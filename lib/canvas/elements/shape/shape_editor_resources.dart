@@ -25,9 +25,6 @@ class ShapeEditorResources extends ElementResources<ShapeElementData> {
   late final fields = {EditorField.markdown: field.focusNode};
 
   @override
-  Size get canvasSize => data.size;
-
-  @override
   void fieldOpened() => field.controller.selection = TextSelection.collapsed(offset: field.controller.text.length);
 
   @override
