@@ -201,25 +201,14 @@ class _WorkspaceState extends State<Workspace> {
   // ignore: use_setters_to_change_properties
   void _registerAttachmentInvalidator(void Function(Set<String>)? invalidator) => _attachmentInvalidator = invalidator;
 
-  bool get _hasPendingViewport {
-    final view = _pendingViewport;
-    return view != null && view != _editor?.document.viewport && isValidCanvasViewport(view);
-  }
-
-  /// What the title shows about uncommitted work, including a viewport that is not saved yet.
-  ({bool uncommitted, bool canCommit}) _commitState(GitHubSync? sync) {
-    if (sync == null) return (uncommitted: false, canCommit: false);
-    final viewportDirty = _hasPendingViewport && sync.destination != null;
-    return (
-      uncommitted: sync.uncommitted || viewportDirty,
-      canCommit: sync.commitInProgress || (!sync.busy && (sync.canCommitCurrent || (viewportDirty && sync.canCommit))),
-    );
-  }
+  /// What the title shows about uncommitted work.
+  ({bool uncommitted, bool canCommit}) _commitState(GitHubSync? sync) => (
+    uncommitted: sync != null && sync.uncommitted,
+    canCommit: sync != null && (sync.commitInProgress || (!sync.busy && sync.canCommitCurrent)),
+  );
 
   void _viewportChanged(CanvasViewport view) {
-    final before = _commitState(_github);
     _pendingViewport = view;
-    if (_commitState(_github) != before) setState(() {});
     _scheduleViewportSave();
   }
 

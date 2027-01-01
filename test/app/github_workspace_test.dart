@@ -876,6 +876,9 @@ void main() {
     expect(_marker, findsNothing);
 
     canvasController(tester).scrollBy(const Offset(15, 0));
+    await tester.pump();
+    expect(_marker, findsNothing);
+    expect(_commitAction, findsNothing);
     await pumpPastSave(tester);
     expect(store.library.current.document!.viewport.offset, const Offset(15, 0));
     expect(_marker, findsNothing);
