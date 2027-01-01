@@ -22,7 +22,6 @@ final class GitHubPublicShareClient {
 
   static const int _documentMaximumBytes = 32 * 1024 * 1024;
   static const int _canvasMaximumBytes = 250 * 1000 * 1000;
-  static const _attachmentConcurrency = 8;
   static const GitHubShareFailure _canceled = GitHubShareFailure('The shared canvas request was canceled.');
 
   final http.Client _client;
@@ -39,32 +38,9 @@ final class GitHubPublicShareClient {
     }
   }
 
-  Future<void> loadAttachments(
-    GitHubShareLink link,
-    Iterable<String> fullPaths,
-    FutureOr<void> Function(String, Uint8List?) onResult,
-  ) async {
-    final paths = fullPaths.toSet().iterator;
-    GitHubShareFailure? failure;
-
-    Future<void> worker() async {
-      while (!_disposed.isCompleted && failure == null && paths.moveNext()) {
-        final path = paths.current;
-        try {
-          final bytes = await _read(link.rawUri(path), attachmentMaximumBytes, allowMissing: true);
-          if (!_disposed.isCompleted) await onResult(path, bytes);
-        } on GitHubShareFailure catch (error) {
-          failure ??= error;
-        } on FormatException {
-          failure ??= const GitHubShareFailure('The shared canvas has an invalid attachment path.');
-        }
-      }
-    }
-
-    await Future.wait(List.generate(_attachmentConcurrency, (_) => worker()));
-    if (_disposed.isCompleted) throw _canceled;
-    if (failure != null) throw failure!;
-  }
+  /// Returns null if the repository has no file at [path].
+  Future<Uint8List?> loadAttachment(GitHubShareLink link, String path) =>
+      _read(link.rawUri(path), attachmentMaximumBytes, allowMissing: true);
 
   Future<Uint8List?> _read(Uri uri, int maximumBytes, {required bool allowMissing}) async {
     if (_disposed.isCompleted) throw _canceled;

@@ -180,8 +180,9 @@ flowchart TB
   outside those widgets, so text cursors, scroll positions and images survive.
 - A GitHub share link opens [`SharedCanvas`](../lib/app/shared_canvas.dart)
   instead of `Workspace`. It reuses `CanvasPage` but provides its own session,
-  notifications and in-memory attachment store, and never touches the saved
-  library.
+  notifications and attachment store, and never touches the saved library. Its
+  store, [`GitHubShareAttachments`](../lib/github/github_share_attachments.dart),
+  downloads each file on first read and keeps it in memory.
 
 ## 3. The saved data
 

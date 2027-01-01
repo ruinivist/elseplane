@@ -10,6 +10,7 @@ import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/github/github_public_share_client.dart';
 import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
@@ -29,6 +30,7 @@ import '../canvas/test_helpers.dart';
 
 const _image = 'attachments/00000000-0000-4000-8000-000000000001.png';
 const _extraImage = 'attachments/00000000-0000-4000-8000-000000000002.png';
+const _goneImage = 'attachments/00000000-0000-4000-8000-000000000003.png';
 const _route = '/s/gh/owner/repo/Guides/Demo.canvas.json?branch=main';
 
 void main() {
@@ -36,13 +38,13 @@ void main() {
     final store = _CountingStore();
     final persistentImages = TestAttachmentStore();
     final files = _ExportFiles();
-    final firstImage = Completer<http.Response>();
-    var imageRequests = 0;
+    final images = <Completer<http.Response>>[];
     final client = MockClient((request) async {
       if (request.url.path.endsWith('.canvas.json')) return _documentResponse();
       if (request.url.path.endsWith(_extraImage)) return http.Response.bytes(onePixelPngBytes, 200);
-      imageRequests++;
-      return imageRequests == 1 ? await firstImage.future : http.Response('', 404);
+      if (request.url.path.endsWith(_goneImage)) return http.Response('', 404);
+      images.add(Completer());
+      return await images.last.future;
     });
     _setLocation(_route);
     await tester.pumpWidget(
@@ -54,8 +56,9 @@ void main() {
         createShareHttpClient: () => client,
       ),
     );
-    await pumpUntil(tester, () => find.byType(CanvasPage).evaluate().isNotEmpty && imageRequests == 1);
-    final page = tester.widget<CanvasPage>(find.byType(CanvasPage));
+    await pumpUntil(tester, () => find.byType(CanvasPage).evaluate().isNotEmpty && images.length == 1);
+    CanvasPage currentPage() => tester.widget<CanvasPage>(find.byType(CanvasPage));
+    final page = currentPage();
     final grid = tester.widget<LazyCanvas>(find.byType(LazyCanvas)).controller;
     expect(grid.offset, const Offset(30, -20));
     expect(grid.scale, 1.5);
@@ -69,27 +72,42 @@ void main() {
     expect(theme.colors.canvas, starlessLight.canvas);
     expect(canvasProvided<AppearanceController?>(tester), isNull);
     canvasSession(tester).setBackground(CanvasBackgroundKind.dotGrid);
-    await expectLater(page.onExportCanvas(), throwsFormatException);
-    expect(files.saved, isNull);
-    firstImage.complete(http.Response('failed', 503));
-    await pumpUntil(tester, () => find.text('Retry missing images').evaluate().isNotEmpty);
-    canvasSession(tester).setMarkdown('text', '![missing]($_image)\n\n![added]($_extraImage)');
-    await expectLater(page.onExportCanvas(), throwsFormatException);
+
+    final failedExport = expectLater(page.onExportCanvas!(), throwsA(isA<GitHubShareFailure>()));
     await tester.pumpAndSettle();
-    expect(imageRequests, 1);
-    expect(files.saved, isNull);
-    await tester.tap(find.text('Retry missing images').first);
+    expect(currentPage().onExportCanvas, isNull);
+    images.single.complete(http.Response('failed', 503));
     await tester.pumpAndSettle();
-    expect(imageRequests, 2);
+    await failedExport;
+    expect(find.text('Retry missing images'), findsOneWidget);
+    expect(files.saved, isNull);
+
+    canvasSession(tester).setMarkdown('text', '![image]($_image)\n\n![added]($_extraImage)\n\n![gone]($_goneImage)');
+    await expectLater(currentPage().onExportCanvas!(), throwsA(isA<GitHubShareFailure>()));
+    await tester.pumpAndSettle();
+    expect(images, hasLength(1));
+    expect(find.text('Retry missing images'), findsOneWidget);
+    await tester.tap(find.text('Retry missing images'));
+    await tester.pumpAndSettle();
+    expect(images, hasLength(2));
+    expect(find.text('Retry missing images'), findsNothing);
 
     grid.scrollBy(const Offset(15, 0));
-    expect(await page.onExportCanvas(), isTrue);
+    final export = currentPage().onExportCanvas!();
+    await tester.pumpAndSettle();
+    expect(files.saved, isNull);
+    images.last.complete(http.Response.bytes(onePixelPngBytes, 200));
+    await tester.pumpAndSettle();
+    expect(await export, isTrue);
+    expect(find.byWidgetPredicate((widget) => widget is Image && widget.image is MemoryImage), findsNWidgets(2));
+    expect(files.saved!.name, 'canvas.elseplane.zip');
+    expect(files.saved!.mimeType, 'application/zip');
     final exported = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     final canvas = exported.canvases['Guides/Demo.canvas.json']!;
     expect(canvas.background, CanvasBackgroundKind.dotGrid);
     expect(canvas.viewport, (offset: const Offset(40, -20), scale: 1.5));
     expect((canvas.elements.single as TextElementData).markdown, contains(_image));
-    expect(exported.attachmentPaths, {'Guides/$_extraImage'});
+    expect(exported.attachmentPaths, {'Guides/$_image', 'Guides/$_extraImage'});
     expect(await exported.readAttachment('Guides/$_extraImage'), onePixelPngBytes);
     expect(store.loads, 0);
     expect(store.persisted, isNull);
@@ -131,7 +149,7 @@ void main() {
       () => text.field.insertPastedImage(onePixelPngBytes, 'png'),
     );
     final pasted = canvasAttachmentPaths([text.data]).singleWhere((path) => path != _image);
-    expect(await sharedImages.read(pasted), onePixelPngBytes);
+    expect(await tester.runAsync(() => sharedImages.read(pasted)), onePixelPngBytes);
     expect(persistentImages.writes, isEmpty);
 
     sharedMessages.showError('Shared canvas message');
@@ -210,8 +228,6 @@ class _CountingStore extends TestCanvasStore {
 class _ExportFiles extends TestProjectFiles {
   @override
   Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async {
-    expect(suggestedName, 'canvas.elseplane.zip');
-    expect(mimeType, 'application/zip');
     await super.save(bytes, suggestedName: suggestedName, mimeType: mimeType);
     return true;
   }

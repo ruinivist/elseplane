@@ -29,17 +29,18 @@ Private or internal repository sharing, pinned links, folder sharing, saving a c
 ### Download a ZIP
 
 - Offer the usual current-canvas download, `canvas.elseplane.zip`, using the temporary snapshot at the time of export, including edits and newly added local images. Downloading does not save anything to the library.
-- For images referenced by that snapshot, only a confirmed `404` counts as a missing remote image. Preserve its reference and omit its bytes. Pending, failed, or unscheduled reads are not missing images and must not produce an incomplete ZIP.
+- For images referenced by that snapshot, only a confirmed `404` counts as a missing remote image. Preserve its reference and omit its bytes. The export waits for images that are still downloading. If one fails, nothing is downloaded, Settings shows the error, and the canvas offers the manual retry.
+- The canvas stays usable during an export, but a second export can't start until it ends. Leaving ends it without a message.
 
 ### Validation and failures
 
 - Use bounded streaming reads: apply the [document, file and shared canvas limits](size-limits.md), counting concurrent reads. Apply the [download timeout](size-limits.md#timeouts) per request. Reject redirects and never send authorization or cookies to the raw host.
 - For a failed document load, show a sanitized error, **Retry**, and **Open my library**. Distinguish not found, rate limits, invalid document or limit failures, and network or timeout errors.
-- A missing image shows a placeholder. For other attachment failures, keep the editor usable, stop starting new attachment reads for that attempt, and offer a manual retry for failed or unscheduled images. Do not retry automatically.
+- A missing image shows a placeholder. For other attachment failures, keep the editor usable, stop starting new attachment reads for that attempt, and offer one manual retry for all failed or unscheduled images. Retried images appear without reopening the canvas. Do not retry automatically.
 - Cancel share requests on exit. Ignore late results from a canceled or replaced session. A late remote image must not overwrite an attachment added by the editor.
 
 ## Acceptance criteria
 
 - A signed-out browser opens one editable canvas directly from a valid share link. Refresh resets it. Viewing, editing, exporting, and leaving do not add to or change the saved library.
 - **Copy link** is disabled without a matching published baseline or a connected public repository. An unpublished rename still copies the old published path. Publishing new content at the same path keeps the URL unchanged.
-- A ZIP contains the current edits and available referenced images. A genuine missing image does not block download; a failed or pending read for a referenced image does.
+- A ZIP contains the current edits and available referenced images. A genuine missing image does not block download. A pending one delays it, and a failed one stops it.

@@ -1,17 +1,15 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:elseplane/app/canvas_page.dart';
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/github/github_public_share_client.dart';
+import 'package:elseplane/github/github_share_attachments.dart';
 import 'package:elseplane/github/github_share_link.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
-import 'package:elseplane/project/portable_paths.dart';
 import 'package:elseplane/theme/control_style.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -39,17 +37,14 @@ class SharedCanvas extends StatefulWidget {
 }
 
 class _SharedCanvasState extends State<SharedCanvas> {
-  final _store = _TemporaryStore();
-  late final _attachments = Attachments(_store);
-  final _unresolved = <String>{};
-  final _missing = <String>{};
   final _notifications = NotificationController();
   GitHubPublicShareClient? _client;
   late GitHubShareLink _link;
+  late GitHubShareAttachments _store;
+  late Attachments _attachments;
   EditorSession? _editor;
   String? _documentError;
-  String? _imageFailure;
-  bool _fetchingImages = false;
+  VoidCallback? _closeImageWarning;
   bool _exporting = false;
 
   @override
@@ -68,9 +63,13 @@ class _SharedCanvasState extends State<SharedCanvas> {
       client = _client = GitHubPublicShareClient(widget.createHttpClient());
       final document = await client.loadDocument(link);
       if (!mounted || !identical(_client, client)) return;
-      _unresolved.addAll(canvasAttachmentPaths(document.elements));
+      _store = GitHubShareAttachments(client, link, onFailure: _offerImageRetry);
+      _attachments = Attachments(_store);
+      // Text reads a picture only once it is on screen. Reading all of them now keeps scrolling free of gaps.
+      for (final reference in canvasAttachmentPaths(document.elements)) {
+        _attachments.read(reference).ignore();
+      }
       setState(() => _editor = EditorSession(document));
-      unawaited(_loadImages());
     } on FormatException {
       if (mounted && identical(_client, client)) {
         setState(() => _documentError = 'Invalid share link or canvas file.');
@@ -80,42 +79,20 @@ class _SharedCanvasState extends State<SharedCanvas> {
     }
   }
 
-  Future<void> _loadImages({bool retry = false}) async {
-    final client = _client;
-    if (client == null || _fetchingImages || _unresolved.isEmpty || (!retry && _imageFailure != null)) return;
-    _imageFailure = null;
-    _fetchingImages = true;
-    var loaded = false;
-    try {
-      final folder = parentPath(_link.canvasPath);
-      final paths = [for (final reference in _unresolved) joinPath(folder, reference)];
-      await client.loadAttachments(_link, paths, (path, bytes) async {
-        final reference = attachmentReference(path);
-        if (bytes != null) await _attachments.adopt(reference, bytes);
-        if (!mounted || !identical(_client, client)) return;
-        _unresolved.remove(reference);
-        if (bytes == null) _missing.add(reference);
-      });
-      loaded = true;
-    } on GitHubShareFailure catch (error) {
-      if (mounted && identical(_client, client)) {
-        _imageFailure = error.message;
-        _offerImageRetry(error.message);
-      }
-    } finally {
-      _fetchingImages = false;
-    }
-    // An export attempt may have registered more references during this batch.
-    if (loaded && mounted && identical(_client, client) && _unresolved.isNotEmpty) {
-      unawaited(_loadImages());
-    }
+  void _offerImageRetry(String message) {
+    if (!mounted || _client == null) return;
+    _closeImageWarning?.call();
+    _closeImageWarning = _notifications.show(
+      message,
+      severity: NotificationSeverity.warning,
+      action: NotificationAction(label: 'Retry missing images', onPressed: _retryImages),
+    );
   }
 
-  void _offerImageRetry(String message) => _notifications.show(
-    message,
-    severity: NotificationSeverity.warning,
-    action: NotificationAction(label: 'Retry missing images', onPressed: () => unawaited(_loadImages(retry: true))),
-  );
+  void _retryImages() {
+    _closeImageWarning?.call();
+    _store.retryFailed(_attachments.announce);
+  }
 
   Future<void> _showExplorer() async {
     final openLibrary = await showScaleDialog<bool>(
@@ -144,33 +121,21 @@ class _SharedCanvasState extends State<SharedCanvas> {
     widget.openLibrary();
   }
 
+  /// Waits for the pictures it needs, and fails if one of them could not be downloaded.
   Future<bool> _exportCanvas() async {
-    if (_exporting) return false;
-    final link = _link;
-    final document = _editor!.document;
-    final unknown = [
-      for (final reference in canvasAttachmentPaths(document.elements))
-        if (!_missing.contains(reference) && !_store.holds(reference)) reference,
-    ];
-    if (unknown.isNotEmpty) {
-      _unresolved.addAll(unknown);
-      final failure = _imageFailure;
-      if (failure == null) {
-        unawaited(_loadImages());
-      } else {
-        _offerImageRetry(failure);
-      }
-      throw const FormatException('Referenced share images are not ready.');
-    }
     setState(() => _exporting = true);
     try {
-      final tree = await encodeTransfer(singleTransferCanvas(link.canvasPath, document), _attachments);
+      final tree = await encodeTransfer(singleTransferCanvas(_link.canvasPath, _editor!.document), _attachments);
       if (!mounted || _client == null) return false;
       return await widget.projectFiles.save(
         encodeTransferZip(tree),
         suggestedName: 'canvas.elseplane.zip',
         mimeType: 'application/zip',
       );
+    } on GitHubShareFailure catch (failure) {
+      if (!mounted || _client == null) return false;
+      _offerImageRetry(failure.message);
+      rethrow;
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -213,26 +178,9 @@ class _SharedCanvasState extends State<SharedCanvas> {
       ],
       child: CanvasPage(
         libraryPath: [link.canvasName],
-        blocked: _exporting,
         onOpenLibrary: _showExplorer,
-        onExportCanvas: _exportCanvas,
+        onExportCanvas: _exporting ? null : _exportCanvas,
       ),
     );
   }
-}
-
-/// Keeps the files of a shared canvas in memory until the page closes.
-class _TemporaryStore extends AttachmentStore {
-  final _files = <String, Uint8List>{};
-
-  bool holds(String path) => _files.containsKey(path);
-
-  @override
-  Future<void> write(String path, Uint8List bytes) async {
-    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel.');
-    _files[path] = Uint8List.fromList(bytes);
-  }
-
-  @override
-  Future<Uint8List?> readIfExists(String path) async => _files[path];
 }

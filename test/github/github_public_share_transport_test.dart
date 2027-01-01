@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/github/github_public_share_client.dart';
+import 'package:elseplane/github/github_share_attachments.dart';
 import 'package:elseplane/github/github_share_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -79,7 +80,7 @@ void main() {
     expect(httpClient.requests, hasLength(1));
   });
 
-  test('requests the document first, then stops scheduling on failure and settles active images', () async {
+  test('downloads eight files at a time, stops at a failure and retries only what failed', () async {
     final httpClient = _TestClient();
     final client = GitHubPublicShareClient(httpClient);
     addTearDown(client.dispose);
@@ -90,26 +91,53 @@ void main() {
     expect(await document, current);
 
     final paths = List.generate(12, _path);
+    final failures = <String>[];
+    final files = GitHubShareAttachments(client, _link, onFailure: failures.add);
     final results = <String, Uint8List?>{};
-    final attempt = client.loadAttachments(_link, [...paths, paths.first], (path, bytes) => results[path] = bytes);
-    final rejected = expectLater(attempt, throwsA(_failure));
-    var finished = false;
-    unawaited(rejected.then((_) => finished = true));
+    final failed = <String>[];
+    Future<void> read(String path) async {
+      try {
+        results[path] = await files.readIfExists(path);
+      } on GitHubShareFailure {
+        failed.add(path);
+      }
+    }
+
+    final reads = Future.wait([...paths, paths[1]].map(read));
+    await pumpEventQueue();
     expect(httpClient.requests, hasLength(9));
     httpClient.requests[1].reply(302);
-    await Future<void>.delayed(Duration.zero);
-    expect(finished, isFalse);
     httpClient.requests[2].reply(404);
-    for (final pending in httpClient.requests.skip(3)) {
+    httpClient.requests[3].reply(503);
+    for (final pending in httpClient.requests.skip(4)) {
       pending.reply(200, [
         [42],
       ]);
     }
-    await rejected;
-    expect(httpClient.requests, hasLength(9));
-    expect(results.keys, unorderedEquals(paths.sublist(1, 8)));
+    await reads;
+    expect(failed, unorderedEquals([paths[0], paths[2], ...paths.skip(8)]));
+    expect(failures, hasLength(1));
+    expect(results.keys, unorderedEquals([paths[1], ...paths.sublist(3, 8)]));
     expect(results[paths[1]], isNull);
-    expect(results[paths[2]], [42]);
+    expect(results[paths[3]], [42]);
+
+    await expectLater(files.readIfExists(paths[0]), throwsA(_failure));
+    expect(httpClient.requests, hasLength(9));
+    final arrived = <String>[];
+    files.retryFailed(arrived.add);
+    await pumpEventQueue();
+    final retried = httpClient.requests.skip(9).toList();
+    expect(retried.map((pending) => pending.request.url), unorderedEquals(failed.map(_link.rawUri)));
+    for (final pending in retried) {
+      pending.reply(200, [
+        [43],
+      ]);
+    }
+    await pumpEventQueue();
+    expect(arrived, unorderedEquals(failed));
+    expect(await files.readIfExists(paths[0]), [43]);
+    expect(httpClient.requests, hasLength(9 + retried.length));
+    expect(failures, hasLength(1));
     for (final item in httpClient.requests) {
       expect(item.request.method, 'GET');
       expect(item.request.url.host, 'raw.githubusercontent.com');
@@ -147,7 +175,7 @@ void main() {
     await expectLater(largeDocument, throwsA(_failure));
 
     final largest = Uint8List(40 * _mb);
-    final tooBig = client.loadAttachments(_link, [_path(13)], (_, _) => fail('Oversized body produced a result'));
+    final tooBig = client.loadAttachment(_link, _path(13));
     httpClient.requests.last.reply(200, [
       largest,
       [1],
@@ -155,27 +183,23 @@ void main() {
     await expectLater(tooBig, throwsA(_failure.having((error) => error.message, 'message', contains('file'))));
 
     for (var index = 0; index < 6; index++) {
-      final attachment = client.loadAttachments(_link, [
-        _path(index),
-      ], (_, bytes) => expect(bytes, hasLength(largest.length)));
+      final attachment = client.loadAttachment(_link, _path(index));
       httpClient.requests.last.reply(200, [largest]);
-      await attachment;
+      expect(await attachment, hasLength(largest.length));
     }
 
-    final received = <String>[];
-    final pair = client.loadAttachments(_link, [_path(13), _path(14)], (path, _) => received.add(path));
+    final fitting = client.loadAttachment(_link, _path(13));
+    final exceeding = client.loadAttachment(_link, _path(14));
     final pending = httpClient.requests[httpClient.requests.length - 2].openBody()
       ..add(Uint8List.sublistView(largest, 0, 6 * _mb));
     await Future<void>.delayed(Duration.zero);
     httpClient.requests.last.reply(200, [Uint8List.sublistView(largest, 0, 5 * _mb)]);
-    final exceeded = expectLater(
-      pair,
+    await expectLater(
+      exceeding,
       throwsA(_failure.having((error) => error.message, 'message', contains('250 MB'))),
     );
-    await Future<void>.delayed(Duration.zero);
     await pending.close();
-    await exceeded;
-    expect(received, [_path(13)]);
+    expect(await fitting, hasLength(6 * _mb));
   });
 
   testWidgets('a download may take any time until it stalls, which aborts only that request', (tester) async {
@@ -200,20 +224,23 @@ void main() {
     unawaited(pending.close());
   });
 
-  test('dispose aborts active bodies and prevents late callbacks or new reads', () async {
+  test('dispose aborts active downloads and ends waiting reads without new requests', () async {
     final httpClient = _TestClient();
     final client = GitHubPublicShareClient(httpClient);
-    final attempt = client.loadAttachments(_link, [_path(0)], (_, _) => fail('Disposed client emitted a result'));
-    final rejected = expectLater(attempt, throwsA(_failure));
-    final pending = httpClient.requests.single.openBody()..add([42]);
-    await Future<void>.delayed(Duration.zero);
+    final files = GitHubShareAttachments(client, _link, onFailure: (_) {});
+    final rejected = [
+      for (var index = 0; index < 9; index++) expectLater(files.readIfExists(_path(index)), throwsA(_failure)),
+    ];
+    await pumpEventQueue();
+    final pending = httpClient.requests.first.openBody()..add([42]);
+    await pumpEventQueue();
     client.dispose();
-    await rejected;
-    await httpClient.requests.single.request.abortTrigger!.timeout(const Duration(seconds: 2));
+    await Future.wait(rejected);
+    await httpClient.requests.first.request.abortTrigger!.timeout(const Duration(seconds: 2));
     expect(httpClient.closed, isTrue);
     await pending.close();
     await expectLater(client.loadDocument(_link), throwsA(_failure));
-    expect(httpClient.requests, hasLength(1));
+    expect(httpClient.requests, hasLength(8));
   });
 }
 

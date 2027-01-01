@@ -14,7 +14,9 @@ saves the open canvas before it opens another one or runs a file action.
 about canvases, folders or documents. The browser version uses the origin-private
 file system. The desktop version uses the private `media/` directory, rejects
 links along the path and replaces files by renaming a flushed, closed temporary
-sibling. SQLite transactions do not include these files. The
+sibling. SQLite transactions do not include these files. A shared canvas uses
+[`GitHubShareAttachments`](../../lib/github/github_share_attachments.dart), which downloads a
+file the first time it is read and keeps it in memory until the page closes. The
 [attachment reference specification](../specs/attachment-paths.md) defines
 validation, size checks and failures.
 
