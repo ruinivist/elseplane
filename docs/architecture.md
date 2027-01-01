@@ -329,7 +329,6 @@ callbacks are what tie the layers back together.
 | Mount and draw elements, controls and tool previews | 540 |
 | Build context menus | 290 |
 | Create and connect input, clipboard, shortcuts and search | 210 |
-| Preview and finish dragged arrow ends | 90 |
 | Rank find results and jump to elements | 155 |
 | Create blocks | 55 |
 | Decide which glass cards can skip blur | 80 |

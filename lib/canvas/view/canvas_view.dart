@@ -30,6 +30,8 @@ import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
+import 'package:elseplane/canvas/input/gestures/arrow_end_drag.dart';
+import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/input/canvas_shortcuts.dart';
 import 'package:elseplane/canvas/input/gestures/marquee_gesture.dart';
@@ -105,16 +107,6 @@ class _ObjectMenu {
   final bool arrangeOnly;
 }
 
-/// An arrow end being dragged. It stays at the same place on screen while the canvas pans or zooms.
-typedef _ArrowEndDraft = ({
-  /// The arrow as a release here would save it.
-  ArrowElementData arrow,
-  bool start,
-  Offset screenPointer,
-  Offset grabOffset,
-  Offset? snapPoint,
-});
-
 /// The element being typed in, painted above the others. Frames stay below their members.
 String? _foregroundIdOf(EditorSession session) => switch (session.editing?.id) {
   final id? when session.element(id) is! FrameElementData => id,
@@ -188,8 +180,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   final _resources = <String, ElementResources>{};
   final _renderStates = <String, ValueNotifier<_ElementRenderState?>>{};
   final _declaredSizes = <String, Size>{};
-  final _arrowEndDraft = ValueNotifier<_ArrowEndDraft?>(null);
-  bool _arrowEndSyncPending = false;
+
+  /// The arrow that the grid shows with a dragged end.
+  String? _draggedArrowId;
   final _backdropFootprints = <String, GlassBackdropFootprint>{};
   Set<String> _clearGlassBackdrops = const {};
   String? _backdropForegroundId;
@@ -225,7 +218,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void initState() {
     super.initState();
     _restoreViewport();
-    _canvasController.addListener(_scheduleArrowEndSync);
     _attachSession();
   }
 
@@ -272,6 +264,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       onShape: _addShape,
       onFrame: _session.createFrame,
       onMarquee: _publishElementRenderStates,
+      onArrowEnd: _syncDraggedArrow,
     )..addListener(_inputChanged);
     _session.addListener(_project);
     _canvasController
@@ -395,7 +388,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _input.dispose();
     _detachModels(List.of(_elements));
     _targets.clear();
-    _arrowEndDraft.value = null;
     _backdropFootprints.clear();
     _clearGlassBackdrops = const {};
     _projectedLayout = null;
@@ -409,9 +401,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _controlsAnchorId.dispose();
     _objectMenu.dispose();
     _dropHovering.dispose();
-    _arrowEndDraft.dispose();
     _canvasController.removeListener(_viewportChanged);
-    _canvasController.removeListener(_scheduleArrowEndSync);
     _canvasController.dispose();
     super.dispose();
   }
@@ -422,7 +412,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final layout = _session.layout;
     if (!identical(_projectedLayout, layout)) {
       _projectedLayout = layout;
-      if (_arrowEndDraft.value case final draft?) _arrowEndDraft.value = _draftArrowEnd(draft);
       _detachModels(_elements.where((value) => layout.element(value.id)?.runtimeType != value.runtimeType).toList());
       _elements
         ..clear()
@@ -450,12 +439,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _inputChanged() {
     if (!mounted) return;
-    final draft = _arrowEndDraft.value;
-    final dropped = draft != null && _input.gesture == null;
-    if (dropped) _arrowEndDraft.value = null;
     // Input hears about an edit before this view does.
     _project();
-    if (dropped) _syncDraftedArrow(draft.arrow.id);
+    if (_draggedArrowId != _arrowEnd?.id) _syncDraggedArrow();
   }
 
   bool _canHandleCanvasPointer(PointerEvent event) => _input.canHandle(event);
@@ -533,7 +519,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final viewport = _viewport;
     if (_inputViewport == viewport) return;
     _inputViewport = viewport;
-    _input.cancelDoubleClick();
+    _input.viewportChanged();
     if (_objectMenu.value case final menu? when menu.viewport != viewport) _closeContextMenu();
     (widget.onViewportChanged ?? _session.setViewport)(viewport);
   }
@@ -856,8 +842,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _publishElementRenderStates() {
     final candidates = {
       ..._session.drops(_input.moving).values,
-      if (_arrowEndDraft.value?.arrow case final arrow? when _session.canDrop(arrow))
-        ..._session.resolveFrames([arrow]).values,
+      if (_arrowEnd?.arrow case final arrow? when _session.canDrop(arrow)) ..._session.resolveFrames([arrow]).values,
     };
     final editing = _session.editing;
     final controlsId = _session.controlsId;
@@ -984,8 +969,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     );
   }
 
+  ArrowEndDrag? get _arrowEnd => switch (_input.gesture) {
+    WidgetGesture(:final arrowEnd) => arrowEnd,
+    _ => null,
+  };
+
   /// The line on screen, which follows the pointer while one of its ends is dragged.
-  ArrowGeometry _shownArrow(String id) => switch (_arrowEndDraft.value?.arrow) {
+  ArrowGeometry _shownArrow(String id) => switch (_arrowEnd?.arrow) {
     final arrow? when arrow.id == id => _session.layout.resolveArrow(arrow),
     _ => _session.layout.arrow(id),
   };
@@ -1018,51 +1008,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     return (point - position).distance <= reach ? point : null;
   }
 
-  /// Recomputes [draft] for the current pointer, viewport and document.
-  _ArrowEndDraft _draftArrowEnd(_ArrowEndDraft draft) {
-    final layout = _session.layout;
-    final arrow = _session.element(draft.arrow.id)! as ArrowElementData;
-    final line = layout.arrow(arrow.id);
-    final pointer = screenToCanvas(draft.screenPointer);
-    final snap = layout.snapArrow(pointer, scale: scale);
-    final position =
-        snap?.position ??
-        minimumLengthArrowPoint(
-          pointer + draft.grabOffset,
-          draft.start ? line.end : line.start,
-          draft.start ? line.start : line.end,
-        );
-    return (
-      arrow: draft.start
-          ? arrow.copyWith(start: position, startAttachment: snap?.attachment, clearStartAttachment: snap == null)
-          : arrow.copyWith(end: position, endAttachment: snap?.attachment, clearEndAttachment: snap == null),
-      start: draft.start,
-      screenPointer: draft.screenPointer,
-      grabOffset: draft.grabOffset,
-      snapPoint: snap?.position,
-    );
-  }
-
-  /// Panning and zooming move the canvas below a dragged arrow end.
-  void _scheduleArrowEndSync() {
-    if (_arrowEndSyncPending || _arrowEndDraft.value == null) return;
-    _arrowEndSyncPending = true;
-    scheduleMicrotask(() {
-      _arrowEndSyncPending = false;
-      if (_arrowEndDraft.value case final draft? when mounted) _showArrowEnd(draft);
-    });
-  }
-
-  void _showArrowEnd(_ArrowEndDraft draft) {
-    final next = _draftArrowEnd(draft);
-    if (next == _arrowEndDraft.value) return;
-    _arrowEndDraft.value = next;
-    _syncDraftedArrow(next.arrow.id);
-  }
-
-  /// Shows an arrow whose draft changed while its saved value did not.
-  void _syncDraftedArrow(String id) {
-    final arrow = _session.element(id);
+  /// Shows an arrow where its end is dragged, or as it is saved once the drag is over.
+  void _syncDraggedArrow() {
+    final arrow = _session.element(_arrowEnd?.id ?? _draggedArrowId);
+    _draggedArrowId = _arrowEnd?.id;
     if (arrow == null) return;
     _syncGeometry(arrow);
     _updateBackdropFootprints();
@@ -1198,45 +1147,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _addShape(ShapeElementData value) {
     if (!_documentLoaded) return;
     _session.placeMember(value, result: Selection([value.id]));
-  }
-
-  void _editArrowPoint(
-    CanvasInputTarget target,
-    ArrowElementData model,
-    int point,
-    Offset position,
-    Offset globalPointer,
-  ) {
-    target.transform(() {
-      if (point > 0 && point < model.pointCount - 1) return _session.setArrowPoint(model.id, point, position);
-      final screenPointer = globalToScreen(globalPointer);
-      _showArrowEnd((
-        arrow: model,
-        start: point == 0,
-        screenPointer: screenPointer,
-        grabOffset: _arrowEndDraft.value?.grabOffset ?? position - screenToCanvas(screenPointer),
-        snapPoint: null,
-      ));
-    });
-  }
-
-  void _finishArrowPointEdit(CanvasInputTarget target) {
-    if (_arrowEndDraft.value case (:final arrow, :final start, screenPointer: _, grabOffset: _, snapPoint: _)) {
-      final line = _session.layout.resolveArrow(arrow);
-      target.transform(() {
-        _session
-          ..setArrowEndpoint(
-            arrow.id,
-            start: start,
-            position: start ? line.start : line.end,
-            opposite: start ? line.end : line.start,
-            attachment: start ? arrow.startAttachment : arrow.endAttachment,
-          )
-          ..drop({arrow.id});
-      });
-    }
-    // Ending the gesture discards the draft.
-    target.finish();
   }
 
   // ---------- Editing commands ----------
@@ -1640,8 +1550,14 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (shown == null) return const SizedBox.shrink();
     final arrow = shown.arrow;
     final target = _target(arrow);
+    final gesture = context.select<CanvasInput, WidgetGesture?>(
+      (input) => switch (input.gesture) {
+        final WidgetGesture gesture when gesture.id == arrow.id => gesture,
+        _ => null,
+      },
+    );
     return ListenableBuilder(
-      listenable: Listenable.merge([_canvasController, _arrowEndDraft]),
+      listenable: Listenable.merge([_canvasController, gesture]),
       builder: (context, _) => Listener(
         onPointerDown: (event) => target.pointerDown(event, control: true),
         child: CanvasPressScope(
@@ -1649,12 +1565,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           child: ArrowEditor(
             key: ValueKey(arrow.id),
             geometry: _shownArrow(arrow.id),
-            snapPoint: _arrowEndDraft.value?.snapPoint,
+            snapPoint: _arrowEnd?.snapPoint,
             canvasOffset: _canvasController.offset,
             canvasScale: _canvasController.scale,
-            onPointChanged: (press, point, position, globalPointer) =>
-                _editArrowPoint(press, arrow, point, position, globalPointer),
-            onChangeEnd: _finishArrowPointEdit,
           ),
         ),
       ),

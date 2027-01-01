@@ -59,7 +59,9 @@ A new drag needs one class and one line in the tool switch. A canceled gesture
 cannot leak state into the next one. Previews listen to the gesture, so samples
 do not notify every widget that watches `CanvasInput`.
 
-A `WidgetGesture` keeps the body of a resized object from before the drag and the
+A `WidgetGesture` keeps the end of a dragged arrow, which its editor only draws.
+
+It also keeps the body of a resized object from before the drag and the
 total movement, so the corner returns under the pointer after going past the
 minimum size. A button beside an object has no end to report. Instead, an
 interrupted press blocks commands until its release has reached every widget.

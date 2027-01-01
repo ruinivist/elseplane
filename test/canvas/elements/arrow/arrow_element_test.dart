@@ -109,7 +109,7 @@ void main() {
     final released = await tester.startGesture(tester.getCenter(tip), kind: PointerDeviceKind.mouse);
     await released.moveTo(const Offset(546, 308));
     await tester.pump();
-    tester.widget<ArrowEditor>(find.byType(ArrowEditor)).onChangeEnd(oldPress);
+    oldPress.finish();
     await tester.pump();
     expect(view().geometry.end, const Offset(540, 310));
     expect(tester.widget<ArrowEditor>(find.byType(ArrowEditor)).snapPoint, const Offset(540, 310));
@@ -178,6 +178,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(model.data.endAttachment, isNull);
     expect(model.end, cursor + scroll);
+    expect(tester.getCenter(tip), cursor);
+
+    model.session.undo();
+    await tester.pumpAndSettle();
+    expect(model.data, arrow);
+    expect(view().geometry.end, arrow.end);
   });
 
   testWidgets('fixed-height text and a rotated code body provide live anchors', (tester) async {

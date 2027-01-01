@@ -95,8 +95,6 @@ class ArrowEditor extends StatelessWidget {
     required this.snapPoint,
     required this.canvasOffset,
     required this.canvasScale,
-    required this.onPointChanged,
-    required this.onChangeEnd,
     super.key,
   });
 
@@ -104,16 +102,13 @@ class ArrowEditor extends StatelessWidget {
   final Offset? snapPoint;
   final Offset canvasOffset;
   final double canvasScale;
-  final void Function(CanvasInputTarget press, int point, Offset position, Offset globalPointer) onPointChanged;
-  final ValueChanged<CanvasInputTarget> onChangeEnd;
 
   Offset _toScreen(Offset point) => (point - canvasOffset) * canvasScale;
 
   @override
   Widget build(BuildContext context) {
     final colors = BTheme.of(context).colors;
-    final canvasPoints = [geometry.start, ...geometry.controls, geometry.end];
-    final points = canvasPoints.map(_toScreen).toList();
+    final points = [geometry.start, ...geometry.controls, geometry.end].map(_toScreen).toList();
     return Stack(
       children: [
         Positioned.fill(
@@ -147,10 +142,7 @@ class ArrowEditor extends StatelessWidget {
                   ? 'end'
                   : 'control $point',
               isControl: point > 0 && point < points.length - 1,
-              position: canvasPoints[point],
-              canvasScale: canvasScale,
-              onChanged: (press, position, pointer) => onPointChanged(press, point, position, pointer),
-              onChangeEnd: onChangeEnd,
+              onDrag: (press, globalPosition) => press.dragArrowPoint(point, globalPosition),
             ),
           ),
       ],
@@ -162,10 +154,7 @@ class _ArrowPointHandle extends StatefulWidget {
   const _ArrowPointHandle({
     required this.label,
     required this.isControl,
-    required this.position,
-    required this.canvasScale,
-    required this.onChanged,
-    required this.onChangeEnd,
+    required this.onDrag,
     super.key,
   });
 
@@ -174,18 +163,14 @@ class _ArrowPointHandle extends StatefulWidget {
 
   final String label;
   final bool isControl;
-  final Offset position;
-  final double canvasScale;
-  final void Function(CanvasInputTarget press, Offset position, Offset globalPointer) onChanged;
-  final ValueChanged<CanvasInputTarget> onChangeEnd;
+  final void Function(CanvasInputTarget press, Offset globalPosition) onDrag;
 
   @override
   State<_ArrowPointHandle> createState() => _ArrowPointHandleState();
 }
 
 class _ArrowPointHandleState extends State<_ArrowPointHandle> {
-  Offset? _requestedPosition;
-  CanvasInputTarget? _press;
+  late CanvasInputTarget _press;
 
   @override
   Widget build(BuildContext context) {
@@ -197,18 +182,8 @@ class _ArrowPointHandleState extends State<_ArrowPointHandle> {
         label: 'Move arrow ${widget.label} point',
         child: CanvasBodyGesture(
           onPress: (press) => _press = press,
-          onPanStart: (_) => _requestedPosition = widget.position,
-          onPanUpdate: (details) {
-            final position = _requestedPosition! + details.delta / widget.canvasScale;
-            _requestedPosition = position;
-            if (_press case final press?) widget.onChanged(press, position, details.globalPosition);
-          },
-          onPanEnd: (_) {
-            _requestedPosition = null;
-            final press = _press;
-            _press = null;
-            if (press != null) widget.onChangeEnd(press);
-          },
+          onPanUpdate: (details) => widget.onDrag(_press, details.globalPosition),
+          onPanEnd: (_) => _press.finish(),
           child: SizedBox.square(
             dimension: _ArrowPointHandle.size,
             child: Center(

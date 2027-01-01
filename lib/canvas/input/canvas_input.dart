@@ -5,7 +5,9 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
+import 'package:elseplane/canvas/input/gestures/arrow_end_drag.dart';
 import 'package:elseplane/canvas/input/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/double_click.dart';
@@ -47,6 +49,7 @@ class CanvasInput extends ChangeNotifier {
     required this.onShape,
     required this.onFrame,
     required this.onMarquee,
+    required this.onArrowEnd,
   }) {
     modifierPressed.addListener(_modifierChanged);
     _restoration = session.restorationGeneration;
@@ -72,6 +75,9 @@ class CanvasInput extends ChangeNotifier {
 
   /// Runs when a marquee changes which elements it would select.
   final VoidCallback onMarquee;
+
+  /// Runs when a dragged arrow end moves, before the document has it.
+  final VoidCallback onArrowEnd;
   Set<String> get moving => switch (_gesture) {
     WidgetGesture(:final pendingDrop) => {
       for (final e in pendingDrop.entries)
@@ -168,6 +174,8 @@ class CanvasInput extends ChangeNotifier {
           (session.element(gesture.pressedId) == null || session.element(gesture.id) == null)) {
         interrupt();
       }
+      // The view hears about this edit itself, once input is done.
+      if (_gesture case WidgetGesture(:final arrowEnd?)) arrowEnd.update();
     }
     if (!session.isLive || _restoration != session.restorationGeneration || _tool != session.tool) {
       interrupt();
@@ -180,6 +188,15 @@ class CanvasInput extends ChangeNotifier {
     if (first.background != second.background || first.elements.length != second.elements.length) return false;
     final old = {for (final value in first.elements) value.id: value};
     return second.elements.every((value) => identical(old[value.id], value));
+  }
+
+  /// The view panned or zoomed.
+  void viewportChanged() {
+    cancelDoubleClick();
+    if (_gesture case final WidgetGesture gesture when gesture.arrowEnd != null) {
+      gesture.arrowEnd!.update();
+      gesture.arrowEndMoved();
+    }
   }
 
   void chooseTool(CanvasTool tool) {
@@ -633,10 +650,11 @@ class CanvasInputTarget {
       _sequence = WidgetGesture(
         event.pointer,
         id,
+        position: event.position,
         duplicate: input.altPressed,
         control: control,
         slop: slop,
-      ),
+      )..addListener(input.onArrowEnd),
     );
   }
 
@@ -685,9 +703,34 @@ class CanvasInputTarget {
     session.resize(id, start, gesture.resizeDelta += screenDelta / input.viewport.scale);
   });
 
+  /// Drags a point of an arrow with the pointer. A bend moves at once, an end moves in the document on [finish].
+  void dragArrowPoint(int point, Offset globalPosition) => transform(() {
+    final gesture = _sequence! as WidgetGesture;
+    final CanvasInput(:session, :viewport) = input;
+    final arrow = session.element(id)! as ArrowElementData;
+    if (point > 0 && point < arrow.pointCount - 1) {
+      final delta = (globalPosition - gesture.position) / viewport.scale;
+      gesture.position = globalPosition;
+      session.setArrowPoint(id, point, arrow.point(point) + delta);
+      return;
+    }
+    gesture.arrowEnd ??= ArrowEndDrag(
+      id,
+      start: point == 0,
+      pointer: viewport.globalToScreen(gesture.position),
+      session: session,
+      viewport: viewport,
+    );
+    gesture.arrowEnd!.moveTo(viewport.globalToScreen(globalPosition));
+    gesture.arrowEndMoved();
+  });
+
   void cancel() => _finish(commit: false);
 
-  void finish() => _finish(commit: true);
+  void finish() {
+    if (_sequence case WidgetGesture(:final arrowEnd?)) transform(arrowEnd.commit);
+    _finish(commit: true);
+  }
 
   void _finish({required bool commit}) {
     final gesture = _sequence;

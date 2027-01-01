@@ -89,6 +89,7 @@ void main() {
       onShape: shapes.add,
       onFrame: frames.add,
       onMarquee: () {},
+      onArrowEnd: () {},
     );
   });
   tearDown(() {
@@ -1282,6 +1283,41 @@ void main() {
       session.undo();
       expect(session.element('image'), isNull, reason: 'the canceled drag left no step');
     });
+  });
+
+  test('a dragged arrow end lets go of an image whose loaded shape moves the point it snapped to', () {
+    session.insert([
+      MediaElementData(
+        id: 'image',
+        position: const Offset(400, 300),
+        width: 400,
+        url: 'https://example.com/image.png',
+      ),
+      ArrowElementData(
+        id: 'arrow',
+        start: const Offset(0, 600),
+        controls: const [Offset(100, 600)],
+        end: const Offset(200, 600),
+        color: const ExactColor(0xff000000),
+        strokeStyle: ArrowStrokeStyle.solid,
+        strokeWidth: 2,
+      ),
+    ]);
+    const release = Offset(600, 605);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    final tip = input.target('arrow')
+      ..pointerDown(pointer.down(const Offset(200, 600)), control: true)
+      ..dragArrowPoint(2, release);
+    final drag = (input.gesture! as WidgetGesture).arrowEnd!;
+    expect(drag.snapPoint, const Offset(600, 600));
+    session.setMediaAspectRatio('image', 2);
+    expect(drag.snapPoint, isNull);
+
+    input.pointerUp(pointer.up());
+    tip.finish();
+    final arrow = session.element('arrow')! as ArrowElementData;
+    expect(arrow.endAttachment, isNull);
+    expect(arrow.end, release);
   });
 
   group('a Ctrl-click', () {

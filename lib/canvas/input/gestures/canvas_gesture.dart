@@ -3,7 +3,9 @@
 
 import 'dart:ui';
 
+import 'package:elseplane/canvas/input/gestures/arrow_end_drag.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 
 /// One raw pointer event with its position on screen and on the canvas.
@@ -46,16 +48,22 @@ abstract class CanvasGesture extends ActiveGesture {
 /// reports the end slightly after the raw release, sometimes before it and
 /// sometimes never. CanvasInput therefore keeps this gesture on release, until
 /// the widget finishes it or the next press replaces it.
-final class WidgetGesture extends ActiveGesture {
+///
+/// It notifies its listeners only when [arrowEnd] moves.
+final class WidgetGesture extends ActiveGesture with ChangeNotifier {
   WidgetGesture(
     super.pointer,
     this.pressedId, {
+    required this.position,
     required this.duplicate,
     required this.control,
     required this.slop,
   });
 
   final String pressedId;
+
+  /// The global position the drag has followed the pointer to. It starts at the press, so nothing jumps.
+  Offset position;
 
   /// The copies an Alt-drag moves, by the ID of their original.
   Map<String, String> copies = const {};
@@ -71,6 +79,11 @@ final class WidgetGesture extends ActiveGesture {
   /// Nothing else is kept, because an image can get its real proportions during the drag.
   Rect? resizeStart;
   Offset resizeDelta = Offset.zero;
+
+  /// The end of an arrow this press drags, from its first movement on.
+  ArrowEndDrag? arrowEnd;
+
+  void arrowEndMoved() => notifyListeners();
 }
 
 /// A press on the options panel, whose sliders and color fields report edits until the release.

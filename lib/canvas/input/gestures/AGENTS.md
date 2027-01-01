@@ -39,6 +39,9 @@ behavior.
 - `CanvasInputTarget.resize` resizes every kind of object from its body at the first
   change and the total movement in canvas units. `WidgetGesture` keeps both. Never
   keep the whole element, which can change during the drag.
+- A dragged arrow end is an `ArrowEndDrag` in the `WidgetGesture`, and the document
+  gets it on release. `CanvasInput` updates it when the view or the document
+  changes. Views only draw it, and dropping the gesture discards it.
 - `ToggleGesture` owns every press on an element or handle with Ctrl or Cmd held.
   `CanvasInput` starts it, because elements ignore the pointer then.
 - A press is inside the open field only if `CanvasFieldRegion` reports it first.
@@ -65,7 +68,8 @@ behavior.
 - Read drawing options once, on press, from `session.defaults`.
 - A gesture with a preview is a `ChangeNotifier`, and only its preview listens
   to it. For a marquee that includes the rings of the elements it would select.
-  `CanvasInput` notifies when a gesture starts or ends, not on samples.
+  `CanvasInput` notifies when a gesture starts or ends, not on samples. A
+  `WidgetGesture` notifies only for a dragged arrow end.
 - Gestures report results through callbacks. Add no widgets, theme lookup,
   storage or browser APIs here. Previews belong in `../../elements/`, shared
   calculations in `../../geometry/`.

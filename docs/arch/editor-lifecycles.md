@@ -159,7 +159,8 @@ values and grant no mutation rights.
   lifetime-bound element and control callbacks. Canceled or interrupted pointer
   gestures cannot restart while their original pointers remain held.
 - Marquee and Alt-drag keep their pending result in the gesture and set the
-  selection once, on release. CanvasView owns the menu and hit tests;
+  selection once, on release. A dragged arrow end stays in the gesture too, and
+  changes the document on release. CanvasView owns the menu and hit tests;
   EditorSession commits group order and Auto changes together. Menus read the
   live selection and close when it changes.
 - The grid owns ordinary touch navigation through Flutter's gesture
