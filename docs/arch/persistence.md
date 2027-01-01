@@ -42,7 +42,7 @@ SQLite, which waits for running transactions.
 ### Canvas store
 
 `CanvasStore` holds the rules for reading and saving. Its web and native versions
-only supply transactions, and every function of the store is one of them.
+only supply transactions, and every write is one of them.
 [ADR 0018](../adr/0018-newest-window-saves-a-canvas.md) records why claims decide who
 may save.
 

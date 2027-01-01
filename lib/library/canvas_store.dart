@@ -87,7 +87,7 @@ String encodeStoredCanvas(CanvasDocument document) => jsonEncode(document.toJson
 
 // ---------- Store ----------
 
-/// Every function is one transaction: it happens completely or changes nothing.
+/// Every write is one transaction: it happens completely or changes nothing.
 ///
 /// The web and native versions supply the transactions. The rules live here.
 abstract class CanvasStore {
