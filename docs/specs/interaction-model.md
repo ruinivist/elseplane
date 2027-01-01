@@ -98,7 +98,7 @@ An object's buttons are Move, Rotate where supported, Arrange, Lock and Delete,
 beside the object. Its formatting options are in the panel at the top right.
 Arrange, Lock and Delete can be reached and pressed with the keyboard. Move and Rotate
 are drag handles and need a pointer. A button does nothing on release if its press was
-interrupted, such as by Escape or Undo.
+interrupted, such as by Escape.
 A lock button or menu entry shows the icon of what it will do: a closed lock for
 Lock, an open one for Unlock. The small lock in a locked frame's title is not a
 button and shows the current state.
