@@ -1,9 +1,35 @@
+// Decides which glass cards have nothing behind them and can skip their blur.
 // Tests conservative canvas paint bounds in effective back-to-front order.
 
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 typedef GlassBackdropFootprint = ({Rect bounds, double paintOutset, bool glass});
+
+/// Remembers what can lie behind glass, so only a change to that compares the cards again.
+class GlassBackdrops {
+  List<(String, GlassBackdropFootprint)> _backToFront = const [];
+  String? _foregroundId;
+  Set<String> _clear = const {};
+
+  bool isClear(String id) => _clear.contains(id);
+
+  /// Takes the footprints if they may have changed. [foregroundId] is painted above all others.
+  void update({required String? foregroundId, List<(String, GlassBackdropFootprint)>? backToFront}) {
+    final next = backToFront ?? _backToFront;
+    if (foregroundId == _foregroundId && listEquals(next, _backToFront)) return;
+    _backToFront = next;
+    _foregroundId = foregroundId;
+    _clear = glassCardsWithClearBackdrop([
+      for (final (id, footprint) in next)
+        if (id != foregroundId) MapEntry(id, footprint),
+      for (final (id, footprint) in next)
+        if (id == foregroundId) MapEntry(id, footprint),
+    ]);
+  }
+}
 
 Set<String> glassCardsWithClearBackdrop(Iterable<MapEntry<String, GlassBackdropFootprint>> backToFront) {
   // Measured starting point; keep filter reach separate from blockers' paint outsets.

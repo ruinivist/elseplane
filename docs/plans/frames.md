@@ -191,7 +191,7 @@ Single clicks activate immediately. Dragging an inactive frame keeps it inactive
 
 - [x] Skip `FrameElementData` in `CanvasView._updateBackdropFootprints` so
   frames do not participate in clear-backdrop detection at all. Keep
-  `editor/glass_backdrop_bounds.dart` and `GlassBackdropFootprint` unchanged.
+  `editor/glass_backdrops.dart` and `GlassBackdropFootprint` unchanged.
 
 **Check** new `editor/tools/frame_tool_test.dart` and
 `editor/elements/frame/frame_element_test.dart`, plus the editor's

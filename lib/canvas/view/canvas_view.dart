@@ -30,7 +30,7 @@ import 'package:elseplane/canvas/view/canvas_find_dialog.dart';
 import 'package:elseplane/canvas/view/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/view/element_transform_controls.dart';
 import 'package:elseplane/canvas/view/element_types.dart';
-import 'package:elseplane/canvas/view/glass_backdrop_bounds.dart';
+import 'package:elseplane/canvas/view/glass_backdrops.dart';
 import 'package:elseplane/canvas/view/mounted_element.dart';
 import 'package:elseplane/canvas/view/resize_handle.dart';
 import 'package:elseplane/canvas/view/selection_popup.dart';
@@ -146,10 +146,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   /// The arrow that the grid shows with a dragged end.
   String? _draggedArrowId;
 
-  /// What can lie behind glass, back to front.
-  List<(String, GlassBackdropFootprint)> _backdrops = const [];
-  Set<String> _clearGlassBackdrops = const {};
-  String? _backdropForegroundId;
+  final _glass = GlassBackdrops();
 
   /// The last element that showed its controls, which hosts them while they animate away.
   final ValueNotifier<String?> _controlsAnchorId = ValueNotifier(null);
@@ -365,8 +362,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       }
       _canvasController.setChildOrder([for (final value in _elements) value.id]);
       _updateBackdrops();
-    } else if (_backdropForegroundId != _foregroundIdOf(_session)) {
-      _refreshGlassBackdrops();
+    } else {
+      _glass.update(foregroundId: _foregroundIdOf(_session));
     }
     if (_projectedBackground != document.background) {
       _projectedBackground = document.background;
@@ -751,7 +748,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         showControls: controlsId == id,
         editing: editing?.id == id ? editing?.field : null,
         arrowGeometry: value is ArrowElementData ? _shownArrow(id) : null,
-        blurEnabled: !_clearGlassBackdrops.contains(id),
+        blurEnabled: !_glass.isClear(id),
       );
     }
   }
@@ -808,8 +805,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     _publishElementRenderStates();
   }
 
-  void _updateBackdrops() {
-    final backdrops = [
+  void _updateBackdrops() => _glass.update(
+    foregroundId: _foregroundIdOf(_session),
+    backToFront: [
       for (final value in _elements)
         if (elementBackdrop(value) case (:final glass, :final paintOutset))
           (
@@ -820,21 +818,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
               glass: glass,
             ),
           ),
-    ];
-    if (listEquals(_backdrops, backdrops) && _backdropForegroundId == _foregroundIdOf(_session)) return;
-    _backdrops = backdrops;
-    _refreshGlassBackdrops();
-  }
-
-  void _refreshGlassBackdrops() {
-    final foregroundId = _backdropForegroundId = _foregroundIdOf(_session);
-    _clearGlassBackdrops = glassCardsWithClearBackdrop([
-      for (final (id, footprint) in _backdrops)
-        if (id != foregroundId) MapEntry(id, footprint),
-      for (final (id, footprint) in _backdrops)
-        if (id == foregroundId) MapEntry(id, footprint),
-    ]);
-  }
+    ],
+  );
 
   double _rotation(CanvasElementData value) => value is RotatingMemberData ? value.rotation : 0;
 
