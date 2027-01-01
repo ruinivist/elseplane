@@ -1,5 +1,5 @@
 // Groups what the canvas keeps for one element while the document has it.
-// Owned by CanvasView, outside lazily culled widgets.
+// Owned by MountedElements, outside lazily culled widgets.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
