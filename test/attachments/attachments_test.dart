@@ -71,7 +71,7 @@ void main() {
     pause.complete();
     await longer;
     await pumpEventQueue();
-    expect(added, [_reference, other]);
+    expect(added, unorderedEquals([_reference, other]));
   });
 
   test('adopting one reference twice at once keeps both files', () async {

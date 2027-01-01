@@ -30,7 +30,13 @@ class Attachments {
   }
 
   /// Stores a new file and returns its reference.
-  Future<String> add(Uint8List bytes, String extension) => adopt('attachments/${const Uuid().v4()}.$extension', bytes);
+  Future<String> add(Uint8List bytes, String extension) async {
+    final reference = 'attachments/${const Uuid().v4()}.$extension';
+    validateAttachmentReference(reference);
+    await _store.write(reference, bytes);
+    announce(reference);
+    return reference;
+  }
 
   /// Stores a file that already has a reference and returns the reference to use. It differs from [reference] only if
   /// that one holds other bytes. Then it comes from [bytes], so adopting them again gives the same one.
@@ -42,6 +48,9 @@ class Attachments {
     if (await _put(renamed, bytes)) return renamed;
     throw StateError('Attachment holds other bytes: $renamed');
   }
+
+  /// Tells listeners of [added] that a file they could not read is here.
+  void announce(String reference) => (_held?.add ?? _added.add)(reference);
 
   /// Announces files stored during [action] only when it has finished or failed. An open canvas saves the shape of a
   /// picture that arrives, which an import would take for an edit. Actions that overlap are announced together.
@@ -70,7 +79,7 @@ class Attachments {
         final existing = await read(reference);
         if (existing != null) return listEquals(existing, bytes);
         await _store.write(reference, bytes);
-        (_held?.add ?? _added.add)(reference);
+        announce(reference);
         return true;
       });
     } finally {
