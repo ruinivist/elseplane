@@ -434,10 +434,11 @@ after durable metadata save. After success, Workspace rebuilds only the overwrit
 document's `EditorSession`, clearing its history and tools. An unchanged editor
 is not replaced, and image-only changes never clear its history.
 
-`Attachments.added` announces each stored file, so a missing picture or PDF on the
-open canvas loads without replacing the editor or clearing its history. Publish
-metadata and notify only after the single successful library save through existing
-lifetime guards. No dialogs run inside the persistence queue.
+`Attachments.added` announces an import's files once the import has finished or
+failed, so a missing picture or PDF on the open canvas loads without replacing the
+editor or clearing its history. Publish metadata and notify only after the single
+successful library save through existing lifetime guards. No dialogs run inside the
+persistence queue.
 
 ## GitHub transport
 

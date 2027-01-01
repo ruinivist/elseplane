@@ -59,12 +59,10 @@ Git, operating systems, paths to checkouts or publishing failures.
   entries, not list identity: `select()` copies the list. Skip selection-only
   changes before any filesystem scan. Include structural changes, import and
   close-time flush. Do not schedule on dirty notifications alone.
-- [x] Forward `onAttachmentPathsChanged` from `Workspace._invalidateAttachments`
-  to both publishing modes. Invalidate affected preparation and enqueue the
-  paths independently of library identity, including callbacks in `finally`
-  after failed metadata saves. Merge pending paths across revisions. Once the
-  operation settles, reread only keys referenced by the durable library.
-  Preserve partial-import and save errors.
+- [x] Listen to `Attachments.added` in both publishing modes. Schedule a refresh
+  independently of library identity if the mirror lacks the file or a refresh is
+  running. An import's files are announced once it ends, even if it failed.
+  Preserve import and save errors.
 - [x] Keep one running refresh and one latest requested revision. On setup,
   startup and retry, request the current durable value even without a new
   revision. Do not append mirror work to the save queue or report its errors

@@ -27,10 +27,11 @@ format of [ADR 0005](0005-folder-based-canvas-transfers.md) stays the same.
   twice gives the same result.
 - **Nothing deletes attachments.** Undo, the clipboard and other canvases may
   still use them.
-- **A GitHub baseline is the document exactly as GitHub has it.** Equal documents
-  show the same pictures, so the uncommitted-changes marker compares paths and
-  documents, and reads no files. After a name clash the canvas differs from
-  GitHub and shows `*`.
+- **A GitHub baseline is the document exactly as GitHub has it.** A reference
+  never gets different bytes, so the uncommitted-changes marker compares paths and
+  documents, and reads no files. It therefore can't tell that a picture
+  was missing when the canvas was committed and arrived later. After a name clash
+  the canvas differs from GitHub and shows `*`.
 
 ## Alternatives
 

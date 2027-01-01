@@ -43,6 +43,11 @@ confirmed behavior.
 - **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
   only canvases in an old format skips them, but still creates their empty folders.
   See `lib/library/library_controller.dart` and `lib/project/canvas_transfer.dart`.
+- **Seen in code — pictures that arrive after a commit don't offer Commit:** If a
+  canvas is committed while a picture is missing and the picture arrives later,
+  **Commit** stays hidden until the next edit, so GitHub still lacks the picture.
+  The [marker](specs/github-sync-ux.md#uncommitted-changes) compares only paths and
+  documents. Next: the owner decides whether it should also notice pictures.
 - **Seen in code — custom colors need a mouse:** The color square and the hue and alpha
   tracks in `lib/ui/common/color_picker.dart` cannot be used from the keyboard. Only the
   color code field can.
