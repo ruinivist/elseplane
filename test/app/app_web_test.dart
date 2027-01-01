@@ -4,7 +4,7 @@
 library;
 
 import 'package:elseplane/app/app.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
+import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
 import 'package:elseplane/theme/starless.dart';

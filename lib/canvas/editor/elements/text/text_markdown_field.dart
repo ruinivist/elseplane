@@ -8,6 +8,7 @@ import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/element_resources.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_images.dart';
+import 'package:elseplane/ui/common/paste_into_field.dart';
 import 'package:elseplane/ui/common/retained_scroll_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';

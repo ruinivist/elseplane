@@ -1,8 +1,8 @@
 // Checks complete document snapshots from group mutations.
 // Exercises the editor callback directly so autosave timing cannot hide repeated copies.
 
+import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/elements/pen/pen_element_view.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';

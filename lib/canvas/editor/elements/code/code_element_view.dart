@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
 import 'package:elseplane/canvas/editor/canvas_input.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_editor_resources.dart';
@@ -15,6 +14,7 @@ import 'package:elseplane/canvas/editor/widgets/selection_ring.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
+import 'package:elseplane/ui/common/paste_into_field.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:flutter/gestures.dart';

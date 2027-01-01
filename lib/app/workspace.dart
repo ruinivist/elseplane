@@ -5,10 +5,10 @@ import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:elseplane/app/app_platform.dart' as platform;
+import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/editor/canvas_clipboard.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_sync.dart';

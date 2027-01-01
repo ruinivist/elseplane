@@ -16,7 +16,6 @@ import 'package:elseplane/canvas/editor/element_cloning.dart';
 import 'package:elseplane/canvas/editor/media_source.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
-import 'package:flutter/widgets.dart' show TextEditingController, TextEditingValue, TextSelection;
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:uuid/uuid.dart';
 
@@ -35,19 +34,6 @@ const canvasImageFormats = <FileFormat, String>{
   Formats.gif: 'gif',
   Formats.webp: 'webp',
 };
-
-// ---------- Text fields ----------
-
-/// Puts pasted [text] in place of the selection, or at the end without one.
-void pasteIntoField(TextEditingController controller, String text, {bool singleLine = false}) {
-  final value = controller.value;
-  final selection = value.selection.isValid ? value.selection : TextSelection.collapsed(offset: value.text.length);
-  final inserted = singleLine ? text.replaceAll('\n', '') : text;
-  controller.value = TextEditingValue(
-    text: value.text.replaceRange(selection.start, selection.end, inserted),
-    selection: TextSelection.collapsed(offset: selection.start + inserted.length),
-  );
-}
 
 // ---------- Types ----------
 

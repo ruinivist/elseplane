@@ -1,8 +1,8 @@
 // Previews the canvas title and its hover-revealed breadcrumb path.
-// Used by Flutter widget previews before the title is placed in the editor.
+// Used by Flutter widget previews to show the title without a page.
 
-import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flutter/widgets.dart';

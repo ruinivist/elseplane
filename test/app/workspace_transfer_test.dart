@@ -3,16 +3,16 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_element_view.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/transfer/canvas_project_files.dart';
 import 'package:elseplane/library/transfer/canvas_transfer.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
-import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
+import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:elseplane/ui/common/select.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';

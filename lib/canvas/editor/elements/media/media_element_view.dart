@@ -19,6 +19,7 @@ import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:elseplane/ui/common/notifications.dart';
+import 'package:elseplane/ui/common/paste_into_field.dart';
 import 'package:elseplane/ui/common/surface.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';

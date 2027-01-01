@@ -1,7 +1,7 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
-import 'package:elseplane/library/widgets/canvas_title.dart';
+import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -1,13 +1,13 @@
 // Verifies which workspace changes rebuild the canvas page.
 
+import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/app/workspace.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/canvas_view.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_element_view.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
-import 'package:elseplane/library/widgets/canvas_title.dart';
+import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

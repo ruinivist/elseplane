@@ -1,7 +1,8 @@
 // Verifies that the page chrome shows current values and rebuilds only what changed.
 
+import 'package:elseplane/app/canvas_chrome.dart';
+import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/arrow/arrow_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/code/code_element_view.dart';
@@ -9,7 +10,6 @@ import 'package:elseplane/canvas/editor/elements/code/code_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/frame/frame_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/shape/shape_tool_settings.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_tool_settings.dart';
-import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
@@ -23,7 +23,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../test_helpers.dart';
+import '../canvas/test_helpers.dart';
 
 void main() {
   testWidgets('the active arrow panel follows edits, undo and the next arrow', (tester) async {

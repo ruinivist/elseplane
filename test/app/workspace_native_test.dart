@@ -6,15 +6,15 @@ import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:elseplane/app/app.dart';
+import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store_native.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/editor/canvas_page.dart';
 import 'package:elseplane/github/github_sync_settings.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/library_store_native.dart';
 import 'package:elseplane/library/transfer/canvas_transfer_zip.dart';
-import 'package:elseplane/library/widgets/canvas_title.dart';
+import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

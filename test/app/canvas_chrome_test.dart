@@ -3,13 +3,13 @@
 
 import 'dart:math' as math;
 
-import 'package:elseplane/canvas/editor/widgets/canvas_chrome.dart';
+import 'package:elseplane/app/canvas_chrome.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_toolbar.dart';
 import 'package:elseplane/canvas/editor/widgets/tool_options.dart';
 import 'package:elseplane/canvas/editor/widgets/toolbar_button.dart';
-import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
+import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:elseplane/ui/common/surface_icon_button.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -17,7 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../test_helpers.dart';
+import '../canvas/test_helpers.dart';
 
 // ---------- Tests ----------
 

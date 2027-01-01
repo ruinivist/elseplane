@@ -1,7 +1,7 @@
 // Shows the shared workspace feedback cards in their viewport context.
 
-import 'package:elseplane/library/widgets/canvas_title.dart';
 import 'package:elseplane/theme/theme.dart';
+import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:elseplane/ui/previews/theme_preview.dart';
 import 'package:flutter/widget_previews.dart';

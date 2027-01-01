@@ -1,5 +1,5 @@
 // Provides the canvas name, breadcrumb path, and optional title action.
-// Used by the canvas editor UI and its isolated component preview.
+// Used by the page chrome. It knows only the texts and callbacks it is given.
 
 import 'dart:math' as math;
 

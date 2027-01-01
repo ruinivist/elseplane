@@ -84,17 +84,12 @@ final Map<String, Set<String>> _mayImport = {
 
 /// Imports the table forbids but the code still needs: (file or folder, what it imports): reason.
 const Map<(String, String), String> _exceptions = {
-  ('canvas/editor/canvas_page.dart', 'library/widgets/canvas_title.dart'): 'The page shows the canvas title.',
-  ('canvas/editor/canvas_page.dart', 'settings/settings_dialog.dart'): 'The page opens Settings.',
-  ('canvas/editor/widgets/canvas_chrome.dart', 'library/widgets/canvas_title.dart'): 'It sizes the bar to the title.',
   ('canvas/editor/widgets/canvas_find_dialog.dart', 'canvas/editor/canvas_search_client.dart'): 'It lists the matches.',
-  ('canvas/editor/elements/code', _clipboard): 'Code fields share the paste code.',
   ('canvas/editor/elements/media', _clipboard): 'Media reads picked and pasted files with it.',
   ('canvas/editor/elements/text', _clipboard): 'Text fields share the paste code.',
   ('canvas/editor/elements/text', 'canvas/editor/elements/code/code_language.dart'): 'Code in Text is highlighted too.',
   ('canvas/editor/elements/shape', 'canvas/editor/elements/text'): 'Shape labels use the Markdown field and preview.',
   ('library/transfer/canvas_transfer.dart', 'library/canvas_library.dart'): 'It encodes files from a whole library.',
-  ('ui/previews/notification_preview.dart', 'library/widgets/canvas_title.dart'): 'It shows a card below the title.',
 };
 
 /// The only outside libraries these may import.
