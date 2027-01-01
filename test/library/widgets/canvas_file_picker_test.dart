@@ -168,6 +168,30 @@ void main() {
     }
   });
 
+  testWidgets('a canvas added elsewhere during the confirmation is not deleted with its folder', (tester) async {
+    final store = TestCanvasStore.holding([testCanvas('open', 'Open'), testFolder('folder', 'Folder')]);
+    await pumpCanvas(tester, store);
+    final other = LibraryController(
+      store: store,
+      attachments: Attachments(TestAttachmentStore()),
+      files: TestProjectFiles(),
+    );
+    addTearDown(other.dispose);
+    await other.load();
+    await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('file-tree-node-folder')), buttons: kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await other.create(testCanvas('new', 'New', parentId: 'folder').entry, open: false);
+    store.announce();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('This folder changed in another window. Check it and delete it again.'), findsOneWidget);
+    expect(store.library.hasCanvas('new'), isTrue);
+  });
+
   testWidgets('naming a folder goes on when another window adds files', (tester) async {
     final store = _withNext();
     await pumpCanvas(tester, store);

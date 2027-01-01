@@ -511,8 +511,8 @@ flowchart TB
   one transaction.
 - After a message from another window, on focus and when the picker opens, the controller
   looks at the list and its claim again. If another window has the canvas or deleted it,
-  unsaved work continues as a copy. Otherwise `Workspace` shows `CanvasCover`. See
-  [several windows](arch/persistence.md#several-windows).
+  unsaved work continues as a copy. Without unsaved work, `Workspace` shows `CanvasCover`
+  until the canvas is free again. See [several windows](arch/persistence.md#several-windows).
 - A failed save is tried again every 5 seconds. Opening another canvas, every file
   action and closing first save the open canvas, and stop if that fails.
 - Pan and zoom changes wait 300 ms in `Workspace`, then go through

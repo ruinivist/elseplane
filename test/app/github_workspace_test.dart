@@ -562,17 +562,16 @@ void main() {
 
   testWidgets('keeps the import dialog open while saving and ignores dismissal', (tester) async {
     final store = _savedStore();
-    final save = store.pauseNextSave();
-    addTearDown(() {
-      if (!save.release.isCompleted) save.release.complete();
-    });
     final api = _importApi({'New.canvas.json': _encoded('Remote')});
     await _pumpWorkspace(tester, store, api);
     await _openSync(tester);
     await _startImport(tester);
     await _waitForImportText(tester, '1 canvas ready to import.');
     final beforeSave = store.saved;
-    expect(save.started.isCompleted, isFalse);
+    final save = store.pauseNextSave();
+    addTearDown(() {
+      if (!save.release.isCompleted) save.release.complete();
+    });
     await _tapVisible(tester, _importConfirm);
     await pumpUntilBusySafe(tester, () => save.started.isCompleted, 'local import publication');
     await tester.pump();

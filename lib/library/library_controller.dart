@@ -162,15 +162,18 @@ class LibraryController extends ChangeNotifier {
 
   // ---------- Other windows ----------
 
-  /// Reads the list again and checks whether this window still has its canvas. Never fails: a missed change shows with
-  /// the next look or save.
-  Future<void> look() async {
+  /// Reads the list again and checks whether this window still has its canvas. Returns false if that fails. The next
+  /// look or save then shows what changed.
+  Future<bool> look() async {
+    var seen = true;
     try {
       await _inTurn(_look);
     } on Object catch (error) {
       debugPrint('Could not look at the library again: $error');
+      seen = false;
     }
     if (!identical(_document, _stored)) await autosave();
+    return seen;
   }
 
   Future<void> _look() async {
@@ -182,19 +185,21 @@ class LibraryController extends ChangeNotifier {
     final (:library, :state) = seen;
     if (!_isStored || state == ClaimState.mine) {
       final before = _library;
-      final known = before.find(_openId)?.githubBaseline;
-      _updateLibrary(library);
-      if (_library.isSameAs(before)) return;
-      final latest = _library.find(_openId)?.githubBaseline;
-      if (latest != null &&
-          !(known != null && known.path == latest.path && known.destination.isSameBranch(latest.destination))) {
-        _committed = await _store.readCommitted(_openId);
-      }
-      return _notify();
+      await _follow(library);
+      if (!_library.isSameAs(before)) _notify();
+      return;
     }
 
     // Free means that the other window moved on, or that an import replaced the canvas.
-    final back = state == ClaimState.free ? await _store.open(_openId, onlyIfFree: true) : null;
+    ({CanvasLibrary library, OpenedCanvas canvas})? back;
+    if (state == ClaimState.free) {
+      try {
+        back = await _store.open(_openId, onlyIfFree: true);
+      } on FormatException {
+        // Nobody can read the original any more, but the unsaved work still needs a place.
+        if (_document.hasSameContentAs(_stored!)) rethrow;
+      }
+    }
 
     // Nothing waits from here on, so an edit is either part of the unsaved work or comes too late.
     _endField?.call();
@@ -223,6 +228,15 @@ class LibraryController extends ChangeNotifier {
       _saveError = null;
     }
     _notify();
+  }
+
+  /// Takes over the latest list while this window keeps its canvas, which another window may have committed to GitHub.
+  Future<void> _follow(CanvasLibrary latest) async {
+    final before = _library.find(_openId)?.githubBaseline;
+    _updateLibrary(latest);
+    final after = _library.find(_openId)?.githubBaseline;
+    if (after == null || after.path == before?.path && after.destination.isSameBranch(before!.destination)) return;
+    _committed = await _store.readCommitted(_openId);
   }
 
   /// Turns the unsaved work into a new canvas beside the one that this window lost. Saving stores it like a first canvas.
@@ -403,7 +417,7 @@ class LibraryController extends ChangeNotifier {
     if (result.opened case final opened?) {
       _show(result.library, opened);
     } else {
-      _updateLibrary(result.library);
+      await _follow(result.library);
       _committed = change.committed[_openId] ?? _committed;
       if (!_library.hasCanvas(_openId)) await _look();
     }

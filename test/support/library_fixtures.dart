@@ -138,6 +138,8 @@ class TestCanvasStore extends CanvasStore {
 
   // ---------- Recording and failing ----------
 
+  void damage(String id) => _records[_key(RecordKind.documents, id)] = 'damaged';
+
   /// The records of every attempt to change more than claims, including failed ones: `list`, `documents/a` and so on.
   final writes = <Set<String>>[];
 
@@ -149,6 +151,7 @@ class TestCanvasStore extends CanvasStore {
   Object Function() saveError = () => StateError('storage unavailable');
   PausedCall? _pausedSave;
 
+  /// Opening a canvas counts too, because it writes a claim.
   PausedCall pauseNextSave() => _pausedSave = PausedCall();
 
   @override
@@ -157,12 +160,10 @@ class TestCanvasStore extends CanvasStore {
       final records = _TestRecords({..._records}, reads);
       final value = await action(records);
       if (!write) return value;
-      if (records.written.isNotEmpty) {
-        writes.add(records.written);
-        final paused = _pausedSave;
-        _pausedSave = null;
-        await paused?.run();
-      }
+      if (records.written.isNotEmpty) writes.add(records.written);
+      final paused = _pausedSave;
+      _pausedSave = null;
+      await paused?.run();
       if (failSaves) Error.throwWithStackTrace(saveError(), StackTrace.current);
       _records = records.values;
       _documentWritten |= records.written.any((key) => key.startsWith(RecordKind.documents.name));

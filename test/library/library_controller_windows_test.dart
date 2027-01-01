@@ -77,6 +77,7 @@ void main() {
     await first.look();
     expect(first.state, OpenCanvasState.open);
     expect(first.document, same(shown));
+    expect(store.library.currentId, 'other', reason: 'a new window opens what was chosen last');
 
     first.update(_text('typed here'));
     await first.save();
@@ -255,6 +256,15 @@ void main() {
     expect(first.reports, hasLength(1));
   });
 
+  test('unsaved work is kept even if the original cannot be read any more', () async {
+    await second.openCanvas('other');
+    store.damage('plan');
+    first.update(_text('unsaved'));
+    await first.save();
+    expect(store.document(first.openId), _text('unsaved'));
+    expect(store.library.canvasPath(first.openId), 'Folder/Plan copy.canvas.json');
+  });
+
   test('closing a window that lost its canvas still keeps the unsaved work', () async {
     first
       ..update(_text('typed'))
@@ -323,6 +333,13 @@ void main() {
     expect(second.committed, isNull);
     await second.look();
     expect(second.committed, _text('committed'));
+
+    await first.saveGitHubBaseline('plan', (
+      destination: testGitHubDestination,
+      path: 'Plan.canvas.json',
+    ), _text('moved'));
+    await second.rename('other', 'Renamed');
+    expect(second.committed, _text('moved'), reason: 'an own file action also brings the latest list');
   });
 
   test('two saves at once write the canvas once', () async {

@@ -86,7 +86,8 @@ abstract class CanvasStore {
   Future<CanvasDocument?> readCommitted(String id) =>
       transaction((records) => _readCommitted(records, id), write: false);
 
-  /// Takes the canvas for this window, lets go of [leaving] and makes it the canvas that a new window opens.
+  /// Takes the canvas for this window, lets go of [leaving] and makes it the canvas that a new window opens. With
+  /// [onlyIfFree], nobody chose the canvas, so a new window still opens the one that was chosen last.
   ///
   /// Without an [id], opens the canvas this window had last, or else the library's current one. Returns null if there is
   /// nothing to open: nothing is saved, the canvas is gone, or a window has it and [onlyIfFree] is set.
@@ -103,8 +104,8 @@ abstract class CanvasStore {
       if (!library.hasCanvas(canvasId)) return null;
       if (onlyIfFree && await records.read(RecordKind.claims, canvasId) != null) return null;
 
-      final next = library.copyWith(currentId: canvasId);
-      if (library.currentId != canvasId) records.writeList(jsonEncode(next.toJson()));
+      final next = onlyIfFree ? library : library.copyWith(currentId: canvasId);
+      if (next.currentId != library.currentId) records.writeList(jsonEncode(next.toJson()));
       return (library: next, canvas: await _open(records, canvasId, leaving: leaving));
     }, write: true);
     if (opened != null) rememberOpened(opened.canvas.claim.canvasId);
