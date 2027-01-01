@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:elseplane/github/github_api.dart';
+import 'package:elseplane/github/github_repositories.dart';
+import 'package:elseplane/github/github_transfers.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -191,7 +193,7 @@ void main() {
         return _json({'error': 'unexpected request'}, status: 404);
       });
 
-      await api.account();
+      await api.session();
       requests.clear();
       final source = await api.readRepository(_destination());
       currentHead = _secondCommitSha;
@@ -435,7 +437,7 @@ void main() {
         throwsA(
           isA<GitHubApiException>()
               .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.retryAfter, 'retryAfter', const Duration(seconds: 9)),
+              .having((error) => error.message, 'message', contains('Try again in 9 seconds')),
         ),
       );
       expect(cleanupCalled, isTrue);
@@ -524,13 +526,13 @@ void main() {
 
   group('GitHub transfer commit', () {
     testWidgets('gives a large upload longer than a stalled small request', (tester) async {
-      Future<GitHubCommitResult?> commit(int imageBytes) => _api((request) async {
+      Future<String?> commit(int imageBytes) => _api((request) async {
         if (request.method == 'GET') return _snapshot(request);
         if (request.url.path.endsWith('/git/blobs')) await Future<void>.delayed(const Duration(seconds: 30));
         return _json({'sha': _commitSha});
       }).commitTransfer(_destination(), TransferTree(files: {_imagePath: Uint8List(imageBytes)}), message: 'save');
 
-      GitHubCommitResult? result;
+      String? result;
       unawaited(commit(3 * 1000 * 1000).then((value) => result = value));
       Object? failure;
       unawaited(commit(10).then<void>((_) {}, onError: (Object error) => failure = error));
@@ -615,7 +617,7 @@ void main() {
           }
           if (request.method == 'POST' && request.url.path.endsWith('/git/commits')) {
             commitBody = jsonDecode(request.body) as Map<String, dynamic>;
-            return _json({'sha': _commitSha, 'html_url': 'https://github.com/owner/repo/commit/$_commitSha'});
+            return _json({'sha': _commitSha});
           }
           if (request.method == 'PATCH') {
             refBody = jsonDecode(request.body) as Map<String, dynamic>;
@@ -624,7 +626,7 @@ void main() {
           return _json({'error': 'unexpected request'}, status: 404);
         });
 
-        await api.account();
+        await api.session();
         requestOrder.clear();
         final result = await api.commitTransfer(
           _destination(),
@@ -632,8 +634,7 @@ void main() {
           message: message,
         );
 
-        expect(result!.commitSha, _commitSha);
-        expect(result.url, 'https://github.com/owner/repo/commit/$_commitSha');
+        expect(result, _commitSha);
         expect(blobBodies, isEmpty);
         expect(treeBody['base_tree'], _treeSha);
         expect(treeBody['tree'], [
@@ -769,12 +770,23 @@ void main() {
       await expectLater(
         api.commitTransfer(_destination(), _tree(), message: 'docs: save transfer'),
         throwsA(
-          isA<GitHubUnconfirmedCommit>()
-              .having((error) => error.sha, 'sha', _secondCommitSha)
-              .having((error) => error.url, 'url', contains('/commit/$_secondCommitSha')),
+          isA<GitHubUnconfirmedCommit>().having(
+            (error) => error.url,
+            'url',
+            'https://github.com/owner/repo/commit/$_secondCommitSha',
+          ),
         ),
       );
       expect(blobPosts, 1);
     });
+  });
+
+  test('validates only nonblank commit messages', () {
+    expect(isValidGitHubCommitMessage('docs: save canvas'), isTrue);
+    expect(isValidGitHubCommitMessage(''), isFalse);
+    expect(isValidGitHubCommitMessage(' \n\t '), isFalse);
+    expect(isValidGitHubCommitMessage('Fix: Save Canvas'), isTrue);
+    expect(isValidGitHubCommitMessage('docs: save\ncanvas'), isTrue);
+    expect(isValidGitHubCommitMessage('docs: ${List.filled(70, 'a').join()}'), isTrue);
   });
 }

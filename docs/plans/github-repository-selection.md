@@ -140,9 +140,9 @@ for hypothetical slow saves. Preserve save-failure handling.
 
 ### API discovery and repository resolution
 
-Keep the following values and operations in `lib/github/github_api.dart`:
+Keep the following values and operations in `lib/github/github_repositories.dart`:
 
-- `GitHubInstallation`: installation ID, account ID/login, validated management
+- `GitHubInstallation`: installation ID, account login, validated management
   URL, and Contents permission needed for action availability.
 - `GitHubRepository`: installation ID, repository ID, canonical owner/name,
   visibility, default branch, user permissions, and archived/disabled flags.
@@ -330,7 +330,7 @@ architecture documents linked above. The remaining execution sequence is:
    workarounds.
 3. **API/controller slice.** Implement the values and interfaces above,
    authorization cleanup, paginated discovery, stale-result handling, access
-   checks, and empty-repository errors in `github_api.dart`,
+   checks, and empty-repository errors in the GitHub client,
    `github_controller.dart`, and their tests plus `github_transfer_test.dart`.
    Replace obsolete scope fixtures and tests; do not retain them as a second
    authentication mode. Keep paginated request helpers private and report exact

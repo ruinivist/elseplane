@@ -80,7 +80,7 @@ void main() {
 
     githubStatus = 403;
     await expectLater(
-      controller.run(controller.api.account),
+      controller.run(controller.api.session),
       throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.permissionDenied)),
     );
     expect(controller.account?.login, 'canvas-user');
@@ -88,7 +88,7 @@ void main() {
 
     githubStatus = 401;
     await expectLater(
-      controller.run(controller.api.account),
+      controller.run(controller.api.session),
       throwsA(isA<GitHubApiException>().having((error) => error.kind, 'kind', GitHubErrorKind.reconnect)),
     );
     expect(controller.account, isNull);

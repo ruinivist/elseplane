@@ -4,8 +4,8 @@ import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/github/bounded_request.dart';
 import 'package:elseplane/github/github_share_link.dart';
-import 'package:elseplane/github/transfer_timeout.dart';
 import 'package:http/http.dart' as http;
 
 final class GitHubShareFailure implements Exception {
@@ -26,8 +26,7 @@ final class GitHubPublicShareClient {
   static const GitHubShareFailure _canceled = GitHubShareFailure('The shared canvas request was canceled.');
 
   final http.Client _client;
-  final _active = <void Function()>{};
-  var _disposed = false;
+  final _disposed = Completer<void>();
   var _totalBytes = 0;
 
   Future<CanvasDocument> loadDocument(GitHubShareLink link) async {
@@ -49,11 +48,11 @@ final class GitHubPublicShareClient {
     GitHubShareFailure? failure;
 
     Future<void> worker() async {
-      while (!_disposed && failure == null && paths.moveNext()) {
+      while (!_disposed.isCompleted && failure == null && paths.moveNext()) {
         final path = paths.current;
         try {
           final bytes = await _read(link.rawUri(path), attachmentMaximumBytes, allowMissing: true);
-          if (!_disposed) await onResult(path, bytes);
+          if (!_disposed.isCompleted) await onResult(path, bytes);
         } on GitHubShareFailure catch (error) {
           failure ??= error;
         } on FormatException {
@@ -63,94 +62,61 @@ final class GitHubPublicShareClient {
     }
 
     await Future.wait(List.generate(_attachmentConcurrency, (_) => worker()));
-    if (_disposed) throw _canceled;
+    if (_disposed.isCompleted) throw _canceled;
     if (failure != null) throw failure!;
   }
 
   Future<Uint8List?> _read(Uri uri, int maximumBytes, {required bool allowMissing}) async {
-    if (_disposed) throw _canceled;
-    final abort = Completer<void>();
-    final canceled = Completer<GitHubShareFailure>();
-    void cancel() {
-      if (!canceled.isCompleted) canceled.complete(_canceled);
-    }
-
-    final output = BytesBuilder(copy: false);
-    Timer startTimer() => Timer(stalledAfter, () {
-      if (!canceled.isCompleted) canceled.complete(const GitHubShareFailure('The shared canvas request timed out.'));
-    });
-    var timer = startTimer();
-    _active.add(cancel);
-    StreamSubscription<List<int>>? subscription;
+    if (_disposed.isCompleted) throw _canceled;
+    var received = 0;
     var complete = false;
     try {
-      final request = http.AbortableRequest('GET', uri, abortTrigger: abort.future)..followRedirects = false;
-      final response = await Future.any([
-        _client.send(request),
-        canceled.future.then<http.StreamedResponse>((failure) => throw failure),
-      ]);
-      if (response.statusCode == 404) {
-        if (allowMissing) return null;
-        throw const GitHubShareFailure('The shared canvas was not found.');
-      }
-      if (response.statusCode == 429) {
-        throw const GitHubShareFailure('GitHub is rate limiting these requests. Try again later.');
-      }
-      if (response.statusCode != 200) {
-        throw const GitHubShareFailure('GitHub could not serve the shared file.');
-      }
-      const fileTooLarge = GitHubShareFailure('A shared file exceeds its download size limit.');
-      if ((response.contentLength ?? 0) > maximumBytes) throw fileTooLarge;
-
-      final body = Completer<void>();
-      subscription = response.stream.listen(
-        (chunk) {
-          if (body.isCompleted || canceled.isCompleted) return;
-          timer.cancel();
-          timer = startTimer();
-          if (chunk.length > maximumBytes - output.length) {
-            body.completeError(fileTooLarge);
-          } else if (chunk.length > _canvasMaximumBytes - _totalBytes) {
-            body.completeError(const GitHubShareFailure('The shared canvas exceeds the 250 MB download size limit.'));
-          } else {
-            output.add(chunk);
-            _totalBytes += chunk.length;
+      final response = await sendBounded(
+        _client,
+        'GET',
+        uri,
+        followRedirects: false,
+        maximumBytes: maximumBytes,
+        trustsDeclaredLength: true,
+        cancelled: _disposed.future,
+        onBytes: (count) {
+          if (count > _canvasMaximumBytes - _totalBytes) {
+            throw const GitHubShareFailure('The shared canvas exceeds the 250 MB download size limit.');
           }
-        },
-        onError: (Object error, StackTrace stack) {
-          if (!body.isCompleted) body.completeError(error, stack);
-        },
-        onDone: () {
-          if (!body.isCompleted) body.complete();
+          received += count;
+          _totalBytes += count;
         },
       );
-      await Future.any([
-        body.future,
-        canceled.future.then<void>((failure) => throw failure),
-      ]);
-      if (_disposed) throw _canceled;
-      final bytes = output.takeBytes();
-      complete = true;
-      return bytes;
+      if (_disposed.isCompleted) throw _canceled;
+      switch (response.statusCode) {
+        case 200:
+          complete = true;
+          return response.bodyBytes;
+        case 404 when allowMissing:
+          return null;
+        case 404:
+          throw const GitHubShareFailure('The shared canvas was not found.');
+        case 429:
+          throw const GitHubShareFailure('GitHub is rate limiting these requests. Try again later.');
+        case _:
+          throw const GitHubShareFailure('GitHub could not serve the shared file.');
+      }
+    } on http.RequestAbortedException {
+      throw _canceled;
     } on http.ClientException {
       throw const GitHubShareFailure('A network error interrupted the shared canvas download.');
+    } on TimeoutException {
+      throw const GitHubShareFailure('The shared canvas request timed out.');
+    } on ResponseTooLarge {
+      throw const GitHubShareFailure('A shared file exceeds its download size limit.');
     } finally {
-      timer.cancel();
-      _active.remove(cancel);
-      if (!complete) {
-        _totalBytes -= output.length;
-        abort.complete();
-        if (subscription != null) unawaited(subscription.cancel().catchError((Object _) {}));
-      }
+      if (!complete) _totalBytes -= received;
     }
   }
 
   void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    for (final cancel in _active) {
-      cancel();
-    }
+    if (_disposed.isCompleted) return;
+    _disposed.complete();
     _client.close();
   }
 }

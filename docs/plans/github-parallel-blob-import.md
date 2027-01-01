@@ -29,7 +29,7 @@ This proves access, not full-import behavior or concurrency.
 
 ## 2. Implement bounded reads
 
-1. **GitHub transport:** In `lib/github/github_api.dart`, keep destination
+1. **GitHub transport:** In `lib/github/github_transfers.dart`, keep destination
    verification, `_snapshot`, and `_transferEntries` so all repository
    paths and declared sizes are validated before blob reads. Change only
    import blob requests to use the proven raw response format, with no

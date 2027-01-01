@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_installation.dart';
+import 'package:elseplane/github/github_repositories.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -104,9 +105,9 @@ void main() {
             return _user();
           },
         );
-        await Future.wait([api.account(), api.account()]);
+        await Future.wait([api.session(), api.session()]);
         expect(tokens, 1);
-        await api.account();
+        await api.session();
         expect(tokens, expiry == 3600 ? 1 : 2);
         expect(authorizations, ['Bearer token-1', if (expiry != 3600) 'Bearer token-2']);
       }
@@ -120,12 +121,12 @@ void main() {
         github: (_) async => _user(),
         now: () => now,
       );
-      await api.account();
+      await api.session();
       now = _start.add(const Duration(milliseconds: 999));
-      await api.account();
+      await api.session();
       expect(tokens, 1);
       now = _start.add(const Duration(seconds: 1));
-      await api.account();
+      await api.session();
       expect(tokens, 2);
     });
 
@@ -140,16 +141,16 @@ void main() {
         github: (request) async => request.url.path == '/user' ? _user() : http.Response('', 401),
       );
       final reconnect = _fails(GitHubErrorKind.reconnect);
-      await api.account();
+      await api.session();
       await api.logout();
-      await api.account();
+      await api.session();
       expect(tokens, 2);
       await expectLater(api.discoverRepositories(), reconnect);
       expect(tokens, 2);
-      await api.account();
+      await api.session();
       expect(tokens, 3);
       await expectLater(api.startAuthorization(), reconnect);
-      await api.account();
+      await api.session();
       expect(tokens, 4);
     });
 
@@ -174,7 +175,7 @@ void main() {
       final staleDiscovery = api.discoverRepositories();
       await started.future;
       await api.logout();
-      await api.account();
+      await api.session();
       expect(tokens, 2);
 
       staleInstallations.complete(http.Response('', 401));
@@ -182,7 +183,7 @@ void main() {
         staleDiscovery,
         _fails(GitHubErrorKind.reconnect),
       );
-      await api.account();
+      await api.session();
       expect(tokens, 2);
     });
 
@@ -201,7 +202,7 @@ void main() {
       );
 
       final authorization = await api.startAuthorization();
-      final account = await api.account();
+      final account = (await api.session()).account;
 
       expect(authorization.host, 'github.com');
       expect(account.id, 1);
@@ -235,7 +236,7 @@ void main() {
           github: (_) async => _user(headers: const {'x-oauth-scopes': ''}),
         ),
       ]) {
-        expect((await response.account()).id, 1);
+        expect((await response.session()).account.id, 1);
       }
 
       final malformed = _api(
@@ -243,7 +244,7 @@ void main() {
         github: (_) async => _user(),
       );
       await expectLater(
-        malformed.account(),
+        malformed.session(),
         _fails(GitHubErrorKind.invalidData),
       );
     });
@@ -299,7 +300,7 @@ void main() {
       await api.logout();
       expect(logoutBody, '{}');
       await expectLater(
-        api.account(),
+        api.session(),
         throwsA(isA<GitHubApiException>().having((e) => e.toString(), 'message', isNot(contains('secret-token')))),
       );
     });
@@ -385,30 +386,76 @@ void main() {
       }
     });
 
-    test('rejects unsafe pagination URLs without sending credentials to them', () async {
-      final requests = <http.Request>[];
+    test('never follows a pagination link from a response', () async {
+      final requests = <Uri>[];
       final api = _api(
         github: (request) async {
-          requests.add(request);
+          requests.add(request.url);
           if (request.url.path == '/user') return _user();
           if (request.url.path == '/user/installations') {
             return _json(
               {
                 'total_count': 2,
-                'installations': [_installation()],
+                'installations': [_installation(id: request.url.queryParameters['page'] == '1' ? 10 : 20)],
               },
               headers: {'link': '<https://evil.example/user/installations?per_page=100&page=2>; rel="next"'},
             );
           }
-          fail('Pagination followed an untrusted URL');
+          return _json({'total_count': 0, 'repositories': <Object?>[]});
         },
       );
 
-      await expectLater(
-        api.discoverRepositories(),
-        _fails(GitHubErrorKind.invalidData),
+      final result = await api.discoverRepositories();
+      expect(result.installations.map((installation) => installation.id), [10, 20]);
+      expect(requests.map((url) => url.host).toSet(), {'api.github.com'});
+    });
+
+    test('fails when a list ends early or changes between pages', () async {
+      for (final secondPage in [
+        {'total_count': 2, 'installations': <Object?>[]},
+        {
+          'total_count': 3,
+          'installations': [_installation(id: 20)],
+        },
+      ]) {
+        final api = _api(
+          github: (request) async => switch (request.url.queryParameters['page']) {
+            null => _user(),
+            '1' => _json({
+              'total_count': 2,
+              'installations': [_installation()],
+            }),
+            _ => _json(secondPage),
+          },
+        );
+        await expectLater(api.discoverRepositories(), _fails(GitHubErrorKind.invalidData));
+      }
+    });
+
+    testWidgets('stops a discovery that takes longer than a minute', (tester) async {
+      var page = 0;
+      final api = _api(
+        github: (request) async {
+          if (request.url.path == '/user') return _user();
+          await Future<void>.delayed(const Duration(seconds: 14));
+          return _json({
+            'total_count': 100,
+            'installations': [_installation(id: ++page)],
+          });
+        },
       );
-      expect(requests.map((request) => request.url.host), ['api.github.com', 'api.github.com']);
+      Object? failure;
+      unawaited(api.discoverRepositories().then<void>((_) {}, onError: (Object error) => failure = error));
+      await tester.pump();
+      for (var second = 0; second < 59; second++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(failure, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(failure, isA<GitHubApiException>().having((error) => error.message, 'message', contains('took too long')));
+      await tester.pump(const Duration(minutes: 1));
+      expect(page, 5);
     });
 
     test('fails closed on malformed pages and later-page errors', () async {
@@ -476,11 +523,10 @@ void main() {
 
       for (var attempt = 0; attempt < 2; attempt++) {
         await expectLater(
-          api.account(),
+          api.session(),
           throwsA(
             isA<GitHubApiException>()
                 .having((error) => error.kind, 'kind', GitHubErrorKind.permissionDenied)
-                .having((error) => error.retryAfter, 'retryAfter', isNull)
                 .having((error) => error.toString(), 'message', contains('permissions')),
           ),
         );
@@ -499,11 +545,10 @@ void main() {
       );
 
       await expectLater(
-        api.account(),
+        api.session(),
         throwsA(
           isA<GitHubApiException>()
               .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.retryAfter, 'retryAfter', const Duration(seconds: 30))
               .having((error) => error.toString(), 'message', contains('Try again in 30 seconds')),
         ),
       );
@@ -519,14 +564,14 @@ void main() {
       );
 
       await expectLater(
-        api.account(),
+        api.session(),
         throwsA(
           isA<GitHubApiException>()
               .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.retryAfter, 'retryAfter', const Duration(seconds: 60)),
+              .having((error) => error.message, 'message', contains('Try again in 60 seconds')),
         ),
       );
-      expect((await api.account()).id, 1);
+      expect((await api.session()).account.id, 1);
       expect(hosts, _twoAttempts);
     });
 
@@ -534,10 +579,10 @@ void main() {
       final api = _api(github: (_) async => _json({'message': 'rate limited'}, status: 429));
 
       await expectLater(
-        api.account(),
+        api.session(),
         throwsA(
           isA<GitHubApiException>()
-              .having((error) => error.retryAfter, 'retryAfter', const Duration(seconds: 60))
+              .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
               .having((error) => error.message, 'message', contains('Try again in a minute')),
         ),
       );
@@ -552,25 +597,15 @@ void main() {
       );
 
       await expectLater(
-        api.account(),
+        api.session(),
         throwsA(
           isA<GitHubApiException>()
               .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.retryAfter, 'retryAfter', Duration.zero)
               .having((error) => error.message, 'message', 'GitHub rate limit reached. Try again.'),
         ),
       );
-      expect((await api.account()).id, 1);
+      expect((await api.session()).account.id, 1);
       expect(hosts, _twoAttempts);
     });
-  });
-
-  test('validates only nonblank commit messages', () {
-    expect(isValidGitHubCommitMessage('docs: save canvas'), isTrue);
-    expect(isValidGitHubCommitMessage(''), isFalse);
-    expect(isValidGitHubCommitMessage(' \n\t '), isFalse);
-    expect(isValidGitHubCommitMessage('Fix: Save Canvas'), isTrue);
-    expect(isValidGitHubCommitMessage('docs: save\ncanvas'), isTrue);
-    expect(isValidGitHubCommitMessage('docs: ${List.filled(70, 'a').join()}'), isTrue);
   });
 }

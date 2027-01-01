@@ -426,9 +426,8 @@ two transfer operations:
 ```dart
 final class GitHubInstallation {
   final int id;
-  final int accountId;
   final String accountLogin;
-  final Uri htmlUrl; // validated GitHub installation-management URL
+  final Uri managementUri; // validated GitHub installation-management URL
   final String contentsPermission; // read or write
 }
 
@@ -454,17 +453,19 @@ Future<TransferSource> readRepository(
   bool Function()? isCurrent,
 });
 
-Future<GitHubCommitResult> commitTransfer(
+// The new commit's ID, or null if the branch already holds every file.
+Future<String?> commitTransfer(
   GitHubDestination destination,
   TransferTree tree, {
   required String message,
 });
-
-final class GitHubCommitResult {
-  final String? commitSha;
-  final String url;
-}
 ```
+
+`GitHubApi` is the one object that callers hold. [`github_api.dart`](../../lib/github/github_api.dart)
+signs in and sends requests. [`github_repositories.dart`](../../lib/github/github_repositories.dart)
+and [`github_transfers.dart`](../../lib/github/github_transfers.dart) add their
+operations as extensions. [`bounded_request.dart`](../../lib/github/bounded_request.dart)
+limits the time and size of every request, and shared links use it too.
 
 `discoverRepositories` returns the accessible installations and their
 repositories together. Use one access token for the operation, paginate
@@ -472,7 +473,7 @@ repositories together. Use one access token for the operation, paginate
 `GET /user/installations/{installation_id}/repositories` with `per_page=100`,
 and build every next-page request on the fixed GitHub API origin. Keep pagination
 helpers private; never follow an arbitrary response URL with credentials. Validate
-page envelopes and fields, use provider pagination metadata, deduplicate
+page envelopes and fields, read pages until the items add up to `total_count`, deduplicate
 repositories by ID, and sort by full name. Publish only a complete fresh result;
 a failed page or the 60-second overall deadline leaves the previous selectable
 state intact and offers explicit retry. Keep the
