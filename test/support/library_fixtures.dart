@@ -154,6 +154,10 @@ class TestCanvasStore extends CanvasStore {
 
   void damage(String id) => _records[_key(RecordKind.documents, id)] = 'damaged';
 
+  /// Loses a record as Chromium does when its file is gone: each transaction that reads it fails as a whole.
+  void lose(RecordKind kind, String id) => _lost.add(_key(kind, id));
+  final _lost = <String>{};
+
   /// The records of every attempt to change more than claims, including failed ones: `list`, `documents/a` and so on.
   final writes = <Set<String>>[];
 
@@ -171,8 +175,9 @@ class TestCanvasStore extends CanvasStore {
   @override
   Future<T> transaction<T>(Future<T> Function(StoreRecords records) action, {required bool write}) {
     final result = _last.then((_) async {
-      final records = _TestRecords({..._records}, reads);
+      final records = _TestRecords({..._records}, reads, _lost);
       final value = await action(records);
+      if (records.metLost) throw StateError('the browser ended the transaction');
       if (!write) return value;
       if (records.written.isNotEmpty) writes.add(records.written);
       final paused = _pausedSave;
@@ -180,6 +185,7 @@ class TestCanvasStore extends CanvasStore {
       await paused?.run();
       if (failSaves) Error.throwWithStackTrace(saveError(), StackTrace.current);
       _records = records.values;
+      _lost.removeAll(records.written);
       _documentWritten |= records.written.any((key) => key.startsWith(RecordKind.documents.name));
       return value;
     });
@@ -201,14 +207,20 @@ class TestCanvasStore extends CanvasStore {
 }
 
 class _TestRecords implements StoreRecords {
-  _TestRecords(this.values, this._reads);
+  _TestRecords(this.values, this._reads, this._lost);
 
   final Map<String, String> values;
   final Set<String> _reads;
+  final Set<String> _lost;
+  bool metLost = false;
   final written = <String>{};
 
   String? _read(String key) {
     _reads.add(key);
+    if (_lost.contains(key)) {
+      metLost = true;
+      throw FormatException('lost: $key');
+    }
     return values[key];
   }
 
@@ -225,8 +237,8 @@ class _TestRecords implements StoreRecords {
   Future<String?> read(RecordKind kind, String id) async => _read(TestCanvasStore._key(kind, id));
   @override
   Future<Map<String, String>> readAll(RecordKind kind) async => {
-    for (final MapEntry(:key, :value) in values.entries)
-      if (key.startsWith('${kind.name}/')) key.substring(kind.name.length + 1): value,
+    for (final key in values.keys)
+      if (key.startsWith('${kind.name}/')) key.substring(kind.name.length + 1): _read(key)!,
   };
   @override
   void put(RecordKind kind, String id, String text) => _change(TestCanvasStore._key(kind, id), text);

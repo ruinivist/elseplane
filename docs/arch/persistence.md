@@ -57,8 +57,12 @@ may save.
   action only the list and the contents it changes.
 - One unreadable canvas fails only when that canvas is opened or read, so an export
   of the whole library and the mirror fail too. If it is the one to open at the start,
-  another readable canvas opens, or a new empty one beside them, and a warning names it. An unreadable list fails every
-  function and is never replaced.
+  another readable canvas opens, or a new empty one beside them, and a warning names
+  it. It can be deleted or replaced. An unreadable list fails every function and is
+  never replaced.
+- Chromium keeps large values in files of their own. If one is lost, every transaction
+  that reads it fails as a whole. So the document as GitHub has it is read in a
+  transaction of its own, and a failed read of all canvases is repeated one by one.
 - In the browser, records are in IndexedDB. Claims are records in version 3 of the
   database. A commit that changes claims sends an empty `BroadcastChannel` message,
   after which other windows [look again](#several-windows). Session storage

@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -223,6 +224,35 @@ void main() {
     expect(store.writes, [
       {'list'},
     ]);
+  });
+
+  test('a canvas whose record is lost stops only itself and can be deleted', () async {
+    store.lose(RecordKind.documents, 'a');
+    final reports = <String>[];
+    final controller = await _open(store, report: reports.add);
+    expect(controller.openId, 'b');
+    expect(reports, ['Could not open “A”. It is still in your files.']);
+    controller.update(_text('B2'));
+    await controller.save();
+    await expectLater(controller.exportLibrary(), throwsFormatException);
+    await controller.create(testCanvas('c', 'C').entry);
+    await controller.delete('b', seen: await controller.see());
+    await controller.delete('a', seen: await controller.see());
+    expect(store.library.canvasPaths.values, ['c']);
+  });
+
+  test('a canvas opens without its lost GitHub copy', () async {
+    final store = TestCanvasStore.holding([
+      testCanvas(
+        'a',
+        'A',
+        document: _text('A1'),
+        githubBaseline: (destination: testGitHubDestination, path: 'A.canvas.json'),
+        committed: _text('A1'),
+      ),
+    ])..lose(RecordKind.committed, 'a');
+    final controller = await _open(store);
+    expect((controller.document, controller.committed), (_text('A1'), null));
   });
 
   test('a start without a readable canvas opens an empty one beside them', () async {

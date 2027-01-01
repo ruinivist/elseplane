@@ -61,6 +61,9 @@ final class StoredCanvases {
   final CanvasLibrary library;
   final Map<String, String> _documents;
 
+  /// Whether the canvas is there and its record can be read.
+  bool has(String id) => _documents.containsKey(id);
+
   /// Equal texts hold equal documents.
   String text(String id) => _documents[id] ?? (throw _missing(id));
   CanvasDocument document(String id) => decodeStoredCanvas(text(id));
@@ -106,9 +109,17 @@ abstract class CanvasStore {
     return (library: library, state: state);
   }, write: false);
 
-  /// The canvas as GitHub has it. Null without a GitHub baseline, or if nobody can read it.
-  Future<CanvasDocument?> readCommitted(String id) =>
-      transaction((records) => _readCommitted(records, id), write: false);
+  /// The canvas as GitHub has it. Null without a GitHub baseline, or if nobody can read it. Then it counts as changed.
+  ///
+  /// Needs its own transaction, because a browser fails every transaction that met a lost record.
+  Future<CanvasDocument?> readCommitted(String id) async {
+    try {
+      final text = await transaction((records) => records.read(RecordKind.committed, id), write: false);
+      return text == null ? null : decodeStoredCanvas(text);
+    } on Object {
+      return null;
+    }
+  }
 
   /// Takes the canvas for this window, lets go of [leaving] and makes it the canvas that a new window opens. With
   /// [onlyIfFree], nobody chose the canvas, so a new window still opens the one that was chosen last.
@@ -137,8 +148,19 @@ abstract class CanvasStore {
         throw UnreadableCanvas(library, canvasId);
       }
     }, write: true);
-    if (opened != null) rememberOpened(opened.canvas.claim.canvasId);
-    return opened;
+    if (opened == null) return null;
+    return (library: opened.library, canvas: await _withCommitted(opened.library, opened.canvas));
+  }
+
+  /// Reads the copy on its own, because one that nobody can read must not keep the canvas closed.
+  Future<OpenedCanvas> _withCommitted(
+    CanvasLibrary library,
+    ({Claim claim, CanvasDocument document}) taken,
+  ) async {
+    final (:claim, :document) = taken;
+    rememberOpened(claim.canvasId);
+    final committed = library.file(claim.canvasId).githubBaseline == null ? null : await readCommitted(claim.canvasId);
+    return (claim: claim, document: document, committed: committed);
   }
 
   /// Returns false if [claim] is gone. Then nothing was written.
@@ -201,15 +223,33 @@ abstract class CanvasStore {
         opened: open == null ? null : await _open(records, open, leaving: leaving, change: change),
       );
     }, write: true);
-    if (changed.opened case final opened?) rememberOpened(opened.claim.canvasId);
-    return changed;
+    final (:library, :opened) = changed;
+    return (library: library, opened: opened == null ? null : await _withCommitted(library, opened));
   }
 
-  /// Every canvas as stored, without unsaved work. Null if nothing is saved yet.
-  Future<StoredCanvases?> readAll() => transaction((records) async {
-    final library = await _readList(records);
-    return library == null ? null : StoredCanvases(library, await records.readAll(RecordKind.documents));
-  }, write: false);
+  /// Every canvas as stored, without unsaved work. Null if nothing is saved yet. Lacks a canvas whose record is lost.
+  Future<StoredCanvases?> readAll() async {
+    try {
+      return await transaction((records) async {
+        final library = await _readList(records);
+        return library == null ? null : StoredCanvases(library, await records.readAll(RecordKind.documents));
+      }, write: false);
+    } on Object {
+      // One lost record fails the whole transaction, so read each canvas on its own.
+      final library = (await look())?.library;
+      if (library == null) return null;
+      final documents = <String, String>{};
+      for (final canvas in library.canvases) {
+        try {
+          final text = await transaction((records) => records.read(RecordKind.documents, canvas.id), write: false);
+          if (text != null) documents[canvas.id] = text;
+        } on FormatException {
+          continue;
+        }
+      }
+      return StoredCanvases(library, documents);
+    }
+  }
 
   // ---------- Supplied by each platform ----------
 
@@ -235,7 +275,7 @@ abstract interface class StoreRecords {
   Future<String?> readList();
   void writeList(String text);
 
-  /// Throws a [FormatException] if only this record is damaged. The others stay usable.
+  /// Throws a [FormatException] if only this record is lost. Other transactions still work.
   Future<String?> read(RecordKind kind, String id);
   Future<Map<String, String>> readAll(RecordKind kind);
   void put(RecordKind kind, String id, String text);
@@ -253,27 +293,20 @@ Future<CanvasLibrary?> _readList(StoreRecords records) async {
 }
 
 /// Claims the canvas and reads it, unless the [change] being written already holds it.
-Future<OpenedCanvas> _open(StoreRecords records, String id, {required Claim? leaving, LibraryChange? change}) async {
+Future<({Claim claim, CanvasDocument document})> _open(
+  StoreRecords records,
+  String id, {
+  required Claim? leaving,
+  LibraryChange? change,
+}) async {
   final document =
       change?.documents[id] ?? decodeStoredCanvas(await records.read(RecordKind.documents, id) ?? (throw _missing(id)));
-  final committed = change?.committed[id] ?? await _readCommitted(records, id);
-
   if (leaving != null && await records.read(RecordKind.claims, leaving.canvasId) == leaving.token) {
     records.delete(RecordKind.claims, leaving.canvasId);
   }
   final claim = (canvasId: id, token: const Uuid().v4());
   records.put(RecordKind.claims, id, claim.token);
-  return (claim: claim, document: document, committed: committed);
-}
-
-/// A copy that nobody can read counts as missing, so the canvas still opens and shows as changed.
-Future<CanvasDocument?> _readCommitted(StoreRecords records, String id) async {
-  try {
-    final text = await records.read(RecordKind.committed, id);
-    return text == null ? null : decodeStoredCanvas(text);
-  } on FormatException {
-    return null;
-  }
+  return (claim: claim, document: document);
 }
 
 Set<String> _canvasIds(CanvasLibrary? library) => {...?library?.canvases.map((file) => file.id)};

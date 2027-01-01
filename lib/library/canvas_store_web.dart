@@ -127,7 +127,7 @@ final class _IndexedDbRecords implements StoreRecords {
     final result = Completer<JSAny?>();
     request.onsuccess = ((Event _) => result.complete(request.result)).toJS;
     request.onerror = ((Event event) {
-      // Browsers keep large values in files of their own, which can get lost. Otherwise this ends the transaction.
+      // Browsers keep large values in files of their own, which can get lost. This keeps the reason of the failure.
       event.preventDefault();
       result.completeError(FormatException('Unreadable library record: ${request.error?.message}'));
     }).toJS;

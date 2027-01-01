@@ -421,7 +421,7 @@ class LibraryController extends ChangeNotifier {
   String? _seenText(String id, SeenLibrary seen) {
     if (id == _openId && _state == OpenCanvasState.open && _claim == seen.claim) return encodeStoredCanvas(_stored!);
     final stored = seen.stored;
-    return stored != null && stored.library.hasCanvas(id) ? stored.text(id) : null;
+    return stored != null && stored.has(id) ? stored.text(id) : null;
   }
 
   void _checkName(CanvasLibrary library, String name, String? parentId, {required bool isFolder, String? exceptId}) {
