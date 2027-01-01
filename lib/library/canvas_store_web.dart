@@ -122,7 +122,17 @@ final class _IndexedDbRecords implements StoreRecords {
       _transaction.objectStore(IndexedDbCanvasStore._list).put(text.toJS, IndexedDbCanvasStore._listKey.toJS);
 
   @override
-  Future<String?> read(RecordKind kind, String id) async => _text(await _result(_store(kind).get(id.toJS)));
+  Future<String?> read(RecordKind kind, String id) async {
+    final request = _store(kind).get(id.toJS);
+    final result = Completer<JSAny?>();
+    request.onsuccess = ((Event _) => result.complete(request.result)).toJS;
+    request.onerror = ((Event event) {
+      // Browsers keep large values in files of their own, which can get lost. Otherwise this ends the transaction.
+      event.preventDefault();
+      result.completeError(FormatException('Unreadable library record: ${request.error?.message}'));
+    }).toJS;
+    return _text(await result.future);
+  }
 
   @override
   Future<Map<String, String>> readAll(RecordKind kind) async {

@@ -255,8 +255,8 @@ void canvasStoreCases(CanvasStore Function() openWindow) {
         (RecordKind.documents, 'b'): jsonEncode(document('B1').toJson()),
       },
     );
-    await expectLater(store.open('b'), throwsFormatException);
-    expect((await store.open('a'))!.canvas.document, document('A1'));
+    final opened = (await store.open('b'))!.canvas;
+    expect((opened.document, opened.committed), (document('B1'), null));
   });
 
   test('a library with baselines from an earlier version opens and can be changed', () async {

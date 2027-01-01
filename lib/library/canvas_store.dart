@@ -106,7 +106,7 @@ abstract class CanvasStore {
     return (library: library, state: state);
   }, write: false);
 
-  /// The canvas as GitHub has it. Null without a GitHub baseline.
+  /// The canvas as GitHub has it. Null without a GitHub baseline, or if nobody can read it.
   Future<CanvasDocument?> readCommitted(String id) =>
       transaction((records) => _readCommitted(records, id), write: false);
 
@@ -235,6 +235,7 @@ abstract interface class StoreRecords {
   Future<String?> readList();
   void writeList(String text);
 
+  /// Throws a [FormatException] if only this record is damaged. The others stay usable.
   Future<String?> read(RecordKind kind, String id);
   Future<Map<String, String>> readAll(RecordKind kind);
   void put(RecordKind kind, String id, String text);
@@ -265,9 +266,14 @@ Future<OpenedCanvas> _open(StoreRecords records, String id, {required Claim? lea
   return (claim: claim, document: document, committed: committed);
 }
 
+/// A copy that nobody can read counts as missing, so the canvas still opens and shows as changed.
 Future<CanvasDocument?> _readCommitted(StoreRecords records, String id) async {
-  final text = await records.read(RecordKind.committed, id);
-  return text == null ? null : decodeStoredCanvas(text);
+  try {
+    final text = await records.read(RecordKind.committed, id);
+    return text == null ? null : decodeStoredCanvas(text);
+  } on FormatException {
+    return null;
+  }
 }
 
 Set<String> _canvasIds(CanvasLibrary? library) => {...?library?.canvases.map((file) => file.id)};
