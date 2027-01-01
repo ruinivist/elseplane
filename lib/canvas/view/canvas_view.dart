@@ -27,6 +27,7 @@ import 'package:elseplane/canvas/view/canvas_background.dart';
 import 'package:elseplane/canvas/view/canvas_clipboard.dart';
 import 'package:elseplane/canvas/view/canvas_draft_layers.dart';
 import 'package:elseplane/canvas/view/canvas_find_dialog.dart';
+import 'package:elseplane/canvas/view/canvas_jumps.dart';
 import 'package:elseplane/canvas/view/canvas_outline_panel.dart';
 import 'package:elseplane/canvas/view/element_transform_controls.dart';
 import 'package:elseplane/canvas/view/element_types.dart';
@@ -132,10 +133,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   final _mounted = <String, MountedElement>{};
   CanvasBackgroundKind? _projectedBackground;
   late CanvasSearchClient _search;
+  late CanvasJumps _jumps;
   bool _findOpen = false;
   final _dropHovering = ValueNotifier<bool>(false);
-  int _jumpGeneration = 0;
-  ({String id, int generation})? _activeJump;
   final MenuController _contextMenuController = MenuController();
   final GlobalKey _contextMenuKey = GlobalKey();
   final _contextMenuFocusNode = FocusNode(debugLabel: 'Canvas context menu');
@@ -200,6 +200,12 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && identical(search, _search)) search.start();
     });
+    _jumps = CanvasJumps(
+      session: _session,
+      grid: _canvasController,
+      currentRoute: () => ModalRoute.of(context)?.isCurrent != false,
+      reducedMotion: () => MediaQuery.disableAnimationsOf(context),
+    );
     _input = CanvasInput(
       session: _session,
       viewport: this,
@@ -318,7 +324,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _detachSession(EditorSession session) {
     _dropHovering.value = false;
-    _interruptJump();
+    _jumps.interrupt();
     _search.dispose();
     session.removeListener(_project);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
@@ -352,6 +358,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final document = _session.document;
     final layout = _session.layout;
     if (!identical(_projectedLayout, layout)) {
+      _jumps.interruptIfRemoved();
       _retireElements([
         for (final value in _elements)
           if (layout.element(value.id)?.runtimeType != value.runtimeType) value.id,
@@ -904,7 +911,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   void _retireElements(List<String> ids) {
     if (ids.isEmpty) return;
-    if (ids.contains(_activeJump?.id)) _interruptJump();
     if (ids.contains(_controlsAnchorId.value)) _controlsAnchorId.value = null;
     final retired = [for (final id in ids) _mounted.remove(id)!..detach()];
     ids.forEach(_canvasController.removeChild);
@@ -952,7 +958,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   ) async {
     final session = _session;
     final search = _search;
-    final jump = ++_jumpGeneration;
+    final jumps = _jumps;
+    final jump = jumps.begin();
     _canvasController.stopAnimation();
     final origin = screenToCanvas(_canvasController.canvasSize.center(Offset.zero));
     final wasEditing = _editingElement;
@@ -972,55 +979,20 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     if (choice == null) return;
     final row = choice.row;
     final id = row.element.id;
-    if (!_canJump(session, id, row.lifetime, jump)) return;
+    if (!jumps.canJump(jump, id, row.lifetime)) return;
     if (!sameCanvasSearchText(row.element, session.element(id)) && !await search.matchesLive(id, choice.query)) return;
-    await _jumpToElement(session, id, row.lifetime, jump);
+    await jumps.jump(jump, id, row.lifetime);
   }
 
   @override
   void jumpToOutlineItem(String id) {
     final lifetime = _session.elementLifetime(id);
     if (outlineBlocked || lifetime == null || !_session.isElementInOutline(id)) return;
-    unawaited(_jumpToElement(_session, id, lifetime, ++_jumpGeneration));
+    unawaited(_jumps.jump(_jumps.begin(), id, lifetime));
   }
 
   @override
   void focusCanvas() => _canvasFocus.requestFocus();
-
-  void _interruptJump() {
-    final wasActive = _activeJump?.generation == _jumpGeneration;
-    _activeJump = null;
-    _jumpGeneration++;
-    if (wasActive) _canvasController.stopAnimation();
-  }
-
-  bool _canJump(EditorSession session, String id, Object lifetime, int jump) =>
-      mounted &&
-      jump == _jumpGeneration &&
-      identical(session, _session) &&
-      session.isLive &&
-      ModalRoute.of(context)?.isCurrent != false &&
-      identical(session.elementLifetime(id), lifetime) &&
-      _canvasController.hasChild(id);
-
-  Future<void> _jumpToElement(EditorSession session, String id, Object lifetime, int jump) async {
-    if (!_canJump(session, id, lifetime, jump)) return;
-    final activeJump = _activeJump = (id: id, generation: jump);
-    final target = session.element(id)!;
-    final zoom = scale;
-    final middle = _canvasController.canvasSize.center(Offset.zero) / zoom;
-    final destination = session.layout.jumpCenter(target) - middle;
-    final reducedMotion = MediaQuery.disableAnimationsOf(context);
-    try {
-      if (reducedMotion) {
-        _canvasController.scrollBy((destination - _canvasController.offset) * zoom);
-      } else {
-        await _canvasController.animateToOffsetAndScale(offset: destination, scale: zoom);
-      }
-    } finally {
-      if (_activeJump == activeJump) _activeJump = null;
-    }
-  }
 
   // ---------- Rendering ----------
 
@@ -1274,9 +1246,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                     onExit: _handleCanvasPointerExit,
                     child: Listener(
                       behavior: HitTestBehavior.opaque,
-                      onPointerDown: (_) => _interruptJump(),
-                      onPointerPanZoomStart: (_) => _interruptJump(),
-                      onPointerSignal: (_) => _interruptJump(),
+                      onPointerDown: (_) => _jumps.interrupt(),
+                      onPointerPanZoomStart: (_) => _jumps.interrupt(),
+                      onPointerSignal: (_) => _jumps.interrupt(),
                       onPointerHover: _handleCanvasPointerHover,
                       child: _CanvasGrid(
                         controller: _canvasController,
