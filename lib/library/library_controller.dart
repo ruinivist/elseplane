@@ -233,7 +233,6 @@ class LibraryController extends ChangeNotifier {
   Future<void> _change(LibraryChange Function(CanvasLibrary library) apply) async {
     await save();
     await _write(apply);
-    _notify();
   }
 
   /// Also stores the open canvas if that has never happened, under a name that is still free.
@@ -264,6 +263,8 @@ class LibraryController extends ChangeNotifier {
       _updateLibrary(library);
       _committed = change.committed[_openId] ?? _committed;
     }
+    // At once: until the editor is replaced, it would report its edits for the canvas that just opened.
+    _notify();
     _contentSaved.add(null);
   }
 

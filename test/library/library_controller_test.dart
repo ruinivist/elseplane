@@ -207,6 +207,14 @@ void main() {
     expect(store.library.currentId, 'b');
   });
 
+  test('a new canvas is announced at once, so the last editor cannot write into it', () async {
+    final events = <String>[];
+    controller.contentSaved.listen((_) => events.add('saved'));
+    controller.addListener(() => events.add(controller.openId));
+    await controller.create(const LibraryEntry(id: 'new', name: 'New', isFolder: false));
+    expect(events, ['a', 'new', 'saved']);
+  });
+
   test('a file action that cannot save changes nothing and can be repeated', () async {
     final typed = _text('typed');
     controller.update(typed);

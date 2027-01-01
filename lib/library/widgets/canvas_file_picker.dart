@@ -113,7 +113,11 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
       await _saveName(openId: id);
       return;
     }
-    if (!await _save(() => widget.controller.openCanvas(id)) || !mounted) return;
+    final opened = await _save(
+      () => widget.controller.openCanvas(id),
+      failure: 'Could not open canvas. Your current canvas is still open.',
+    );
+    if (!opened || !mounted) return;
     Navigator.of(context).pop();
   }
 
@@ -188,7 +192,10 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     if (position == TreeDropPosition.inside) setState(() => _expanded.add(targetId));
   }
 
-  Future<bool> _save(Future<void> Function() operation) async {
+  Future<bool> _save(
+    Future<void> Function() operation, {
+    String failure = 'Could not save changes. Please try again.',
+  }) async {
     if (_busy) return false;
     setState(() => _busy = true);
     try {
@@ -201,7 +208,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
     } on Object catch (error, stackTrace) {
       debugPrint('Canvas file picker save failed: $error');
       debugPrint('Canvas file picker save stack:\n$stackTrace');
-      if (mounted) setState(() => _error = 'Could not save changes. Please try again.');
+      if (mounted) setState(() => _error = failure);
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);

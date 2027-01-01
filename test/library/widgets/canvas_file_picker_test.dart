@@ -96,7 +96,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.library.currentId, originalId);
     expect(find.byType(CanvasFilePicker), findsOneWidget);
-    expect(find.text('Could not save changes. Please try again.'), findsOneWidget);
+    expect(find.text('Could not open canvas. Your current canvas is still open.'), findsOneWidget);
     final diagnostics = diagnosticOutput.join('\n');
     expect(diagnostics, contains('Canvas file picker save failed:'));
     expect(diagnostics, contains('storage unavailable'));
