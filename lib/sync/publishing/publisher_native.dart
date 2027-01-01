@@ -9,25 +9,11 @@ import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/sync/publishing/git_repository_native.dart';
 import 'package:elseplane/sync/publishing/mirror_native.dart';
 import 'package:elseplane/sync/publishing/mirror_source.dart';
-import 'package:elseplane/sync/publishing/publisher.dart';
-import 'package:elseplane/sync/publishing/publishing_settings_native.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-PublisherFactory nativePublisher(String supportPath) =>
-    ({
-      required library,
-      required attachments,
-      required report,
-    }) => NativePublisher(
-      supportPath: supportPath,
-      library: library,
-      attachments: attachments,
-      report: report,
-    );
-
-class NativePublisher extends ChangeNotifier implements Publisher {
+class NativePublisher extends ChangeNotifier {
   NativePublisher({
     required this.supportPath,
     required this.library,
@@ -36,7 +22,6 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   }) : _source = MirrorSource(attachments) {
     _saved = library.contentSaved.listen((_) => _contentSaved());
     _added = attachments.added.listen(_attachmentAdded);
-    ready = _run(_restore);
   }
 
   final String supportPath;
@@ -45,7 +30,6 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   final MirrorSource _source;
   late final StreamSubscription<void> _saved;
   late final StreamSubscription<String> _added;
-  late final Future<void> ready;
   late final _file = File(p.join(supportPath, 'publishing.json'));
   var _records = <String, dynamic>{};
   Future<void> _writes = Future.value();
@@ -61,8 +45,6 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   String? _problem;
   MirrorConflict? _conflict;
 
-  @override
-  Widget get settings => PublishingSettings(publisher: this);
   String? get root => _records['active'] as String?;
   String? get output => root == null ? null : p.join(root!, 'Elseplane');
   Map<String, dynamic> get _entry => _records[root] as Map<String, dynamic>;
@@ -90,6 +72,9 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     unawaited(_added.cancel());
     super.dispose();
   }
+
+  /// Loads the saved destination and refreshes its mirror. Reports a failure instead of throwing it.
+  Future<void> start() => _run(_restore);
 
   Future<void> _restore() async {
     final kind = FileSystemEntity.typeSync(_file.path, followLinks: false);

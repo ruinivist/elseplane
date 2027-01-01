@@ -39,16 +39,12 @@ Future<void> main() async {
 
 Future<void> _start() async {
   final preferences = SharedPreferencesAsync();
-  final setup = await initializePlatform();
+  final services = await initializePlatform();
   runApp(
     ElseplaneApp(
+      services: services,
       initialTheme: await loadTheme(preferences),
       preferences: preferences,
-      libraryStore: setup.library,
-      attachmentStore: setup.attachments,
-      publisher: setup.publisher,
-      githubMediatorUrl: setup.mediatorUrl,
-      githubAppSlug: setup.appSlug,
     ),
   );
 }

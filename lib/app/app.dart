@@ -2,19 +2,14 @@
 // Created by the Flutter entry point; Workspace connects feature lifetimes.
 
 import 'package:elseplane/app/app_platform.dart' as platform;
+import 'package:elseplane/app/platform_services.dart';
 import 'package:elseplane/app/shared_canvas.dart';
 import 'package:elseplane/app/workspace.dart';
-import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/library/canvas_store.dart';
-import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/settings/appearance_controller.dart';
-import 'package:elseplane/sync/github/github_api.dart';
-import 'package:elseplane/sync/publishing/publisher.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/theme/themes.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,35 +20,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Used as the root widget created by the application bootstrap.
 class ElseplaneApp extends StatefulWidget {
   const ElseplaneApp({
+    required this.services,
     this.initialTheme = defaultTheme,
     this.preferences,
-    this.attachmentStore,
-    this.libraryStore,
-    this.projectFiles,
-    this.publisher,
-    this.githubApi,
-    this.githubMediatorUrl,
-    this.githubAppSlug,
-    this.navigateGitHubAuthorization,
-    this.consumeGitHubCompletion,
-    this.openGitHubLink,
-    this.createShareHttpClient,
     super.key,
   });
 
+  final PlatformServices services;
   final ThemeDefinition initialTheme;
   final SharedPreferencesAsync? preferences;
-  final AttachmentStore? attachmentStore;
-  final CanvasStore? libraryStore;
-  final CanvasProjectFiles? projectFiles;
-  final PublisherFactory? publisher;
-  final GitHubApi? githubApi;
-  final Uri? githubMediatorUrl;
-  final String? githubAppSlug;
-  final void Function(Uri)? navigateGitHubAuthorization;
-  final bool Function()? consumeGitHubCompletion;
-  final void Function(String url)? openGitHubLink;
-  final http.Client Function()? createShareHttpClient;
 
   @override
   State<ElseplaneApp> createState() => _ElseplaneAppState();
@@ -66,19 +41,11 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
     theme: widget.initialTheme,
     preferences: widget.preferences,
   );
-  late final CanvasStore _libraryStore = widget.libraryStore ?? platform.createCanvasStore();
-  late final AttachmentStore _attachmentStore = widget.attachmentStore ?? platform.createAttachmentStore();
-  late final CanvasProjectFiles _projectFiles = widget.projectFiles ?? createCanvasProjectFiles();
-  late Uri? _shareRoute = platform.initialShareRoute();
-  late final ({GitHubApi api, String slug})? _github = platform.configureGitHub(
-    widget.githubApi,
-    widget.githubMediatorUrl,
-    widget.githubAppSlug,
-  );
+  late ShareRoute? _share = widget.services.share;
 
   void _openMyLibrary() {
-    platform.leaveGitHubShareRoute();
-    setState(() => _shareRoute = null);
+    _share!.leave();
+    setState(() => _share = null);
   }
 
   @override
@@ -97,39 +64,27 @@ class _ElseplaneAppState extends State<ElseplaneApp> {
 
   @override
   Widget build(BuildContext context) {
-    final route = _shareRoute;
-    final WidgetBuilder? sharedHome = route == null
+    final share = _share;
+    final WidgetBuilder? sharedHome = share == null
         ? null
         : (_) => SharedCanvas(
-            route: route,
-            projectFiles: _projectFiles,
-            createHttpClient: widget.createShareHttpClient ?? http.Client.new,
+            route: share.uri,
+            projectFiles: widget.services.projectFiles,
+            createHttpClient: share.createHttpClient,
             openLibrary: _openMyLibrary,
           );
     // Created outside the appearance listener, so a theme change does not rebuild the workspace itself.
-    final home = route == null
-        ? Workspace(
-            attachmentStore: _attachmentStore,
-            libraryStore: _libraryStore,
-            projectFiles: _projectFiles,
-            publisher: widget.publisher,
-            githubApi: _github?.api,
-            githubAppSlug: _github?.slug,
-            navigateGitHubAuthorization: widget.navigateGitHubAuthorization ?? platform.navigateGitHubAuthorization,
-            consumeGitHubCompletion: widget.consumeGitHubCompletion ?? platform.consumeGitHubCompletion,
-            openGitHubLink: widget.openGitHubLink ?? platform.openGitHubLink,
-          )
-        : null;
+    final home = share == null ? Workspace(services: widget.services) : null;
     // Above MaterialApp because Settings opens on the root navigator. A shared canvas offers no
     // appearance choices, so its route provides null while the theme below still applies.
     return ChangeNotifierProvider<AppearanceController?>.value(
-      value: route == null ? _appearance : null,
+      value: share == null ? _appearance : null,
       child: ListenableBuilder(
         listenable: _appearance,
         builder: (context, _) {
           final theme = _appearance.theme;
           return MaterialApp(
-            key: ValueKey(route != null),
+            key: ValueKey(share != null),
             title: 'elseplane',
             debugShowCheckedModeBanner: false,
             theme: buildThemeData(theme),

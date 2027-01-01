@@ -45,8 +45,8 @@ arrows are left out.
 flowchart TB
   app["<b>app/</b><br/>startup, Workspace, platform choice"]:::app
   editor["<b>canvas/</b><br/>session, input, elements, view<br/>everything about the open canvas"]:::view
-  github["<b>github/</b><br/>web sync, share links"]:::logic
-  publishing["<b>publishing/</b><br/>Linux folder mirror and Git"]:::logic
+  github["<b>sync/github/</b><br/>web sync, share links"]:::logic
+  publishing["<b>sync/publishing/</b><br/>Linux folder mirror and Git"]:::logic
   library["<b>library/</b><br/>files, folders, saving"]:::logic
   project["<b>project/</b><br/>portable file tree, JSON and ZIP"]:::logic
   settings["<b>settings/</b><br/>settings dialog"]:::view
@@ -78,7 +78,8 @@ flowchart TB
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-`app`, `github`, `publishing` and `library` also import `document`, `project` and
+Both sync folders also import `sync/sync.dart`, which holds what Workspace knows about a sync.
+`app`, both sync folders and `library` also import `document`, `project` and
 `attachments` directly. Those arrows are left out too.
 
 | Folder | Lines | Job | Start reading at |
@@ -90,8 +91,8 @@ flowchart TB
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
 | `library/` | 2,300 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
 | `attachments/` | 400 | Stores media bytes by reference | [attachments.dart](../lib/attachments/attachments.dart) |
-| `github/` | 2,500 | Commits, imports and share links on web | [github_sync.dart](../lib/sync/github/github_sync.dart) |
-| `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/sync/publishing/publisher_native.dart) |
+| `sync/github/` | 2,400 | Commits, imports and share links on web | [github_sync.dart](../lib/sync/github/github_sync.dart) |
+| `sync/publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/sync/publishing/publisher_native.dart) |
 | `settings/` | 700 | Settings dialog and theme choice | [settings_dialog.dart](../lib/settings/settings_dialog.dart) |
 | `ui/common/`, `theme/` | 3,800 | Shared widgets and colors | [theme.dart](../lib/theme/theme.dart) |
 
@@ -115,8 +116,7 @@ flowchart TB
   subgraph WS["One workspace"]
     workspace["<b>Workspace</b><br/>connects editor, library and sync"]:::app
     libctl["<b>LibraryController</b><br/>open canvas, its unsaved work, file actions"]:::logic
-    ghsync["GitHubSync<br/>web, when configured"]:::logic
-    pub["NativePublisher<br/>Linux"]:::logic
+    sync["Sync<br/>GitHubSync on web, when configured<br/>NativePublisher on Linux"]:::logic
     notes["NotificationController"]:::logic
     page["CanvasPage<br/>title, toolbar, options, dialogs"]:::view
     cover["CanvasCover<br/>while another window has the canvas"]:::view
@@ -143,8 +143,7 @@ flowchart TB
   root --> look
   root --> workspace
   workspace --> libctl
-  workspace --> ghsync
-  workspace --> pub
+  workspace --> sync
   workspace --> notes
   workspace --> page
   workspace --> cover
@@ -171,7 +170,7 @@ flowchart TB
 
 - `Workspace` creates the `EditorSession`, but `CanvasView` creates the input,
   shortcut, clipboard, search and jump objects and the mounted elements around it.
-- `Workspace` provides the session, library, sync, attachment store and
+- `Workspace` provides the session, library, attachment store and
   notifications to the widgets below it. `CanvasView` provides
   `CanvasInput`, the grid controller and the object menu.
   Widgets look these up instead of receiving them as parameters. Provider does
@@ -424,7 +423,7 @@ flowchart LR
   any --> view["CanvasView<br/>updates grid and element states"]:::view
   any --> res["ElementResources<br/>refresh text and images"]:::view
   any --> input["CanvasInput<br/>cancels stale gestures"]:::logic
-  doc --> ws["Workspace<br/>passes it to the library"]:::app
+  doc --> ws["Workspace<br/>passes it to the library,<br/>which tells the sync"]:::app
   doc --> search["CanvasSearchClient"]:::logic
   op --> input
   tool --> hosts["Element hosts<br/>block clicks while drawing"]:::view
@@ -623,8 +622,6 @@ These are observations to discuss, not decisions. The largest come first.
 | --- | --- | --- |
 | 1 | `CanvasView` passes about 30 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
 | 2 | Each element type is handled in 9 to 15 files outside its folder. | What should an element folder own, and what must stay central? |
-| 3 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
-| 4 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 
 The [editor modularity research](research/editor-input-and-command-modularity.md)
 goes deeper on items 1 and 2 and suggests small steps.

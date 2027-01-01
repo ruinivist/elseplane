@@ -7,11 +7,15 @@ lib/
   main.dart                         # Initialise Flutter and start the app
   app/
     app.dart                         # Compose dependencies, theme, and root UI
+    platform_services.dart           # What the platform supplies to the app
     workspace.dart                   # Connect editor, library, settings lifetimes
     canvas_page.dart                 # Compose the canvas, title, controls and dialogs
     canvas_cover.dart                # Covers a canvas that another window has or deleted
     canvas_chrome.dart               # Place the floating controls
-  github/                             # GitHub UI, API, session, and browser boundary
+  sync/
+    sync.dart                        # What Workspace knows about a sync, and what it lends one
+    github/                          # GitHub UI, API, session, and browser boundary
+    publishing/                      # Folder mirror, Git and their UI on Linux
   canvas/
     document/                        # Saved values, JSON, links, outline edits, attachment discovery
     geometry/                        # Paths, bounds, hit tests, transforms
@@ -77,7 +81,9 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | `canvas/view` | Every canvas folder, attachments, Flutter, theme, shared UI, grid | Requests edits; never writes document fields. The clipboard constructs no widgets. |
 | `project` | Document, attachment discovery, attachment contracts | The portable tree. No networking. |
 | `library` | Document, attachment discovery, attachments, GitHub destination values, `project`, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
-| `github` | GitHub/mediator HTTP and browser APIs, library, `project` and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and opens the import dialog. |
+| `sync` | Library, `project`, attachments, notifications | Only the contract between Workspace and a sync. |
+| `sync/github` | `sync`, GitHub/mediator HTTP and browser APIs, library, `project` and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary. |
+| `sync/publishing` | `sync`, library, `project` and attachment contracts, files and Git processes, Flutter/theme/shared UI | Owns the mirror, publishing records, Git and the native Sync UI. |
 | `settings` | Flutter, theme, shared UI, canvas background values | Owns the appearance controller and Settings UI. Receives sync content and transfer callbacks. |
 | `attachments` | Byte, image and PDF primitives, the system clipboard and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter, theme and `provider` | Never imports a feature. |
@@ -123,7 +129,7 @@ while the viewer's saved theme still applies.
 `Workspace` and `SharedCanvas` create and dispose their open session,
 attachment store connection and notifications, and provide them to the page
 below under the [Provider rules](../adr/0015-provider-for-shared-widget-state.md).
-Workspace also provides the library and GitHub sync. A shared canvas provides
+Workspace also provides the library. A shared canvas provides
 only its temporary objects. Never provide the saved attachment store above
 both of them.
 
@@ -140,27 +146,31 @@ content. Library durability details are in [persistence](persistence.md).
 happens to unsaved work when it does not. Workspace only shows that state: it covers the
 canvas and keeps the file picker in front of the cover.
 
-`app/app_platform.dart` selects web or native composition at compile time.
+`app/app_platform.dart` selects web or native composition at compile time. At startup it
+builds one `PlatformServices`: the library and attachment stores, file picking, and, where
+they exist, the sync and the share link that the app was opened with. Tests build their own.
 Platform-specific workspace events own pointer and visibility subscriptions. On web they
 also say when the person returns to the page.
-Linux supplies a `PublisherFactory` bound to the private support directory.
-Workspace creates one publisher after load and supplies the Settings slot. `lib/sync/publishing/`
-owns the mirror, publishing records, Git subprocesses and native Sync UI.
-There is no native GitHub client or share route.
-`app/app_platform_web.dart` creates the browser GitHub client from an HTTPS mediator URL
-and a public GitHub App slug. Hosted builds get both from `GITHUB_MEDIATOR_URL`
-and `GITHUB_APP_SLUG`. The Docker build uses the browser's HTTPS origin and
-loads the public slug from its own origin at startup.
-Tests can inject the API and browser callbacks. Workspace owns one `GitHubSync`
-for its lifetime, including across Settings opens and canvas switches. The
-GitHub feature owns session restoration, repository discovery and validation,
-baseline comparison, and GitHub transport and browser navigation. Workspace
-supplies the input block and the import dialog, connects
-document changes to baseline comparison, and replaces the
-editor after a durable overwrite. The library stores destinations and
-baselines. Installation IDs and credentials
-remain in memory. CanvasPage and Settings accept generic title actions and
-Sync content without importing the GitHub feature.
+
+Workspace holds at most one [`Sync`](../../lib/sync/sync.dart) and doesn't know which one.
+It creates and starts it after the library has loaded, and keeps it across Settings opens and
+canvas switches. A `Sync` has a settings widget. GitHub also has a title action and share
+links. `SyncHost` is everything a sync may use: the library, attachments, notifications, the
+input block, and the import dialog. A sync follows the open canvas through
+`LibraryController`. In each folder a setup file joins the workflow with its settings widget,
+so the workflow never imports its UI. CanvasPage and Settings accept generic title actions
+and Sync content.
+
+- **Linux** uses the folder mirror, bound to the private support directory. There is no
+  native GitHub client or share route.
+- **Web** uses GitHub if the build names an HTTPS mediator and a public GitHub App slug.
+  `github_browser.dart` reads them and supplies the sign-in callbacks. Hosted builds get both
+  from `GITHUB_MEDIATOR_URL` and `GITHUB_APP_SLUG`. The Docker build uses the browser's HTTPS
+  origin and loads the public slug from its own origin at startup.
+
+The GitHub feature owns session restoration, repository discovery and validation, baseline
+comparison, and GitHub transport and browser navigation. The library stores destinations and
+baselines. Installation IDs and credentials remain in memory.
 
 ## Design and file rules
 

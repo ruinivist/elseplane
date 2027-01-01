@@ -43,6 +43,7 @@ import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../support/library_fixtures.dart';
+import '../support/test_services.dart';
 
 export '../support/library_fixtures.dart'
     show
@@ -54,6 +55,7 @@ export '../support/library_fixtures.dart'
         createCanvas,
         testCanvas,
         testFolder;
+export '../support/test_services.dart';
 
 final onePixelPngBytes = Uint8List.fromList(
   base64Decode(
@@ -152,9 +154,7 @@ Future<void> pumpCanvas(
     MaterialApp(
       theme: buildThemeData(theme).copyWith(platform: platform),
       home: Workspace(
-        libraryStore: libraryStore,
-        attachmentStore: attachmentStore ?? TestAttachmentStore(),
-        projectFiles: TestProjectFiles(),
+        services: testServices(library: libraryStore, attachments: attachmentStore),
         readClipboard: readClipboard,
         writeClipboardText: writeClipboardText,
       ),
@@ -172,17 +172,14 @@ Future<void> pumpElseplaneApp(
 }) async {
   await tester.pumpWidget(
     ElseplaneApp(
-      attachmentStore: attachmentStore ?? TestAttachmentStore(),
-      libraryStore: libraryStore ?? TestCanvasStore(),
-      projectFiles: projectFiles,
+      services: testServices(library: libraryStore, attachments: attachmentStore, projectFiles: projectFiles),
     ),
   );
   await tester.pump();
   await tester.pump();
 }
 
-ElseplaneApp testElseplaneApp([CanvasStore? store]) =>
-    ElseplaneApp(libraryStore: store ?? TestCanvasStore(), attachmentStore: TestAttachmentStore());
+ElseplaneApp testElseplaneApp([CanvasStore? store]) => ElseplaneApp(services: testServices(library: store));
 
 Future<void> placeCodeBlock(WidgetTester tester, Offset position) async {
   await tester.tap(find.byKey(const ValueKey('toolbar-code')));

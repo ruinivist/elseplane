@@ -13,12 +13,15 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/sync/publishing/publisher_native.dart';
+import 'package:elseplane/sync/publishing/publishing_settings_native.dart';
+import 'package:elseplane/sync/publishing/publishing_setup_native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import '../../support/git_fixture.dart';
 import '../../support/library_fixtures.dart';
+import '../../support/test_services.dart';
 
 class _Images extends TestAttachmentStore {
   final reading = Completer<void>();
@@ -65,7 +68,7 @@ void main() {
       attachments: attachments,
       report: errors.add,
     );
-    await publisher.ready;
+    await publisher.start();
   }
 
   Future<void> enable({bool git = false}) async {
@@ -336,13 +339,14 @@ void main() {
       );
       await tester.pumpWidget(
         ElseplaneApp(
-          libraryStore: store,
-          attachmentStore: images,
-          publisher: ({required library, required attachments, required report}) => running = NativePublisher(
-            supportPath: support,
-            library: library,
-            attachments: attachments,
-            report: report,
+          services: testServices(
+            library: store,
+            attachments: images,
+            createSync: (host) {
+              final sync = nativePublishing(support)(host);
+              running = (sync.settings as PublishingSettings).publisher;
+              return sync;
+            },
           ),
         ),
       );
@@ -350,7 +354,7 @@ void main() {
         await tester.pump();
         await Future<void>.delayed(Duration.zero);
       }
-      await running.ready;
+      await _until(running, () => running.available);
       final publishing = running.publish((_) async => 'Publish library');
       while (running.busy && !File('$support/started').existsSync()) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -369,9 +373,7 @@ void main() {
   testWidgets('Linux Settings exposes publishing without a title action', (tester) async {
     await tester.pumpWidget(
       ElseplaneApp(
-        libraryStore: TestCanvasStore(),
-        attachmentStore: images,
-        publisher: nativePublisher(support),
+        services: testServices(attachments: images, createSync: nativePublishing(support)),
       ),
     );
     await tester.pumpAndSettle();

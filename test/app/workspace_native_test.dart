@@ -6,7 +6,6 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 
-import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store_native.dart';
 import 'package:elseplane/attachments/attachments.dart';
@@ -78,7 +77,7 @@ void main() {
     addTearDown(() => directory.deleteSync(recursive: true));
     final path = '${directory.path}/library.sqlite3';
     final store = SqliteCanvasStore.open(path);
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
+    await tester.pumpWidget(testElseplaneApp(store));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('toolbar-text')));
     await tester.pump();
@@ -106,7 +105,7 @@ void main() {
 
   testWidgets('failed close keeps the live editor and retries its unsaved change', (tester) async {
     final store = TestCanvasStore();
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
+    await tester.pumpWidget(testElseplaneApp(store));
     await tester.pumpAndSettle();
     store.failSaves = true;
     final session = canvasSession(tester)..setBackground(CanvasBackgroundKind.plain);
@@ -123,7 +122,7 @@ void main() {
 
   testWidgets('closing while a save runs also saves the edits made since', (tester) async {
     final store = TestCanvasStore();
-    await tester.pumpWidget(ElseplaneApp(libraryStore: store, attachmentStore: TestAttachmentStore()));
+    await tester.pumpWidget(testElseplaneApp(store));
     await tester.pumpAndSettle();
     final paused = store.pauseNextSave();
     final session = canvasSession(tester)..setBackground(CanvasBackgroundKind.plain);
@@ -225,17 +224,10 @@ void main() {
     expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
   });
 
-  testWidgets('Linux shows the Sync notice without configuring GitHub or offering actions', (tester) async {
+  testWidgets('Linux shows the Sync notice without a sync, and offers no actions', (tester) async {
     final store = TestCanvasStore();
     await tester.pumpWidget(
-      ElseplaneApp(
-        libraryStore: store,
-        attachmentStore: TestAttachmentStore(),
-        githubMediatorUrl: Uri.parse('https://mediator.example'),
-        githubAppSlug: 'test-app',
-        consumeGitHubCompletion: () => fail('Unexpected GitHub completion check'),
-        createShareHttpClient: () => fail('Unexpected share client'),
-      ),
+      testElseplaneApp(store),
     );
     await tester.pumpAndSettle();
     final page = tester.widget<CanvasPage>(find.byType(CanvasPage));

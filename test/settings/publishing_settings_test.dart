@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/sync/publishing/publisher_native.dart';
+import 'package:elseplane/sync/publishing/publishing_settings_native.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/surface_dialog.dart';
@@ -42,13 +43,15 @@ void main() {
         report: (_) {},
       );
       addTearDown(publisher.dispose);
-      await publisher.ready;
+      await publisher.start();
       await publisher.configure(root, useGit: git, confirm: (_, _) async => true);
     });
     await tester.pumpWidget(
       MaterialApp(
         theme: buildThemeData(starlessLight),
-        home: Scaffold(body: SingleChildScrollView(child: publisher.settings)),
+        home: Scaffold(
+          body: SingleChildScrollView(child: PublishingSettings(publisher: publisher)),
+        ),
       ),
     );
     expect(find.text('Up to date'), findsOneWidget);

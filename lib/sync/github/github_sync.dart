@@ -3,7 +3,6 @@
 
 import 'dart:async';
 
-import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
@@ -14,6 +13,7 @@ import 'package:elseplane/sync/github/github_installation.dart';
 import 'package:elseplane/sync/github/github_repositories.dart';
 import 'package:elseplane/sync/github/github_share_link.dart';
 import 'package:elseplane/sync/github/github_transfers.dart';
+import 'package:elseplane/sync/sync.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,13 +21,8 @@ import 'package:flutter/widgets.dart';
 
 class GitHubSync extends ChangeNotifier {
   GitHubSync({
+    required this.host,
     required GitHubApi api,
-    required this.library,
-    required this.attachments,
-    required this.notifications,
-    required this.whileBlocked,
-    required this.mayLeave,
-    required this.showImport,
     required String appSlug,
     required this.navigate,
     required this.consumeCompletion,
@@ -35,25 +30,14 @@ class GitHubSync extends ChangeNotifier {
   }) : session = GitHubController(api),
        installUri = gitHubAppInstallationUri(appSlug) {
     session.addListener(_sessionChanged);
+    library.addListener(_updateUncommitted);
+    _edits = library.edits.listen((_) => _updateUncommitted());
   }
 
+  final SyncHost host;
+  LibraryController get library => host.library;
   final GitHubController session;
-  final LibraryController library;
-  final Attachments attachments;
-  final NotificationController notifications;
-
-  /// Blocks the canvas while an action runs.
-  final Future<void> Function(Future<void> Function() action) whileBlocked;
-
-  /// Whether nothing would be cut off by leaving the page. Otherwise tells the person why.
-  final bool Function() mayLeave;
-
-  /// Opens the import dialog and returns once it is closed. The dialog calls `open` for the source.
-  final Future<void> Function(
-    GitHubDestination destination,
-    Future<TransferSource> Function(bool Function() isCurrent) open,
-  )
-  showImport;
+  late final StreamSubscription<void> _edits;
   final Uri installUri;
   final void Function(Uri) navigate;
   final bool Function() consumeCompletion;
@@ -113,6 +97,10 @@ class GitHubSync extends ChangeNotifier {
 
   bool get canCommitCurrent => uncommitted && canCommit;
 
+  /// While a commit runs, the action stays and says to wait.
+  SyncTitle get title =>
+      (uncommitted: uncommitted, commit: commitInProgress || (!busy && canCommitCurrent) ? commit : null);
+
   Uri? shareUriFor(String fileId) {
     if (_disposed) return null;
     final saved = destination;
@@ -166,13 +154,13 @@ class GitHubSync extends ChangeNotifier {
     if (_disposed) return;
     // Leaving would lose an edit made during the save. The block ends before the page goes, because the browser can
     // bring the page back exactly as it was left.
-    await whileBlocked(() async {
+    await host.whileBlocked(() async {
       try {
         await library.save();
       } on Object {
         return _report('Could not save canvas. GitHub authorization was not started.');
       }
-      if (!_disposed && mayLeave()) navigate(authorization);
+      if (!_disposed && host.mayLeave()) navigate(authorization);
     });
   });
 
@@ -219,9 +207,10 @@ class GitHubSync extends ChangeNotifier {
     _importing = true;
     notifyListeners();
     try {
-      await showImport(
-        saved,
+      await host.showImport(
+        '${saved.owner}/${saved.repository} · ${saved.branch}',
         (isCurrent) => session.watch(() => session.api.readRepository(saved, isCurrent: isCurrent)),
+        destination: saved,
       );
     } finally {
       _importing = false;
@@ -231,7 +220,7 @@ class GitHubSync extends ChangeNotifier {
 
   Future<void> commit(BuildContext context) async {
     if (_commitInProgress) {
-      notifications.show('Wait for the current commit to finish, then try again.');
+      host.notifications.show('Wait for the current commit to finish, then try again.');
       return;
     }
     if (!canCommitCurrent) return;
@@ -257,7 +246,7 @@ class GitHubSync extends ChangeNotifier {
             (library.claim == claim || library.document.hasSameContentAs(seen));
         if (_disposed) return;
         if (!unchanged) {
-          notifications.show(
+          host.notifications.show(
             'Nothing was committed, because this canvas may have changed in another window. Check it and commit again.',
             severity: NotificationSeverity.warning,
           );
@@ -265,8 +254,8 @@ class GitHubSync extends ChangeNotifier {
         }
         // This window may have finished an upload meanwhile.
         final document = library.captureDocument();
-        final progress = notification = notifications.begin('Committing canvas…');
-        final tree = await encodeTransfer(singleTransferCanvas(path, document), attachments);
+        final progress = notification = host.notifications.begin('Committing canvas…');
+        final tree = await encodeTransfer(singleTransferCanvas(path, document), host.attachments);
         if (_disposed) return;
         final result = await session.run(
           () => session.api.commitTransfer(saved, tree, message: message),
@@ -306,7 +295,7 @@ class GitHubSync extends ChangeNotifier {
         if (notification case final progress?) {
           progress.complete(text, severity: severity, action: action);
         } else {
-          notifications.show(text, severity: severity, action: action);
+          host.notifications.show(text, severity: severity, action: action);
         }
       },
     );
@@ -353,12 +342,12 @@ class GitHubSync extends ChangeNotifier {
   // ---------- Canvas baseline ----------
 
   void _sessionChanged() {
-    updateCanvas();
+    _updateUncommitted();
     notifyListeners();
   }
 
-  /// Runs on every document change, so it must stay cheap while a canvas is being dragged.
-  void updateCanvas() {
+  /// Runs on every edit, so it must stay cheap while a canvas is being dragged.
+  void _updateUncommitted() {
     if (_disposed) return;
     final saved = destination;
     if (saved == null) {
@@ -386,6 +375,8 @@ class GitHubSync extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    library.removeListener(_updateUncommitted);
+    unawaited(_edits.cancel());
     session.dispose();
     super.dispose();
   }

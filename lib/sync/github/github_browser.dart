@@ -1,14 +1,45 @@
-// Isolates browser-only GitHub navigation and cookie-enabled mediator setup.
+// Isolates browser-only GitHub navigation and sets GitHub sync up for the web.
 
 import 'dart:convert';
 
 import 'package:elseplane/sync/github/github_api.dart';
 import 'package:elseplane/sync/github/github_installation.dart';
+import 'package:elseplane/sync/github/github_setup.dart';
+import 'package:elseplane/sync/sync.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 
 Uri currentGitHubBrowserLocation() => Uri.parse(web.window.location.href);
+
+/// Returns null if this build names no mediator. The factory throws if what it names is invalid.
+Future<SyncFactory?> loadGitHubSync() async {
+  const builtInUrl = String.fromEnvironment('GITHUB_MEDIATOR_URL');
+  final hosted = const bool.fromEnvironment('GITHUB_SAME_ORIGIN') ? await _loadOwnConfig() : null;
+  if (hosted == null && builtInUrl.isEmpty) return null;
+  Sync create(SyncHost host) => createGitHubSync(
+    host,
+    api: _createApi(hosted?.mediatorUrl ?? Uri.parse(builtInUrl)),
+    appSlug: hosted?.appSlug ?? const String.fromEnvironment('GITHUB_APP_SLUG'),
+    navigate: navigateGitHubAuthorization,
+    consumeCompletion: consumeGitHubCompletion,
+    openLink: openGitHubLink,
+  );
+  return create;
+}
+
+Future<({Uri mediatorUrl, String appSlug})?> _loadOwnConfig() async {
+  final client = http.Client();
+  try {
+    return await loadSelfHostedGitHubConfig(currentGitHubBrowserLocation(), client);
+  } on Exception {
+    debugPrint('Self-hosted GitHub Sync configuration could not be loaded.');
+    return null;
+  } finally {
+    client.close();
+  }
+}
 
 Future<({Uri mediatorUrl, String appSlug})> loadSelfHostedGitHubConfig(Uri location, http.Client client) async {
   if (location.scheme != 'https' || location.host.isEmpty || location.userInfo.isNotEmpty) {
@@ -33,7 +64,7 @@ Future<({Uri mediatorUrl, String appSlug})> loadSelfHostedGitHubConfig(Uri locat
 
 void leaveGitHubShareRoute() => web.window.history.replaceState(null, '', '/');
 
-GitHubApi createBrowserGitHubApi(Uri mediatorUrl) {
+GitHubApi _createApi(Uri mediatorUrl) {
   final mediatorClient = BrowserClient()..withCredentials = true;
   return GitHubApi(mediatorUrl: mediatorUrl, mediatorClient: mediatorClient, githubClient: http.Client());
 }

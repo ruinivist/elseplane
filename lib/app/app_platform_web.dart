@@ -1,24 +1,17 @@
 import 'dart:js_interop';
 
-import 'package:elseplane/attachments/attachment_store.dart';
+import 'package:elseplane/app/platform_services.dart';
 import 'package:elseplane/attachments/attachment_store_web.dart';
 import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/canvas_store_web.dart';
-import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/sync/github/github_browser.dart';
-import 'package:elseplane/sync/github/github_installation.dart';
 import 'package:elseplane/sync/github/github_share_link.dart';
-import 'package:elseplane/sync/publishing/publisher.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:web/web.dart' as web;
 
-export 'package:elseplane/sync/github/github_browser.dart'
-    show consumeGitHubCompletion, leaveGitHubShareRoute, navigateGitHubAuthorization, openGitHubLink;
-
-IndexedDbCanvasStore createCanvasStore() => IndexedDbCanvasStore();
-PlatformAttachmentStore createAttachmentStore() => PlatformAttachmentStore();
 Future<void> closeLibrary(CanvasStore _, {bool startupFailed = false}) async {}
 const Widget? syncNotice = null;
 
@@ -55,60 +48,19 @@ class WorkspaceEvents {
   }
 }
 
-Future<
-  ({CanvasStore library, AttachmentStore attachments, Uri? mediatorUrl, String? appSlug, PublisherFactory? publisher})
->
-initializePlatform() async {
+Future<PlatformServices> initializePlatform() async {
   await BrowserContextMenu.disableContextMenu();
-  final github = await _loadConfig();
-  return (
-    library: createCanvasStore(),
-    attachments: createAttachmentStore(),
-    mediatorUrl: github?.mediatorUrl,
-    appSlug: github?.appSlug,
-    publisher: null,
+  return PlatformServices(
+    library: IndexedDbCanvasStore(),
+    attachments: PlatformAttachmentStore(),
+    projectFiles: createCanvasProjectFiles(),
+    createSync: await loadGitHubSync(),
+    share: currentShareRoute(),
   );
 }
 
-Future<({Uri mediatorUrl, String appSlug})?> _loadConfig() async {
-  if (!const bool.fromEnvironment('GITHUB_SAME_ORIGIN')) return null;
-  final client = http.Client();
-  try {
-    return await loadSelfHostedGitHubConfig(currentGitHubBrowserLocation(), client);
-  } on Exception {
-    debugPrint('Self-hosted GitHub Sync configuration could not be loaded.');
-    return null;
-  } finally {
-    client.close();
-  }
-}
-
-Uri? initialShareRoute() {
-  final route = currentGitHubBrowserLocation();
-  return GitHubShareLink.matches(route) ? route : null;
-}
-
-({GitHubApi api, String slug})? configureGitHub(GitHubApi? api, Uri? mediatorUrl, String? slug) {
-  if (api != null) return (api: api, slug: _requireGitHubAppSlug(slug));
-  const configuredUrl = String.fromEnvironment('GITHUB_MEDIATOR_URL');
-  if (mediatorUrl == null && configuredUrl.isEmpty) return null;
-  final uri = mediatorUrl ?? Uri.tryParse(configuredUrl);
-  if (uri == null ||
-      uri.scheme != 'https' ||
-      uri.host.isEmpty ||
-      uri.userInfo.isNotEmpty ||
-      uri.hasQuery ||
-      uri.hasFragment) {
-    throw const FormatException('GITHUB_MEDIATOR_URL must be an HTTPS service URL.');
-  }
-  final appSlug = _requireGitHubAppSlug(slug ?? const String.fromEnvironment('GITHUB_APP_SLUG'));
-  return (api: createBrowserGitHubApi(uri), slug: appSlug);
-}
-
-String _requireGitHubAppSlug(String? slug) {
-  if (slug == null || slug.isEmpty) {
-    throw const FormatException('GITHUB_APP_SLUG must be configured when GitHub is enabled.');
-  }
-  gitHubAppInstallationUri(slug);
-  return slug;
+ShareRoute? currentShareRoute({http.Client Function() createHttpClient = http.Client.new}) {
+  final uri = currentGitHubBrowserLocation();
+  if (!GitHubShareLink.matches(uri)) return null;
+  return (uri: uri, createHttpClient: createHttpClient, leave: leaveGitHubShareRoute);
 }

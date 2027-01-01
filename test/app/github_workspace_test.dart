@@ -16,6 +16,7 @@ import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/sync/github/github_api.dart';
+import 'package:elseplane/sync/github/github_setup.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme_data.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
@@ -1571,15 +1572,20 @@ Future<void> _pumpWorkspace(
     MaterialApp(
       theme: theme ?? buildThemeData(starlessLight),
       home: Workspace(
-        libraryStore: store,
-        attachmentStore: attachments ?? TestAttachmentStore(),
-        projectFiles: projectFiles ?? TestProjectFiles(),
+        services: testServices(
+          library: store,
+          attachments: attachments,
+          projectFiles: projectFiles,
+          createSync: (host) => createGitHubSync(
+            host,
+            api: api,
+            appSlug: 'test-app',
+            navigate: navigate ?? (_) {},
+            consumeCompletion: consumeCompletion ?? () => false,
+            openLink: open ?? (_) {},
+          ),
+        ),
         writeClipboardText: writeClipboardText,
-        githubApi: api,
-        githubAppSlug: 'test-app',
-        navigateGitHubAuthorization: navigate ?? (_) {},
-        consumeGitHubCompletion: consumeCompletion ?? () => false,
-        openGitHubLink: open ?? (_) {},
         showTitleActionWithoutHover: true,
       ),
     ),

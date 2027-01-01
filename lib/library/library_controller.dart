@@ -73,6 +73,7 @@ class LibraryController extends ChangeNotifier {
   Timer? _saveTimer;
   Object? _saveError;
   var _disposed = false;
+  final _edits = StreamController<void>.broadcast(sync: true);
   final _contentSaved = StreamController<void>.broadcast(sync: true);
 
   /// The list as this window last read it, which holds the open canvas even before that is stored.
@@ -93,6 +94,9 @@ class LibraryController extends ChangeNotifier {
 
   /// Set while the open canvas cannot be saved in the background.
   Object? get saveError => _saveError;
+
+  /// Fires on every edit of the open canvas, many times while something is dragged. Everything else notifies listeners.
+  Stream<void> get edits => _edits.stream;
 
   /// Fires after canvases or folders were stored, but not when another canvas opens.
   Stream<void> get contentSaved => _contentSaved.stream;
@@ -255,6 +259,7 @@ class LibraryController extends ChangeNotifier {
     } else {
       _saveAfter(const Duration(milliseconds: 300));
     }
+    _edits.add(null);
   }
 
   void _saveAfter(Duration delay) {

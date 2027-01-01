@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:elseplane/app/app.dart';
+import 'package:elseplane/app/app_platform_web.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
@@ -49,11 +50,13 @@ void main() {
     _setLocation(_route);
     await tester.pumpWidget(
       ElseplaneApp(
-        libraryStore: store,
-        attachmentStore: persistentImages,
-        projectFiles: files,
+        services: testServices(
+          library: store,
+          attachments: persistentImages,
+          projectFiles: files,
+          share: currentShareRoute(createHttpClient: () => client),
+        ),
         initialTheme: starlessLight,
-        createShareHttpClient: () => client,
       ),
     );
     await pumpUntil(tester, () => find.byType(CanvasPage).evaluate().isNotEmpty && images.length == 1);
@@ -134,10 +137,14 @@ void main() {
     _setLocation(_route);
     await tester.pumpWidget(
       ElseplaneApp(
-        libraryStore: TestCanvasStore(),
-        attachmentStore: persistentImages,
-        createShareHttpClient: () => MockClient(
-          (request) async => request.url.path.endsWith('.canvas.json') ? _documentResponse() : http.Response('', 404),
+        services: testServices(
+          attachments: persistentImages,
+          share: currentShareRoute(
+            createHttpClient: () => MockClient(
+              (request) async =>
+                  request.url.path.endsWith('.canvas.json') ? _documentResponse() : http.Response('', 404),
+            ),
+          ),
         ),
       ),
     );
@@ -173,11 +180,15 @@ void main() {
     _setLocation(_route);
     await tester.pumpWidget(
       ElseplaneApp(
-        libraryStore: store,
-        createShareHttpClient: () => MockClient((request) async {
-          requests.add(request.url);
-          return http.Response('', 404);
-        }),
+        services: testServices(
+          library: store,
+          share: currentShareRoute(
+            createHttpClient: () => MockClient((request) async {
+              requests.add(request.url);
+              return http.Response('', 404);
+            }),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
