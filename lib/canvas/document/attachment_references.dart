@@ -9,11 +9,14 @@ import 'package:markdown/markdown.dart' as md;
 Set<String> canvasAttachmentPaths(Iterable<CanvasElementData> elements) {
   final paths = <String>{};
   for (final element in elements) {
-    if (element case TextElementData(markdown: final source) || ShapeElementData(text: final source)) {
-      paths.addAll(_imageSources(source).where(isImageReference));
-    } else if (element case MediaElementData(:final url)) {
-      final path = url.trim();
-      if (isCanvasAttachmentReference(path)) paths.add(path);
+    switch (element) {
+      case TextElementData(markdown: final source) || ShapeElementData(text: final source):
+        paths.addAll(_imageSources(source).where(isImageReference));
+      case MediaElementData(:final url):
+        final path = url.trim();
+        if (isCanvasAttachmentReference(path)) paths.add(path);
+      case CodeElementData() || FrameElementData() || PenElementData() || ArrowElementData():
+        break;
     }
   }
   return Set.unmodifiable(paths);
@@ -32,7 +35,13 @@ CanvasDocument renameAttachment(CanvasDocument document, {required String from, 
         // A new url alone would reset the rest.
         MediaElementData(:final url, :final width, :final pdf, :final aspectRatio) when url.trim() == from =>
           element.copyWith(url: url.replaceFirst(from, to), width: width, pdf: pdf, aspectRatio: aspectRatio),
-        _ => element,
+        TextElementData() ||
+        ShapeElementData() ||
+        MediaElementData() ||
+        CodeElementData() ||
+        FrameElementData() ||
+        PenElementData() ||
+        ArrowElementData() => element,
       },
   ];
   final expected = canvasAttachmentPaths(document.elements).map((path) => path == from ? to : path).toSet();

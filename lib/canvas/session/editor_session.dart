@@ -258,11 +258,8 @@ class EditorSession extends ChangeNotifier {
   bool isElementInOutline(String id) => _findOutlineNode(document.outline, id) != null;
 
   void setElementInOutline(String id, {required bool included}) {
-    if (!_live ||
-        (element(id) is! TextElementData && element(id) is! FrameElementData) ||
-        included == isElementInOutline(id)) {
-      return;
-    }
+    final target = element(id);
+    if (!_live || target == null || !isOutlineTarget(target) || included == isElementInOutline(id)) return;
     _commitOutline(
       included ? [...document.outline, CanvasOutlineNode(elementId: id)] : _pruneOutline(document.outline, {id}),
     );

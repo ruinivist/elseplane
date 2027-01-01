@@ -161,7 +161,7 @@ final class CanvasDocument {
     if (outline.isEmpty) return;
     final remaining = {
       for (final element in elements)
-        if (element is TextElementData || element is FrameElementData) element.id,
+        if (isOutlineTarget(element)) element.id,
     };
     void validate(List<CanvasOutlineNode> nodes, int depth) {
       for (final node in nodes) {
@@ -222,6 +222,11 @@ CanvasOutlineNode _outlineNodeFromJson(Object? value, int depth) {
     children: node.containsKey('children') ? _outlineFromJson(node['children'], depth + 1) : const [],
   );
 }
+
+bool isOutlineTarget(CanvasElementData value) => switch (value) {
+  TextElementData() || FrameElementData() => true,
+  ShapeElementData() || CodeElementData() || MediaElementData() || ArrowElementData() || PenElementData() => false,
+};
 
 bool isArrowAttachmentTarget(CanvasElementData value) => switch (value) {
   ShapeElementData() || TextElementData() || CodeElementData() || MediaElementData() => true,

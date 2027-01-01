@@ -48,7 +48,11 @@ class CanvasLayout {
   Rect fitBounds(CanvasElementData value) => switch (value) {
     ArrowElementData() => bounds(value),
     ShapeElementData() => rotatedBounds(bounds(value).inflate(value.strokeWidth / 2), value.rotation),
-    _ => rotatedBounds(bounds(value), _rotation(value)),
+    TextElementData() ||
+    CodeElementData() ||
+    MediaElementData() ||
+    FrameElementData() ||
+    PenElementData() => rotatedBounds(bounds(value), _rotation(value)),
   };
 
   /// The element without its title tab, before it is rotated around the center of this rectangle.
@@ -56,7 +60,11 @@ class CanvasLayout {
     FrameElementData() => frameBody(value),
     CodeElementData(:final position, :final size) => position & size,
     MediaElementData(:final position, :final width, pdf: final pdf?) => position & Size(width, pdf.height),
-    _ => bounds(value),
+    TextElementData() ||
+    MediaElementData() ||
+    ShapeElementData() ||
+    PenElementData() ||
+    ArrowElementData() => bounds(value),
   };
 
   /// The point that decides which frame the element belongs to.

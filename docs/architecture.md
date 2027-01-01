@@ -553,7 +553,7 @@ flowchart LR
   shape --> own["<b>elements/shape/</b><br/>view, resources, options, preview, labels"]:::view
 
   shape --> value["canvas_element.dart<br/>fields, equality, validation"]:::data
-  shape --> doc["canvas_document.dart<br/>can arrows attach?"]:::data
+  shape --> doc["canvas_document.dart<br/>can arrows attach, can the outline list it?"]:::data
 
   shape --> attachments["attachment_references.dart<br/>images in the label"]:::logic
   shape --> geo["element_geometry.dart<br/>move, resize, bounds"]:::logic
@@ -572,11 +572,10 @@ flowchart LR
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-Arrow touches 12 files outside its folder, Text 11, Media 10, Code 10, Frame 10 and
-Pen 7. Some spread is healthy, because saved data and widgets should be
-separate. In the view, what differs between types sits in
-[element_types.dart](../lib/canvas/view/element_types.dart). Its switches name all types, so
-the compiler lists what a new type needs there.
+Each type is named in 9 to 15 files outside its folder. Many are switches that list every type, so
+the compiler points to them when a type is added. Some spread is healthy, because saved data and
+widgets should be separate. In the view, what differs between types sits in
+[element_types.dart](../lib/canvas/view/element_types.dart).
 
 ## 9. Where the boundaries blur
 
@@ -586,7 +585,7 @@ These are observations to discuss, not decisions. The largest come first.
 | --- | --- | --- |
 | 1 | `CanvasView` is the hub. It draws, wires, builds menus and ranks search results. | Which jobs can become plain logic with no widget? |
 | 2 | `CanvasView` passes about 30 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
-| 3 | Each element type is handled in 7 to 12 files outside its folder. | What should an element folder own, and what must stay central? |
+| 3 | Each element type is handled in 9 to 15 files outside its folder. | What should an element folder own, and what must stay central? |
 | 4 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
 | 5 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
 | 6 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |

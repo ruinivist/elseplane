@@ -155,7 +155,7 @@ class CanvasSearchClient extends ChangeNotifier {
           if (name != (previous is FrameElementData ? previous.name : '')) titles[id] = name;
         case MediaElementData(pdf: final pdf?):
           if (pdf.title != (previous is MediaElementData ? previous.pdf?.title ?? '' : '')) titles[id] = pdf.title;
-        default:
+        case MediaElementData() || PenElementData() || ArrowElementData():
           break;
       }
     }
@@ -222,7 +222,7 @@ class CanvasSearchClient extends ChangeNotifier {
   ShapeElementData(:final text) => (text, ''),
   FrameElementData(:final name) => (name, ''),
   MediaElementData(pdf: final pdf?) => (pdf.title, ''),
-  _ => null,
+  MediaElementData() || PenElementData() || ArrowElementData() || null => null,
 };
 
 bool sameCanvasSearchText(CanvasElementData? a, CanvasElementData? b) =>
