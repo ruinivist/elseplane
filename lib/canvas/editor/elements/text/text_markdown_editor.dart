@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/editor/editor_session.dart';
 import 'package:elseplane/canvas/editor/elements/text/text_markdown_field.dart';
 import 'package:elseplane/canvas/editor/widgets/canvas_press.dart';
@@ -71,9 +72,11 @@ class _TextMarkdownEditorState extends State<TextMarkdownEditor> {
   Future<void> _paste(Future<ClipboardReader> readerFuture) async {
     try {
       await widget.field.paste(readerFuture);
-    } on Object {
+    } on Object catch (error) {
       if (!mounted) return;
-      context.read<NotificationController>().showError('Could not paste image');
+      context.read<NotificationController>().showError(
+        error is AttachmentTooLarge ? 'File exceeds $attachmentMaximumLabel' : 'Could not paste image',
+      );
     }
   }
 

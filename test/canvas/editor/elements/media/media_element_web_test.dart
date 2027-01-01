@@ -68,6 +68,36 @@ void main() {
     );
   }
 
+  testWidgets('pasting a picture over the size limit into text names the limit', (tester) async {
+    final attachments = TestAttachmentStore();
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(
+        mediaDocument().withElements(
+          (elements) => elements.add(
+            TextElementData(
+              id: 'text',
+              position: const Offset(120, 150),
+              size: const Size(280, 120),
+              markdown: 'original',
+              style: const TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff201C1A)),
+            ),
+          ),
+        ),
+      ),
+      attachmentStore: attachments,
+    );
+    await tester.tap(find.byKey(const ValueKey('text-markdown-preview')), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+
+    await tester.runAsync(() async => _dispatchImagePaste(Uint8List(attachmentMaximumBytes + 1)));
+    final notification = find.byTooltip('Dismiss notification');
+    await pumpUntil(tester, () => notification.evaluate().isNotEmpty);
+    expect(find.text('File exceeds 40 MB'), findsOneWidget);
+    expect(textBlock(tester).data.markdown, 'original');
+    expect(attachments.writes, isEmpty);
+  });
+
   testWidgets('focused media editor consumes browser paste', (tester) async {
     final attachments = TestAttachmentStore();
     const source = 'foo://x me';
