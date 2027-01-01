@@ -104,7 +104,7 @@ to sibling files under `attachments/<uuid>.<ext>`.
 
 Keep the existing lowercase version-4 UUID filename and `.png`, `.jpg`, `.gif`,
 `.webp`, or `.pdf` extension rules from the accepted
-[attachment path specification](attachment-paths.md). A full transfer path is
+[attachment reference specification](attachment-paths.md). A full transfer path is
 that relative reference joined to the canvas's parent path.
 
 ```text
@@ -366,14 +366,13 @@ client cooldown. Portable data never contains credentials.
   local structural conflicts, bad archive integrity, source read or network
   errors, and oversized files reject preparation before confirmation or import
   writes. Invalid document bytes or schema skip only their canvas after those
-  checks. Corrupt image content is not decoded or rejected. Local image writes
-  and metadata saves can fail after some image paths have changed; reports do not
-  promise rollback or untouched failed paths.
+  checks. Corrupt image content is not decoded or rejected. Image writes and
+  metadata saves can fail after some new files are stored. Those files stay
+  unused, and files already stored never change.
 
 ## Non-goals
 
 There is no background sync, remote deletion propagation, nested-archive
 traversal, arbitrary URL download, legacy canvas format import, automatic remote
 attachment collision remapping, or portable GitHub metadata. Local imports do
-not allocate replacement attachment names, rebase references, roll back shared
-bytes, or promise all-or-nothing storage.
+not remove files they stored before a failure.

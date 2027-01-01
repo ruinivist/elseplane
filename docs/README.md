@@ -86,17 +86,17 @@ then read the authority relevant to the work. Do not create a separate
   and its [migration plan](plans/input-delegation.md). They remain proposals;
   accepted architecture and behavior remain authoritative until the ADR is
   accepted.
-- **Accepted target; caller adoption implemented; final integration pending:** [folder-based canvas transfer
+- **Accepted target; implemented; final integration pending:** [folder-based canvas transfer
   specification](specs/folder-based-canvas-transfers.md), [architecture
   design](arch/folder-based-canvas-transfers-design.md), and [ADR
   0005](adr/0005-folder-based-canvas-transfers.md). The aligned interaction,
   persistence, ownership, and editor-lifecycle contracts govern the target.
-  Parent-aware caller adoption is implemented. The [active plan](plans/folder-based-canvas-transfers.md)
+  The [active plan](plans/folder-based-canvas-transfers.md)
   tracks final integration, automated checks, and required reviews.
-- **Accepted, storage foundation only:** [root-relative attachment path
-  specification](specs/attachment-paths.md) and [ADR 0006](adr/0006-path-aware-attachment-store.md).
-  These remain the byte-store contract; parent-aware caller adoption and import
-  publication are accepted by ADR 0005 and implemented.
+- **Implemented:** [attachment references](specs/attachment-paths.md) and
+  [ADR 0017](adr/0017-store-attachments-by-reference.md). Each picture and PDF is
+  stored once under the reference that documents use. ADR 0017 supersedes
+  [ADR 0006](adr/0006-path-aware-attachment-store.md) and part of ADR 0005.
 - **Implemented:** [ADR 0007: store canvases
   individually in IndexedDB](adr/0007-store-canvases-individually-in-indexeddb.md).
   The [browser canvas persistence specification](specs/browser-canvas-persistence.md)

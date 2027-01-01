@@ -114,11 +114,9 @@ final class SqliteLibraryStore implements LibraryStore {
         }
         _db.execute('INSERT INTO metadata (id, json) VALUES (1, ?)', [writes.metadata]);
       } else if (writes.metadata != null) {
-        _db.execute('UPDATE metadata SET json = ? WHERE id = 1 AND json = ?', [
-          writes.metadata,
-          LibraryStoreCodec.encodeMetadata(previous),
-        ]);
-        if (_db.updatedRows != 1) throw StateError('Library metadata changed');
+        final stored = _db.select('SELECT json FROM metadata WHERE id = 1').firstOrNull?['json'];
+        if (!LibraryStoreCodec.isMetadataOf(previous, stored)) throw StateError('Library metadata changed');
+        _db.execute('UPDATE metadata SET json = ? WHERE id = 1', [writes.metadata]);
       }
       _writeRecords('documents', writes.documents);
       _writeRecords('committed_documents', writes.committedDocuments);

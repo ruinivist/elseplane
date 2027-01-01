@@ -66,7 +66,7 @@ void main() {
               id: 'published',
               name: 'Renamed locally',
               document: document,
-              githubBaseline: GitHubBaseline.capture(_destination, 'Guides/Published.canvas.json', document, {}),
+              githubBaseline: GitHubBaseline(_destination, 'Guides/Published.canvas.json', document),
             ),
           ],
           currentId: 'local',
@@ -344,6 +344,7 @@ void main() {
     expect(store.library.githubDestination?.toJson(), _destination.toJson());
 
     expect(imported.githubBaseline?.path, 'University/Physics.canvas.json');
+    expect(imported.githubBaseline?.document, imported.document);
     expect(store.library.current.githubBaseline, isNull);
   });
 
@@ -861,7 +862,7 @@ void main() {
     expect(_markdown(committed.document), 'Maths edited');
     expect(
       committed.githubBaseline?.toJson(),
-      GitHubBaseline.capture(_destination, 'Maths.canvas.json', committed.document!, const {}).toJson(),
+      GitHubBaseline(_destination, 'Maths.canvas.json', committed.document!).toJson(),
     );
     expect(store.library.file('other').githubBaseline, isNull);
     expect(_marker, findsNothing);
@@ -976,7 +977,7 @@ void main() {
   });
 
   testWidgets('edits never read attachments again', (tester) async {
-    final store = _publishedStore(_imageDocument, attachments: {_imagePath: onePixelPngBytes});
+    final store = _publishedStore(_imageDocument);
     final attachments = TestAttachmentStore({_imagePath: onePixelPngBytes});
     await _pumpWorkspace(tester, store, _commitApi(), attachments: attachments);
     await _waitUntilClean(tester);
@@ -1219,47 +1220,6 @@ void main() {
     store.failSaves = false;
   });
 
-  testWidgets('detects attachment changes without changing the document or exporting the baseline', (tester) async {
-    final store = _publishedStore(_imageDocument, attachments: {_imagePath: onePixelPngBytes});
-    final document = store.library.current.document!;
-    final changedBytes = Uint8List.fromList([...onePixelPngBytes, 0]);
-    final attachments = TestAttachmentStore({_imagePath: changedBytes});
-    await _pumpWorkspace(tester, store, _commitApi(), attachments: attachments);
-    await _waitForEnabledButton(tester, _commitAction);
-    expect(_marker, findsOneWidget);
-    expect(store.library.current.document, same(document));
-
-    final exported = await encodeTransfer(store.library.currentTransferCanvas, Attachments(attachments));
-    final portable = jsonDecode(utf8.decode(exported.files['Physics.canvas.json']!));
-    expect(portable, document.toJson());
-    expect(exported.files[_imagePath], changedBytes);
-  });
-
-  testWidgets('a late attachment match cannot clear the marker on another canvas', (tester) async {
-    final store = _publishedStore(_imageDocument, attachments: {_imagePath: onePixelPngBytes});
-    store.library = store.library.copyWith(
-      files: [
-        ...store.library.files,
-        CanvasFile(id: 'other', name: 'Chemistry', document: _document('other')),
-      ],
-    );
-    final attachments = _DelayedAttachmentStore(_imagePath);
-    final api = _commitApi();
-    await _pumpWorkspace(tester, store, api, attachments: attachments);
-    await pumpUntil(tester, () => attachments.checkStarted);
-
-    await _tapVisible(tester, find.text('Physics'));
-    final other = find.byKey(const ValueKey('file-tree-node-other'));
-    await pumpUntil(tester, () => other.evaluate().isNotEmpty);
-    await _tapVisible(tester, other);
-    await _waitForEnabledButton(tester, _commitAction);
-    expect(store.library.currentId, 'other');
-    attachments.complete();
-    await tester.pumpAndSettle();
-    expect(find.text('Chemistry'), findsOneWidget);
-    expect(_marker, findsOneWidget);
-  });
-
   testWidgets('uncertain commits leave a later explicit submission available', (tester) async {
     final store = _savedStore();
     var patches = 0;
@@ -1422,9 +1382,9 @@ TestLibraryStore _savedStore({String name = 'Physics', CanvasDocument? document}
     TestLibraryStore.withLibrary(_savedLibrary(name: name, document: document));
 
 /// A saved canvas whose current contents match its last confirmed commit.
-TestLibraryStore _publishedStore(CanvasDocument document, {Map<String, Uint8List> attachments = const {}}) {
+TestLibraryStore _publishedStore(CanvasDocument document) {
   final library = _savedLibrary(document: document);
-  final baseline = GitHubBaseline.capture(_destination, 'Physics.canvas.json', document, attachments);
+  final baseline = GitHubBaseline(_destination, 'Physics.canvas.json', document);
   return TestLibraryStore.withLibrary(library.replace(library.current.copyWith(githubBaseline: baseline)));
 }
 
@@ -1723,20 +1683,5 @@ class _TrackingProjectFiles extends TestProjectFiles {
   Future<bool> save(Uint8List bytes, {required String suggestedName, required String mimeType}) async {
     saves++;
     return false;
-  }
-}
-
-class _DelayedAttachmentStore extends TestAttachmentStore {
-  _DelayedAttachmentStore(String image) : super({image: onePixelPngBytes});
-
-  final _result = Completer<Uint8List?>();
-  bool checkStarted = false;
-
-  void complete() => _result.complete(onePixelPngBytes);
-
-  @override
-  Future<Uint8List?> readIfExists(String path) {
-    checkStarted = true;
-    return _result.future;
   }
 }

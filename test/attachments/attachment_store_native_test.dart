@@ -27,58 +27,28 @@ void main() {
   File file(String path) => File(p.join(root.path, path));
 
   Future<void> rejectsAll(String path, Matcher error) async {
-    await expectLater(store.read(path), throwsA(error));
     await expectLater(store.readIfExists(path), throwsA(error));
     await expectLater(store.write(path, bytes), throwsA(error));
-    await expectLater(store.delete(path), throwsA(error));
   }
 
-  test('keeps literal independent paths across replacement, reopening and deletion', () async {
-    const first = ' É /%2e%2e/$key';
-    const second = 'É/%2e%2e/$key';
+  test('pictures and PDFs survive replacement and reopening', () async {
+    final pdf = key.replaceFirst('.png', '.pdf');
     await store.write(key, bytes);
-    await store.write(first, bytes);
-    await store.write(second, Uint8List(0));
-    await store.write(first, Uint8List.fromList([4]));
-    expect(await file(first).readAsBytes(), [4]);
-    expect(await file(first).parent.list().map((entry) => entry.path).toList(), [file(first).path]);
+    await store.write(pdf, Uint8List.fromList([5]));
+    await store.write(key, Uint8List.fromList([4]));
+    expect(await file(key).parent.list().map((entry) => entry.path).toSet(), {file(key).path, file(pdf).path});
     final reopened = FileAttachmentStore(root);
-    expect(await reopened.read(first), [4]);
-    await reopened.delete(first);
-    await reopened.delete(first);
-    expect(await reopened.readIfExists(first), isNull);
-    expect(await reopened.readIfExists(second), isEmpty);
-    expect(await reopened.read(key), bytes);
+    expect(await reopened.readIfExists(key), [4]);
+    expect(await reopened.readIfExists(pdf), [5]);
   });
 
-  test('keeps folders that differ only by case apart', () async {
-    const upper = 'Notes/$key';
-    const lower = 'notes/$key';
-    await store.write(upper, bytes);
-    await store.write(lower, Uint8List(0));
-    expect(await store.read(upper), bytes);
-    await store.delete(upper);
-    expect(await store.readIfExists(lower), isEmpty);
-  }, skip: Platform.isMacOS ? 'macOS disks ignore case by default' : false);
-
-  test('a nested PDF survives reopening and has its own key', () async {
-    final path = 'Notes/${key.replaceFirst('.png', '.pdf')}';
-    await store.write(path, bytes);
-    final reopened = FileAttachmentStore(root);
-    expect(await reopened.read(path), bytes);
-    await reopened.delete(path);
-    expect(await reopened.readIfExists(path), isNull);
-  });
-
-  test('missing reads and deletes never create directories', () async {
-    await expectLater(store.read(key), throwsA(isA<PathNotFoundException>()));
+  test('reading a missing file never creates directories', () async {
     expect(await store.readIfExists(key), isNull);
-    await store.delete(key);
     expect(root.existsSync(), isFalse);
   });
 
-  test('rejects invalid keys before storage access', () async {
-    for (final path in ['', '/$key', '../$key', 'x/../$key', 'x//$key', 'x\\$key', 'C:/$key', '${key}x']) {
+  test('accepts only references, before storage access', () async {
+    for (final path in ['', '/$key', '../$key', 'Notes/$key', 'C:/$key', '${key}x']) {
       await rejectsAll(path, isA<FormatException>());
     }
     expect(root.existsSync(), isFalse);
@@ -90,27 +60,26 @@ void main() {
     expect(root.existsSync(), isFalse);
     await store.write(key, Uint8List(attachmentMaximumBytes));
     await expectLater(store.write(key, oversized), throwsFormatException);
-    expect(await store.read(key), hasLength(attachmentMaximumBytes));
+    expect(await store.readIfExists(key), hasLength(attachmentMaximumBytes));
     await file(key).writeAsBytes(oversized);
-    await expectLater(store.read(key), throwsFormatException);
     await expectLater(store.readIfExists(key), throwsFormatException);
   });
 
-  for (final component in ['', 'nested', 'nested/attachments', 'nested/$key']) {
+  for (final component in ['', 'attachments', key]) {
     test('rejects live and dangling links at media/$component', () async {
       final link = Link(p.join(root.path, component));
       await link.parent.create(recursive: true);
       final target = p.join(sandbox.path, 'outside');
       await link.create(target);
-      await rejectsAll('nested/$key', isA<FileSystemException>());
-      if (component == 'nested/$key') {
+      await rejectsAll(key, isA<FileSystemException>());
+      if (component == key) {
         await File(target).writeAsBytes([9]);
       } else {
         await Directory(target).create();
       }
-      await rejectsAll('nested/$key', isA<FileSystemException>());
+      await rejectsAll(key, isA<FileSystemException>());
       expect(await link.target(), target);
-      if (component == 'nested/$key') {
+      if (component == key) {
         expect(await File(target).readAsBytes(), [9]);
       } else {
         expect(await Directory(target).list().isEmpty, isTrue);
@@ -120,8 +89,9 @@ void main() {
 
   test('rejects a file parent and leaves a directory leaf and contents intact', () async {
     await root.create();
-    await file('nested').writeAsBytes(bytes);
-    await rejectsAll('nested/$key', isA<FileSystemException>());
+    await file('attachments').writeAsBytes(bytes);
+    await rejectsAll(key, isA<FileSystemException>());
+    await file('attachments').delete();
     final child = await file('$key/child').create(recursive: true);
     await rejectsAll(key, isA<FileSystemException>());
     expect(child.existsSync(), isTrue);
@@ -142,13 +112,12 @@ void main() {
         return;
       }
       await expectLater(store.readIfExists(key), throwsA(isA<PathAccessException>()));
-      await expectLater(store.delete(key), throwsA(isA<PathAccessException>()));
       await chmod('500');
       await expectLater(store.write(key, Uint8List(0)), throwsA(isA<PathAccessException>()));
     } finally {
       await chmod('700');
     }
-    expect(await store.read(key), bytes);
+    expect(await store.readIfExists(key), bytes);
     expect(await parent.list().length, 1);
   });
 }

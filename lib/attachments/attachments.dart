@@ -22,7 +22,7 @@ class Attachments {
 
   /// Null if there is no such file. An empty file counts as missing, because a browser write that fails leaves one.
   Future<Uint8List?> read(String reference) async {
-    _validate(reference);
+    validateAttachmentReference(reference);
     final bytes = await _store.readIfExists(reference);
     return bytes == null || bytes.isEmpty ? null : bytes;
   }
@@ -33,7 +33,7 @@ class Attachments {
   /// Stores a file that already has a reference and returns the reference to use. It differs from [reference] only if
   /// that one holds other bytes. Then it comes from [bytes], so adopting them again gives the same one.
   Future<String> adopt(String reference, Uint8List bytes) async {
-    _validate(reference);
+    validateAttachmentReference(reference);
     if (await _put(reference, bytes)) return reference;
     final name = const Uuid().v4(config: V4Options(sha256.convert(bytes).bytes.sublist(0, 16), null));
     final renamed = 'attachments/$name.${reference.split('.').last}';
@@ -58,9 +58,5 @@ class Attachments {
       unawaited(_writing.remove(reference));
       done.complete();
     }
-  }
-
-  void _validate(String reference) {
-    if (!isCanvasAttachmentReference(reference)) throw const FormatException('Invalid canvas attachment reference');
   }
 }

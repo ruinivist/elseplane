@@ -74,9 +74,6 @@ class IndexedDbLibraryStore implements LibraryStore {
   Future<void> save(CanvasLibrary next, {required CanvasLibrary? previous}) async {
     final writes = LibraryStoreCodec.calculateWrites(previous, next);
     if (writes.isEmpty) return;
-    final previousMetadata = previous != null && writes.metadata != null
-        ? LibraryStoreCodec.encodeMetadata(previous)
-        : null;
 
     final records = [
       (store: _documentStore, writes: writes.documents),
@@ -95,12 +92,12 @@ class IndexedDbLibraryStore implements LibraryStore {
 
         // IndexedDB runs requests in order; a failed check aborts the queued writes.
         if (previous == null) {
-          _requireResult(transaction, metadata!.count(), 0, 'Library already exists');
+          _requireResult(transaction, metadata!.count(), (count) => count == 0, 'Library already exists');
           for (final entry in records) {
             _requireResult(
               transaction,
               transaction.objectStore(entry.store).count(),
-              0,
+              (count) => count == 0,
               'Orphaned canvas documents exist',
             );
           }
@@ -109,7 +106,7 @@ class IndexedDbLibraryStore implements LibraryStore {
             _requireResult(
               transaction,
               metadata.get(_metadataKey.toJS),
-              previousMetadata,
+              (stored) => LibraryStoreCodec.isMetadataOf(previous, stored),
               'Library metadata changed in another tab',
             );
           }
@@ -119,12 +116,12 @@ class IndexedDbLibraryStore implements LibraryStore {
               _requireResult(
                 transaction,
                 target.count(id.toJS),
-                writes.existing.contains(id) ? 1 : 0,
+                (count) => count == (writes.existing.contains(id) ? 1 : 0),
                 'Stale canvas record: $id',
               );
             }
             for (final id in writes.deletes) {
-              _requireResult(transaction, target.count(id.toJS), 1, 'Stale canvas record: $id');
+              _requireResult(transaction, target.count(id.toJS), (count) => count == 1, 'Stale canvas record: $id');
             }
           }
         }
@@ -169,10 +166,10 @@ class IndexedDbLibraryStore implements LibraryStore {
   }
 }
 
-void _requireResult(IDBTransaction transaction, IDBRequest request, Object? expected, String message) {
+void _requireResult(IDBTransaction transaction, IDBRequest request, bool Function(Object?) accepts, String message) {
   request.onsuccess = ((Event _) {
     try {
-      if (request.result.dartify() != expected) {
+      if (!accepts(request.result.dartify())) {
         _abort(transaction, StateError(message));
       }
     } on Object catch (error) {

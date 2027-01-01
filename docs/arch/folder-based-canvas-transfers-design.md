@@ -1,12 +1,13 @@
 # Folder-based canvas transfer design
 
-Status: accepted design; parent-aware caller adoption is implemented; final
-integration and verification remain open.
+Status: accepted design; implemented; final integration and verification
+remain open.
 Pre-implementation baseline: `1c4839a` (2026-11-11).
 
 This design accompanies the accepted
 [folder-based canvas transfer specification](../specs/folder-based-canvas-transfers.md) and
-[ADR 0005](../adr/0005-folder-based-canvas-transfers.md). The accepted
+[ADR 0005](../adr/0005-folder-based-canvas-transfers.md). Attachments are stored by
+reference, as [ADR 0017](../adr/0017-store-attachments-by-reference.md) defines. The accepted
 [ownership](ownership.md), [persistence](persistence.md), [UI](ui.md), and
 [interaction model](../specs/interaction-model.md) are aligned with this target.
 Source-caller behavior below is historical evidence from the recorded baseline;
@@ -21,14 +22,13 @@ integration and verification.
 | Library archive | Wrapper JSON at `library/<encoded name>.json`, root-level attachments, and whole-library replacement on restore. | Historical path: `lib/library/transfer/canvas_library_archive.dart` |
 | GitHub canvas | A separate `.canvas` document codec, stricter complete-attachment validation, and one-canvas import/commit workflow. | Historical path: `lib/library/transfer/canvas_remote_transfer.dart`; [`github_api.dart`](../../lib/github/github_api.dart), `github_workspace_panel.dart` at the recorded revision |
 | GitHub tracking | Per-canvas confirmed baseline, attachment-name mapping, and pending-write guard live in library metadata. | [`github_metadata.dart`](../../lib/library/github_metadata.dart), [`canvas_library.dart`](../../lib/library/canvas_library.dart) |
-| Attachment storage | ADR 0006 implements full root-relative keys, `resolveAttachmentPath`, and path validation. At this baseline, rendering, editing, transfer, and `_stage` callers still use root-level keys, including nested explorer canvases. | [`attachment_store.dart`](../../lib/attachments/attachment_store.dart), [ADR 0006](../adr/0006-path-aware-attachment-store.md), [accepted attachment path specification](../specs/attachment-paths.md) |
+| Attachment storage | ADR 0006 implements full root-relative keys, `resolveAttachmentPath`, and path validation. At this baseline, rendering, editing, transfer, and `_stage` callers still use root-level keys, including nested explorer canvases. | [ADR 0006](../adr/0006-path-aware-attachment-store.md), since superseded |
 | Library staging and save | `LibraryController._stage` reserves fresh root-level UUID keys, writes them, persists metadata, and attempts to delete its attempted keys on failure. `LibraryStore.save` promises the prior whole-library snapshot remains on save failure. | [`library_controller.dart`](../../lib/library/library_controller.dart), [`library_store.dart`](../../lib/library/library_store.dart) |
 | Library hierarchy changes | `rename` and `move` run through the controller queue and persist hierarchy metadata; neither copies image bytes. `CanvasLibrary.move` rejects cycles and exact sibling-name conflicts. | [`library_controller.dart`](../../lib/library/library_controller.dart), [`canvas_library.dart`](../../lib/library/canvas_library.dart) |
 | Internal clipboard | `CanvasClipboard` version 3 encodes `format`, `version`, and `elements`; its decoder rejects unknown keys. The baseline payload has no source-directory context, and editor image paste writes a root-level key. | [`canvas_clipboard.dart`](../../lib/canvas/view/canvas_clipboard.dart) |
 
 These rows snapshot source behavior at pre-implementation baseline `1c4839a`,
-not the accepted target or current implementation. Parent-aware caller adoption
-and shared transfer integration are implemented. Current transfer sources
+not the accepted target or current implementation. Current transfer sources
 include the [shared codec](../../lib/project/canvas_transfer.dart),
 [ZIP adapter](../../lib/project/canvas_transfer_zip.dart), and
 [attachment discovery](../../lib/canvas/document/attachment_references.dart).
@@ -40,7 +40,7 @@ Place the shared codec and its transfer types under
 decoding, image path and byte-size checks, archive integrity checks, and
 conversion between captured library values and portable paths. It does not
 decode image content. Its I/O dependencies are the `TransferSource` contract,
-document values, and the `AttachmentStore` contract; it does not import concrete
+document values, and `Attachments`; it does not import concrete
 ZIP, browser, or GitHub adapters or own networking. Concrete inputs implement
 `TransferSource`, and transports consume the source and `TransferTree` value
 contracts. The document layer gains no storage, editor, network, or browser
@@ -55,30 +55,8 @@ revisions, local attachment writes, and the one metadata persistence queue. It
 uses the shared codec contracts for import and export. There is no second mutable
 library, provider registry, or framework.
 
-For hierarchy changes, `LibraryController` also owns copy planning,
-the existing queue, and metadata publication. `CanvasClipboard` owns its local
-payload context and element insertion; it does not import the library. Share
-only byte-copy policy in a small helper in
-`lib/attachments/attachment_store.dart` beside `AttachmentStore`, with explicit
-full-key pairs and no document, library, editor, browser, or registry imports.
-For example, an illustrative interface is:
-
-```dart
-Future<List<String>> copyAttachmentPaths(
-  AttachmentStore store,
-  Map<String, String> sourceToDestination,
-);
-```
-
-The helper validates keys and sizes, reads and compares bytes, copies only when
-the destination is absent, reuses equal bytes, and reports a differing
-destination or I/O failure with its path through the existing operational
-failure style. The list contains confirmed newly written destination paths.
-This is not a transaction or rollback API. Keep attachment discovery with its
-caller: library transfer code finds references for hierarchy changes, and the
-clipboard handles references in its decoded elements. If a later implementation
-needs to share pure discovery logic, place it below library ownership without
-adding a new layer or dependency.
+Moving or renaming canvases and folders changes only the hierarchy. Pasting
+shares the stored files. Neither copies attachments.
 
 ```mermaid
 flowchart LR
@@ -90,7 +68,7 @@ flowchart LR
   F --> G["GitHub transport<br/>network + session"]
   L --> C[Shared transfer codec]
   C --> D[CanvasDocument values]
-  C --> A[AttachmentStore contract]
+  C --> A[Attachments]
   C --> S[TransferSource contract]
   B -. implements .-> S
   G -. implements .-> S
@@ -148,13 +126,12 @@ final class TransferIssue {
   final String reason; // sanitized; never includes document contents or raw parser details
 }
 
-Future<TransferTree> encodeTransfer(TransferCanvases canvases, AttachmentStore attachments);
+Future<TransferTree> encodeTransfer(TransferCanvases canvases, Attachments attachments);
 
 Future<TransferImport> decodeTransfer(TransferSource source);
 
 final class TransferImportResult {
   final List<TransferIssue> skippedCanvases;
-  final List<String> writtenImagePaths; // writer close completed
   final bool metadataSaved;
   final TransferFailure? failure;
 }
@@ -169,27 +146,22 @@ final class TransferFailure {
 ```
 
 The transfer coordinator and `LibraryController.importTransfer` use this one
-report for operational outcomes. The controller returns it with confirmed writes
-and an optional failure, including when an apply operation fails. Codec, adapter,
+report for operational outcomes. The controller returns it with an optional
+failure, including when an apply operation fails. Codec, adapter,
 and preview operations may raise their existing validation, I/O, or network
 errors; the coordinator catches expected operational failures and converts them
 to the same report, retaining skipped-canvas issues when known. Do not add a
 second exception-wrapper protocol or broadly catch programmer defects as invalid
 input. Prompt cancellation happens before apply. The coordinator may return the
-same four-field report with the candidate's skipped issues, no writes, false
+same report with the candidate's skipped issues, false
 `metadataSaved`, and no failure; the user interface knows the choice, so the
 report needs no outcome or cancellation field.
 
-`TransferFailure.path` is optional. For `imageWrite`, it is the actual attempted
-image key and may have effects; it is not a confirmed write. Preparation failures
+`TransferFailure.path` is optional. For `imageWrite`, it is the tree path of the
+image that could not be stored. Preparation failures
 may identify an invalid or conflicting input path. Publication failures cover a
-change-revision mismatch after writes or a metadata-save failure. Only
-`writtenImagePaths` contains confirmed writes. Do not store attempted or
-not-attempted path lists: derive later eligible paths from the candidate's
-deterministic ordered keys. Imported canvas and folder summaries come from the
-candidate only when `metadataSaved` is true. The user interface derives a
-no-changes state from candidate changes and confirmed writes, not from a success
-outcome in the report.
+change-revision mismatch after writes or a metadata-save failure. Imported canvas
+and folder summaries come from the candidate only when `metadataSaved` is true.
 
 Maps, sets, and report lists are unmodifiable copies; byte arrays are copied and
 treated as immutable. `CanvasLibrary` chooses what an export holds: the open canvas
@@ -199,8 +171,7 @@ paths and documents and never reads the library.
 `skippedCanvases` and never creates document values for them. Attachment
 discovery derives missing references from valid documents; no duplicate
 missing-reference list is stored. `importTransfer` returns a
-`TransferImportResult`, including partial write details on failure, rather than
-`void`. Use fixed, sanitized issue reasons such as `Invalid JSON` or
+`TransferImportResult` rather than `void`. Use fixed, sanitized issue reasons such as `Invalid JSON` or
 `Unsupported canvas schema`; never include document contents or raw parser
 messages.
 
@@ -222,15 +193,11 @@ encode to a tree for the selected transport.
 
 Tree paths include each canvas's full parent path. A reference such as
 `attachments/<uuid>.png` in `Projects/Map.canvas.json` resolves to
-`Projects/attachments/<uuid>.png`. The saved reference remains relative. The
-shared codec validates it with `isCanvasAttachmentReference`, resolves it with
-`resolveAttachmentPath` using the captured canvas parent path, and uses the same
-full key for storage and cache identity. No transfer flow rebases a reference or
-allocates another filename.
+`Projects/attachments/<uuid>.png` in the tree. `transferImagePaths` builds these
+paths from the canvas's path. The saved reference remains relative and is the
+storage key, so only trees hold folders.
 
-Reuse `canvasAttachmentPaths`, `isCanvasAttachmentReference`,
-`resolveAttachmentPath`, `validateAttachmentPath`,
-`AttachmentStore.readIfExists`, the `AttachmentStore` byte contract, and the
+Reuse `canvasAttachmentPaths`, `transferImagePaths`, `Attachments` and the
 strict `CanvasDocument` decoder. Do not reuse `validateCanvasAttachment` for
 transfer I/O: it decodes image bytes. Do not add a custom parser or image model.
 Export omits genuinely absent bytes but retains references; storage read errors
@@ -251,14 +218,12 @@ for a skipped document.
 
 Validate recognized image paths and sizes, and verify archive integrity, without
 decoding or sniffing image content. The codec may read image entries that will
-not be stored. The controller writes available bytes only when a valid imported
-canvas references them, once per full source path, at that exact resolved key.
-Unreferenced images and images referenced only by skipped canvases do not mutate
-OPFS. Missing bytes preserve the reference and never delete destination bytes:
-an existing file at that full path remains resolvable, while an absent one is
-missing. Same-parent references share one byte identity, cross-folder references
-do not, and an import may replace shared bytes even if the source is corrupt.
-No filename map or automatic image forking is part of the accepted transfer.
+not be stored. The controller stores available bytes only when a valid imported
+canvas references them. Unreferenced images and images referenced only by skipped
+canvases are not stored. Missing bytes preserve the reference, which shows the
+stored file if there is one. If a name already holds other bytes, the new file
+gets a name made from its contents, and the imported canvases that use it get
+that name.
 
 ## Tree adapters and path rules
 
@@ -378,15 +343,14 @@ conflicts. A file/folder or path-prefix conflict fails preview with the
 conflicting paths before confirmation. Existing valid canvas collisions are
 returned together in `TransferMerge.overwritePaths`. If the set is nonempty, show
 one dialog listing every colliding full path, with **Overwrite and import** and
-**Cancel**. Its warning says shared images may also change in other canvases.
-Do not ask per canvas or ask separately about images. With no collisions, do not
+**Cancel**. Do not ask per canvas or ask separately about images. With no collisions, do not
 show a dialog. Cancel aborts with zero import writes. Apply requires the exact
 confirmed path set, with no missing or unexpected path. At
 queue entry, compare `expectedChangeRevision` with the current counter before
 the first image write; compare it again immediately before metadata save. A
 mismatch before writes returns a preparation-stage failure with zero import
 writes. A mismatch after writes returns a publication-stage failure and leaves
-the image changes in place; it does not trigger cleanup or recalculation of
+stored files in place; it does not trigger cleanup or recalculation of
 overwrite choices. This counter is a preview-validity check, not a lock that
 freezes changes while the metadata save is awaited. Preserve existing pending
 revision durability and cleanup rules for replaced IDs; do not add a post-save
@@ -401,7 +365,7 @@ sequenceDiagram
   participant S as Transfer source and codec
   participant U as UI confirmation
   participant L as LibraryController
-  participant A as AttachmentStore
+  participant A as Attachments
   participant P as LibraryStore
   W->>W: Synchronously finish interaction and acquire transfer interlock
   W->>B: Open picker for `.canvas.json` or ZIP
@@ -420,19 +384,20 @@ sequenceDiagram
     else User confirms or no dialog was needed
       W->>L: importTransfer(preview, confirmed overwrite paths)
       L->>L: enter queue; compare expected change revision
-      L->>L: build additive metadata with literal attachment references
-      L->>A: write referenced bytes to exact full paths in sorted order
+      L->>A: store referenced bytes in path order
+      A-->>L: references used
+      L->>L: build additive metadata, with new names where one clashed
       alt first image write fails
-        L-->>W: report confirmed writes + imageWrite failure; possible effects remain
+        L-->>W: imageWrite failure; stored files remain
       else all image writes succeed
         L->>L: compare expected change revision before metadata save
         alt late change-revision mismatch
-          L-->>W: publication failure; image writes remain; metadata not saved
+          L-->>W: publication failure; stored files remain; metadata not saved
         else still current
           L->>P: save merged metadata once
           alt metadata save fails
             P-->>L: failure; previous library remains published
-            L-->>W: publication failure; image writes remain
+            L-->>W: publication failure; stored files remain
           else saved
             P-->>L: saved
             L->>L: publish immutable state
@@ -440,37 +405,25 @@ sequenceDiagram
           end
         end
       end
-      W->>W: refresh confirmed writes and, only for imageWrite failure, its failed key
     end
   end
   W->>W: release transfer interlock in finally
 ```
 
-Within that queue operation, write available referenced bytes to their exact
-resolved root keys in deterministic path order. The first operational write
-failure stops the sequence. Its `TransferFailure.path` is the actual attempted
-image key and may have effects; later eligible keys are derived from the
-candidate order rather than stored in another report list. Do not remove, roll
-back, or clean up changed paths, and do not save metadata after an image-write
-failure. `AttachmentStore` continues to own per-file close/abort behavior. A
-metadata-save failure or a late change-revision mismatch after image writes
-leaves those byte changes in place while the previously published library
-remains unchanged. No local multi-file atomicity or all-or-nothing rollback is
-promised.
+The first failed write stops the sequence, and its path is in
+`TransferFailure.path`. Do not remove files that were stored, and do not save
+metadata after a failed write. A metadata-save failure or a late change-revision
+mismatch also leaves the stored files, and the published library stays unchanged.
+Files that canvases already use never change.
 
-`TransferImportResult` contains only skipped-canvas issues, confirmed
-`writtenImagePaths`, `metadataSaved`, and an optional `TransferFailure` with
-`path`, sanitized `reason`, and `stage`. A failure at `imageWrite` identifies an
-attempted key that may have effects but is not confirmed written. A preparation
-failure can identify an invalid or conflicting input path; a publication
-failure covers a late change-revision mismatch or metadata-save failure. The
-coordinator returns the same report for operational preparation failures and
-pre-apply outcomes; cancellation is already known to the user interface and
-does not add an outcome enum. `metadataSaved` is true only after the store save
-completes. Derive no changes from the candidate and confirmed writes, not as a
-success outcome. Show imported canvas or folder summaries from the candidate
-only when `metadataSaved` is true. An empty-folder addition is a metadata change
-and can be saved by itself.
+`TransferImportResult` contains only skipped-canvas issues, `metadataSaved`, and an
+optional `TransferFailure` with `path`, sanitized `reason`, and `stage`. A
+preparation failure can identify an invalid or conflicting input path; a
+publication failure covers a late change-revision mismatch or metadata-save
+failure. Cancellation is already known to the user interface and does not add an
+outcome enum. `metadataSaved` is true only after the store save completes. Show
+imported canvas or folder summaries from the candidate only when it is true. An
+empty-folder addition is a metadata change and can be saved by itself.
 
 Keep local extras, the saved GitHub destination, and retained history
 attachments. Portable transfers supply no local IDs or GitHub metadata.
@@ -481,69 +434,10 @@ after durable metadata save. After success, Workspace rebuilds only the overwrit
 document's `EditorSession`, clearing its history and tools. An unchanged editor
 is not replaced, and image-only changes never clear its history.
 
-Workspace invalidates loaded media and Markdown image resources by full key
-through existing composition callbacks. Refresh `writtenImagePaths` after
-confirmed writes and include `failure.path` only when `failure.stage` is
-`imageWrite`, since that attempted key may have effects. Do not infer affected
-keys from preparation or publication failures. Use full keys as cache identity
-and refresh Flutter image-cache identity when needed; do not add a global event
-bus or cache manager. Missing or broken cached entries are retried after
-invalidation. Keep an unchanged editor and its history. Pending uploads and
-pastes retain their captured key and lifetime; the transfer interlock does not
-cancel work already in flight. Publish metadata and notify only after the single
-successful library save through existing lifetime guards. No dialogs run inside
-the persistence queue.
-
-## Hierarchy changes and clipboard context
-
-`LibraryController` plans attachment key changes from the old and proposed file
-hierarchies. A same-parent canvas rename leaves the parent path unchanged and
-copies no bytes. Moving a canvas, or moving or renaming a folder, resolves every
-affected canvas's references against its destination parent. Keep the relative
-document references and UUID filenames unchanged. Deduplicate identical
-source-to-destination pairs and retain source bytes; other canvases, history,
-and clipboard payloads may still need them.
-
-Validate all keys and the [file size limit](../specs/size-limits.md) before writing. If source
-bytes are missing, keep the reference unchanged and do not delete destination
-bytes; pre-existing bytes at the resulting full key may still resolve it.
-Propagate source I/O errors. Copy corrupt but available bytes unchanged. For an
-available source, read the destination: copy when absent, reuse without writing
-when byte-identical, and stop with the conflicting path when different. Compare
-bytes directly, not by hash. Find every known destination conflict before the
-first write. A later write failure may leave new byte files, but do not publish
-the hierarchy change until every required copy succeeds. Save hierarchy
-metadata through the existing library queue only after the copies. A copy or
-metadata-save failure keeps the published hierarchy and active editor intact;
-newly copied bytes may remain. Do not add rollback machinery or delete existing
-paths.
-
-For internal clipboard JSON, add the required validated `sourceDirectory`, the
-source canvas's root-relative parent path (`''` at the root), and advance the
-payload version. `CanvasClipboard` owns this local context. The decoder accepts
-the new version only; do not add a legacy branch. The payload still contains
-elements only, not image bytes, and `sourceDirectory` never enters portable
-`CanvasDocument` JSON. Copy captures its source parent. Paste captures its
-destination parent before awaiting clipboard input, then resolves full keys
-from decoded elements before awaiting copies. Keep the existing captured
-destination and session-lifetime guards. Same-parent
-paste shares the existing paths; cross-folder paste copies referenced images
-with the same byte comparison and conflict policy. Keep external URLs unchanged.
-After all required copies succeed, insert elements with existing geometry,
-fresh IDs, selection, and undo behavior. Cut still removes its captured targets
-only after a successful clipboard write and while the source session is live.
-Do not wait on pending asynchronous work under a new policy; this does not add
-cross-device clipboard support or embed images.
-
-Workspace continues to own editor context and lifetimes. After a durable move
-changes the active canvas path, refresh its current parent context without
-replacing an otherwise unchanged editor or clearing history. An asynchronous
-operation already using the old path remains bound to its captured full key and
-cannot write into the new context. Reuse existing full-key cache invalidation
-for copied bytes, including an attempted key that may have changed on failure;
-do not add a new event bus, barrier, focus cancellation, or cache abstraction.
-Keep the accepted autosave, transfer-interlock, preview-revision, and
-asynchronous-lifetime rules unchanged.
+`Attachments.added` announces each stored file, so a missing picture or PDF on the
+open canvas loads without replacing the editor or clearing its history. Publish
+metadata and notify only after the single successful library save through existing
+lifetime guards. No dialogs run inside the persistence queue.
 
 ## GitHub transport
 
@@ -759,48 +653,19 @@ case-sensitively, and serialized file/folder collisions fail with the offending
 path. These accepted product rules are defined in the transfer specification and
 aligned interaction and persistence contracts.
 
-## Caller adoption and remaining integration gates
+## Remaining integration gates
 
-Parent-aware key adoption is implemented. ADR 0006 remains the byte-store
-foundation only; ADR 0005 accepts explicit parent context and its use by callers.
 The [active plan](../plans/folder-based-canvas-transfers.md) retains final
 integration, automated checks, and required reviews.
-
-`LibraryController` and library values derive each canvas parent from its file
-hierarchy. `Workspace` owns the active editor's parent context and passes the
-captured string to media and text-resource loading, clipboard edits, and uploads.
-The shared resolver turns a relative reference into a full key. Each async
-operation captures that key before awaiting and keeps it through completion and
-cleanup. Full keys identify retained media and Flutter image-cache entries.
-Refresh the active context after a durable path change; an operation already
-using the old context remains bound to its old key and cannot retarget the new
-folder. Use existing composition, callbacks, and lifetime guards; do not add a
-context manager, provider, store wrapper, editor/library dependency, new
-barrier, or cancel-on-focus behavior. Do not replace an unchanged editor or
-clear its history on rename.
-
-The MVP uses only the new nested layout. It has no old-layout fallback,
-dual-layout branch, migration, persisted mode, detection code, or automatic
-reset. Existing root-canvas keys such as `attachments/<uuid>.<ext>` remain valid
-at the same root path; do not add a parent prefix or silently lose their bytes.
-Before testing the new layout locally, the user will manually clear the app's
-browser data, including existing canvases and images. No preservation or
-conversion task is required for that local testing. This does not authorize
-automatic deletion by the app; migration remains outside this MVP.
-
-The selected move and clipboard policies above are implemented. Preserve the
-existing transfer interlock, preview `changeRevision`, autosave, pending-edit,
-and asynchronous lifetime rules. Do not add a new wait-for-pending-work policy
-or redesign the transfer barrier.
 
 ## Reuse, replace, and remove
 
 | Action | Existing behavior or owner | Proposed result |
 | --- | --- | --- |
-| Reuse | Attachment discovery, `isCanvasAttachmentReference`, `resolveAttachmentPath`, `validateAttachmentPath`, `AttachmentStore`, and the library save queue | Keep path resolution in the shared codec and direct byte writes plus metadata ownership in `LibraryController`; do not use image decoding as transfer validation. |
+| Reuse | Attachment discovery, `isCanvasAttachmentReference`, `Attachments`, and the library save queue | Keep path resolution in the shared codec and attachment storage plus metadata ownership in `LibraryController`; do not use image decoding as transfer validation. |
 | Reuse | Workspace transfer interlock, editor lifetime callbacks, OAuth/session, GitHub identity checks, and saved repository destination | Keep their current owners; do not move app composition into the feature. |
 | Replace | Separate canvas-project, library-archive, and GitHub document codecs | Use one transfer codec and a thin ZIP adapter around `TransferTree`. |
-| Replace | `addGitHubCanvas` and destructive settings restore/import flows | Use one provider-neutral additive import with exact-path, best-effort local image writes and one metadata save after all image writes succeed. |
+| Replace | `addGitHubCanvas` and destructive settings restore/import flows | Use one provider-neutral additive import with best-effort local image writes and one metadata save after all image writes succeed. |
 | Replace | Bundled demo ZIP layout and its tests/fixtures | Move them to the transfer tree and shared codec; do not retain an old decoder only for the demo asset. |
 | Replace | `GitHubCanvasTracking` and its recovery state | The [Sync workflow](../specs/github-sync-ux.md) records one local baseline per canvas. |
 

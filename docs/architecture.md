@@ -89,7 +89,7 @@ flowchart TB
 | `canvas/geometry/` | 600 | Pure math on document values | [element_geometry.dart](../lib/canvas/geometry/element_geometry.dart) |
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
 | `library/` | 2,500 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
-| `attachments/` | 500 | Reads and writes media bytes | [attachment_store.dart](../lib/attachments/attachment_store.dart) |
+| `attachments/` | 400 | Stores media bytes by reference | [attachments.dart](../lib/attachments/attachments.dart) |
 | `github/` | 3,100 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
 | `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/publishing/publisher_native.dart) |
 | `settings/` | 700 | Settings dialog and theme choice | [settings_dialog.dart](../lib/settings/settings_dialog.dart) |
@@ -241,9 +241,9 @@ classDiagram
 - Elements sit in one flat list. Frames, arrows and the outline point at other
   elements by ID, never by nesting.
 - Media elements hold a URL or an `attachments/<id>` path. The bytes are stored
-  separately.
+  separately, under that same path. A path never gets different bytes.
 - The library stores GitHub details: the chosen repository, plus the last
-  committed version of each canvas (`githubBaseline`).
+  committed version of each canvas, as GitHub has it (`githubBaseline`).
 
 ## 4. Inside the canvas
 
@@ -452,8 +452,8 @@ block's text controller instead of `CanvasInput`.
 
 ## 6. Saving
 
-Canvas documents and media bytes are stored separately. Documents have one
-writer. Media bytes have several.
+Canvas documents and media bytes are stored separately. Each has one writer:
+`LibraryController` and `Attachments`.
 
 ```mermaid
 flowchart TB
@@ -486,8 +486,8 @@ flowchart TB
   version at compile time. The rest of the app sees only the two contracts.
 - Pan and zoom changes wait 300 ms in `Workspace`, then go through
   `EditorSession.setViewport` and save like any edit.
-- When an import stores files, `Workspace` tells the canvas, GitHub and the
-  publisher. Pasted and picked files are not announced.
+- `Attachments` announces every file it stores. The canvas then loads pictures
+  that were missing, and the publisher looks again.
 
 | | Web | Linux |
 | --- | --- | --- |

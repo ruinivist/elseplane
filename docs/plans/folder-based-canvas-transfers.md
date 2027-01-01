@@ -2,6 +2,10 @@
 
 Status: active; contract alignment is complete and implementation adoption is incomplete.
 
+[ADR 0017](../adr/0017-store-attachments-by-reference.md) replaced the items below
+about storage keys with folders, copies for moves and pastes, `sourceDirectory`
+and attachment invalidation. They record completed work, not current behavior.
+
 ## Goal and authority
 
 Replace the three transfer formats with one root-relative tree, transported by
@@ -15,7 +19,7 @@ Read the accepted [specification](../specs/folder-based-canvas-transfers.md),
 [interaction model](../specs/interaction-model.md),
 [ownership](../arch/ownership.md), [persistence](../arch/persistence.md), and
 [editor lifecycles](../arch/editor-lifecycles.md). The [attachment path
-specification](../specs/attachment-paths.md) remains the byte-store contract.
+specification](../specs/attachment-paths.md) defines storage.
 These documents define the accepted target; source callers have not adopted it
 at baseline revision `1c4839a`. This plan tracks that implementation work and
 does not change contract authority.

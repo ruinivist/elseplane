@@ -108,7 +108,7 @@ not canvas contents. Do not duplicate the hierarchy in another table or file.
    before introducing any worker or changing ownership.
 
 Implement `AttachmentStore` in `lib/attachments/attachment_store_native.dart`.
-Resolve validated [root-relative keys](../specs/attachment-paths.md) under
+Keep validated [attachment references](../specs/attachment-paths.md) under
 `media/` without following symlinks outside the store. Check the
 [file size limit](../specs/size-limits.md) before creating directories and before buffering reads; bound reads
 and check actual length. Write a temporary sibling, flush and close it,

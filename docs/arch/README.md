@@ -10,8 +10,9 @@ This architecture defines accepted ownership and allowed dependencies. The
 [interaction model](../specs/interaction-model.md) defines product behavior.
 Accepted [asynchronous edit ADR 0001](../adr/0001-cancel-unfinished-pastes.md),
 [canvas document and media ADR 0002](../adr/0002-separate-documents-and-media.md),
-[media link cards ADR 0003](../adr/0003-media-link-cards-without-embeds.md), and
-[folder-based transfer ADR 0005](../adr/0005-folder-based-canvas-transfers.md)
+[media link cards ADR 0003](../adr/0003-media-link-cards-without-embeds.md),
+[folder-based transfer ADR 0005](../adr/0005-folder-based-canvas-transfers.md), and
+[attachment storage ADR 0017](../adr/0017-store-attachments-by-reference.md)
 record their rationale and consequences. Older notes, research, and migration
 records do not override these authorities. Update the relevant contract when an
 intentional design decision changes. Remaining transfer integration and

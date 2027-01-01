@@ -23,11 +23,8 @@ second canvas value format or tying the archive to one storage provider.
 
 Canvas values are JSON. Media stays in separate, byte-identical files at
 canvas-relative `attachments/<uuid>.<extension>` paths. These are the portable
-document and single-canvas archive paths. The accepted [attachment storage
-decision](0006-path-aware-attachment-store.md) distinguishes them from full
-root-relative storage keys. At this ADR's original baseline callers used
-root-level keys; parent-aware adoption was later accepted by ADR 0005 and is
-implemented. The portable document reference remains canvas-relative.
+document and single-canvas archive paths. The same reference is the storage key,
+as [ADR 0017](0017-store-attachments-by-reference.md) defines.
 
 A single-canvas download is `canvas.elseplane.zip` with the `application/zip`
 media type. The ZIP is a transport container, not a conceptual canvas document

@@ -221,11 +221,10 @@ void main() {
     final id = controller.library.currentId;
     await controller.setGitHubDestination(testGitHubDestination);
     final previous = controller.library;
-    final baseline = GitHubBaseline.capture(
+    final baseline = GitHubBaseline(
       testGitHubDestination,
       '${previous.current.name}.canvas.json',
       previous.current.document!,
-      const {},
     );
 
     await controller.saveGitHubBaseline(id, baseline);
@@ -233,56 +232,6 @@ void main() {
     expect(store.writes.last.previous, same(previous));
     expect(store.writes.last.next.file(id).githubBaseline, same(baseline));
     expect(store.writes.last.next.file(id).document, same(previous.file(id).document));
-  });
-
-  test('loading recovers a committed document only while its old hash still matches', () async {
-    final committed = _document(CanvasBackgroundKind.plain);
-    final edited = _document(CanvasBackgroundKind.dotGrid);
-    final saved = CanvasLibrary(
-      currentId: 'same',
-      files: [
-        CanvasFile(
-          id: 'same',
-          name: 'Same',
-          document: committed,
-          githubBaseline: legacyGitHubBaseline('Same.canvas.json', committed),
-        ),
-        CanvasFile(
-          id: 'edited',
-          name: 'Edited',
-          document: edited,
-          githubBaseline: legacyGitHubBaseline('Edited.canvas.json', committed),
-        ),
-      ],
-    );
-    store = TestLibraryStore.withLibrary(saved);
-    controller = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    await controller.load();
-
-    expect(store.writes.single.previous, same(saved));
-    expect(controller.library.file('same').githubBaseline!.document, same(committed));
-    expect(controller.library.file('edited').githubBaseline, same(saved.file('edited').githubBaseline));
-  });
-
-  test('a failed baseline upgrade still loads the library', () async {
-    final document = _document(CanvasBackgroundKind.plain);
-    final initial = CanvasLibrary.initial(document);
-    final saved = initial.replace(
-      initial.current.copyWith(githubBaseline: legacyGitHubBaseline('Untitled.canvas.json', document)),
-    );
-    store = TestLibraryStore.withLibrary(saved)..failSaves = true;
-    controller = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    await controller.load();
-    expect(controller.library, same(saved));
-    expect(controller.saveError, isNull);
   });
 
   test('create, rename and move reject names the library does not allow', () async {

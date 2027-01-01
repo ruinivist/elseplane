@@ -54,7 +54,7 @@ void main() {
     await restored.load();
     expect(restored.library.currentId, 'map');
     expect(restored.library.current.document, document);
-    expect(await images.read(image), bytes);
+    expect(await images.readIfExists(image), bytes);
     expect(await restored.exportLibrary(), isTrue);
     final archive = ZipTransferSource(files.bytes);
     expect(

@@ -234,11 +234,5 @@ class _TemporaryStore implements AttachmentStore {
   }
 
   @override
-  Future<void> delete(String path) async => _files.remove(path);
-
-  @override
-  Future<Uint8List> read(String path) async => _files[path] ?? (throw StateError('Attachment does not exist.'));
-
-  @override
   Future<Uint8List?> readIfExists(String path) async => _files[path];
 }

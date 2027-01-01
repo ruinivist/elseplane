@@ -7,7 +7,22 @@ const canvasFileSuffix = '.canvas.json';
 
 // ---------- Paths ----------
 
-void validatePortablePath(String path) => validateRelativePath(path);
+final _uriSchemePattern = RegExp('^[A-Za-z][A-Za-z0-9+.-]*:');
+final _drivePrefixPattern = RegExp('^[A-Za-z]:');
+final _controlCharactersPattern = RegExp(r'[\u0000-\u001F\u007F-\u009F]');
+
+/// Rejects an empty, absolute or relative (`..`) path, an empty part, a backslash, a control character and a
+/// leading `name:`.
+void validatePortablePath(String path) {
+  if (path.contains(r'\') ||
+      _controlCharactersPattern.hasMatch(path) ||
+      _uriSchemePattern.hasMatch(path) ||
+      path
+          .split('/')
+          .any((part) => part.isEmpty || part == '.' || part == '..' || _drivePrefixPattern.hasMatch(part))) {
+    throw const FormatException('Invalid attachment path');
+  }
+}
 
 /// The folder that holds [path], or '' for the root.
 String parentPath(String path) => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
@@ -47,7 +62,7 @@ PortableFileKind portableFileKind(String path) {
   final folders = path.split('/')..removeLast();
   final inGit = folders.contains('.git');
   if (folders.lastOrNull == 'attachments') {
-    validateAttachmentPath(path);
+    if (!isCanvasAttachmentReference(attachmentReference(path))) throw const FormatException('Invalid attachment path');
     if (folders.indexOf('attachments') != folders.length - 1) throw FormatException('Invalid attachment path: $path');
     return inGit ? PortableFileKind.other : PortableFileKind.attachment;
   }

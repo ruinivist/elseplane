@@ -6,7 +6,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
@@ -23,13 +22,16 @@ const testGitHubDestination = GitHubDestination(
   branch: 'main',
 );
 
-/// A baseline saved before committed documents were kept: it only has a hash.
-GitHubBaseline legacyGitHubBaseline(String path, CanvasDocument document) => GitHubBaseline.fromJson({
-  'destination': testGitHubDestination.toJson(),
-  'path': path,
-  'document': sha256.convert(utf8.encode(jsonEncode(document.toJson()))).toString(),
-  'attachments': <String, Object?>{},
-});
+/// Metadata as older versions saved it, for a library where only canvas `a` has a baseline. That one also holds a hash
+/// of its attachment, and canvas `b` has a baseline that is only hashes.
+String olderLibraryMetadata(String metadata) {
+  final json = jsonDecode(metadata) as Map<String, dynamic>;
+  final entries = {for (final entry in (json['entries'] as List).cast<Map<String, dynamic>>()) entry['id']: entry};
+  final attachments = {'School/attachments/00000000-0000-4000-8000-000000000000.png': '0' * 64};
+  final baseline = (entries['a']!['githubBaseline'] as Map<String, dynamic>)..['attachments'] = attachments;
+  entries['b']!['githubBaseline'] = {...baseline, 'document': '0' * 64};
+  return jsonEncode(json);
+}
 
 /// An import whose attachments are already in memory.
 TransferImport testTransferImport({
@@ -123,19 +125,11 @@ class TestAttachmentStore implements AttachmentStore {
   }
 
   @override
-  Future<Uint8List> read(String path) async => _readFile(path) ?? (throw StateError('Missing attachment: $path'));
-
-  @override
-  Future<Uint8List?> readIfExists(String path) async => _readFile(path);
-
-  Uint8List? _readFile(String path) {
+  Future<Uint8List?> readIfExists(String path) async {
     reads.add(path);
     if (failRead(path)) throw StateError('read failed');
     return files[path];
   }
-
-  @override
-  Future<void> delete(String path) async => files.remove(path);
 }
 
 /// Records the last save and reports it as cancelled. Opening selects nothing.

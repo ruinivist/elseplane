@@ -1,149 +1,78 @@
-# Root-relative attachment paths
+# Attachment references
 
-Status: accepted (storage foundation only)
+Status: accepted
 
-Related accepted decision: [ADR 0006](../adr/0006-path-aware-attachment-store.md).
-The accepted [document and media decision](../adr/0002-separate-documents-and-media.md),
-[persistence contract](../arch/persistence.md), and
-[interaction model](interaction-model.md) define caller and import behavior.
-The accepted [folder-based transfer specification](folder-based-canvas-transfers.md)
-defines import, export and name clashes. This
-specification remains limited to the byte-store foundation.
-
-For [PDF viewing](interaction-model.md#pdf-viewing), web and Linux accept
-lowercase `.pdf` in both grammars below. The same
-[file size limit](size-limits.md) applies. Only Media may use PDF references. Inline
-Markdown images retain their image-only allowlist.
+Related accepted decision: [ADR 0017](../adr/0017-store-attachments-by-reference.md).
 
 ## Scope
 
-This specification covers the paths that the byte-only `AttachmentStore` accepts
-and how it keeps files in the browser's Origin Private File System (OPFS). Import
-and export behavior is defined by the accepted
-[folder-based transfer specification](folder-based-canvas-transfers.md).
+This specification covers the references that documents use for local pictures and
+PDFs, and how the platform stores keep their bytes. The
+[folder-based transfer specification](folder-based-canvas-transfers.md) covers
+exported trees, imports and name clashes.
 
-Storage and validation live in
-[`attachment_reference.dart`](../../lib/attachments/attachment_reference.dart),
-[`attachment_store.dart`](../../lib/attachments/attachment_store.dart),
-[`attachment_store_web.dart`](../../lib/attachments/attachment_store_web.dart),
-and [`image_import.dart`](../../lib/attachments/image_import.dart).
-
-The storage key grammar is:
+## References
 
 ```text
-(<safe canvas-directory-segment>/)*attachments/<uuid-v4>.<png|jpg|gif|webp|pdf>
+attachments/<uuid-v4>.<png|jpg|gif|webp|pdf>
 ```
 
-The prefix may be empty, so existing root keys such as
-`attachments/123e4567-e89b-42d3-a456-426614174000.png` remain valid and keep
-their current location. `School/attachments/123e4567-e89b-42d3-a456-426614174000.png`
-and `Work/attachments/123e4567-e89b-42d3-a456-426614174000.png` are different
-keys even though their leaf filenames match. Use lowercase version-4 UUIDs and lowercase extensions.
+UUIDs and extensions are lowercase. The reference is also the storage key,
+whatever folder a canvas is in. Only Media may use PDF references. Inline Markdown
+images accept pictures only.
+
+Match the whole reference literally. Do not trim, normalize or URL-decode it, and
+do not change external media sources.
 
 ## Behavior
 
-### Addressing and ownership
+### `Attachments`
 
-`AttachmentStore` remains a byte-storage boundary with the same operations:
-`write(String path, Uint8List bytes)`, `read(String path)`,
-`readIfExists(String path)`, and `delete(String path)`. It receives a complete
-root-relative key. It does not know the active canvas, inspect library or editor
-models, infer a containing directory, rewrite document JSON, or translate a key
-to another filename. The key is not an operating-system absolute path or a URL.
+The app stores and reads files through
+[`Attachments`](../../lib/attachments/attachments.dart), the only caller of the
+platform stores.
 
-Saved media continues to use its current canvas-relative reference, for
-example `attachments/123e4567-e89b-42d3-a456-426614174000.png`. A root-level
-canvas uses that same string as its storage key. Trees use the canvas folder as
-well; see [callers](#callers).
+- A reference never gets different bytes. Writes to one reference run one at a time.
+- Storing equal bytes again writes nothing.
+- Storing other bytes under a used reference gives them a new one made from their
+  contents. The caller uses the returned reference.
+- An empty file counts as missing, because a failed browser write can leave one.
+- Each stored file is announced, so a picture or PDF that was missing loads.
+- Nothing deletes files.
 
-### Reference recognition and resolution
+### Platform stores
 
-`isCanvasAttachmentReference(value)` recognizes the existing relative
-`attachments/<uuid-v4>.<png|jpg|gif|webp|pdf>` reference pattern, separately from
-full storage-key validation. `validateAttachmentPath(rootRelativePath)`
-validates a complete root-relative storage key against the grammar above.
-In a tree, a reference sits below the folder of its canvas: the example reference
-of a canvas in `School` is at
-`School/attachments/123e4567-e89b-42d3-a456-426614174000.png`, and a root canvas
-leaves it unchanged. `transferImagePaths` in
+[`AttachmentStore`](../../lib/attachments/attachment_store.dart) writes the bytes
+of one reference, or reads them if they exist. It knows nothing about canvases,
+folders or documents, and does not decode images.
+
+- Both operations reject anything but a reference before touching storage.
+- Reading returns `null` only for a missing file. Permission, size and other
+  errors propagate. Reading creates no folders.
+- The [file size limit](size-limits.md) applies before a write creates anything,
+  before a read loads the file, and again to the bytes read.
+- A write succeeds only after its file closes. A failure propagates after a
+  best-effort cleanup.
+- The browser keeps files in an `attachments` folder of its private file system.
+- Desktop keeps them in `media/attachments/`. It rejects links along the path, and
+  writes a temporary file that then replaces the destination.
+
+These are rules for one file. There is no transaction across files.
+
+### Trees
+
+In an exported tree, a GitHub tree or the folder mirror, a file sits below the
+folder of its canvas. A picture of a canvas in `School` is at
+`School/attachments/<uuid>.png`. `transferImagePaths` in
 [`canvas_transfer.dart`](../../lib/project/canvas_transfer.dart) builds these
-paths. The open canvas uses only references and doesn't know its folder.
-
-Do not broaden relative-reference recognition in a way that changes URI
-classification, Markdown discovery, or external media handling. Do not trim,
-normalize, or URL-decode stored paths or rewrite external media sources as part
-of storage resolution.
-
-Directory spelling is literal, including spaces, Unicode spelling, and case.
-OPFS key and library name identity are case-sensitive; exact duplicate sibling
-names remain a library-owned rejection policy. Do not create basename fallbacks,
-aliases, hashes, generated replacement names, or a persisted filename map.
-
-### Validation and browser storage
-
-Validate the entire key before any storage I/O. Reject empty or absolute paths,
-leading or trailing separators, duplicate separators, empty, `.` or `..`
-segments, backslashes, control characters including NUL, drive prefixes, and
-URL-looking schemes or authorities. The final `attachments` directory and
-existing UUID filename and format rules are required. Do not URL-decode: encoded
-text is literal, not a traversal instruction. Harmless percent signs in
-otherwise valid directory names need not be rejected. Never follow links or
-allow traversal outside the OPFS origin root.
-
-The web implementation traverses validated directory segments from
-`navigator.storage.getDirectory()` and reaches the `attachments` directory and
-file beneath that root. Writes create only the required parent directories.
-Reads and deletes do not create directories. This uses OPFS.
-
-Every operation validates the full key before touching OPFS. A malformed key
-must fail before root lookup or directory creation. `read` reports a missing
-file as an error. `readIfExists` returns `null` only for a genuine missing file;
-invalid paths, permissions, corrupt storage, size violations, and other I/O
-errors propagate. `delete` is idempotent for a missing file and removes only
-the exact leaf. It never recursively deletes directories or tries a basename
-fallback. Empty parent directories may remain.
-
-The [file size limit](size-limits.md) applies at the byte-store boundary as well as image import validation: reject an oversized write before creating
-directories, check file metadata before reading its bytes, and check the actual
-read length afterward. Keep image decoding and format validation at the
-existing consuming import or upload boundary; the byte store does not add an
-image decoder.
-
-A write replaces bytes at exactly the supplied key and succeeds only after the
-browser writable closes. On write or close failure, abort the per-file writer
-on a best-effort basis and propagate the original failure. Do not report an
-empty successful read or successful write after failure. This defines no
-store-wide transaction, crash rollback, or concurrent-writer guarantee.
-
-### Callers
-
-Callers store and read attachments through
-[`Attachments`](../../lib/attachments/attachments.dart) with the document's
-reference as the key, whatever folder the canvas is in. `Attachments` is the only
-caller of the store's `write`, and a reference never gets different bytes. Only
-[exported trees](folder-based-canvas-transfers.md), GitHub trees and the folder
-mirror place a file under its canvas's folder.
+paths, and [`portable_paths.dart`](../../lib/project/portable_paths.dart) checks
+them.
 
 ## Acceptance criteria
 
-- The same leaf filename under two canvas directories reads, writes, and deletes
-  independently; a root-level existing key still reads at its original path.
-- Storage round-trips bytes at the exact supplied filename without renaming,
-  flattening, or persisting a mapping.
-- All four store operations reject each invalid path before any OPFS lookup or
-  mutation. A write creates only required parents; read and delete create none.
-- `read` rejects a missing file; `readIfExists` returns `null` only for a
-  missing file and propagates other failures. Delete removes only its exact
-  file and tolerates its absence.
-- Oversized writes fail before directory creation. Reads check declared size
-  before buffering and actual size afterward. A failed write propagates its
-  error and is not reported as success.
-
-## Non-goals
-
-This specification does not change image formats or filenames, document schema,
-portable relative references, or define import publication, library
-case-conflict rules, canvas-move semantics, cross-folder clipboard semantics,
-remote transfer behavior, or external media sources. It does not
-introduce transactions, versioning, journals, pointer indirection, sync,
-filename mappings, or a generic storage-provider framework.
+- Pictures and PDFs read back unchanged after a restart.
+- A reference with a folder, an unsafe path or an unknown file type is rejected
+  before any storage access.
+- Two different files with one name are both kept.
+- Moving or renaming a canvas or folder writes no attachments.
+- A failed or oversized write is never reported as stored.

@@ -74,25 +74,7 @@ class LibraryController extends ChangeNotifier {
     _library = saved ?? CanvasLibrary.initial();
     _hasDurableLibrary = saved != null;
     _changeRevision++;
-    if (saved != null) await _upgradeBaselines();
     _notify();
-  }
-
-  /// Keeps the committed document of canvases whose older baseline recorded only its hash.
-  Future<void> _upgradeBaselines() async {
-    var upgraded = library;
-    for (final file in library.files) {
-      final baseline = file.githubBaseline;
-      final next = baseline?.upgradedFrom(file.document!);
-      if (!identical(next, baseline)) upgraded = upgraded.replace(file.copyWith(githubBaseline: next));
-    }
-    if (identical(upgraded, library)) return;
-    try {
-      await _persist(upgraded);
-    } on Object catch (error) {
-      // The library itself loaded. The next load tries again.
-      debugPrint('Could not upgrade GitHub baselines: $error');
-    }
   }
 
   void updateDocument(String fileId, CanvasDocument document) {
@@ -243,11 +225,6 @@ class LibraryController extends ChangeNotifier {
     );
     return _change(() async {
       final candidate = merge.candidate;
-      // A baseline hashes its attachments. GitHub imports already hold them in memory.
-      final baselineFiles = {
-        if (githubDestination != null)
-          for (final path in candidate.attachmentPaths) path: await candidate.readAttachment(path),
-      };
       if (changeRevision != merge.expectedChangeRevision) {
         return result(
           failure: const TransferFailure(
@@ -292,7 +269,6 @@ class LibraryController extends ChangeNotifier {
         candidate,
         documents: documents,
         githubDestination: githubDestination,
-        baselineFiles: baselineFiles,
       );
       if (!prepared.changed) return result();
 
@@ -337,7 +313,6 @@ class LibraryController extends ChangeNotifier {
     TransferImport candidate, {
     GitHubDestination? githubDestination,
     Map<String, CanvasDocument>? documents,
-    Map<String, Uint8List> baselineFiles = const {},
   }) {
     final folderIds = <String, String>{};
     final existingCanvasIds = <String, String>{};
@@ -373,9 +348,7 @@ class LibraryController extends ChangeNotifier {
       // The baseline keeps the document as GitHub has it.
       final imported = candidate.canvases[path]!;
       final document = documents?[path] ?? imported;
-      final baseline = githubDestination == null
-          ? null
-          : GitHubBaseline.capture(githubDestination, path, imported, baselineFiles);
+      final baseline = githubDestination == null ? null : GitHubBaseline(githubDestination, path, imported);
       if (existingId != null) {
         final index = files.indexWhere((file) => file.id == existingId);
         files[index] = files[index].copyWith(document: document, githubBaseline: baseline);

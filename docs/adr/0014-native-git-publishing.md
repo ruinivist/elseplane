@@ -24,7 +24,7 @@ no Git installation.
 
 Publish incrementally, one file at a time. Share the ZIP export format,
 not its in-memory archive preparation or 140 MiB total limit. Refresh
-referenced attachments when their stored bytes change, even if a related
+when a missing referenced attachment is stored, even if a related
 metadata save fails. Never publish the failed document changes. Track
 per-file checksums privately. Pause on external changes and require explicit
 confirmation before overwriting them.

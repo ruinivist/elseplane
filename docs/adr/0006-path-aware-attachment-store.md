@@ -1,10 +1,10 @@
 # Address attachments by full root-relative paths
 
-Status: accepted (storage foundation only)
+Status: superseded by [ADR 0017: Store each attachment once, by its reference](0017-store-attachments-by-reference.md)
 
 Date: 2026-11-10
 
-Related accepted specification: [root-relative attachment paths](../specs/attachment-paths.md).
+The current rules are in [attachment references](../specs/attachment-paths.md).
 The accepted [folder-based canvas transfer specification](../specs/folder-based-canvas-transfers.md),
 [design](../arch/folder-based-canvas-transfers-design.md), and
 [ADR 0005](0005-folder-based-canvas-transfers.md) define transfer behavior and
@@ -70,8 +70,7 @@ and `delete` removes only an exact leaf and tolerates absence. Write success
 requires close; failure propagates after a best-effort writer abort. These are
 per-operation rules, not a transaction or crash-atomicity promise.
 
-The full storage specification is in
-[attachment paths](../specs/attachment-paths.md). ADR 0005 separately accepts
+ADR 0005 separately accepts
 parent-aware caller behavior and same-key import publication; this ADR remains
 limited to the byte-store contract.
 
@@ -110,6 +109,8 @@ OPFS clearing, or import changes. No compatibility layer or data reset is part
 of this decision.
 
 ## Supersedes or superseded by
+
+Superseded by [ADR 0017](0017-store-attachments-by-reference.md) on 2027-01-01.
 
 This ADR does not supersede an accepted document. ADR 0005 later accepts the
 transfer behavior that adopts these keys in callers. The byte-store addressing

@@ -19,10 +19,10 @@ class PlatformAttachmentStore implements AttachmentStore {
   // ---------- Public API ----------
 
   @override
-  Future<void> write(String path, Uint8List bytes) async {
-    validateAttachmentPath(path);
-    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
-    final file = await _file(path, create: true);
+  Future<void> write(String reference, Uint8List bytes) async {
+    validateAttachmentReference(reference);
+    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $reference');
+    final file = await _file(reference, create: true);
     final writable = await file.createWritable().toDart;
     try {
       await writable.write(Uint8List.fromList(bytes).toJS).toDart;
@@ -36,67 +36,28 @@ class PlatformAttachmentStore implements AttachmentStore {
   }
 
   @override
-  Future<void> delete(String path) async {
-    validateAttachmentPath(path);
-    final fileName = path.split('/').last;
+  Future<Uint8List?> readIfExists(String reference) async {
+    validateAttachmentReference(reference);
+    final File file;
     try {
-      final parent = await _parentDirectory(path, create: false);
-      await parent.removeEntry(fileName).toDart;
+      file = await (await _file(reference, create: false)).getFile().toDart;
     } on Object catch (error) {
-      if (_isNotFound(error)) return;
+      if (_isNotFound(error)) return null;
       rethrow;
     }
-  }
-
-  @override
-  Future<Uint8List> read(String path) async {
-    validateAttachmentPath(path);
-    final file = await (await _file(path, create: false)).getFile().toDart;
-    validateAttachmentSize(file.size, 'Attachment exceeds $attachmentMaximumLabel: $path');
+    validateAttachmentSize(file.size, 'Attachment exceeds $attachmentMaximumLabel: $reference');
     final bytes = (await file.arrayBuffer().toDart).toDart.asUint8List();
-    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
+    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $reference');
     return bytes;
-  }
-
-  @override
-  Future<Uint8List?> readIfExists(String path) async {
-    try {
-      return await read(path);
-    } on Object catch (error) {
-      if (error.isA<DOMException>()) {
-        final exception = error as DOMException;
-        if (exception.name == 'NotFoundError') return null;
-      }
-      rethrow;
-    }
   }
 
   // ---------- Private helpers ----------
 
-  Future<FileSystemFileHandle> _file(
-    String path, {
-    required bool create,
-  }) async {
-    final fileName = path.split('/').last;
-    final parent = await _parentDirectory(path, create: create);
-    return await parent.getFileHandle(fileName, FileSystemGetFileOptions(create: create)).toDart;
-  }
-
-  Future<FileSystemDirectoryHandle> _parentDirectory(
-    String path, {
-    required bool create,
-  }) async {
-    final segments = path.split('/');
-    var directory = await _rootLookup();
-    for (final segment in segments.take(segments.length - 1)) {
-      directory = await directory
-          .getDirectoryHandle(
-            segment,
-            FileSystemGetDirectoryOptions(create: create),
-          )
-          .toDart;
-    }
-    return directory;
+  Future<FileSystemFileHandle> _file(String reference, {required bool create}) async {
+    final [folder, name] = reference.split('/');
+    final root = await _rootLookup();
+    final directory = await root.getDirectoryHandle(folder, FileSystemGetDirectoryOptions(create: create)).toDart;
+    return await directory.getFileHandle(name, FileSystemGetFileOptions(create: create)).toDart;
   }
 
   static Future<FileSystemDirectoryHandle> _lookupRoot() => window.navigator.storage.getDirectory().toDart;

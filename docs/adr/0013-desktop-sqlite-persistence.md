@@ -24,7 +24,7 @@ Commit related metadata and document changes in one transaction. Do not
 write a whole-library JSON file or maintain a parallel filesystem manifest.
 
 Store attachment bytes in application-managed files using the existing
-[attachment keys](../specs/attachment-paths.md). Keep preferences separate.
+[attachment references](../specs/attachment-paths.md) as keys. Keep preferences separate.
 The app selects implementations of `LibraryStore` and `AttachmentStore`.
 The controller retains its save queue and revision checks. Web continues
 to use IndexedDB and OPFS.

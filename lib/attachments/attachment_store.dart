@@ -1,9 +1,6 @@
-// Defines attachment storage operations and shared path handling.
-// Used by platform stores, media nodes, and project transfer flows.
+// Defines attachment storage operations and the size limit.
 
 import 'dart:typed_data';
-
-import 'package:elseplane/attachments/attachment_reference.dart';
 
 export 'attachment_reference.dart';
 
@@ -24,56 +21,9 @@ void validateAttachmentSize(int byteLength, String errorMessage) {
 
 // ---------- Storage contract ----------
 
-/// Defines byte storage shared by editor resources and library transfers.
-/// Implemented by platform attachment stores.
+/// Keeps bytes under attachment references. Implemented for each platform, and used only through `Attachments`.
 abstract interface class AttachmentStore {
-  Future<void> write(String path, Uint8List bytes);
+  Future<void> write(String reference, Uint8List bytes);
 
-  Future<void> delete(String path);
-
-  Future<Uint8List> read(String path);
-
-  Future<Uint8List?> readIfExists(String path);
-}
-
-// ---------- Path validation ----------
-
-String attachmentFileName(String path) {
-  validateAttachmentPath(path);
-  return path.split('/').last;
-}
-
-void validateAttachmentPath(String rootRelativePath) {
-  final segments = validateRelativePath(rootRelativePath);
-  if (segments.length < 2 ||
-      segments[segments.length - 2] != 'attachments' ||
-      !_attachmentFilePattern.hasMatch(segments.last)) {
-    throw const FormatException('Invalid attachment path');
-  }
-}
-
-final _attachmentFilePattern = RegExp('^$attachmentLeafPattern\$');
-final _uriSchemePattern = RegExp('^[A-Za-z][A-Za-z0-9+.-]*:');
-final _drivePrefixPattern = RegExp('^[A-Za-z]:');
-final _controlCharactersPattern = RegExp(r'[\u0000-\u001F\u007F-\u009F]');
-
-/// Rejects an empty, absolute or relative (`..`) path, an empty part, a backslash, a control character and a
-/// leading `name:`. Returns the parts.
-List<String> validateRelativePath(String path) {
-  if (path.isEmpty ||
-      path.startsWith('/') ||
-      path.endsWith('/') ||
-      path.contains(r'\') ||
-      _controlCharactersPattern.hasMatch(path) ||
-      _uriSchemePattern.hasMatch(path)) {
-    throw const FormatException('Invalid attachment path');
-  }
-
-  final segments = path.split('/');
-  if (segments.any(
-    (segment) => segment.isEmpty || segment == '.' || segment == '..' || _drivePrefixPattern.hasMatch(segment),
-  )) {
-    throw const FormatException('Invalid attachment path');
-  }
-  return segments;
+  Future<Uint8List?> readIfExists(String reference);
 }

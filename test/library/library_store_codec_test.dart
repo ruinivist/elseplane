@@ -95,7 +95,7 @@ void main() {
 
   test('a first save writes every record, and decoding restores them', () {
     final document = _document(CanvasBackgroundKind.dotGrid);
-    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', document, {});
+    final baseline = GitHubBaseline(testGitHubDestination, 'A.canvas.json', document);
     final library = CanvasLibrary(
       currentId: 'a',
       githubDestination: testGitHubDestination,
@@ -128,7 +128,7 @@ void main() {
   test('a committed document has its own record, written only when the baseline changes', () {
     final previous = _library();
     final file = previous.file('a');
-    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', file.document!, {});
+    final baseline = GitHubBaseline(testGitHubDestination, 'A.canvas.json', file.document!);
     final committed = previous.replace(file.copyWith(githubBaseline: baseline));
 
     final commit = LibraryStoreCodec.calculateWrites(previous, committed);
@@ -154,7 +154,7 @@ void main() {
   test('committed records must match the baselines in metadata', () {
     final previous = _library();
     final file = previous.file('a');
-    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', file.document!, {});
+    final baseline = GitHubBaseline(testGitHubDestination, 'A.canvas.json', file.document!);
     final writes = LibraryStoreCodec.calculateWrites(
       null,
       previous.replace(file.copyWith(githubBaseline: baseline)),
@@ -174,13 +174,18 @@ void main() {
     }
   });
 
-  test('an older hash-only baseline survives loading unchanged', () {
-    final metadata = LibraryStoreCodec.encodeMetadata(_libraryWithLegacyBaseline(_library()));
-    final documents = LibraryStoreCodec.calculateWrites(null, _library()).documents.puts;
-    final restored = LibraryStoreCodec.decodeRecords(metadata, documents, const {});
-    expect(restored.file('a').githubBaseline!.document, isNull);
-    // Stores compare this exact text before they replace it.
-    expect(LibraryStoreCodec.encodeMetadata(restored), metadata);
+  test('metadata from older versions loads without its hashes and still counts as the same library', () {
+    final file = _library().file('a');
+    final library = _library().replace(
+      file.copyWith(githubBaseline: GitHubBaseline(testGitHubDestination, 'A.canvas.json', file.document!)),
+    );
+    final writes = LibraryStoreCodec.calculateWrites(null, library);
+    final older = olderLibraryMetadata(writes.metadata!);
+    final restored = LibraryStoreCodec.decodeRecords(older, writes.documents.puts, writes.committedDocuments.puts);
+    expect(restored.file('a').githubBaseline!.document, file.document);
+    expect(restored.file('b').githubBaseline, isNull);
+    expect(LibraryStoreCodec.isMetadataOf(restored, older), isTrue);
+    expect(LibraryStoreCodec.isMetadataOf(restored.copyWith(currentId: 'b'), older), isFalse);
   });
 
   test('record codec rejects invalid metadata, missing documents, and extra documents', () {
@@ -215,10 +220,6 @@ void main() {
     }
   });
 }
-
-CanvasLibrary _libraryWithLegacyBaseline(CanvasLibrary library) => library.replace(
-  library.file('a').copyWith(githubBaseline: legacyGitHubBaseline('A.canvas.json', library.file('a').document!)),
-);
 
 CanvasLibrary _library() => CanvasLibrary(
   currentId: 'a',

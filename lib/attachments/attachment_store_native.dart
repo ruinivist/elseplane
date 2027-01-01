@@ -13,9 +13,9 @@ class FileAttachmentStore implements AttachmentStore {
   final Directory _root;
 
   @override
-  Future<void> write(String path, Uint8List bytes) async {
-    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $path');
-    final file = await _file(path, create: true);
+  Future<void> write(String reference, Uint8List bytes) async {
+    validateAttachmentSize(bytes.length, 'Attachment exceeds $attachmentMaximumLabel: $reference');
+    final file = await _file(reference, create: true);
     final temporary = File('${file.path}.${const Uuid().v4()}.tmp');
     await temporary.create(exclusive: true);
     try {
@@ -40,12 +40,20 @@ class FileAttachmentStore implements AttachmentStore {
   }
 
   @override
-  Future<Uint8List> read(String path) async {
-    final file = await _file(path);
+  Future<Uint8List?> readIfExists(String reference) async {
+    try {
+      return await _read(reference);
+    } on PathNotFoundException {
+      return null;
+    }
+  }
+
+  Future<Uint8List> _read(String reference) async {
+    final file = await _file(reference);
     final reader = await file.open();
     try {
       final length = await reader.length();
-      final message = 'Attachment exceeds $attachmentMaximumLabel: $path';
+      final message = 'Attachment exceeds $attachmentMaximumLabel: $reference';
       validateAttachmentSize(length, message);
       final bytes = Uint8List(length);
       var offset = 0;
@@ -63,46 +71,18 @@ class FileAttachmentStore implements AttachmentStore {
     }
   }
 
-  @override
-  Future<Uint8List?> readIfExists(String path) async {
-    try {
-      return await read(path);
-    } on PathNotFoundException {
-      return null;
-    }
-  }
-
-  @override
-  Future<void> delete(String path) async {
-    final file = await _file(path);
-    try {
-      await file.delete();
-    } on PathNotFoundException {
-      // On Linux delete can report a missing file for an inaccessible parent.
-      try {
-        await file.resolveSymbolicLinks();
-      } on PathNotFoundException {
-        return;
-      }
-      rethrow;
-    }
-  }
-
-  Future<File> _file(String path, {bool create = false}) async {
-    validateAttachmentPath(path);
-    final segments = path.split('/');
-    var current = _root.path;
-    for (final segment in segments) {
-      final type = FileSystemEntity.typeSync(current, followLinks: false);
+  Future<File> _file(String reference, {bool create = false}) async {
+    validateAttachmentReference(reference);
+    final file = File(p.join(_root.path, reference));
+    for (final directory in [_root, file.parent]) {
+      final type = FileSystemEntity.typeSync(directory.path, followLinks: false);
       if (type == FileSystemEntityType.notFound) {
-        if (create) await Directory(current).create();
+        if (create) await directory.create();
       } else if (type != FileSystemEntityType.directory) {
-        throw FileSystemException('Expected attachment directory', current);
+        throw FileSystemException('Expected attachment directory', directory.path);
       }
-      current = p.join(current, segment);
     }
-    // A notFound type can also mean access denied. Let open/delete report the error.
-    final file = File(current);
+    // A notFound type can also mean access denied. Let open report the error.
     final type = FileSystemEntity.typeSync(file.path, followLinks: false);
     if (type != FileSystemEntityType.file && type != FileSystemEntityType.notFound) {
       throw FileSystemException('Expected regular attachment file', file.path);

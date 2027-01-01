@@ -4,6 +4,10 @@ Status: accepted
 
 Date: 2026-11-09
 
+[ADR 0017](0017-store-attachments-by-reference.md) superseded the cleanup of
+unpublished attachments below on 2027-01-01. A stored file now stays, even if
+nothing uses it.
+
 ## Context
 
 Clipboard reads, image decoding, and attachment writes can finish after the

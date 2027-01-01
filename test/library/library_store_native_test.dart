@@ -153,7 +153,7 @@ void main() {
     final store = open();
     final initial = _library();
     final file = initial.file('a');
-    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', file.document!, const {});
+    final baseline = GitHubBaseline(testGitHubDestination, 'A.canvas.json', file.document!);
     await store.save(initial.replace(file.copyWith(githubBaseline: baseline)), previous: null);
     final db = inspect();
     final current = jsonEncode(file.document!.toJson());
@@ -173,6 +173,24 @@ void main() {
     expect((await store.load())!.file('a').document, file.document);
   });
 
+  test('a library saved with older baselines loads and can still be renamed', () async {
+    final store = open();
+    final file = _library().file('a');
+    final saved = _library().replace(
+      file.copyWith(githubBaseline: GitHubBaseline(testGitHubDestination, 'A.canvas.json', file.document!)),
+    );
+    await store.save(saved, previous: null);
+    final db = inspect();
+    final metadata = db.select('SELECT json FROM metadata').single['json'] as String;
+    db.execute('UPDATE metadata SET json = ?', [olderLibraryMetadata(metadata)]);
+
+    final loaded = (await store.load())!;
+    await store.save(loaded.replace(loaded.file('b').copyWith(name: 'New')), previous: loaded);
+    final restored = (await store.load())!;
+    expect(restored.file('b').name, 'New');
+    expect(restored.file('a').githubBaseline!.document, file.document);
+  });
+
   test('a version 1 library gains committed documents without losing canvases', () async {
     final library = _library();
     final old = SqliteLibraryStore.open(path);
@@ -185,12 +203,7 @@ void main() {
     final store = open();
     final restored = (await store.load())!;
     expect(restored.files.map((file) => file.document), library.files.map((file) => file.document));
-    final baseline = GitHubBaseline.capture(
-      testGitHubDestination,
-      'A.canvas.json',
-      restored.file('a').document!,
-      const {},
-    );
+    final baseline = GitHubBaseline(testGitHubDestination, 'A.canvas.json', restored.file('a').document!);
     final committed = restored.replace(restored.file('a').copyWith(githubBaseline: baseline));
     await store.save(committed, previous: restored);
     expect((await store.load())!.file('a').githubBaseline!.document, baseline.document);

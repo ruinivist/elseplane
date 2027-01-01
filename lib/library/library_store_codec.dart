@@ -88,12 +88,30 @@ abstract final class LibraryStoreCodec {
     });
   }
 
+  /// Whether [stored] is the metadata of [library], apart from fields that loading ignores.
+  static bool isMetadataOf(CanvasLibrary library, Object? stored) =>
+      stored is String && jsonEncode(_readMetadata(stored)) == encodeMetadata(library);
+
+  /// Drops what older baselines hold: the hashes of their attachments, or only a hash of their document.
+  static Map<String, dynamic> _readMetadata(String source) {
+    final metadata = _object(jsonDecode(source), 'library metadata');
+    if (metadata['entries'] case final List<dynamic> entries) {
+      for (final entry in entries.whereType<Map<String, dynamic>>()) {
+        if (entry['githubBaseline'] case final Map<String, dynamic> baseline) {
+          baseline.remove('attachments');
+          if (baseline.containsKey('document')) entry.remove('githubBaseline');
+        }
+      }
+    }
+    return metadata;
+  }
+
   static CanvasLibrary decodeRecords(
     String metadataRecord,
     Map<String, String> documentRecords,
     Map<String, String> committedDocumentRecords,
   ) {
-    final metadata = _object(jsonDecode(metadataRecord), 'library metadata');
+    final metadata = _readMetadata(metadataRecord);
     _checkExactKeys(metadata, const [
       'version',
       'currentId',
@@ -129,7 +147,7 @@ abstract final class LibraryStoreCodec {
       final baseline = rawBaseline == null
           ? null
           : GitHubBaseline.fromJson(rawBaseline, document: committed == null ? null : _decodeDocument(committed));
-      if (baseline?.document != null) committedIds.add(id);
+      if (baseline != null) committedIds.add(id);
       if (kind == 'folder' && baseline != null) {
         throw const FormatException('Folder has a GitHub baseline');
       }
@@ -204,18 +222,9 @@ abstract final class LibraryStoreCodec {
           left.repository == right.repository &&
           left.branch == right.branch;
 
-  static bool _sameBaseline(GitHubBaseline? left, GitHubBaseline? right) {
-    if (identical(left, right)) return true;
-    if (left == null ||
-        right == null ||
-        !_sameDestination(left.destination, right.destination) ||
-        left.path != right.path ||
-        left.legacyDocumentHash != right.legacyDocumentHash ||
-        left.attachmentHashes.length != right.attachmentHashes.length) {
-      return false;
-    }
-    return left.attachmentHashes.entries.every((entry) => right.attachmentHashes[entry.key] == entry.value);
-  }
+  static bool _sameBaseline(GitHubBaseline? left, GitHubBaseline? right) =>
+      identical(left, right) ||
+      left != null && right != null && _sameDestination(left.destination, right.destination) && left.path == right.path;
 }
 
 final class _LibraryEntry {

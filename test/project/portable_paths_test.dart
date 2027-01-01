@@ -38,6 +38,8 @@ void main() {
       ('A/../Map.canvas.json', null),
       (r'A\Map.canvas.json', null),
       ('A\u0001/Map.canvas.json', null),
+      ('A\u0085/Map.canvas.json', null),
+      ('https://example.com/Map.canvas.json', null),
       ('C:/Map.canvas.json', null),
       ('A/C:/Map.canvas.json', null),
     ]) {

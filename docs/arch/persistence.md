@@ -10,29 +10,23 @@ library operations use the same queue.
 
 ## Attachment storage
 
-The native store resolves the same keys beneath the private `media/` directory.
-It rejects links along the key path and replaces files by renaming a flushed,
-closed temporary sibling. SQLite transactions do not include these files.
-
-`AttachmentStore` owns bytes only. It validates complete root-relative keys and
-does not inspect canvas, library, or editor state or rewrite document
-references. The web implementation stores files under the browser's OPFS origin
-root. The [file size limit](../specs/size-limits.md) applies to writes before directory creation and to reads
-before buffering, with a second check of the actual read length. `read` fails
-for a missing file; `readIfExists` returns `null` only for genuine absence.
-Deletes affect only the exact file and tolerate absence. A write succeeds only
-after its writer closes; failures propagate after a best-effort abort. See the
-accepted [attachment path specification](../specs/attachment-paths.md) for path
-validation and operation details.
+`AttachmentStore` keeps the bytes of one reference at a time and knows nothing
+about canvases, folders or documents. The browser version uses the origin-private
+file system. The desktop version uses the private `media/` directory, rejects
+links along the path and replaces files by renaming a flushed, closed temporary
+sibling. SQLite transactions do not include these files. The
+[attachment reference specification](../specs/attachment-paths.md) defines
+validation, size checks and failures.
 
 `Attachments` stores and reads files by the document's reference,
-`attachments/<uuid>.<ext>`, and is the only caller of `AttachmentStore.write`. A
+`attachments/<uuid>.<ext>`, and is the only caller of `AttachmentStore`. A
 reference never gets different bytes. The canvas's folder plays no part, so moving,
 renaming or duplicating canvases and folders copies nothing. Folders appear only
 in an exported tree, a GitHub tree or the folder mirror, where each canvas's files
 sit in an `attachments` folder beside it. The
 [transfer specification](../specs/folder-based-canvas-transfers.md) defines how
-import handles two files with one name.
+import handles two files with one name, and
+[ADR 0017](../adr/0017-store-attachments-by-reference.md) records the decision.
 
 ## Saving
 
@@ -118,22 +112,19 @@ integrity, path validation, skips, and UI behavior are specified in the accepted
 transfer specification.
 
 The local library snapshot stores the selected GitHub destination. Each canvas
-can store one baseline with its account, repository, branch, canvas path,
-committed document, and hashes of the referenced attachment bytes present in
-the transfer. The committed document has its own record beside the canvas
-document, so edits and renames do not rewrite it. Baselines saved before this
-held only a document hash. Loading replaces a hash that still matches with the
-document; otherwise the canvas stays uncommitted until its next commit or
-import. A missing baseline represents an uncommitted
+can store one baseline with its account, repository, branch, canvas path and the
+document exactly as GitHub has it. That document has its own record beside the
+canvas document, so edits and renames do not rewrite it. Loading ignores the
+hashes that older baselines hold, and a baseline without a document counts as
+none. A missing baseline represents an uncommitted
 canvas once a destination is selected. Portable transfers contain no GitHub
 metadata.
 
 GitHub compares the path and document content on every document change. Edits
 share unchanged elements with the committed document, so this must stay a
-direct value comparison without serialization or hashing. Attachments are read
-once per baseline and again only when their bytes change. A new baseline or
-changed bytes discard a comparison still in progress. GitHub import publishes baselines with the merged library after
-attachment writes succeed. Commit records its captured version through the
+direct value comparison without serialization or hashing. It reads no
+attachments, because a reference never gets different bytes. GitHub import
+publishes baselines with the merged library after attachment writes succeed. Commit records its captured version through the
 library queue after the remote branch update is confirmed. A local save
 failure leaves the previous baseline and reports the remote success and local
 failure together. An uncertain remote update leaves the baseline intact.
@@ -148,8 +139,6 @@ addresses to HTTPS; unsupported or unusable sources remain unresolved and are
 never requested or opened. Canvas-relative attachment-reference discovery and
 upload image validation remain unchanged; transfer archive validation and
 publication follow the accepted transfer specification.
-Storage-key validation follows the accepted
-[attachment path specification](../specs/attachment-paths.md).
 
 Preserve path, byte-size, archive-entry, image-upload, and
 attachment-reference validation. Validate external structure and

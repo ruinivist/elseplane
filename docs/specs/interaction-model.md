@@ -610,8 +610,8 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   hold the transfer interlock while saving. A successful import records
   baselines for the imported canvases. A truncated tree cannot be imported.
 - The signed-in account's selected destination gives the current canvas an
-  uncommitted-changes marker when its canvas path, document content, or
-  referenced bytes differ from its local baseline, or when it has no baseline
+  uncommitted-changes marker when its canvas path or document content
+  differs from its local baseline, or when it has no baseline
   for that account, repository, and branch. Content includes stacking order,
   background, and outline but not pan and zoom. Undoing back to the committed
   content clears the marker. Autosave leaves that comparison intact. Clicking or tapping the title, its padding, or the asterisk opens

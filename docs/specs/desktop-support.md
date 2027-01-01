@@ -23,7 +23,7 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
   contents, local images, the last open canvas and its
   [saved viewport](canvas-viewport-restoration.md) after restart.
 - Keep image references relative to each canvas. Apply the same
-  [attachment limits and path rules](attachment-paths.md) and
+  [attachment rules](attachment-paths.md) and
   [transfer behavior](folder-based-canvas-transfers.md) as on web, including
   partial image-write failures. Use native dialogs for manual transfers.
   Canceling a dialog must not publish an import, write an export or report

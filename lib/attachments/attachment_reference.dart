@@ -6,3 +6,7 @@ final attachmentPathPattern = RegExp('^attachments/$attachmentLeafPattern\$');
 bool isCanvasAttachmentReference(String value) => attachmentPathPattern.hasMatch(value);
 bool isPdfReference(String value) => value.endsWith('.pdf') && isCanvasAttachmentReference(value);
 bool isImageReference(String value) => !value.endsWith('.pdf') && isCanvasAttachmentReference(value);
+
+void validateAttachmentReference(String value) {
+  if (!isCanvasAttachmentReference(value)) throw const FormatException('Invalid canvas attachment reference');
+}

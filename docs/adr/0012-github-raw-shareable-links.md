@@ -22,7 +22,7 @@ Public GitHub repositories can host shareable canvases without requiring visitor
 
    * Fetch the single `.canvas.json` document from `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}` and decode it with the existing `CanvasDocument` decoder.
 
-   * Extract its referenced sibling attachment paths using the existing `canvasAttachmentPaths` and `resolveAttachmentPath` helpers, then fetch each distinct attachment from `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{parent}/attachments/{file}` in parallel with a bounded concurrency cap of eight (matching ADR 0009).
+   * Find its referenced sibling attachments with the existing `canvasAttachmentPaths` helper and place them beside the canvas, then fetch each distinct attachment from `https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{parent}/attachments/{file}` in parallel with a bounded concurrency cap of eight (matching ADR 0009).
 
 2. **Why `raw.githubusercontent.com` instead of `api.github.com`.**
 

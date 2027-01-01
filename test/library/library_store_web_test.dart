@@ -59,6 +59,24 @@ void main() {
     expect(restored.file('b').document!.toJson(), library.file('b').document!.toJson());
   });
 
+  test('a library saved with older baselines loads and can still be renamed', () async {
+    final name = _newDatabaseName(databaseNames);
+    final store = IndexedDbLibraryStore(databaseName: name);
+    final file = _library().file('a');
+    final saved = _library().replace(
+      file.copyWith(githubBaseline: GitHubBaseline(testGitHubDestination, 'A.canvas.json', file.document!)),
+    );
+    await store.save(saved, previous: null);
+    final metadata = await _readRecord(name, 'metadata', 'library');
+    await _writeRecords(name, metadata: olderLibraryMetadata(metadata! as String));
+
+    final loaded = (await store.load())!;
+    await store.save(loaded.replace(loaded.file('b').copyWith(name: 'New')), previous: loaded);
+    final restored = (await store.load())!;
+    expect(restored.file('b').name, 'New');
+    expect(restored.file('a').githubBaseline!.document, file.document);
+  });
+
   test('a version 1 library gains committed documents without losing canvases', () async {
     final name = _newDatabaseName(databaseNames);
     final library = _library();
@@ -73,7 +91,7 @@ void main() {
     expect(restored.file('b').document, library.file('b').document);
 
     final document = restored.file('a').document!;
-    final baseline = GitHubBaseline.capture(testGitHubDestination, 'A.canvas.json', document, const {});
+    final baseline = GitHubBaseline(testGitHubDestination, 'A.canvas.json', document);
     final committed = restored.replace(restored.file('a').copyWith(githubBaseline: baseline));
     await store.save(committed, previous: restored);
     expect(await _readRecord(name, 'committedDocuments', 'a'), _encodeDocument(document));
@@ -149,7 +167,7 @@ void main() {
       final store = IndexedDbLibraryStore(databaseName: name);
       final library = _library();
       final file = library.file('b');
-      final baseline = GitHubBaseline.capture(testGitHubDestination, 'B.canvas.json', file.document!, const {});
+      final baseline = GitHubBaseline(testGitHubDestination, 'B.canvas.json', file.document!);
       await store.save(library.replace(file.copyWith(githubBaseline: baseline)), previous: null);
       final old = jsonEncode(file.document!.toJson()..['version'] = CanvasDocument.version - 1);
       await _writeRecords(name, storeName: storeName, documents: {'b': old});

@@ -1,8 +1,14 @@
 # Use folder-based canvas transfers
 
-Status: accepted
+Status: accepted; attachment storage, import replacement and move/paste copying superseded by ADR 0017
 
 Date: 2026-11-11
+
+[ADR 0017](0017-store-attachments-by-reference.md) superseded these parts on
+2027-01-01: storage keys that include the canvas's folder, imports that replace
+shared images, file copies for moves and pastes, `sourceDirectory` in the
+clipboard, and cache invalidation by full key. The portable tree, its validation,
+the additive import and the GitHub checkpoint rules remain in force.
 
 Current limits are in [size limits](../specs/size-limits.md). Numbers below are
 the ones in force when this was decided.
@@ -234,3 +240,6 @@ updates retain the rules in this decision.
 Supersedes the transfer-format and replacement-import portions of
 [ADR 0002](0002-separate-documents-and-media.md). Document/media separation,
 relative references, and the associated validation rationale remain accepted.
+
+Partly superseded by [ADR 0017](0017-store-attachments-by-reference.md), as
+described at the top.
