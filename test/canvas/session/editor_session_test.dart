@@ -5,7 +5,7 @@ import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
-import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,19 +58,18 @@ EditorSession _session(List<CanvasElementData> elements) {
 
 void main() {
   const f = FrameElementData(id: 'f', position: Offset.zero, size: Size(300, 250), color: ExactColor(0xff000000));
-  Offset center(FrameMemberData v) => (v as ShapeElementData).position + const Offset(50, 50);
-  ArrowGeometry resolve(ArrowElementData v) => v.geometry;
   test('frontmost unlocked frame wins placement, drop and enabling Auto', () {
     final session = _session([f, f.copyWith(id: 'front'), f.copyWith(id: 'locked', locked: true)]);
     expect(session.frameAt(const Offset(50, 50)), 'front');
-    session.placeMember(_shape('a'), center, resolve, result: Selection());
+    session.placeMember(_shape('a'), result: Selection());
     expect(session.members('front').single.id, 'a');
     session.transfer({'a'}, 'f');
     expect(session.dropMembers({'a'}), isEmpty);
-    session.setAutoFrame({'a'}, true, center, resolve);
+    session.setAutoFrame({'a'}, enabled: true);
     expect(session.members('front').single.id, 'a');
-    session.insert([_shape('b')]);
-    session.applyDrop(session.resolveFrames(session.dropMembers({'b'}), center, resolve));
+    session
+      ..insert([_shape('b')])
+      ..drop({'b'});
     expect(session.members('front').map((v) => v.id), ['a', 'b']);
     expect(session.members('locked'), isEmpty);
     expect(session.members('f'), isEmpty);
@@ -146,13 +145,13 @@ void main() {
     final arrow = _attachedArrow.copyWith(clearEndAttachment: true);
     for (final locked in [false, true]) {
       final session = _session([f.copyWith(locked: locked), front, _shape('a').copyWith(frameId: 'f'), arrow]);
-      expect(session.resolveFrames([arrow], center, resolve), {'arrow': locked ? null : 'f'});
+      expect(session.resolveFrames([arrow]), {'arrow': locked ? null : 'f'});
       final outside = arrow.copyWith(end: const Offset(350, 50));
-      expect(session.resolveFrames([outside], center, resolve), {'arrow': null});
+      expect(session.resolveFrames([outside]), {'arrow': null});
     }
   });
 
-  test('no unlocked frames skips geometry and omits members of locked frames', () {
+  test('without unlocked frames nothing has an owner, which omits members of locked frames', () {
     final a = _shape('a');
     final b = _shape('b').copyWith(frameId: 'f');
     for (final session in [
@@ -160,13 +159,13 @@ void main() {
       _session([f.copyWith(locked: true), a, b, _attachedArrow]),
     ]) {
       final values = session.document.elements.whereType<FrameMemberData>();
-      expect(session.resolveFrames(values, (_) => fail('center'), (_) => fail('resolve')), {
+      expect(session.resolveFrames(values), {
         'a': null,
         if (session.element('arrow') != null) 'arrow': null,
       });
     }
     final session = _session([f, f.copyWith(id: 'front'), f.copyWith(id: 'locked', locked: true), a]);
-    expect(session.resolveFrames([a], center, resolve), {'a': 'front'});
+    expect(session.resolveFrames([a]), {'a': 'front'});
   });
 
   test('frame motion deduplicates members, respects pins and never adopts by movement or resize', () {
@@ -175,7 +174,7 @@ void main() {
       _shape('b').copyWith(locked: true),
       _shape('c').copyWith(autoFrame: false),
       _attachedArrow,
-    ])..createFrame(f, center, resolve);
+    ])..createFrame(f);
     expect(session.members('f').map((v) => v.id), ['a', 'b', 'arrow']);
     final before = session.document;
     session
@@ -200,16 +199,23 @@ void main() {
   });
   test('manual membership, immediate Auto, bridges and removal compose with endpoint detachment', () {
     final other = f.copyWith(id: 'other');
-    final session = _session([f, other, _shape('a'), _shape('b'), _attachedArrow])
-      ..transfer({'a'}, 'f')
-      ..transfer({'b'}, 'other')
-      ..setAutoFrame({'arrow'}, true, center, resolve);
+    final session =
+        _session([
+            f,
+            other,
+            _shape('a').copyWith(position: const Offset(10, 5)),
+            _shape('b'),
+            _attachedArrow,
+          ])
+          ..transfer({'a'}, 'f')
+          ..transfer({'b'}, 'other')
+          ..setAutoFrame({'arrow'}, enabled: true);
     expect((session.element('arrow')! as ArrowElementData).frameId, isNull);
-    session.setAutoFrame({'a', 'arrow'}, true, center, resolve);
+    session.setAutoFrame({'a', 'arrow'}, enabled: true);
     expect(session.members('other').map((m) => m.id), ['a', 'b', 'arrow']);
     session
       ..transfer({'arrow'}, 'other')
-      ..remove(['other', 'a'], resolvedEnds: {'arrow': (start: const Offset(110, 55), end: null)})
+      ..remove(['other', 'a'])
       ..finishOperation();
     final arrow = session.element('arrow')! as ArrowElementData;
     expect(arrow.frameId, isNull);
@@ -553,19 +559,20 @@ void main() {
     expect(session.document, original);
   });
 
-  test('removal frees only affected ends and groups resolved positions and fallbacks into one undo', () {
-    final session = _session([_attachedArrow, _shape('a'), _shape('b')]);
+  test('removal frees only affected ends and keeps them where they were shown, in one undo', () {
+    final session = _session([_attachedArrow, _shape('a').copyWith(position: const Offset(23, -5)), _shape('b')]);
     final original = session.document;
     final snapshots = <CanvasDocument>[];
     session.documentChanges.addListener(() => snapshots.add(session.document));
-    const resolved = Offset(123, 45);
     session
-      ..remove(['a'], resolvedEnds: {'arrow': (start: resolved, end: Offset.zero)})
+      ..remove(['a'])
       ..remove(['b'])
       ..finishOperation();
-    final detachedStart = _attachedArrow.copyWith(start: resolved, clearStartAttachment: true);
+    final detachedStart = _attachedArrow.copyWith(start: const Offset(123, 45), clearStartAttachment: true);
     expect(snapshots[0].elements, [detachedStart, _shape('b')]);
-    expect(snapshots[1].elements, [detachedStart.copyWith(clearEndAttachment: true)]);
+    expect(snapshots[1].elements, [
+      detachedStart.copyWith(end: const Offset(0, 50), clearEndAttachment: true),
+    ]);
     session.undo();
     expect(session.document, original);
     session.redo();
@@ -765,7 +772,7 @@ void main() {
     expect((session.document.elements.single as CodeElementData).source, '');
   });
 
-  test('invalid group edits and orders fail atomically without consuming redo', () {
+  test('invalid group edits fail atomically without consuming redo', () {
     final session = _session([_shape('a'), _shape('b')])
       ..move(['b'], const Offset(10, 0))
       ..finishOperation();
@@ -773,7 +780,6 @@ void main() {
     session.undo();
     final original = session.document;
     expect(() => session.move(['a', 'b'], const Offset(double.infinity, 0)), throwsFormatException);
-    expect(() => session.arrange(['a'], ['a', 'a']), throwsArgumentError);
     expect(() => session.insert([_shape('a')]), throwsArgumentError);
     expect(() => session.move(['missing'], const Offset(1, 0)), throwsArgumentError);
     expect(() => session.editField((id: 'a', field: EditorField.source)), throwsArgumentError);
@@ -784,11 +790,8 @@ void main() {
     expect(session.document, moved);
   });
 
-  for (final order in <List<String>?>[
-    null,
-    ['a', 'b'],
-  ]) {
-    test('unchanged arrangement $order preserves Auto, publication, and redo', () {
+  for (final action in [ArrangeAction.front, ArrangeAction.forward]) {
+    test('arranging to the ${action.name} without effect preserves Auto, publication, and redo', () {
       final session = _session([_shape('a', auto: true), _shape('b')])
         ..move(['b'], const Offset(10, 0))
         ..finishOperation();
@@ -798,7 +801,7 @@ void main() {
       var publications = 0;
       session.documentChanges.addListener(() => publications++);
       session
-        ..arrange(['a', 'b'], order)
+        ..arrange({'a', 'b'}, action)
         ..finishOperation();
       expect(session.document, same(original));
       expect(session.document.elements.first.autoArrange, isTrue);
@@ -829,9 +832,8 @@ void main() {
   test('choosing the value an option already has keeps the typing in one step', () {
     const field = (id: 'text', field: EditorField.markdown);
     final member = _shape('a').copyWith(frameId: 'f');
-    Rect bounds(CanvasElementData _) => Offset.zero & const Size(100, 100);
     final session = _session([f, _text('text'), member])
-      ..fitFrame('f', bounds)
+      ..fitFrame('f')
       ..move(['a'], const Offset(10, 0))
       ..finishOperation()
       ..undo();
@@ -839,7 +841,7 @@ void main() {
     for (final (name, choose) in <(String, void Function())>[
       ('a style', () => session.editOption<TextElementData>('text', (text) => text.copyWith(style: text.style))),
       ('Outline item', () => session.setElementInOutline('text', included: false)),
-      ('Fit to contents', () => session.fitFrame('f', bounds)),
+      ('Fit to contents', () => session.fitFrame('f')),
     ]) {
       choose();
       session.redo();

@@ -19,6 +19,7 @@ import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
+import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_tool_options.dart';
@@ -381,6 +382,33 @@ DrawingDefaults testDrawingDefaults() => testSession(CanvasLibrary.emptyDocument
 
 /// A raw event for driving a gesture directly, on a canvas that is neither panned nor zoomed unless [canvas] differs.
 PointerSample testSample(PointerEvent event, [Offset? canvas]) => PointerSample(event, canvas ?? event.localPosition);
+
+/// A canvas without a mounted grid, which can be panned and zoomed.
+class TestInputViewport implements CanvasInputViewport {
+  final deltas = <Offset>[];
+  Iterable<String> Function(Offset) hits = (_) => const [];
+  int ends = 0;
+  double zoom = 1;
+  Offset offset = Offset.zero;
+  @override
+  double get scale => zoom;
+  @override
+  Offset screenToCanvas(Offset position) => offset + position / zoom;
+  @override
+  Offset globalToScreen(Offset position) => position;
+  @override
+  Iterable<String> overlapping(Rect rect) => ['b'];
+  @override
+  Iterable<String> hitTest(Offset position) => hits(position);
+  @override
+  void startPan(Offset position) {}
+  @override
+  void stopAnimation() {}
+  @override
+  void updatePan(Offset position, Offset delta) => deltas.add(delta);
+  @override
+  void endPan(Velocity velocity) => ends++;
+}
 
 // ---------- Value-only element fixtures ----------
 

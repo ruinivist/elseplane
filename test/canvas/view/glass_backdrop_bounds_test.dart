@@ -41,11 +41,11 @@ void main() {
     expect(clearAt(math.pi), isEmpty);
   });
 
-  test('unknown paint only invalidates itself and later backdrops', () {
+  test('paint without usable bounds only invalidates itself and later backdrops', () {
     expect(
       glassCardsWithClearBackdrop([
         _footprint('earlier', card, glass: true),
-        _footprint('unknown', null, glass: true),
+        _footprint('unknown', Rect.zero, glass: true),
         _footprint('later', card.shift(const Offset(1000, 0)), glass: true),
       ]),
       {'earlier'},
@@ -55,7 +55,7 @@ void main() {
 
 MapEntry<String, GlassBackdropFootprint> _footprint(
   String id,
-  Rect? bounds, {
+  Rect bounds, {
   double outset = 0,
   bool glass = false,
 }) => MapEntry(id, (bounds: bounds, glass: glass, paintOutset: outset));

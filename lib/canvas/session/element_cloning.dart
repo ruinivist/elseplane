@@ -1,22 +1,17 @@
 // Captures self-contained selections and gives their copies fresh identities.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:uuid/uuid.dart';
 
 /// Cut takes a frame's contents and Delete does not, on purpose; see docs/specs/frames.md.
-List<CanvasElementData> captureElements(
-  EditorSession session,
-  Iterable<String> targets,
-  ArrowGeometry Function(ArrowElementData) resolveArrow,
-) {
+List<CanvasElementData> captureElements(EditorSession session, Iterable<String> targets) {
   final ids = session.withFrameMembers(targets);
   final captured = <CanvasElementData>[];
   for (var value in session.document.elements) {
     if (!ids.contains(value.id)) continue;
     if (value is ArrowElementData) {
-      final geometry = resolveArrow(value);
+      final geometry = session.layout.arrow(value.id);
       value = value.copyWith(
         start: geometry.start,
         end: geometry.end,

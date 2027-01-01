@@ -1,5 +1,7 @@
 // Verifies arrow previews, snapping, bends and minimum length.
 
+import 'dart:ui';
+
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/input/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
@@ -7,6 +9,19 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../test_helpers.dart';
+
+EditorSession _session([List<CanvasElementData> elements = const []]) =>
+    testSession(CanvasDocument(background: CanvasBackgroundKind.plain, elements: elements));
+
+ShapeElementData _box(String id, Rect rect) => ShapeElementData(
+  id: id,
+  kind: ShapeKind.rectangle,
+  position: rect.topLeft,
+  size: rect.size,
+  strokeColor: defaultCanvasColor,
+  fillColor: null,
+  strokeWidth: 2,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -47,16 +62,16 @@ void main() {
 
   test('arrow previews, commits on release, and discards tiny drags', () {
     final committed = <ArrowElementData>[];
-    ArrowGesture press(PointerDownEvent down) => ArrowGesture(
-      testSample(down),
-      defaults: testDrawingDefaults().copyWith(
-        arrowColor: const ExactColor(0xffd85b5b),
-        arrowStyle: ArrowStrokeStyle.dashed,
-        arrowWidth: 3,
-      ),
-      screenToCanvas: (position) => position,
-      onArrow: committed.add,
-    );
+    final session = _session()
+      ..setDrawingDefaults(
+        testDrawingDefaults().copyWith(
+          arrowColor: const ExactColor(0xffd85b5b),
+          arrowStyle: ArrowStrokeStyle.dashed,
+          arrowWidth: 3,
+        ),
+      );
+    ArrowGesture press(PointerDownEvent down) =>
+        ArrowGesture(testSample(down), session: session, viewport: TestInputViewport(), onArrow: committed.add);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
 
     final gesture = press(pointer.down(const Offset(10, 20)));
@@ -96,14 +111,12 @@ void main() {
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     final gesture = ArrowGesture(
       testSample(pointer.down(Offset.zero)),
-      defaults: testDrawingDefaults(),
-      screenToCanvas: (position) => position,
+      session: _session([
+        _box('a', const Offset(-90, -50) & const Size(100, 100)),
+        _box('b', const Offset(90, -50) & const Size(100, 100)),
+      ]),
+      viewport: TestInputViewport(),
       onArrow: committed.add,
-      snapArrow: (position) => switch (position.dx) {
-        < 20 => start,
-        > 80 => end,
-        _ => null,
-      },
     );
     expect(gesture.preview.snapPoints, [start.position]);
     gesture.move(testSample(pointer.move(const Offset(15, 0))));
@@ -127,55 +140,51 @@ void main() {
   test('snapped arrows still require both raw displacement and resolved length', () {
     final committed = <ArrowElementData>[];
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    final session = _session([
+      _box('a', const Offset(-100, -50) & const Size(100, 100)),
+      _box('b', const Offset(20, -100) & const Size(200, 200)),
+    ]);
     void drag(Offset start, Offset end) {
-      ArrowGesture(
-          testSample(pointer.down(start)),
-          defaults: testDrawingDefaults(),
-          screenToCanvas: (position) => position,
-          onArrow: committed.add,
-          snapArrow: (position) => (
-            attachment: const ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.left),
-            position: position.dx < 1 ? Offset.zero : const Offset(100, 0),
-          ),
-        )
-        ..move(testSample(pointer.move(end)))
-        ..end(testSample(pointer.up()));
+      final gesture = ArrowGesture(
+        testSample(pointer.down(start)),
+        session: session,
+        viewport: TestInputViewport(),
+        onArrow: committed.add,
+      )..move(testSample(pointer.move(end)));
+      expect(gesture.preview.snapPoints, [const Offset(20, 0)]);
+      gesture.end(testSample(pointer.up()));
     }
 
-    drag(Offset.zero, const Offset(2, 0));
-    drag(const Offset(20, 0), const Offset(70, 0));
+    // From the right of a to the left of b, then from the left of b back to it.
+    drag(const Offset(9, 0), const Offset(11, 0));
+    drag(const Offset(30, 0), const Offset(90, 0));
     expect(committed, isEmpty);
   });
 
   test('the drawing preview and saved bend use live anchors after layout and viewport changes', () {
     const start = ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.bottom);
-    const end = ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left);
-    var startPoint = const Offset(30, 40);
-    var viewportOffset = Offset.zero;
+    final session = _session([
+      _box('a', const Offset(0, -60) & const Size(60, 100)),
+      _box('b', const Offset(140, 0) & const Size(40, 100)),
+    ]);
+    final viewport = TestInputViewport();
     final committed = <ArrowElementData>[];
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    const initial = Offset(30, 30);
     const cursor = Offset(145, 50);
     final gesture = ArrowGesture(
-      testSample(pointer.down(initial)),
-      defaults: testDrawingDefaults(),
+      testSample(pointer.down(const Offset(30, 30))),
+      session: session,
+      viewport: viewport,
       onArrow: committed.add,
-      screenToCanvas: (position) => position + viewportOffset,
-      resolveAnchor: (_) => startPoint,
-      snapArrow: (position) => switch (position.dx) {
-        < 60 => (attachment: start, position: startPoint),
-        < 160 => (attachment: end, position: const Offset(140, 50)),
-        _ => null,
-      },
     )..move(testSample(pointer.move(cursor)));
     expect(gesture.preview.snapPoints, const [Offset(140, 50)]);
-    startPoint = const Offset(30, 80);
-    viewportOffset = const Offset(50, 0);
+    session.move(['a'], const Offset(0, 40));
+    viewport.offset = const Offset(50, 0);
     final preview = gesture.preview;
     expect(preview.snapPoints, isEmpty);
-    expect(preview.geometry.start, startPoint);
-    expect(preview.geometry.end, cursor + viewportOffset);
-    gesture.end(testSample(pointer.up(), cursor + viewportOffset));
+    expect(preview.geometry.start, const Offset(30, 80));
+    expect(preview.geometry.end, cursor + viewport.offset);
+    gesture.end(testSample(pointer.up(), cursor + viewport.offset));
     expect(committed.single.startAttachment, start);
     expect(committed.single.start, preview.geometry.start);
     expect(committed.single.endAttachment, isNull);
@@ -185,16 +194,16 @@ void main() {
 
   test('panning alone does not turn a click into an arrow', () {
     final committed = <ArrowElementData>[];
-    var viewportOffset = Offset.zero;
+    final viewport = TestInputViewport();
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     final gesture = ArrowGesture(
       testSample(pointer.down(Offset.zero)),
-      defaults: testDrawingDefaults(),
-      screenToCanvas: (position) => position + viewportOffset,
+      session: _session(),
+      viewport: viewport,
       onArrow: committed.add,
     );
-    viewportOffset = const Offset(200, 0);
-    gesture.end(testSample(pointer.up(), viewportOffset));
+    viewport.offset = const Offset(200, 0);
+    gesture.end(testSample(pointer.up(), viewport.offset));
     expect(committed, isEmpty);
   });
 }

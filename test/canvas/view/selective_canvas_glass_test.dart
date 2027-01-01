@@ -6,6 +6,7 @@ import 'package:elseplane/canvas/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
+import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_toolbar.dart';
 import 'package:elseplane/canvas/view/canvas_view.dart';
@@ -83,7 +84,7 @@ void main() {
     expect(_filters(tester, text), [false]);
     expect(_filters(tester, code), [true, true]);
 
-    session.arrange(['code'], ['code', 'text', 'link']);
+    session.arrange({'code'}, ArrangeAction.back);
     await tester.pumpAndSettle();
     expect(_filters(tester, text), [true]);
     expect(_filters(tester, code), [false, false]);
@@ -130,7 +131,7 @@ void main() {
     }, () => MockClient((_) async => http.Response('', 404)));
   });
 
-  testWidgets('inline URL card covers its three-line height in both paint orders', (tester) async {
+  testWidgets('the link field covers its enlarged height in both paint orders', (tester) async {
     final session = _session([
       MediaElementData(id: 'inline', position: const Offset(40, 90), width: 480, url: ''),
       _text('text', const Offset(40, 400)),
@@ -138,49 +139,19 @@ void main() {
     final panel = find.byKey(const ValueKey('media-url-panel'));
     final note = _note('text');
     await _pumpCanvas(tester, session);
+    session.move(['text'], const Offset(0, -140));
+    await tester.pumpAndSettle();
     expect(_filters(tester, panel), [false]);
     expect(_filters(tester, note), [false]);
 
-    await _pumpCanvas(tester, session, textScaler: const TextScaler.linear(5));
-    session.move(['text'], const Offset(0, -130));
-    final resources = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
-    resources.controller.text = 'First\nSecond\nThird';
-    await tester.pumpAndSettle();
+    await _pumpCanvas(tester, session, textScaler: const TextScaler.linear(10));
     expect(tester.getRect(panel).overlaps(tester.getRect(note)), isTrue);
     expect(_filters(tester, panel), [false]);
     expect(_filters(tester, note), [true]);
 
-    session.arrange(['inline'], ['text', 'inline']);
+    session.arrange({'inline'}, ArrangeAction.front);
     await tester.pumpAndSettle();
     expect(_filters(tester, note), [false]);
-    expect(_filters(tester, panel), [true]);
-  });
-
-  testWidgets('the wrapped URL hint can extend beyond the three-line editor bound', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(240, 2400));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final session = _session([
-      MediaElementData(id: 'inline', position: const Offset(0, 90), width: 480, url: ''),
-    ]);
-    final panel = find.byKey(const ValueKey('media-url-panel'));
-    await _pumpCanvas(
-      tester,
-      session,
-      textScaler: const TextScaler.linear(5),
-      hintStyle: const TextStyle(fontSize: 24, height: 2),
-    );
-    expect(_filters(tester, panel), [false]);
-    final editable = tester.state<EditableTextState>(find.byType(EditableText)).renderEditable;
-    final panelRect = tester.getRect(panel);
-    expect(panelRect.height, greaterThan(editable.preferredLineHeight * 3 + 110));
-
-    session.insert([_text('text', Offset(0, panelRect.bottom - 5))]);
-    await tester.pumpAndSettle();
-    expect(tester.getRect(panel).overlaps(tester.getRect(_note('text'))), isTrue);
-    expect(_filters(tester, _note('text')), [true]);
-
-    session.arrange(['inline'], ['text', 'inline']);
-    await tester.pumpAndSettle();
     expect(_filters(tester, panel), [true]);
   });
 
@@ -270,16 +241,13 @@ Future<void> _pumpCanvas(
   EditorSession session, {
   TestAttachmentStore? attachments,
   TextScaler textScaler = TextScaler.noScaling,
-  TextStyle? hintStyle,
 }) async {
   await tester.pumpWidget(
     provideEditor(
       session: session,
       attachmentStore: attachments,
       child: MaterialApp(
-        theme: buildThemeData(starlessLight).copyWith(
-          inputDecorationTheme: InputDecorationTheme(hintStyle: hintStyle),
-        ),
+        theme: buildThemeData(starlessLight),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),
           child: child!,

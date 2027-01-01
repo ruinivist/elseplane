@@ -256,7 +256,7 @@ imports the input, session, search, geometry and document files directly.
 flowchart TB
   subgraph SHELL["view/"]
     parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
-    view["<b>canvas_view.dart</b><br/>2,500 lines, 48 project imports"]:::view
+    view["<b>canvas_view.dart</b><br/>2,200 lines, 49 project imports"]:::view
     panels["toolbar, outline, zoom,<br/>Find dialog, group popup"]:::view
     clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
   end
@@ -329,7 +329,7 @@ callbacks are what tie the layers back together.
 | Mount and draw elements, controls and tool previews | 540 |
 | Build context menus and run ordering commands | 325 |
 | Create and connect input, clipboard, shortcuts and search | 210 |
-| Work out arrow attachment, snapping and endpoint edits | 200 |
+| Preview and finish dragged arrow ends | 90 |
 | Rank find results and jump to elements | 155 |
 | Create blocks and convert between text and code | 95 |
 | Decide which glass cards can skip blur | 80 |
@@ -583,8 +583,8 @@ These are observations to discuss, not decisions. The largest come first.
 
 | # | What the code does today | Question for us |
 | --- | --- | --- |
-| 1 | `CanvasView` is the hub. It draws, wires, builds menus, places arrows, ranks search results and converts blocks. | Which jobs can become plain logic with no widget? |
-| 2 | `CanvasView` passes 50 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
+| 1 | `CanvasView` is the hub. It draws, wires, builds menus, ranks search results and converts blocks. | Which jobs can become plain logic with no widget? |
+| 2 | `CanvasView` passes about 40 callbacks to input, shortcuts and clipboard. | Which of them should be commands of `EditorSession`? |
 | 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
 | 4 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 5 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |

@@ -5,8 +5,10 @@ import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/geometry/frame_geometry.dart';
+import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/canvas/session/editor_history.dart';
 import 'package:flutter/foundation.dart';
 
@@ -96,17 +98,17 @@ class EditorSession extends ChangeNotifier {
             arrowStyle: ArrowStrokeStyle.solid,
             arrowWidth: normalStrokeWidth,
           ),
-      _document = document {
+      _document = document,
+      _layout = CanvasLayout(document, urlPanelHeight: mediaUrlPanelMinimumHeight) {
     _validateDocument(document);
-    _byId = {for (final value in document.elements) value.id: value};
-    _lifetimes = {for (final id in _byId.keys) id: Object()};
+    _lifetimes = {for (final value in document.elements) value.id: Object()};
     _history = EditorHistory(_snapshot);
   }
 
   // ---------- State ----------
 
   CanvasDocument _document;
-  late Map<String, CanvasElementData> _byId;
+  CanvasLayout _layout;
   late Map<String, Object> _lifetimes;
   late final EditorHistory _history;
   final _operationFinished = ChangeNotifier();
@@ -120,6 +122,16 @@ class EditorSession extends ChangeNotifier {
   DrawingDefaults _defaults;
   DrawingDefaults get defaults => _defaults;
   CanvasDocument get document => _document;
+
+  /// Where everything in the current document is. Replaced when the elements or the height of the link field change.
+  CanvasLayout get layout => _layout;
+
+  /// Sets the height of the link field, which depends on the text size. Tells no listeners, because the
+  /// view measures it while building.
+  void setUrlPanelHeight(double value) {
+    if (value != _layout.urlPanelHeight) _layout = CanvasLayout(document, urlPanelHeight: value);
+  }
+
   Listenable get documentChanges => _documentChanges;
   ValueListenable<CanvasTool> get toolListenable => _toolChanges;
   CanvasInteraction get interaction => _interaction;
@@ -143,7 +155,7 @@ class EditorSession extends ChangeNotifier {
   CanvasDocument get _snapshot =>
       document.viewport == defaultCanvasViewport ? document : document.copyWith(viewport: defaultCanvasViewport);
 
-  CanvasElementData? element(String id) => _byId[id];
+  CanvasElementData? element(String? id) => _layout.element(id);
   Object? elementLifetime(String id) => _lifetimes[id];
 
   void setDrawingDefaults(DrawingDefaults value) {
@@ -223,7 +235,7 @@ class EditorSession extends ChangeNotifier {
     _restorationGeneration++;
     if (changed) _setDocument(restored);
     _interaction = switch (interaction ?? Selection()) {
-      Selection(:final ids) => Selection(ids.where(_byId.containsKey)),
+      Selection(:final ids) => Selection(ids.where((id) => element(id) != null)),
       final typing => typing,
     };
     _notifyInteraction();
@@ -365,22 +377,18 @@ class EditorSession extends ChangeNotifier {
     finishOperation();
   }
 
-  void remove(Iterable<String> ids, {Map<String, ({Offset? start, Offset? end})> resolvedEnds = const {}}) {
+  /// Arrows attached to a removed element stay where they are and end freely.
+  void remove(Iterable<String> ids) {
     if (!_live) return;
     final removed = ids.toSet();
-    if (!removed.any(_byId.containsKey)) return;
-    _remove(removed, resolvedEnds: resolvedEnds);
+    if (removed.any((id) => element(id) != null)) _remove(removed);
   }
 
-  void _remove(
-    Set<String> removed, {
-    Set<String> detach = const {},
-    Map<String, ({Offset? start, Offset? end})> resolvedEnds = const {},
-  }) {
+  void _remove(Set<String> removed, {Set<String> detach = const {}}) {
     final elements = <CanvasElementData>[];
     for (var value in document.elements) {
       if (removed.contains(value.id)) continue;
-      if (value is ArrowElementData) value = _detachRemovedTargets(value, removed, resolvedEnds[value.id]);
+      if (value is ArrowElementData) value = _detachRemovedTargets(value, removed);
       if (value is FrameMemberData && removed.contains(value.frameId)) {
         value = value.copyWith(clearFrameId: true, autoFrame: true);
       } else if (value is FrameMemberData && detach.contains(value.id)) {
@@ -396,17 +404,14 @@ class EditorSession extends ChangeNotifier {
     _publish(document.copyWith(elements: elements, outline: _pruneOutline(document.outline, removed)));
   }
 
-  ArrowElementData _detachRemovedTargets(
-    ArrowElementData arrow,
-    Set<String> removed,
-    ({Offset? start, Offset? end})? resolved,
-  ) {
+  ArrowElementData _detachRemovedTargets(ArrowElementData arrow, Set<String> removed) {
     final detachStart = removed.contains(arrow.startAttachment?.targetId);
     final detachEnd = removed.contains(arrow.endAttachment?.targetId);
     if (!detachStart && !detachEnd) return arrow;
+    final line = layout.arrow(arrow.id);
     return arrow.copyWith(
-      start: detachStart ? resolved?.start : null,
-      end: detachEnd ? resolved?.end : null,
+      start: detachStart ? line.start : null,
+      end: detachEnd ? line.end : null,
       clearStartAttachment: detachStart,
       clearEndAttachment: detachEnd,
     )..validate();
@@ -414,7 +419,7 @@ class EditorSession extends ChangeNotifier {
 
   void setBackground(CanvasBackgroundKind value) => _publish(document.copyWith(background: value));
 
-  bool ownerLocked(CanvasElementData? value) => value is FrameMemberData && _byId[value.frameId]?.locked == true;
+  bool ownerLocked(CanvasElementData? value) => value is FrameMemberData && element(value.frameId)?.locked == true;
   bool isLocked(String id) => element(id)?.locked == true || ownerLocked(element(id));
   Iterable<FrameMemberData> members(String id) =>
       document.elements.whereType<FrameMemberData>().where((m) => m.frameId == id);
@@ -456,13 +461,13 @@ class EditorSession extends ChangeNotifier {
     );
   });
 
-  void fitFrame(String id, Rect Function(CanvasElementData) bounds) {
+  void fitFrame(String id) {
     if (!_live) return;
     final frame = element(id);
     if (frame is! FrameElementData || frame.locked) return;
     final contents = members(id).toList();
     if (contents.isEmpty) return;
-    final rect = fittedFrame(contents.map(bounds));
+    final rect = layout.frameAround(contents);
     editOption<FrameElementData>(id, (frame) => frame.copyWith(position: rect.topLeft, size: rect.size));
   }
 
@@ -504,23 +509,14 @@ class EditorSession extends ChangeNotifier {
   Iterable<FrameMemberData> dropMembers(Set<String> ids) =>
       ids.map(element).whereType<FrameMemberData>().where((v) => canDrop(v) && !ids.contains(v.frameId));
 
-  void placeMember(
-    FrameMemberData value,
-    Offset Function(FrameMemberData) center,
-    ArrowGeometry Function(ArrowElementData) resolve, {
-    CanvasInteraction? result,
-  }) {
+  void placeMember(FrameMemberData value, {CanvasInteraction? result}) {
     if (!_live) return;
-    final owner = value.autoFrame ? resolveFrames([value], center, resolve)[value.id] : null;
+    final owner = value.autoFrame ? resolveFrames([value])[value.id] : null;
     insert([value.copyWith(frameId: owner)], result: result);
   }
 
-  Map<String, String?> resolveFrames(
-    Iterable<FrameMemberData> values,
-    Offset Function(FrameMemberData) center,
-    ArrowGeometry Function(ArrowElementData) resolve, {
-    FrameElementData? drawn,
-  }) {
+  /// The frame each of [values] belongs to by position. They don't have to be in the document.
+  Map<String, String?> resolveFrames(Iterable<FrameMemberData> values, {FrameElementData? drawn}) {
     final frames = drawn == null ? _unlockedFrames.toList() : [drawn];
     if (frames.isEmpty) {
       return {
@@ -531,19 +527,19 @@ class EditorSession extends ChangeNotifier {
     final owners = <String, String?>{};
     String? owner(String? id) {
       if (owners.containsKey(id)) return owners[id];
-      final target = _byId[id];
+      final target = element(id);
       return target is FrameMemberData ? target.frameId : null;
     }
 
     for (final v in values) {
       if (v is ArrowElementData || ownerLocked(v)) continue;
-      owners[v.id] = _containingFrame(frames, center(v));
+      owners[v.id] = _containingFrame(frames, layout.center(v));
     }
     for (final arrow in values.whereType<ArrowElementData>()) {
       if (ownerLocked(arrow)) continue;
       final a = owner(arrow.startAttachment?.targetId);
       final b = owner(arrow.endAttachment?.targetId);
-      final g = resolve(arrow);
+      final g = layout.resolveArrow(arrow);
       owners[arrow.id] = frames
           .where((f) {
             if (a != null && a != f.id || b != null && b != f.id) return false;
@@ -556,8 +552,12 @@ class EditorSession extends ChangeNotifier {
     return owners;
   }
 
-  void applyDrop(Map<String, String?> owners) {
+  /// The frame that dropping [ids] now would put each of them in.
+  Map<String, String?> drops(Set<String> ids) => ids.isEmpty ? const {} : resolveFrames(dropMembers(ids).toList());
+
+  void drop(Set<String> ids) {
     if (!_live) return;
+    final owners = drops(ids);
     final eligible = owners.keys.where((id) {
       final v = element(id);
       final owner = owners[id];
@@ -569,14 +569,9 @@ class EditorSession extends ChangeNotifier {
     );
   }
 
-  void setAutoFrame(
-    Set<String> ids,
-    bool enabled,
-    Offset Function(FrameMemberData) center,
-    ArrowGeometry Function(ArrowElementData) resolve,
-  ) {
+  void setAutoFrame(Set<String> ids, {required bool enabled}) {
     if (!_live || !canTransfer(ids)) return;
-    final owners = enabled ? resolveFrames(ids.map((id) => element(id)! as FrameMemberData), center, resolve) : null;
+    final owners = enabled ? resolveFrames(ids.map((id) => element(id)! as FrameMemberData)) : null;
     finishOperation();
     _change(
       ids,
@@ -589,19 +584,12 @@ class EditorSession extends ChangeNotifier {
     finishOperation();
   }
 
-  void createFrame(
-    FrameElementData frame,
-    Offset Function(FrameMemberData) center,
-    ArrowGeometry Function(ArrowElementData) resolve, {
-    Set<String>? wrap,
-  }) {
+  void createFrame(FrameElementData frame, {Set<String>? wrap}) {
     if (!_live || wrap != null && !canTransfer(wrap)) return;
     final adopted =
         wrap ??
         resolveFrames(
           document.elements.whereType<FrameMemberData>().where((v) => v.frameId == null && v.autoFrame),
-          center,
-          resolve,
           drawn: frame,
         ).entries.where((e) => e.value != null).map((e) => e.key).toSet();
     final next = document.copyWith(
@@ -741,22 +729,14 @@ class EditorSession extends ChangeNotifier {
     );
   }
 
-  void arrange(Iterable<String> ids, List<String>? proposedOrder) {
-    final targets = ids.toSet();
-    final byId = {for (final a in document.elements) a.id: a};
-    if (targets.any((id) => !byId.containsKey(id))) throw ArgumentError('Unknown arrangement target');
-    final order = proposedOrder ?? byId.keys.toList();
-    if (order.length != byId.length ||
-        order.toSet().length != byId.length ||
-        order.any((id) => !byId.containsKey(id))) {
-      throw ArgumentError('Expected every document ID once');
-    }
-    if (listEquals(order, byId.keys.toList())) return;
+  void arrange(Set<String> ids, ArrangeAction action) {
+    final order = layout.arrangedOrder(ids, action);
+    if (order == null) return;
     _publish(
       document.copyWith(
         elements: [
           for (final id in order)
-            if (targets.contains(id)) byId[id]!.copyWith(autoArrange: false) else byId[id]!,
+            if (ids.contains(id)) element(id)!.copyWith(autoArrange: false) else element(id)!,
         ],
       ),
     );
@@ -832,9 +812,9 @@ class EditorSession extends ChangeNotifier {
     if (!identical(next.elements, document.elements)) {
       _lifetimes = {
         for (final value in next.elements)
-          value.id: _byId[value.id]?.runtimeType == value.runtimeType ? _lifetimes[value.id]! : Object(),
+          value.id: element(value.id)?.runtimeType == value.runtimeType ? _lifetimes[value.id]! : Object(),
       };
-      _byId = {for (final value in next.elements) value.id: value};
+      _layout = CanvasLayout(next, urlPanelHeight: _layout.urlPanelHeight);
     }
     _document = next;
   }

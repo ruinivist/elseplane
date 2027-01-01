@@ -3,7 +3,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-typedef GlassBackdropFootprint = ({Rect? bounds, double paintOutset, bool glass});
+typedef GlassBackdropFootprint = ({Rect bounds, double paintOutset, bool glass});
 
 Set<String> glassCardsWithClearBackdrop(Iterable<MapEntry<String, GlassBackdropFootprint>> backToFront) {
   // Measured starting point; keep filter reach separate from blockers' paint outsets.
@@ -11,8 +11,8 @@ Set<String> glassCardsWithClearBackdrop(Iterable<MapEntry<String, GlassBackdropF
   final clear = <String>{};
   final earlier = <Rect>[];
   for (final MapEntry(key: id, value: (:bounds, :paintOutset, :glass)) in backToFront) {
-    // Unknown paint can contribute to every subsequent backdrop.
-    if (bounds == null || !bounds.isFinite || bounds.isEmpty) break;
+    // Paint without usable bounds can contribute to every subsequent backdrop.
+    if (!bounds.isFinite || bounds.isEmpty) break;
     final painted = bounds.inflate(paintOutset);
     if (!painted.isFinite) break;
     if (glass) {

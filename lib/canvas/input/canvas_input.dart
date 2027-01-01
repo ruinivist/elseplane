@@ -4,8 +4,6 @@
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
-import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/gestures/arrow_gesture.dart';
@@ -46,15 +44,10 @@ class CanvasInput extends ChangeNotifier {
     required this.isOpenFieldAt,
     required this.onStroke,
     required this.onArrow,
-    required this.resolveArrow,
     required this.onShape,
     required this.onFrame,
     required this.onMarquee,
-    this.onDrop,
-    this.snapArrow,
-    this.resolveArrowAnchor,
-    void Function(Iterable<String>)? removeElements,
-  }) : _removeElements = removeElements ?? session.remove {
+  }) {
     modifierPressed.addListener(_modifierChanged);
     _restoration = session.restorationGeneration;
     _tool = session.tool;
@@ -74,16 +67,11 @@ class CanvasInput extends ChangeNotifier {
   final bool Function(Offset globalPosition) isOpenFieldAt;
   final ValueChanged<PenElementData> onStroke;
   final ValueChanged<ArrowElementData> onArrow;
-  final ArrowGeometry Function(ArrowElementData) resolveArrow;
   final ValueChanged<ShapeElementData> onShape;
   final ValueChanged<Rect> onFrame;
 
   /// Runs when a marquee changes which elements it would select.
   final VoidCallback onMarquee;
-  final ArrowSnap? Function(Offset)? snapArrow;
-  final Offset? Function(ArrowAttachment)? resolveArrowAnchor;
-  final void Function(Iterable<String>) _removeElements;
-  final ValueChanged<Set<String>>? onDrop;
   Set<String> get moving => switch (_gesture) {
     WidgetGesture(:final pendingDrop) => {
       for (final e in pendingDrop.entries)
@@ -95,7 +83,7 @@ class CanvasInput extends ChangeNotifier {
   void _finishMove(WidgetGesture gesture, {required bool commit}) {
     final ids = moving;
     _gesture = null;
-    if (commit && ids.isNotEmpty) onDrop?.call(ids);
+    if (commit) session.drop(ids);
     if (commit && gesture.copies.isNotEmpty) {
       session.setSelection(topLevelIds(gesture.copies.values.map(session.element).nonNulls));
     }
@@ -375,27 +363,14 @@ class CanvasInput extends ChangeNotifier {
       CanvasTool.text || CanvasTool.code || CanvasTool.media => primary ? _place(down) : null,
       CanvasTool.frame => primary ? FrameGesture(down, onFrame: onFrame) : null,
       CanvasTool.shape => primary ? ShapeGesture(down, defaults: session.defaults, onShape: onShape) : null,
-      CanvasTool.arrow =>
-        primary
-            ? ArrowGesture(
-                down,
-                defaults: session.defaults,
-                screenToCanvas: viewport.screenToCanvas,
-                onArrow: onArrow,
-                snapArrow: snapArrow,
-                resolveAnchor: resolveArrowAnchor,
-              )
-            : null,
+      CanvasTool.arrow => primary ? ArrowGesture(down, session: session, viewport: viewport, onArrow: onArrow) : null,
       CanvasTool.pen =>
         stylus || event.buttons & kPrimaryButton != 0
             ? PenGesture(down, defaults: session.defaults, onStroke: onStroke)
             : null,
       // The press itself already erases what is below it.
       CanvasTool.eraser =>
-        stylus || primary
-            ? (EraserGesture(event.pointer, session: session, viewport: viewport, removeElements: _removeElements)
-                ..move(down))
-            : null,
+        stylus || primary ? (EraserGesture(event.pointer, session: session, viewport: viewport)..move(down)) : null,
     };
   }
 
@@ -533,7 +508,7 @@ class CanvasInput extends ChangeNotifier {
 
   /// Leaves the operation open and returns the ID of each copy by that of its original.
   Map<String, String> _insertCopies(Iterable<String> targets, Offset offset) {
-    final copies = cloneElements(captureElements(session, targets, resolveArrow));
+    final copies = cloneElements(captureElements(session, targets));
     session.insert([for (final value in copies.elements) moveElement(value, offset)], finish: false);
     return copies.ids;
   }
@@ -543,8 +518,8 @@ class CanvasInput extends ChangeNotifier {
     if (targets.isEmpty) return false;
     endInteraction();
     final copies = _insertCopies(targets, const Offset(24, 24) / viewport.scale).values.toSet();
-    onDrop?.call(copies);
     session
+      ..drop(copies)
       ..setSelection(topLevelIds(copies.map(session.element).nonNulls))
       ..finishOperation();
     return true;

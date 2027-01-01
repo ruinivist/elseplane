@@ -99,11 +99,13 @@ class MediaResources extends ElementResources<MediaElementData> {
   double get urlPanelWidth =>
       hasImage || isLink ? math.max(mediaUrlPanelMinimumWidth, data.width) : mediaUrlPanelMinimumWidth;
 
+  double get urlPanelHeight => session.layout.urlPanelHeight;
+
   @override
   Offset get canvasPosition => data.position;
 
   @override
-  Size get canvasSize => mediaBlockSize(data);
+  Size get canvasSize => mediaBlockSize(data, urlPanelHeight: urlPanelHeight);
 
   double? get aspectRatio => data.pdf != null || isLink || hasImage ? canvasSize.width / canvasSize.height : null;
 

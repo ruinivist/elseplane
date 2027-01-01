@@ -34,12 +34,9 @@ Exclude frames entirely from backdrop detection, including their tabs and border
   zoom crosses a threshold. As a card or its backdrop moves, resizes, or
   changes stacking, restore translucency and full blur together as soon as
   they are needed; do not wait until the gesture ends.
-- For the inline URL card, a conservative rectangle can stand in for exact
-  layout bounds. It must cover the full card at the current text scale,
-  including three lines of input or a taller wrapped placeholder. Use it
-  both when checking the card's own backdrop and when checking whether its
-  paint can reach another card's backdrop. Account for rotation and the
-  exterior halo.
+- Use the link field's height at the current text scale, both when checking its
+  own backdrop and when checking whether its paint can reach another card's
+  backdrop. Account for the exterior halo.
 - Do not change hit testing, editing, selection, stacking, or the saved
   background choice. Image pixels and thumbnails are unchanged. The
   floating URL editor below an existing image or link card, toolbar,

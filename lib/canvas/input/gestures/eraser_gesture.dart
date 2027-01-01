@@ -7,11 +7,10 @@ import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 
 class EraserGesture extends CanvasGesture {
-  EraserGesture(super.pointer, {required this.session, required this.viewport, required this.removeElements});
+  EraserGesture(super.pointer, {required this.session, required this.viewport});
 
   final EditorSession session;
   final CanvasInputViewport viewport;
-  final void Function(Iterable<String>) removeElements;
   Offset? _last;
 
   @override
@@ -20,7 +19,7 @@ class EraserGesture extends CanvasGesture {
     // A release repeats the last move, which already erased here.
     if (position == _last) return;
     _last = position;
-    removeElements(viewport.hitTest(position).where((id) => !session.isLocked(id)));
+    session.remove(viewport.hitTest(position).where((id) => !session.isLocked(id)));
   }
 
   @override

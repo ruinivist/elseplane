@@ -1,5 +1,4 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/session/element_cloning.dart';
@@ -49,7 +48,7 @@ Future<TestGesture> _start(WidgetTester tester, Offset at) async {
 
 void main() {
   test('cloning expands a frame once in stack order and remaps internal references', () {
-    final captured = captureElements(testSession(framedDocument), ['arrow', 'frame'], (arrow) => arrow.geometry);
+    final captured = captureElements(testSession(framedDocument), ['arrow', 'frame']);
     expect(captured, framedDocument.elements);
     final copies = cloneElements(captured);
     expect(copies.ids.values.toSet(), hasLength(4));
@@ -75,17 +74,15 @@ void main() {
     final arrow = framedDocument.elements.whereType<ArrowElementData>().single;
     final document = framedDocument.copyWith(elements: [framedDocument.elements.first, title, link, arrow]);
     final session = testSession(document);
-    final geometry = arrow.geometry.shift(const Offset(45, 17));
-    final copies = cloneElements(captureElements(session, ['arrow', 'title'], (_) => geometry));
+    final copies = cloneElements(captureElements(session, ['arrow', 'title']));
     expect(copies.elements.first, title.copyWith(id: copies.ids['title'], clearFrameId: true));
     final copy = copies.elements.last as ArrowElementData;
     expect(copy.frameId, isNull);
-    expect(copy.start, geometry.start);
-    expect(copy.end, geometry.end);
+    // An image is 4:3 until it is measured.
+    expect(copy.end, const Offset(260, 50 + 240 * 3 / 4 / 2));
     expect(copy.startAttachment!.targetId, copies.ids['title']);
     expect(copy.endAttachment, isNull);
-    final media =
-        cloneElements(captureElements(session, ['link'], (_) => geometry)).elements.single as MediaElementData;
+    final media = cloneElements(captureElements(session, ['link'])).elements.single as MediaElementData;
     expect(media.url, same(link.url));
     expect(media.frameId, isNull);
     expect(media.locked, isFalse);

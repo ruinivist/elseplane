@@ -3,6 +3,7 @@
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
+import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter/foundation.dart';
@@ -12,19 +13,17 @@ import 'package:uuid/uuid.dart';
 class ArrowGesture extends CanvasGesture with ChangeNotifier {
   ArrowGesture(
     this._down, {
-    required this.defaults,
-    required this.screenToCanvas,
+    required this.session,
+    required this.viewport,
     required this.onArrow,
-    this.snapArrow,
-    this.resolveAnchor,
-  }) : _startSnap = snapArrow?.call(_down.canvas),
+  }) : defaults = session.defaults,
+       _startSnap = session.layout.snapArrow(_down.canvas, scale: viewport.scale),
        super(_down.event.pointer);
 
+  final EditorSession session;
+  final CanvasInputViewport viewport;
   final DrawingDefaults defaults;
-  final Offset Function(Offset) screenToCanvas;
   final ValueChanged<ArrowElementData> onArrow;
-  final ArrowSnap? Function(Offset)? snapArrow;
-  final Offset? Function(ArrowAttachment)? resolveAnchor;
   final PointerSample _down;
   final ArrowSnap? _startSnap;
   final _bends = <Offset>[];
@@ -35,18 +34,20 @@ class ArrowGesture extends CanvasGesture with ChangeNotifier {
 
   // A snapped start follows its target, which can move while the arrow is drawn.
   Offset get _start => switch (_startSnap) {
-    final snap? => resolveAnchor?.call(snap.attachment) ?? snap.position,
+    final snap? => session.layout.anchor(snap.attachment) ?? snap.position,
     null => _down.canvas,
   };
+
+  ArrowSnap? _snap(Offset position) => session.layout.snapArrow(position, scale: viewport.scale);
 
   ArrowPreview get preview {
     final start = _start;
     final requested = switch (_screenEnd) {
-      final screen? => screenToCanvas(screen),
+      final screen? => viewport.screenToCanvas(screen),
       null => null,
     };
     // Before the first move the arrow is a point at its start.
-    final snap = requested == null ? _startSnap : snapArrow?.call(requested);
+    final snap = requested == null ? _startSnap : _snap(requested);
     final end = requested == null ? start : snap?.position ?? requested;
     return (
       geometry: ArrowGeometry(start: start, controls: _controls(start, end), end: end),
@@ -72,9 +73,9 @@ class ArrowGesture extends CanvasGesture with ChangeNotifier {
   @override
   void end(PointerSample sample) {
     // Both points use the current viewport, so panning alone cannot give a click its length.
-    if ((sample.canvas - screenToCanvas(_down.screen)).distance < arrowMinimumLength) return;
+    if ((sample.canvas - viewport.screenToCanvas(_down.screen)).distance < arrowMinimumLength) return;
     final start = _start;
-    final snap = snapArrow?.call(sample.canvas);
+    final snap = _snap(sample.canvas);
     final end = snap?.position ?? sample.canvas;
     if ((end - start).distance < arrowMinimumLength) return;
     onArrow(

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter/services.dart';
@@ -57,7 +58,7 @@ class CanvasShortcuts {
   final bool Function() nativeClipboard;
   final Future<void> Function() openLibrary;
   final bool Function() openFind;
-  final void Function({required bool forward, required bool toEnd}) arrange;
+  final ValueChanged<ArrangeAction> arrange;
   final void Function({required bool cut}) copy;
   final VoidCallback paste;
   final VoidCallback delete;
@@ -128,7 +129,10 @@ class CanvasShortcuts {
           event.logicalKey == LogicalKeyboardKey.bracketLeft ||
           keyboard.isShiftPressed && event.logicalKey == LogicalKeyboardKey.braceLeft;
       if (right || left) {
-        arrange(forward: right, toEnd: keyboard.isShiftPressed);
+        arrange(switch (keyboard.isShiftPressed) {
+          true => right ? ArrangeAction.front : ArrangeAction.back,
+          false => right ? ArrangeAction.forward : ArrangeAction.backward,
+        });
         return true;
       }
     }

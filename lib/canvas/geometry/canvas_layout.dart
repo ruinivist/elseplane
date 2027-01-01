@@ -28,7 +28,7 @@ class CanvasLayout {
   late final Map<String, CanvasElementData> _byId = {for (final value in elements) value.id: value};
   final _arrows = <String, ArrowGeometry>{};
 
-  CanvasElementData? element(String id) => _byId[id];
+  CanvasElementData? element(String? id) => _byId[id];
 
   // ---------- Elements ----------
 

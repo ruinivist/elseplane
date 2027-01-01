@@ -219,7 +219,7 @@ class _CanvasToolOptionsState extends State<CanvasToolOptions> {
       inOutline: options.inOutline,
       onColorChanged: (color) => _edit<FrameElementData>(target, (frame) => frame.copyWith(color: color)),
       onOutline: (included) => _setInOutline(target, included: included),
-      onFit: options.canFit ? () => _act(target, () => context.read<CanvasActions>().fitFrame(target.id)) : null,
+      onFit: options.canFit ? () => _act(target, () => _session.fitFrame(target.id)) : null,
     ),
     _TextPanel(:final target, :final options) => TextToolSettings(
       key: ValueKey('text-settings-${target.id}'),

@@ -4,7 +4,6 @@
 abstract interface class CanvasActions {
   /// Returns focus to the open field, unless a text input or menu is in use.
   void resumeEditorFocus();
-  void fitFrame(String id);
   void jumpToOutlineItem(String id);
   void focusCanvas();
 

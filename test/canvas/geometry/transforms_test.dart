@@ -56,7 +56,7 @@ void main() {
       final body = elementBounds(
         value,
         codeTitleHeight: 0,
-        mediaSize: value is MediaElementData ? mediaBlockSize(value) : Size.zero,
+        mediaSize: value is MediaElementData ? mediaBlockSize(value, urlPanelHeight: 48) : Size.zero,
       );
       return body.center + screenDeltaToLocal(body.topLeft - body.center, scale: 1, rotation: -value.rotation);
     }

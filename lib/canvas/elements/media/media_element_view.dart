@@ -79,38 +79,26 @@ class MediaElementView extends StatefulWidget {
   final void Function(VoidCallback openLink, {required bool fromPointer}) onActivateLink;
   final PointerDownEventListener? onControlPointerDown;
 
-  static double inlineUrlPanelMaxHeight(BuildContext context) {
+  /// The height of the link field. It always shows one line of text.
+  static double urlPanelHeight(BuildContext context) {
     final theme = Theme.of(context);
     final baseStyle = theme.useMaterial3 ? theme.textTheme.bodyLarge : theme.textTheme.titleMedium;
     final bodyStyle = BTheme.of(context).typo.body;
-    final inputStyle = baseStyle?.merge(bodyStyle) ?? bodyStyle;
-    final bold = MediaQuery.boldTextOf(context) ? FontWeight.bold : null;
-    final style = inputStyle.copyWith(
-      fontWeight: bold,
+    final style = (baseStyle?.merge(bodyStyle) ?? bodyStyle).copyWith(
+      fontWeight: MediaQuery.boldTextOf(context) ? FontWeight.bold : null,
     );
-    final lineHeight = MediaQuery.maybeLineHeightScaleFactorOverrideOf(context);
     final text = TextPainter(
       text: TextSpan(style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
       textHeightBehavior: DefaultTextHeightBehavior.maybeOf(context),
       strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true).merge(
-        StrutStyle(height: lineHeight),
+        StrutStyle(height: MediaQuery.maybeLineHeightScaleFactorOverrideOf(context)),
       ),
     );
-    // RenderEditable caps its height at this line height times maxLines.
-    final editableHeight = text.preferredLineHeight * _MediaUrlPanel.maxLines;
-    // The hint wraps independently of maxLines; measure its narrowest layout.
-    text
-      ..strutStyle = null
-      ..text = TextSpan(
-        text: _MediaUrlPanel.hint,
-        style: inputStyle.merge(theme.inputDecorationTheme.hintStyle).copyWith(fontWeight: bold, height: lineHeight),
-      )
-      ..layout(maxWidth: 0);
-    final height = math.max(editableHeight, text.height) + _MediaUrlPanel.padding.vertical;
+    final height = text.preferredLineHeight + _MediaUrlPanel.padding.vertical;
     text.dispose();
-    return math.max(mediaUrlPanelCanvasHeight, height.ceilToDouble());
+    return math.max(mediaUrlPanelMinimumHeight, height.ceilToDouble());
   }
 
   @override
@@ -541,7 +529,6 @@ class _MediaUrlPanel extends StatefulWidget {
     this.onControlPointerDown,
   });
 
-  static const maxLines = 3;
   static const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
   static const hint = 'Paste link';
 
@@ -579,9 +566,11 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
     final panel = SizedBox(
       key: const ValueKey('media-url-panel'),
       width: widget.resources.urlPanelWidth,
+      height: widget.resources.urlPanelHeight,
       child: Surface(
         blurEnabled: widget.blurEnabled,
         child: Stack(
+          fit: StackFit.passthrough,
           children: [
             Row(
               children: [
@@ -611,14 +600,13 @@ class _MediaUrlPanelState extends State<_MediaUrlPanel> {
                               canRequestFocus: editing,
                               onTap: widget.onEdit,
                               onSubmitted: (_) => widget.resources.finishEditing(),
-                              minLines: 1,
-                              maxLines: _MediaUrlPanel.maxLines,
                               keyboardType: TextInputType.url,
                               textInputAction: TextInputAction.done,
                               cursorColor: colors.accent,
                               style: theme.typo.body.copyWith(color: colors.text),
                               decoration: const InputDecoration(
                                 hintText: _MediaUrlPanel.hint,
+                                hintMaxLines: 1,
                                 border: InputBorder.none,
                                 filled: false,
                                 isDense: false,
@@ -719,7 +707,7 @@ extension MediaClipboardEdits on MediaResources {
       if (clipboard.file case final file?) {
         await importFile(file);
       } else if (clipboard.text case final text?) {
-        pasteIntoField(controller, text);
+        pasteIntoField(controller, text, singleLine: true);
         if (!focusNode.hasFocus) commitUrl();
       }
     } on Object {

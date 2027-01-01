@@ -34,7 +34,9 @@ values and grant no mutation rights.
   state, tool choice, drawing defaults, and history. Expose named
   operations such as move, resize, arrange, update content, change outline
   membership or hierarchy, draw and fit frames, resolve drops, lock and remove.
-  CanvasView supplies measurements and retains frame name controllers and focus.
+  It holds the `CanvasLayout` of the current document, which commands, input,
+  clipboard and views ask where things are. CanvasView supplies one measurement,
+  the height of the link field, and retains frame name controllers and focus.
   Commit movement and drop together only on release. Cancellation discards drop feedback.
   Geometry algorithms, gesture mechanics, rendering, and durability remain with
   their owners.
@@ -53,7 +55,7 @@ values and grant no mutation rights.
   editor operations; removing a block updates its outline in the same snapshot.
 - **CanvasView:** owns the grid controller and element resources keyed by ID and
   type, outside lazily culled widgets. Controllers, focus nodes, scroll
-  positions, image streams, and geometry caches are resources. Elements receive
+  positions, and image streams are resources. Elements receive
   resource objects only when needed. Text and code scroll controllers retain
   offsets across detachment; shape editor resources retain their text
   controllers, focus nodes, and scroll positions. Culling does not retire these
@@ -95,8 +97,8 @@ values and grant no mutation rights.
 - **Gestures:** CanvasInput creates one object per press and drops it when the
   press ends or is canceled, so no drag state outlives its drag. Drawing gestures
   produce element values, frame bounds or raw pen samples. They do not mount
-  widgets or save documents. CanvasView measures and places the results, and
-  EditorSession commits them. See [ADR 0016](../adr/0016-one-gesture-per-press.md).
+  widgets or save documents. CanvasView passes the results on, and EditorSession
+  places them in frames and commits them. See [ADR 0016](../adr/0016-one-gesture-per-press.md).
 
 ## Restoration and history
 
@@ -155,7 +157,7 @@ values and grant no mutation rights.
   lifetime-bound element and control callbacks. Canceled or interrupted pointer
   gestures cannot restart while their original pointers remain held.
 - Marquee and Alt-drag keep their pending result in the gesture and set the
-  selection once, on release. CanvasView owns the menu and grid queries;
+  selection once, on release. CanvasView owns the menu and hit tests;
   EditorSession commits group order and Auto changes together. Menus read the
   live selection and close when it changes.
 - The grid owns ordinary touch navigation through Flutter's gesture
@@ -166,8 +168,8 @@ values and grant no mutation rights.
   [interaction model](../specs/interaction-model.md).
 - Name coordinate spaces explicitly (`screenPosition`, `canvasPosition`,
   `localDelta`), convert at boundaries, and share transform calculations. The
-  document is authoritative for persisted geometry and order; the grid owns
-  measured layout and viewport state.
+  document is authoritative for geometry and order, `CanvasLayout` calculates
+  positions from it, and the grid owns viewport state.
 - Async clipboard and upload edits follow the
   [asynchronous edit decision](../adr/0001-cancel-unfinished-pastes.md).
   Field, selection, tool, focus, and history changes do not cancel them; they

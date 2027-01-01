@@ -11,7 +11,6 @@ import 'package:elseplane/attachments/image_import.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
-import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
 import 'package:elseplane/canvas/session/code_fence.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
@@ -77,15 +76,11 @@ class CanvasClipboard {
     required this.scale,
     required this.screenToCanvas,
     required this.viewportSize,
-    required this.boundsOf,
     required this.mediaWidth,
     required this.onError,
     this.readClipboard,
     this.writeClipboardText,
-    ArrowGeometry Function(ArrowElementData)? resolveArrow,
-    void Function(Iterable<String>)? removeElements,
-  }) : _resolveArrow = resolveArrow ?? ((arrow) => arrow.geometry),
-       _removeElements = removeElements ?? session.remove;
+  });
   final EditorSession session;
   final Attachments attachments;
   final bool Function() enabled;
@@ -95,13 +90,10 @@ class CanvasClipboard {
   final double Function() scale;
   final Offset Function(Offset) screenToCanvas;
   final Size Function() viewportSize;
-  final Rect Function(CanvasElementData) boundsOf;
   final double mediaWidth;
   final void Function(String) onError;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
   final Future<void> Function(String)? writeClipboardText;
-  final ArrowGeometry Function(ArrowElementData) _resolveArrow;
-  final void Function(Iterable<String>) _removeElements;
   String? _lastPastedPayload;
   String? _cutPayload;
   Offset _pasteOffset = Offset.zero;
@@ -113,7 +105,7 @@ class CanvasClipboard {
     final ids = session.selectedIds;
     if (ids.isEmpty) return;
     try {
-      final selected = captureElements(session, ids, _resolveArrow);
+      final selected = captureElements(session, ids);
       if (selected.isEmpty) return;
       final targetLifetimes = cut ? {for (final value in selected) value.id: session.elementLifetime(value.id)} : null;
       final payload = encodeCanvasClipboard(selected);
@@ -133,7 +125,7 @@ class CanvasClipboard {
       _pointerReference = (payload, pointerPosition());
       if (cut) {
         session.finishOperation();
-        _removeElements([
+        session.remove([
           for (final entry in targetLifetimes!.entries)
             if (entry.value != null && identical(entry.value, session.elementLifetime(entry.key))) entry.key,
         ]);
@@ -187,7 +179,7 @@ class CanvasClipboard {
       final placeAtPointer = position != null || (pointer != null && (payload, pointer) != _pointerReference);
       final pasted = cloneElements(elements).elements;
       if (placeAtPointer) {
-        final bounds = pasted.map(boundsOf).reduce((bounds, next) => bounds.expandToInclude(next));
+        final bounds = pasted.map(_pasteBounds).reduce((bounds, next) => bounds.expandToInclude(next));
         _pasteOffset = (position ?? pointerPosition!) - bounds.center;
       } else if (_lastPastedPayload != payload) {
         _pasteOffset = payload == _cutPayload ? Offset.zero : const Offset(24, 24) / scale;
@@ -270,16 +262,14 @@ class CanvasClipboard {
     aspectRatio: aspectRatio,
   );
 
+  /// What a paste centers at the pointer. Only a frame leaves out its title.
+  Rect _pasteBounds(CanvasElementData value) =>
+      value is FrameElementData ? session.layout.body(value) : session.layout.bounds(value);
+
   /// Centers a new block with its title at [position]. The center of its body decides the frame.
   CanvasElementData _centerAt(FrameMemberData value, Offset position) {
-    final delta = position - boundsOf(value).center;
-    final titledBody = switch (value) {
-      CodeElementData(:final position, :final size) => position & size,
-      MediaElementData(:final position, :final width, pdf: final pdf?) => position & Size(width, pdf.height),
-      _ => null,
-    };
-    final bodyCenter = titledBody == null ? position : titledBody.center + delta;
-    return moveElement(value.copyWith(frameId: session.frameAt(bodyCenter)), delta);
+    final delta = position - _pasteBounds(value).center;
+    return moveElement(value.copyWith(frameId: session.frameAt(session.layout.center(value) + delta)), delta);
   }
 
   /// Selects the result only when the canvas stayed idle in Select.

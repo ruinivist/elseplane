@@ -29,8 +29,11 @@ void main() {
 
       // Text and Media read images and rich data as well, so they replace the field's own paste.
       final read = field.field == EditorField.markdown || field.field == EditorField.mediaUrl ? 'RI\nCH' : 'PLA\nIN';
-      final title = field.field == EditorField.title || field.field == EditorField.frameName;
-      final pasted = title ? read.replaceAll('\n', '') : read;
+      final singleLine = switch (field.field) {
+        EditorField.title || EditorField.frameName || EditorField.mediaUrl => true,
+        EditorField.markdown || EditorField.source => false,
+      };
+      final pasted = singleLine ? read.replaceAll('\n', '') : read;
       final once = 'w${pasted}ds';
       final twice = 'w$pasted${pasted}ds';
       for (final expected in [once, twice]) {

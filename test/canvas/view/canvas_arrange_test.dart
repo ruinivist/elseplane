@@ -1393,49 +1393,6 @@ void main() {
     expect(model.selected, isTrue);
   });
 
-  testWidgets('unknown layout sizes disable overlap commands but allow ends', (tester) async {
-    var document = _document();
-    document = document.withElements((elements) => elements.add(_text('unknown', const Offset(100000, 100000))));
-    await pumpCanvas(tester, TestLibraryStore(document));
-    final canvas = canvasController(tester);
-    final info = canvas.getInfo('unknown');
-    canvas
-      ..removeChild('unknown')
-      ..addChild(info.gsPosition, info.child, id: 'unknown');
-    expect(canvas.getInfo('unknown').childSize, isNull);
-    await _open(tester, const Offset(375, 375));
-    await _openArrange(tester);
-    expect(_button(tester, 'Bring Forward').onPressed, isNull);
-    expect(_button(tester, 'Bring to Front').onPressed, isNotNull);
-    await tester.tap(find.text('Bring to Front'));
-    await tester.pumpAndSettle();
-    expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'unknown', 'd']);
-  });
-
-  testWidgets('unknown size disables Backward shortcut without affecting Send to Back', (tester) async {
-    var document = _document();
-    document = document.withElements((elements) => elements.add(_text('unknown', const Offset(100000, 100000))));
-    final store = TestLibraryStore(document);
-    await pumpCanvas(tester, store);
-    final canvas = canvasController(tester);
-    final info = canvas.getInfo('unknown');
-    canvas
-      ..removeChild('unknown')
-      ..addChild(info.gsPosition, info.child, id: 'unknown')
-      ..sendToBack(['unknown']);
-    _models(tester)['a']!.setSelected(value: true);
-    await pressCommand(tester, LogicalKeyboardKey.bracketLeft);
-    expect(canvas.childOrder, ['unknown', 'a', 'b', 'c', 'd']);
-    expect(store.persisted, isNull);
-    await _open(tester, const Offset(305, 305));
-    await _openArrange(tester);
-    expect(_button(tester, 'Send Backward').onPressed, isNull);
-    expect(_button(tester, 'Send to Back').onPressed, isNotNull);
-    await tester.tap(find.text('Send to Back'));
-    await tester.pumpAndSettle();
-    expect(canvas.childOrder, ['a', 'unknown', 'b', 'c', 'd']);
-  });
-
   testWidgets('overlap steps skip distant objects; no-op does not save or consume redo', (tester) async {
     var document = _document();
     document = document.withElements(

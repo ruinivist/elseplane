@@ -6,10 +6,7 @@ import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
-import 'package:elseplane/canvas/geometry/arrow_anchor_geometry.dart';
-import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
-import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/gestures/arrow_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/input/gestures/marquee_gesture.dart';
@@ -26,18 +23,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late EditorSession session;
   late CanvasInput input;
-  late _Viewport viewport;
-  late List<Set<String>> drops;
+  late TestInputViewport viewport;
   late List<Offset> addedText;
-  late List<Offset> snapSamples;
-  late List<List<String>> removalBatches;
   late List<PenElementData> strokes;
   late List<ArrowElementData> arrows;
   late List<ShapeElementData> shapes;
   late List<Rect> frames;
   late List<Offset> menus;
   late List<Offset> placed;
-  late ArrowSnap? Function(Offset) snapArrow;
   var openFieldPressed = false;
   var enabled = true;
   var inputDisposed = false;
@@ -68,18 +61,14 @@ void main() {
         ],
       ),
     );
-    viewport = _Viewport();
-    drops = [];
+    viewport = TestInputViewport();
     addedText = [];
-    snapSamples = [];
-    removalBatches = [];
     strokes = [];
     arrows = [];
     shapes = [];
     frames = [];
     menus = [];
     placed = [];
-    snapArrow = (_) => null;
     openFieldPressed = false;
     enabled = true;
     inputDisposed = false;
@@ -92,23 +81,12 @@ void main() {
       onOpenMenu: (_, position) => menus.add(position),
       onPlace: placed.add,
       onAddText: addedText.add,
-      onDrop: drops.add,
       isOpenFieldAt: (_) => openFieldPressed,
       onStroke: strokes.add,
       onArrow: arrows.add,
-      resolveArrow: (arrow) => arrow.geometry,
       onShape: shapes.add,
       onFrame: frames.add,
       onMarquee: () {},
-      snapArrow: (position) {
-        snapSamples.add(position);
-        return snapArrow(position);
-      },
-      removeElements: (ids) {
-        final batch = ids.toList();
-        removalBatches.add(batch);
-        session.remove(batch);
-      },
     );
   });
   tearDown(() {
@@ -116,18 +94,21 @@ void main() {
     session.dispose();
   });
 
-  testWidgets('arrow snapping receives only accepted samples in canvas coordinates', (tester) async {
+  test('arrow ends snap in canvas coordinates at a fixed distance on screen', () {
     viewport.zoom = 2;
     input.chooseTool(CanvasTool.arrow);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    Offset end() => (input.gesture! as ArrowGesture).preview.geometry.end;
     input
-      ..pointerDown(pointer.down(const Offset(50, 60), buttons: kSecondaryButton))
-      ..pointerUp(pointer.up())
-      ..pointerDown(pointer.down(const Offset(50, 60), buttons: kPrimaryButton))
-      ..pointerMove(pointer.move(const Offset(100, 80)));
-    expect((input.gesture! as ArrowGesture).preview.geometry.end, const Offset(50, 40));
+      ..pointerDown(pointer.down(const Offset(390, 100), buttons: kPrimaryButton))
+      ..pointerMove(pointer.move(const Offset(214, 100)));
+    expect(end(), const Offset(107, 50), reason: '14 pixels away from the target on screen');
+    input.pointerMove(pointer.move(const Offset(210, 100)));
+    expect(end(), const Offset(100, 50));
     input.pointerUp(pointer.up());
-    expect(snapSamples, const [Offset(25, 30), Offset(50, 40), Offset(50, 40)]);
+    expect(arrows.single.start, const Offset(200, 50));
+    expect(arrows.single.startAttachment, const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left));
+    expect(arrows.single.endAttachment, const ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.right));
   });
 
   group('drawing gestures', () {
@@ -345,53 +326,44 @@ void main() {
     }
 
     test('RMB presses pin controls and LMB release commits while RMB remains held', () {
-      const snap = (attachment: ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.left), position: Offset(30, 0));
-      const releaseSnap = (
-        attachment: ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left),
-        position: Offset(90, 0),
-      );
-      snapArrow = (position) => switch (position.dx) {
-        0 => null,
-        > 100 => releaseSnap,
-        _ => snap,
-      };
+      const start = Offset(0, 200);
       input.chooseTool(CanvasTool.arrow);
       final pointer = TestPointer(1, PointerDeviceKind.mouse);
-      input.pointerDown(pointer.down(Offset.zero));
+      input.pointerDown(pointer.down(start));
       ArrowPreview preview() => (input.gesture! as ArrowGesture).preview;
       void move(Offset position, int buttons) => input.pointerMove(pointer.move(position, buttons: buttons));
 
-      move(const Offset(40, 60), kPrimaryButton);
-      move(const Offset(40, 60), kPrimaryButton | kSecondaryButton);
+      move(const Offset(50, 105), kPrimaryButton);
+      move(const Offset(50, 105), kPrimaryButton | kSecondaryButton);
       final snapshot = preview().geometry;
-      expect(snapshot.end, snap.position);
-      expect(snapshot.controls, const [Offset(40, 60)]);
+      expect(snapshot.end, const Offset(50, 100));
+      expect(snapshot.controls, const [Offset(50, 105)]);
       expect(preview().showControls, isTrue);
-      move(const Offset(70, 80), kPrimaryButton | kSecondaryButton);
+      move(const Offset(70, 180), kPrimaryButton | kSecondaryButton);
       expect(preview().geometry.controls, snapshot.controls);
-      move(const Offset(70, 80), kPrimaryButton);
+      move(const Offset(70, 180), kPrimaryButton);
       expect(arrows, isEmpty);
-      move(const Offset(70, 80), kPrimaryButton | kSecondaryButton);
-      expect(preview().geometry.controls, const [Offset(40, 60), Offset(70, 80)]);
-      expect(snapshot.controls, const [Offset(40, 60)]);
-      move(const Offset(120, 20), kSecondaryButton);
+      move(const Offset(70, 180), kPrimaryButton | kSecondaryButton);
+      expect(preview().geometry.controls, const [Offset(50, 105), Offset(70, 180)]);
+      expect(snapshot.controls, const [Offset(50, 105)]);
+      move(const Offset(250, 108), kSecondaryButton);
       expect(input.gesture, isNull);
       expect(arrows, hasLength(1));
-      expect(arrows.single.end, releaseSnap.position);
-      expect(arrows.single.endAttachment, releaseSnap.attachment);
-      expect(arrows.single.controls, const [Offset(40, 60), Offset(70, 80)]);
-      move(const Offset(150, 20), kSecondaryButton);
+      expect(arrows.single.end, const Offset(250, 100));
+      expect(arrows.single.endAttachment, const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.bottom));
+      expect(arrows.single.controls, const [Offset(50, 105), Offset(70, 180)]);
+      move(const Offset(250, 150), kSecondaryButton);
       input.pointerUp(pointer.up());
       expect(arrows, hasLength(1));
-      expect(arrows.single.end, releaseSnap.position);
+      expect(arrows.single.end, const Offset(250, 100));
 
       // The next arrow starts without the bends of the last one.
       input
-        ..pointerDown(pointer.down(Offset.zero, buttons: kPrimaryButton))
-        ..pointerMove(pointer.move(const Offset(0, 100)));
+        ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
+        ..pointerMove(pointer.move(const Offset(0, 300)));
       expect(preview().showControls, isFalse);
       input.pointerUp(pointer.up());
-      expect(arrows.last.controls, [arrowControlPoint(start: Offset.zero, end: const Offset(0, 100))]);
+      expect(arrows.last.controls, [arrowControlPoint(start: start, end: const Offset(0, 300))]);
     });
   });
 
@@ -499,6 +471,10 @@ void main() {
       endAttachment: const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left),
     );
     session.insert([arrow]);
+    final snapshots = <List<String>>[];
+    session.documentChanges.addListener(
+      () => snapshots.add([for (final value in session.document.elements) value.id]),
+    );
     viewport.hits = (position) => [if (position.dx < 100) 'a' else 'b'];
     input.chooseTool(CanvasTool.eraser);
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
@@ -506,9 +482,9 @@ void main() {
       ..pointerDown(pointer.down(const Offset(50, 50)))
       ..pointerMove(pointer.move(const Offset(250, 50)))
       ..pointerUp(pointer.up());
-    expect(removalBatches, [
-      ['a'],
-      ['b'],
+    expect(snapshots, [
+      ['b', 'arrow'],
+      ['arrow'],
     ]);
     final survivor = session.document.elements.single as ArrowElementData;
     expect(survivor.id, 'arrow');
@@ -1337,9 +1313,17 @@ void main() {
     }
   });
 
-  test('interrupted or replaced presses cannot drop into a later gesture', () {
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    for (final interrupt in [true, false]) {
+  for (final interrupt in [true, false]) {
+    test('${interrupt ? 'an interrupted' : 'a replaced'} press cannot drop into a later gesture', () {
+      session.insert([
+        const FrameElementData(
+          id: 'frame',
+          position: Offset(-500, -500),
+          size: Size(2000, 2000),
+          color: ExactColor(0xff000000),
+        ),
+      ]);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
       final old = input.target('a')
         ..pointerDown(pointer.down(Offset.zero))
         ..move(const Offset(10, 0));
@@ -1357,11 +1341,10 @@ void main() {
       expect(input.moving, {'b'});
       input.pointerUp(pointer.up());
       next.finish();
-      expect(drops.single, {'b'});
-      drops.clear();
-    }
-    expect((session.element('a')! as ShapeElementData).position, const Offset(20, 0));
-  });
+      expect(session.members('frame').map((value) => value.id), ['b']);
+      expect((session.element('a')! as ShapeElementData).position, const Offset(10, 0));
+    });
+  }
 
   test('an old completion cannot split a newer target transform', () {
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
@@ -1738,31 +1721,6 @@ void _rawTargetClick(CanvasInput input, TestPointer pointer, String id, Offset p
     ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
   // A recognizer reports the click after the raw release, if its press still counts.
   if (press?.current == true) target.activate();
-}
-
-class _Viewport implements CanvasInputViewport {
-  final deltas = <Offset>[];
-  Iterable<String> Function(Offset) hits = (_) => const [];
-  int ends = 0;
-  double zoom = 1;
-  @override
-  double get scale => zoom;
-  @override
-  Offset screenToCanvas(Offset position) => position / zoom;
-  @override
-  Offset globalToScreen(Offset position) => position;
-  @override
-  Iterable<String> overlapping(Rect rect) => ['b'];
-  @override
-  Iterable<String> hitTest(Offset position) => hits(position);
-  @override
-  void startPan(Offset position) {}
-  @override
-  void stopAnimation() {}
-  @override
-  void updatePan(Offset position, Offset delta) => deltas.add(delta);
-  @override
-  void endPan(Velocity velocity) => ends++;
 }
 
 Future<void> _doubleClick(

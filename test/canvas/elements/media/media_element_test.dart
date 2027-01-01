@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_source.dart';
+import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_link_card.dart';
 import 'package:elseplane/canvas/elements/media/media_resources.dart';
@@ -661,6 +662,60 @@ void main() {
       expect(find.byKey(const ValueKey('media-block-handle')), findsOneWidget);
     });
   }
+
+  testWidgets('the link field shows one line at any text size, and its arrow and frame follow its height', (
+    tester,
+  ) async {
+    final document = mediaDocument(
+      MediaElementData(id: 'media', position: const Offset(120, 150), width: 480, url: ''),
+    );
+    await pumpCanvas(
+      tester,
+      TestLibraryStore(
+        document.copyWith(
+          elements: [
+            ...document.elements,
+            ArrowElementData(
+              id: 'arrow',
+              start: const Offset(100, 400),
+              controls: const [Offset(200, 300)],
+              end: const Offset(300, 300),
+              color: defaultCanvasColor,
+              strokeStyle: ArrowStrokeStyle.solid,
+              strokeWidth: 2,
+              endAttachment: const ArrowAttachment(targetId: 'media', side: ArrowAnchorSide.bottom),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final model = mediaBlock(tester);
+    final session = model.session;
+    final panel = find.byKey(const ValueKey('media-url-panel'));
+    final editable = find.descendant(of: panel, matching: find.byType(EditableText));
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    for (final (scale, bold) in [(1.0, false), (2.0, false), (2.0, true)]) {
+      tester.platformDispatcher
+        ..textScaleFactorTestValue = scale
+        ..accessibilityFeaturesTestValue = FakeAccessibilityFeatures(boldText: bold);
+      await tester.pumpAndSettle();
+      // One line of 18, scaled, between two paddings of 8.
+      final height = scale == 1 ? 48.0 : 52.0;
+      expect(tester.getSize(panel), Size(480, height));
+      expect(tester.getSize(editable).height, 18 * scale);
+      expect(tester.widget<ArrowElementView>(find.byType(ArrowElementView)).geometry.end, Offset(360, 150 + height));
+      expect(session.layout.frameAround([model.data]).height, greaterThanOrEqualTo(height + 64));
+    }
+
+    await tester.tap(panel, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.enterText(editable, 'not a link ' * 30);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(panel), const Size(480, 52));
+    expect(tester.state<EditableTextState>(editable).renderEditable.maxScrollExtent, greaterThan(0));
+    await pumpPastSave(tester);
+  });
 
   testWidgets('media picker opens on one click and cancellation preserves content', (tester) async {
     final model = await _pumpMedia(tester, unusableMediaSource);

@@ -19,7 +19,6 @@ import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/elements/text/text_tool_settings.dart';
 import 'package:elseplane/canvas/geometry/arrow_geometry.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
-import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_clipboard.dart';
@@ -319,7 +318,6 @@ void main() {
       String? payload;
       final clipboard = _clipboard(
         session,
-        boundsOf: (value) => (value as TextElementData).position & value.size,
         writeClipboardText: (text) async => payload = text,
         readClipboard: () async => (text: payload, file: null),
       );
@@ -351,19 +349,13 @@ void main() {
     test('copy captures effective arrow points and remaps $targetCount copied targets', () async {
       final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]));
       final projected = ArrowGeometry(
-        start: const Offset(200, 100),
+        start: const Offset(380, 340),
         controls: _boundArrow.controls,
-        end: const Offset(300, 100),
+        end: const Offset(500, 340),
       );
       String? payload;
       final clipboard = _clipboard(
         session,
-        boundsOf: (value) => switch (value) {
-          final ArrowElementData arrow => arrow.bounds,
-          final ShapeElementData shape => shape.position & shape.size,
-          _ => throw ArgumentError('Unexpected element'),
-        },
-        resolveArrow: (_) => projected,
         writeClipboardText: (text) async => payload = text,
         readClipboard: () async => (text: payload, file: null),
       );
@@ -409,6 +401,32 @@ void main() {
     });
   }
 
+  for (final (height, center) in [(48.0, const Offset(240, 24)), (52.0, const Offset(240, 26))]) {
+    test('a link field $height high is pasted with its middle at the pointer, and a frame with its body', () async {
+      const frame = FrameElementData(
+        id: 'frame',
+        position: Offset(1000, 1000),
+        size: Size(400, 300),
+        color: defaultCanvasColor,
+      );
+      final field = MediaElementData(id: 'field', position: Offset.zero, width: 480, url: '');
+      final session = testSession(_emptyDocument)..setUrlPanelHeight(height);
+      for (final (value, middle) in [(field, center), (frame, const Offset(200, 150))]) {
+        final clipboard = _clipboard(
+          session,
+          readClipboard: () async => (text: encodeCanvasClipboard([value]), file: null),
+        );
+        await clipboard.paste(null, position: const Offset(3000, 2000));
+        final pasted = session.element(session.selectedIds.single)!;
+        expect(switch (pasted) {
+          MediaElementData(:final position) || FrameElementData(:final position) => position,
+          _ => null,
+        }, const Offset(3000, 2000) - middle);
+        session.setSelection(const []);
+      }
+    });
+  }
+
   for (final (defect, change) in <(String, void Function(Map<String, Object?>))>[
     ('a missing arrow target', (json) => (json['elements']! as List).add(_boundArrow.toJson())),
     ('the previous version', (json) => json['version'] = canvasClipboardVersion - 1),
@@ -439,14 +457,7 @@ void main() {
     final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]))
       ..setSelection(['a']);
     final write = Completer<void>();
-    final clipboard = _clipboard(
-      session,
-      writeClipboardText: (_) => write.future,
-      removeElements: (ids) {
-        final target = session.element('a')! as ShapeElementData;
-        session.remove(ids, resolvedEnds: {'arrow': (start: (target.position & target.size).centerRight, end: null)});
-      },
-    );
+    final clipboard = _clipboard(session, writeClipboardText: (_) => write.future);
     final cut = clipboard.copy(null, cut: true);
     session.move(['a'], const Offset(40, 0));
     final beforeCut = session.document;
@@ -1515,7 +1526,7 @@ void main() {
         await clipboard.paste(null, position: point);
       }
       final pdf = session.document.elements.whereType<MediaElementData>().single;
-      final bounds = elementBounds(pdf, codeTitleHeight: elementTitleHeight, mediaSize: mediaBlockSize(pdf));
+      final bounds = elementBounds(pdf, codeTitleHeight: elementTitleHeight, mediaSize: Size.zero);
       expect(bounds.center, point);
       expect(pdfDefaultSize.center(pdf.position).dy, inside ? 299 : 301);
       expect(pdf.frameId, inside ? 'f' : null);
@@ -1554,13 +1565,10 @@ CanvasClipboard _clipboard(
   bool Function()? editing,
   bool Function()? pressing,
   double Function()? scale,
-  Rect Function(CanvasElementData)? boundsOf,
   double mediaWidth = 100,
   void Function(String)? onError,
   Future<CanvasClipboardSnapshot> Function()? readClipboard,
   Future<void> Function(String)? writeClipboardText,
-  ArrowGeometry Function(ArrowElementData)? resolveArrow,
-  void Function(Iterable<String>)? removeElements,
 }) => CanvasClipboard(
   session: session,
   attachments: Attachments(attachments ?? TestAttachmentStore()),
@@ -1571,19 +1579,10 @@ CanvasClipboard _clipboard(
   scale: scale ?? () => 1,
   screenToCanvas: (position) => position,
   viewportSize: () => const Size(800, 600),
-  boundsOf:
-      boundsOf ??
-      (value) => elementBounds(
-        value,
-        codeTitleHeight: elementTitleHeight,
-        mediaSize: value is MediaElementData ? mediaBlockSize(value) : Size.zero,
-      ),
   mediaWidth: mediaWidth,
   onError: onError ?? fail,
   readClipboard: readClipboard,
   writeClipboardText: writeClipboardText,
-  resolveArrow: resolveArrow,
-  removeElements: removeElements,
 );
 
 Future<void> _openMenu(WidgetTester tester, Offset position) async {

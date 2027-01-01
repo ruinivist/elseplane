@@ -8,6 +8,7 @@ import 'package:elseplane/canvas/elements/frame/frame_preview.dart';
 import 'package:elseplane/canvas/elements/pen/pen_preview.dart';
 import 'package:elseplane/canvas/elements/shape/shape_element_view.dart';
 import 'package:elseplane/canvas/elements/shape/shape_preview.dart';
+import 'package:elseplane/canvas/geometry/canvas_layout.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/canvas/view/canvas_view.dart';
 import 'package:elseplane/canvas/view/element_transform_controls.dart';
@@ -264,11 +265,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(auto(), initial);
 
-    session.arrange(['box'], ['box', 'other', 'arrow']);
+    session.arrange({'box'}, ArrangeAction.back);
     await tester.pumpAndSettle();
     expect(enabled('Send to Back'), isFalse);
     expect(enabled('Bring to Front'), isTrue);
-    session.arrange(['box'], ['other', 'arrow', 'box']);
+    session.arrange({'box'}, ArrangeAction.front);
     await tester.pumpAndSettle();
     expect(enabled('Send to Back'), isTrue);
     expect(enabled('Bring to Front'), isFalse);
