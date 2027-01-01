@@ -1,6 +1,8 @@
 // Defines what can own the pointer between a press and its end.
 // CanvasInput holds at most one gesture and drops it when it ends.
 
+import 'dart:ui';
+
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:flutter/gestures.dart';
 
@@ -64,6 +66,11 @@ final class WidgetGesture extends ActiveGesture {
   final pendingDrop = <String, Object?>{};
   Offset pendingMove = Offset.zero;
   bool transforming = false;
+
+  /// The body of a resized object before the first change, and how far its corner has moved since, in canvas units.
+  /// Nothing else is kept, because an image can get its real proportions during the drag.
+  Rect? resizeStart;
+  Offset resizeDelta = Offset.zero;
 }
 
 /// A press on the options panel, whose sliders and color fields report edits until the release.

@@ -107,8 +107,6 @@ class MediaResources extends ElementResources<MediaElementData> {
   @override
   Size get canvasSize => mediaBlockSize(data, urlPanelHeight: urlPanelHeight);
 
-  double? get aspectRatio => data.pdf != null || isLink || hasImage ? canvasSize.width / canvasSize.height : null;
-
   // ---------- Image updates ----------
 
   /// Applies the typed link as its own undo step.

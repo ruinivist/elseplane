@@ -59,6 +59,10 @@ A new drag needs one class and one line in the tool switch. A canceled gesture
 cannot leak state into the next one. Previews listen to the gesture, so samples
 do not notify every widget that watches `CanvasInput`.
 
+A `WidgetGesture` keeps the body of a resized object from before the drag and the
+total movement, so the corner returns under the pointer after going past the
+minimum size.
+
 This covers the tool lookup and the drawing, selection and eraser parts of
 [ADR 0004](0004-delegate-canvas-input-behavior.md), with short-lived gestures
 instead of its long-lived tools, and its question of who recognizes double-clicks.

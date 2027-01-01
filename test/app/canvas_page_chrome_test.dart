@@ -107,9 +107,9 @@ void main() {
     for (final (id, change) in <(String, VoidCallback)>[
       ('shape', () => session.setMarkdown('shape', 'Longer label')),
       ('text', () => session.setMarkdown('text', '# Changed')),
-      ('text', () => session.resize('text', const Offset(20, 20))),
+      ('text', () => session.resizeBy('text', const Offset(20, 20))),
       ('code', () => session.setCodeSource('code', 'changed')),
-      ('code', () => session.resize('code', const Offset(120, 60))),
+      ('code', () => session.resizeBy('code', const Offset(120, 60))),
     ]) {
       session.setSelection([id]);
       await tester.pumpAndSettle();

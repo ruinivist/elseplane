@@ -210,7 +210,7 @@ void main() {
     expect(view().geometry.end.dx, closeTo(660, 1e-6));
     expect(view().geometry.end.dy, closeTo(340, 1e-6));
 
-    session.resize(text.id, const Offset(0, 80));
+    session.resizeBy(text.id, const Offset(0, 80));
     await tester.pumpAndSettle();
     expect(view().geometry.start, const Offset(190, 430));
     expect(view().geometry.controls, arrow.controls);

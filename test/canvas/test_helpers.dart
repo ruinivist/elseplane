@@ -337,6 +337,11 @@ MediaResources testMediaModel(MediaElementData data, AttachmentStore store, {htt
 ElementFixture<ArrowElementData> testArrowFixture(ArrowElementData data) =>
     ElementFixture(_elementSession(data), data.id);
 
+extension SessionFixture on EditorSession {
+  /// Resizes from the current size, as a whole drag does.
+  void resizeBy(String id, Offset delta) => resize(id, layout.body(element(id)!), delta);
+}
+
 /// Sets up editor fixtures through the same operations used by presentation.
 /// Keeps tests from writing presentation snapshots directly.
 extension CanvasModelFixture on ElementResources {
@@ -352,7 +357,7 @@ extension CanvasModelFixture on ElementResources {
       session.editOption<TextElementData>(data.id, (text) => text.copyWith(style: style), starts: false, ends: false);
   void setSize(Size size) {
     final current = (data as CodeElementData).size;
-    session.resize(data.id, Offset(size.width - current.width, size.height - current.height));
+    session.resizeBy(data.id, Offset(size.width - current.width, size.height - current.height));
   }
 }
 

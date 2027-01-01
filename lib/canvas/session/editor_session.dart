@@ -463,16 +463,6 @@ class EditorSession extends ChangeNotifier {
 
   void setFrameName(String id, String name) => _change([id], (v) => (v as FrameElementData).copyWith(name: name));
 
-  void resizeFrame(String id, Offset delta) => _transform([id], (v) {
-    final f = v as FrameElementData;
-    return f.copyWith(
-      size: Size(
-        (f.size.width + delta.dx).clamp(frameMinimumSize.width, double.infinity),
-        (f.size.height + delta.dy).clamp(frameMinimumSize.height, double.infinity),
-      ),
-    );
-  });
-
   void fitFrame(String id) {
     final frame = element(id);
     if (frame is! FrameElementData || frame.locked) return;
@@ -649,10 +639,9 @@ class EditorSession extends ChangeNotifier {
     );
   }
 
-  void resize(String id, Offset delta) => _transform([id], (value) => resizeElement(value, delta), promote: true);
-
-  void resizeMedia(String id, Offset delta, double aspectRatio) =>
-      _transform([id], (value) => resizeMediaElement(value as MediaElementData, delta, aspectRatio), promote: true);
+  /// Resizes from the body [start], whose bottom right corner has moved by [delta] canvas units.
+  void resize(String id, Rect start, Offset delta) =>
+      _transform([id], (value) => resizeElement(value, start, delta), promote: true);
 
   void rotate(String id, double angle) =>
       _transform([id], (value) => (value as RotatingMemberData).copyWith(rotation: angle), promote: true);

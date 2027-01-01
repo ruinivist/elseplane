@@ -100,9 +100,7 @@ void main() {
         final turned = value.copyWith(rotation: rotation);
         // The second drag goes past the minimum size.
         for (final delta in const [Offset(60, 80), Offset(-900, -900)]) {
-          final resized = turned is MediaElementData
-              ? resizeMediaElement(turned, delta, size.aspectRatio)
-              : resizeElement(turned, delta) as RotatingMemberData;
+          final resized = resizeElement(turned, position & size, delta) as RotatingMemberData;
           expect(resized, isNot(turned));
           expect(
             (topLeft(resized) - topLeft(turned)).distance,
@@ -115,12 +113,16 @@ void main() {
   });
 
   test('media resizing clamps at 200px and allows growth', () {
-    final shrunk = resizeMediaElement(
-      MediaElementData(id: 'media', position: Offset.zero, width: 300, url: 'https://example.com/image.png'),
-      const Offset(-200, -200),
-      1,
+    final image = MediaElementData(
+      id: 'media',
+      position: Offset.zero,
+      width: 300,
+      url: 'https://example.com/image.png',
+      aspectRatio: 1,
     );
-    expect(shrunk.width, 200);
-    expect(resizeMediaElement(shrunk, const Offset(100, 100), 1).width, 300);
+    double resized(double by) =>
+        (resizeElement(image, Offset.zero & const Size.square(300), Offset(by, by)) as MediaElementData).width;
+    expect(resized(-200), 200);
+    expect(resized(100), 400);
   });
 }

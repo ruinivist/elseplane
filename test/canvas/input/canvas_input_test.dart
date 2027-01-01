@@ -1,6 +1,8 @@
 // Verifies pointer ownership, cancellation, and tool routing over canvas objects.
 // Uses a measured viewport substitute and focused canvas integration.
 
+import 'dart:math' as math;
+
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
@@ -1151,7 +1153,7 @@ void main() {
       for (final dragged in [true, false]) {
         session.editField(field);
         final handle = input.target('a')..pointerDown(pointer.down(Offset.zero), control: true);
-        if (dragged) handle.transform(() => session.resize('a', const Offset(10, 0)));
+        if (dragged) handle.resize(const Offset(10, 0));
         input.pointerUp(pointer.up());
         handle.finish();
         expect(session.editing, isNull);
@@ -1212,6 +1214,73 @@ void main() {
       expect(session.editing, isNull);
       expect(session.selectedIds, isEmpty);
       expect((input.gesture! as MarqueeGesture).ids, {'b'});
+    });
+  });
+
+  group('a resize', () {
+    late TestPointer pointer;
+    setUp(() {
+      pointer = TestPointer(1, PointerDeviceKind.mouse);
+      session.insert([
+        const FrameElementData(
+          id: 'frame',
+          position: Offset(400, 0),
+          size: Size(300, 200),
+          color: ExactColor(0xff000000),
+        ),
+        (session.element('a')! as ShapeElementData).copyWith(
+          id: 'turned',
+          position: const Offset(0, 300),
+          rotation: math.pi / 2,
+        ),
+        MediaElementData(
+          id: 'image',
+          position: const Offset(400, 300),
+          width: 400,
+          url: 'https://example.com/image.png',
+        ),
+      ]);
+    });
+
+    Rect body(String id) => session.layout.body(session.element(id)!);
+    CanvasInputTarget press(String id) => input.target(id)..pointerDown(pointer.down(Offset.zero), control: true);
+    void release(CanvasInputTarget handle) {
+      input.pointerUp(pointer.up());
+      handle.finish();
+    }
+
+    // Each ends with its handle 40 to the right and 30 below where it was.
+    for (final (id, resized) in [
+      ('a', const Rect.fromLTWH(0, 0, 140, 130)),
+      ('frame', const Rect.fromLTWH(400, 0, 340, 230)),
+      // Turned by 90 degrees, its width points down and its height to the left. Its top right corner stays.
+      ('turned', Rect.fromCenter(center: const Offset(70, 365), width: 130, height: 60)),
+      // At 4:3, a handle moved by (40, 30) is on the diagonal.
+      ('image', const Rect.fromLTWH(400, 300, 440, 330)),
+    ]) {
+      test('of $id past its minimum brings the corner back under the pointer after a zoom', () {
+        final handle = press(id)
+          ..resize(const Offset(-500, -500))
+          ..resize(const Offset(-100, 200));
+        viewport.zoom = 2;
+        handle.resize(const Offset(1280, 660));
+        release(handle);
+        expect(body(id), rectMoreOrLessEquals(resized, epsilon: 1e-9));
+      });
+    }
+
+    test('keeps the shape of an image that loads meanwhile, also after Escape', () {
+      final before = body('image');
+      final handle = press('image')..resize(const Offset(40, 30));
+      session.setMediaAspectRatio('image', 2);
+      handle.resize(const Offset(40, 10));
+      expect(body('image'), rectMoreOrLessEquals(const Rect.fromLTWH(400, 300, 480, 240), epsilon: 1e-9));
+
+      input.cancelGesture();
+      expect(body('image'), before.topLeft & const Size(400, 200));
+      expect((session.element('image')! as MediaElementData).aspectRatio, 2);
+      session.undo();
+      expect(session.element('image'), isNull, reason: 'the canceled drag left no step');
     });
   });
 

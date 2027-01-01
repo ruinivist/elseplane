@@ -502,7 +502,8 @@ Implemented on web and Linux desktop. See the [verification record](../archive/p
   bounds belongs to whatever is below.
 - While a menu or file picker is open, Escape follows that surface's dismissal
   rules first.
-- Resizing affects one block.
+- Resizing affects one block. Past the minimum size the corner waits until the pointer
+  comes back to it.
 - Movement remains aligned with screen direction under canvas zoom and element rotation. Screen deltas are converted to canvas coordinates before persistence.
 - Transform controls rotate with their block and remain anchored to its top-left corner.
 - An unmodified vertical mouse wheel over a text block, code block, PDF viewport, or shape

@@ -28,7 +28,6 @@ import 'package:elseplane/canvas/geometry/frame_geometry.dart';
 import 'package:elseplane/canvas/geometry/hit_test.dart';
 import 'package:elseplane/canvas/geometry/shape_geometry.dart';
 import 'package:elseplane/canvas/geometry/title_geometry.dart';
-import 'package:elseplane/canvas/geometry/transforms.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
@@ -84,11 +83,10 @@ typedef _ElementRenderState = ({
 });
 
 typedef _ResizeHandleSpec = ({
-  Offset corner,
+  Offset inset,
   String key,
   String semanticLabel,
   bool showCornerSurface,
-  Drag Function(CanvasInputTarget target) startDrag,
 });
 
 /// Where the open context menu was opened, and the interaction state it closes with.
@@ -752,35 +750,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   // ---------- Element transforms ----------
 
   void _moveSelectedChildren(CanvasElementData model, Offset delta) => _target(model).move(delta);
-
-  void _resizeElement(CanvasElementData model, Offset screenDelta) {
-    if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
-    _target(model).transform(() => _session.resize(model.id, _localTransformDelta(_rotation(model), screenDelta)));
-  }
-
-  void _resizeMedia(MediaElementData model, Offset screenDelta) {
-    if (_canvasInputBlocked ||
-        !_documentLoaded ||
-        _session.element(model.id) == null ||
-        (_resources[model.id]! as MediaResources).aspectRatio == null) {
-      return;
-    }
-    _target(model).transform(
-      () => _session.resizeMedia(
-        model.id,
-        _localTransformDelta(_rotation(model), screenDelta),
-        (_resources[model.id]! as MediaResources).aspectRatio!,
-      ),
-    );
-  }
-
-  Offset _localTransformDelta(double rotation, Offset screenDelta) =>
-      screenDeltaToLocal(screenDelta, scale: _canvasController.scale, rotation: rotation);
-
-  void _rotateElement(CanvasElementData model, double angle) {
-    if (_canvasInputBlocked || !_documentLoaded || _session.element(model.id) == null) return;
-    _target(model).transform(() => _session.rotate(model.id, angle));
-  }
 
   Offset _elementCenter(CanvasElementData model) {
     final renderObject = _selectionKeys[model.id]?.currentContext?.findRenderObject();
@@ -1512,44 +1481,36 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Rendering ----------
 
-  _ResizeHandleSpec? _resizeHandleSpec(CanvasElementData anchor, Offset bodyOffset) => switch (anchor) {
-    final TextElementData text => (
-      corner: text.size.bottomRight(const Offset(-2, -2)),
+  _ResizeHandleSpec? _resizeHandleSpec(CanvasElementData anchor) => switch (anchor) {
+    TextElementData() => (
+      inset: const Offset(2, 2),
       key: 'text-block-resize-handle',
       semanticLabel: 'Resize text block',
       showCornerSurface: false,
-      startDrag: (target) => CallbackDrag((delta) => _resizeElement(text, delta), onEnd: target.finish),
     ),
-    final CodeElementData code => (
-      corner: bodyOffset + Offset(code.size.width, code.size.height),
+    CodeElementData() => (
+      inset: Offset.zero,
       key: 'code-block-resize-handle',
       semanticLabel: 'Resize code block',
       showCornerSurface: false,
-      startDrag: (target) => CallbackDrag((delta) => _resizeElement(code, delta), onEnd: target.finish),
     ),
-    final ShapeElementData shape => (
-      corner: Offset(shape.size.width, shape.size.height),
+    ShapeElementData() => (
+      inset: Offset.zero,
       key: 'shape-resize-handle',
       semanticLabel: 'Resize shape',
       showCornerSurface: false,
-      startDrag: (target) => CallbackDrag((delta) => _resizeElement(shape, delta), onEnd: target.finish),
     ),
-    final FrameElementData frame => (
-      corner: bodyOffset + Offset(frame.size.width, frame.size.height),
+    FrameElementData() => (
+      inset: Offset.zero,
       key: 'frame-resize-handle',
       semanticLabel: 'Resize frame',
       showCornerSurface: false,
-      startDrag: (target) => CallbackDrag(
-        (delta) => target.transform(() => _session.resizeFrame(frame.id, delta / scale)),
-        onEnd: target.finish,
-      ),
     ),
-    final MediaElementData media when (_resources[media.id] as MediaResources?)?.aspectRatio != null => (
-      corner: bodyOffset + (_resources[media.id]! as MediaResources).canvasSize.bottomRight(Offset.zero),
+    MediaElementData() when _canRotate(anchor) => (
+      inset: Offset.zero,
       key: 'media-resize-handle',
       semanticLabel: 'Resize media',
       showCornerSurface: true,
-      startDrag: (target) => CallbackDrag((delta) => _resizeMedia(media, delta), onEnd: target.finish),
     ),
     _ => null,
   };
@@ -1564,7 +1525,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         CodeElementData() => Offset(0, layout.childSize.height - anchor.size.height),
         _ => Offset.zero,
       };
-      final handleSpec = _resizeHandleSpec(anchor, bodyOffset);
+      final handleSpec = _resizeHandleSpec(anchor);
       final target = _target(anchor);
       return Positioned.fill(
         child: Stack(
@@ -1603,7 +1564,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                               rotation: _rotation(anchor),
                               onMove: (delta) => _moveSelectedChildren(anchor, delta),
                               onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
-                              onRotate: _canRotate(anchor) ? (angle) => _rotateElement(anchor, angle) : null,
+                              onRotate: _canRotate(anchor)
+                                  ? (angle) => target.transform(() => _session.rotate(anchor.id, angle))
+                                  : null,
                               onDelete: () => _input.runCommand(() => _session.delete([anchor.id])),
                               onTransformEnd: target.finish,
                               rotationCenter: () => _elementCenter(anchor),
@@ -1623,7 +1586,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                 child: Transform(
                   transform: layout.childPaintTransform,
                   child: Transform.translate(
-                    offset: handleSpec.corner,
+                    offset: bodyOffset + _session.layout.body(anchor).size.bottomRight(-handleSpec.inset),
                     child: FractionalTranslation(
                       translation: const Offset(-1, -1),
                       child: AnimatedSwitcher(
@@ -1647,7 +1610,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                                     key: ValueKey(handleSpec.key),
                                     semanticLabel: handleSpec.semanticLabel,
                                     showCornerSurface: handleSpec.showCornerSurface,
-                                    gestures: canvasDragGestures(context, (_) => handleSpec.startDrag(target)),
+                                    gestures: canvasDragGestures(
+                                      context,
+                                      (_) => CallbackDrag(target.resize, onEnd: target.finish),
+                                    ),
                                   ),
                                 ),
                               )

@@ -396,7 +396,7 @@ void main() {
     media
       ..moveBy(const Offset(10, 20))
       ..rotate(0.3)
-      ..session.resizeMedia(media.data.id, const Offset(50, 50), media.aspectRatio!);
+      ..session.resizeBy(media.data.id, const Offset(50, 50));
     await _shortcut(tester);
     expect(media.data.position, const Offset(200, 200));
     expect(media.rotation, 0);

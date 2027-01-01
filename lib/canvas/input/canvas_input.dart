@@ -667,6 +667,14 @@ class CanvasInputTarget {
     if (input._beginTransform(gesture)) edit();
   }
 
+  /// Moves the bottom right corner with the pointer, also if the canvas zooms during the drag.
+  void resize(Offset screenDelta) => transform(() {
+    final gesture = _sequence! as WidgetGesture;
+    final session = input.session;
+    final start = gesture.resizeStart ??= session.layout.body(session.element(id)!);
+    session.resize(id, start, gesture.resizeDelta += screenDelta / input.viewport.scale);
+  });
+
   void cancel() => _finish(commit: false);
 
   void finish() => _finish(commit: true);

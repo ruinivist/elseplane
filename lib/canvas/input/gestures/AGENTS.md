@@ -36,6 +36,9 @@ behavior.
   moves, through `CanvasInputTarget.activate`, `move` and `transform`. Those also
   end typing and select the element, so don't do either from a widget or by
   element type.
+- `CanvasInputTarget.resize` resizes every kind of object from its body at the first
+  change and the total movement in canvas units. `WidgetGesture` keeps both. Never
+  keep the whole element, which can change during the drag.
 - `ToggleGesture` owns every press on an element or handle with Ctrl or Cmd held.
   `CanvasInput` starts it, because elements ignore the pointer then.
 - A press is inside the open field only if `CanvasFieldRegion` reports it first.

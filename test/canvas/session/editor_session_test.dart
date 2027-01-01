@@ -189,8 +189,8 @@ void main() {
     session
       ..toggleLock({id})
       ..move(['a', id, 'c'], const Offset(5, 5))
-      ..resizeFrame(id, const Offset(70, 70))
-      ..resize('a', const Offset(20, 20))
+      ..resize(id, f.position & f.size, const Offset(70, 70))
+      ..resize('a', Offset.zero & const Size(100, 100), const Offset(20, 20))
       ..transfer({'a'}, null);
     expect(session.element('a'), before.elements[1]);
     expect((session.element(id)! as FrameElementData).size, f.size);

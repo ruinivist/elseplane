@@ -78,7 +78,8 @@ void main() {
       (json['pdf']! as Map).addAll(edit);
       expect(() => MediaElementData.fromJson(json), throwsFormatException);
     }
-    final resized = resizeMediaElement(block, const Offset(50, -20), 1);
+    final resized =
+        resizeElement(block, block.position & const Size(400, 320), const Offset(50, -20)) as MediaElementData;
     expect((resized.width, resized.pdf!.height), (450, 300));
     expect(resized.pdf!.position, block.pdf!.position);
   });
@@ -241,7 +242,7 @@ void main() {
     expect(scrollbar, findsOneWidget);
     expect(tester.getTopRight(scrollbar).dx, tester.getTopRight(find.byType(PdfReader)).dx);
     positionNotifications = 0;
-    model.session.resizeMedia('pdf', const Offset(-60, 40), 1);
+    model.session.resizeBy('pdf', const Offset(-60, 40));
     await tester.pumpAndSettle();
     expect(model.data.pdf!.position, (page: beforeZoom.page, offset: beforeZoom.offset, zoom: 1.25));
     expect(positionNotifications, 1);

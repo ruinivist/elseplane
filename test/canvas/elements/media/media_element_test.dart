@@ -1047,7 +1047,7 @@ void main() {
       expect(panel.top, greaterThan(image.bottom));
     }
 
-    model.session.resizeMedia('media', const Offset(100, 50), 2);
+    model.session.resizeBy('media', const Offset(100, 50));
     await tester.pumpAndSettle();
     expect(model.data.width, greaterThan(mediaUrlPanelMinimumWidth));
     expect(tester.getSize(find.byKey(const ValueKey('media-url-panel'))).width, model.data.width);
