@@ -13,7 +13,7 @@ behavior.
 | --- | --- |
 | A drag the canvas carries out, like drawing, even if it starts over an element | A new `CanvasGesture` in this folder |
 | A click or drag that belongs to the element pressed | `CanvasBodyGesture` in `../../widgets/canvas_press.dart` |
-| A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)`. Releasing a control ends typing, so a plain button needs nothing else |
+| A handle on an element, like resize | `canvasDragGestures` in the same file. Mark the press as a control with `onControlPointerDown`, which calls `CanvasInputTarget.pointerDown(event, control: true)`. Releasing a control ends typing, and a button whose press was interrupted does nothing if its command goes through `runCommand`, so a plain button needs nothing else |
 | An option in the top-right panel, including a slider or color field | `CanvasInput.editOption`. `OptionsGesture` covers any press on the panel, so the control needs no start or end callback |
 | A tool that acts on one click | A function in the tool switch, like `_place` |
 | A text field inside an element | Add it to `fields` in the element's resources, then put `CanvasFieldRegion` from the same file around the whole area that counts as the field |
@@ -59,7 +59,9 @@ behavior.
   exception: it keeps the field open and records its own `changed`.
 - `CanvasInput.canRunCommand` says whether a command may run now. Every menu, key
   and button checks it, usually through `runCommand`, which also closes the
-  context menu. Undo, redo and tools end the press themselves instead.
+  context menu. Undo, redo and tools end the press themselves instead. An interrupted
+  press stays blocked until its release has reached every widget, so that release
+  cannot run a command, while keys and screen readers can right after it.
 - Read drawing options once, on press, from `session.defaults`.
 - A gesture with a preview is a `ChangeNotifier`, and only its preview listens
   to it. For a marquee that includes the rings of the elements it would select.

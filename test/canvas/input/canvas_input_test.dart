@@ -1668,7 +1668,7 @@ void main() {
       }
     });
 
-    test('returns to its start with Escape, keeps typing and ignores what it reports until the release', () {
+    test('returns to its start with Escape, keeps typing and ignores what it reports until the release', () async {
       session
         ..editField(field)
         ..setMarkdown('a', 'one');
@@ -1684,6 +1684,7 @@ void main() {
       expectStart();
       release();
       expectStart();
+      await null;
       session.undo();
       expect(shape().text, '');
       setWidth(8);

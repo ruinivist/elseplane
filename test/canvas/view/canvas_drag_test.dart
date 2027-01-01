@@ -100,6 +100,67 @@ void main() {
     });
   }
 
+  for (final button in ['delete', 'lock', 'arrange']) {
+    for (final (name, interrupt) in <(String, Future<void> Function(WidgetTester, EditorSession))>[
+      ('Escape', (tester, _) => tester.sendKeyEvent(LogicalKeyboardKey.escape)),
+      (
+        'its object is deleted and restored',
+        (_, session) async => session
+          ..delete(['box'])
+          ..undo()
+          ..setSelection(['box']),
+      ),
+    ]) {
+      testWidgets('a held $button button does nothing once $name, and keys still press it', (tester) async {
+        final semantics = tester.ensureSemantics();
+        final session = await _pump(tester)
+          ..setSelection(['box']);
+        await tester.pumpAndSettle();
+        final control = find.byKey(ValueKey('shape-block-$button-control'));
+        final elements = session.document.elements;
+        bool acted() => switch (button) {
+          'delete' => session.element('box') == null,
+          'lock' => session.isLocked('box'),
+          _ => find.text('Bring Forward').evaluate().isNotEmpty,
+        };
+        for (final activate in <Future<void> Function()>[
+          () async {
+            Focus.of(tester.element(find.descendant(of: control, matching: find.byType(Icon)))).requestFocus();
+            await tester.pump();
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          },
+          () async => tester.semantics.tap(
+            find.semantics.byPredicate((node) => node.tooltip.toLowerCase() == button),
+          ),
+        ]) {
+          final press = await tester.startGesture(tester.getCenter(control), kind: PointerDeviceKind.mouse);
+          await tester.pump();
+          await interrupt(tester, session);
+          await tester.pump();
+          await press.up();
+          await tester.pumpAndSettle();
+          expect(acted(), isFalse);
+          expect(session.document.elements, elements);
+          expect(session.selectedIds, {'box'});
+
+          await activate();
+          await tester.pumpAndSettle();
+          expect(acted(), isTrue);
+          if (button == 'arrange') {
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          } else {
+            session
+              ..undo()
+              ..setSelection(['box']);
+          }
+          await tester.pumpAndSettle();
+        }
+        await pumpPastSave(tester);
+        semantics.dispose();
+      });
+    }
+  }
+
   testWidgets('Escape selects the object whose typing the drag ended, and keeps the text', (tester) async {
     final session = await _pump(tester);
     for (final start in [_empty, _boxCenter]) {

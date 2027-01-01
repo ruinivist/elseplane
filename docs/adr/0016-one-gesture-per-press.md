@@ -61,7 +61,8 @@ do not notify every widget that watches `CanvasInput`.
 
 A `WidgetGesture` keeps the body of a resized object from before the drag and the
 total movement, so the corner returns under the pointer after going past the
-minimum size.
+minimum size. A button beside an object has no end to report. Instead, an
+interrupted press blocks commands until its release has reached every widget.
 
 This covers the tool lookup and the drawing, selection and eraser parts of
 [ADR 0004](0004-delegate-canvas-input-behavior.md), with short-lived gestures

@@ -16,13 +16,6 @@ confirmed behavior.
   that is not tested. Seen in a widget test with a failing store. When fixed,
   drop the `Exception` override in `test/app/workspace_transfer_test.dart`,
   "failed dirty flush stops import before any transfer writes".
-- **Reproduced — controls act after an interrupted press:** The Delete, Lock and
-  Arrange buttons beside an object act on release even if their press was
-  interrupted, or if the element was removed and restored in between. Their
-  callbacks in `_buildControlsPortal` in `lib/canvas/view/canvas_view.dart`
-  don't check the press they belong to. Pressing Escape while holding Delete also
-  still deletes on release; Undo restores it. Seen in a widget test and in the web
-  build.
 - **Reproduced — Shift+Tab from the canvas gets stuck:** In the web build, draw a
   shape and an arrow, then press Shift+Tab. Focus leaves the app for Flutter's hidden
   accessibility control, which turns on the accessibility layer. After that, Tab and

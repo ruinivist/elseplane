@@ -1,6 +1,7 @@
 // Arbitrates canvas pointer sequences and groups accepted editor operations.
 // Used by CanvasView and element controls through lifetime-bound input targets.
 
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -269,8 +270,15 @@ class CanvasInput extends ChangeNotifier {
 
   void _releasePointer(int pointer) {
     _pointers.remove(pointer);
-    // The last blocked release makes the canvas available again.
-    if (_blockedPointers.remove(pointer) && _blockedPointers.isEmpty) notifyListeners();
+    // Buttons hear of this release after the canvas, and one whose press was interrupted must not act on it.
+    if (_blockedPointers.contains(pointer)) scheduleMicrotask(_unblock);
+  }
+
+  /// Makes the canvas available again once no blocked pointer is held.
+  void _unblock() {
+    if (_disposed || _blockedPointers.isEmpty) return;
+    _blockedPointers.removeWhere((pointer) => !hasPointer(pointer));
+    if (_blockedPointers.isEmpty) notifyListeners();
   }
 
   bool canHandle(PointerEvent event) {
@@ -287,6 +295,8 @@ class CanvasInput extends ChangeNotifier {
   void _observeDown(PointerDownEvent event) {
     if (_disposed || !_supportsCanvasEditing(event.kind)) return;
     if (_pointers.containsKey(event.pointer)) return;
+    // Flutter can deliver a release and the next press together.
+    _unblock();
     // A widget may never report the end of its press, and a release while the canvas is blocked ends nothing.
     if (_gesture case final leftover? when !hasPointer(leftover.pointer)) _dropGesture();
     // Canceling this press must not drop an edit that landed before it, such as a slow link paste.
