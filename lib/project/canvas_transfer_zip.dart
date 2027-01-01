@@ -3,8 +3,8 @@
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/portable_paths.dart';
 
 /// Reads a ZIP transfer after validating all headers. Unpacks a file only when it is read.
 final class ZipTransferSource implements TransferSource {
@@ -94,20 +94,9 @@ final class ZipTransferSource implements TransferSource {
       }
 
       final kind = isDirectory ? TransferEntryKind.directory : TransferEntryKind.regularFile;
-      final entry = TransferEntry(path: path, kind: kind, size: isDirectory ? 0 : header.uncompressedSize);
-      if (kind == TransferEntryKind.regularFile) {
-        if (_isAttachmentPath(path)) {
-          validateAttachmentPath(path);
-          validateAttachmentSize(header.uncompressedSize, 'Attachment exceeds $attachmentMaximumLabel: $path');
-        }
-        if (!_insideGitMetadata(path) && path.endsWith('.canvas.json') && _insideAttachmentNamespace(path)) {
-          throw FormatException('Canvas inside attachments namespace: $path');
-        }
-      }
       if (!isDirectory) files[path] = header;
-      entries.add(entry);
+      entries.add(TransferEntry(path: path, kind: kind, size: isDirectory ? 0 : header.uncompressedSize));
     }
-    validateTransferEntries(entries);
     _files = files;
     return List.unmodifiable(entries);
   }
@@ -122,21 +111,8 @@ final class ZipTransferSource implements TransferSource {
   }
 }
 
-/// Encodes a validated root-relative tree as a ZIP archive.
+/// Encodes a root-relative tree as a ZIP archive.
 Uint8List encodeTransferZip(TransferTree tree) {
-  final entries = <TransferEntry>[
-    for (final entry in tree.files.entries)
-      TransferEntry(path: entry.key, kind: TransferEntryKind.regularFile, size: entry.value.length),
-    for (final path in tree.directories) TransferEntry(path: path, kind: TransferEntryKind.directory),
-  ];
-  validateTransferEntries(entries);
-  for (final entry in tree.files.entries) {
-    if (_isAttachmentPath(entry.key)) {
-      validateAttachmentPath(entry.key);
-      validateAttachmentSize(entry.value.length, 'Attachment exceeds $attachmentMaximumLabel: ${entry.key}');
-    }
-  }
-
   final archive = Archive();
   for (final path in tree.directories.toList()..sort()) {
     archive.add(ArchiveFile.directory('$path/'));
@@ -150,7 +126,7 @@ Uint8List encodeTransferZip(TransferTree tree) {
 /// Selects the shared input adapter from a selected filename.
 TransferSource transferSourceFromFile({required String name, required Uint8List bytes}) {
   if (name.endsWith('.zip')) return ZipTransferSource(bytes);
-  if (name.endsWith('.canvas.json')) return StandaloneCanvasTransferSource(name: name, bytes: bytes);
+  if (name.endsWith(canvasFileSuffix)) return StandaloneCanvasTransferSource(name: name, bytes: bytes);
   throw const FormatException('Unsupported transfer file');
 }
 
@@ -224,12 +200,3 @@ final class _BoundedZipOutput extends OutputStream {
     }
   }
 }
-
-bool _isAttachmentPath(String path) {
-  final segments = path.split('/');
-  return segments.length >= 2 && segments[segments.length - 2] == 'attachments';
-}
-
-bool _insideGitMetadata(String path) => path.split('/').contains('.git');
-
-bool _insideAttachmentNamespace(String path) => path.split('/').contains('attachments');

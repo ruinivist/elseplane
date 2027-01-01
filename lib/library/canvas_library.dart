@@ -1,10 +1,10 @@
 // Defines named canvases and their immutable folder hierarchy.
 // Used by library operations, storage codecs, and file presentation.
 
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/portable_paths.dart';
 import 'package:uuid/uuid.dart';
 
 // ---------- Entries ----------
@@ -88,58 +88,51 @@ class CanvasLibrary {
     return [if (entry.parentId != null) ...path(entry.parentId!), entry];
   }
 
+  String folderPath(String id) => path(id).map((entry) => entry.name).join('/');
+
   String parentDirectory(String id) {
     final parentId = file(id).parentId;
-    return parentId == null ? '' : path(parentId).map((entry) => entry.name).join('/');
+    return parentId == null ? '' : folderPath(parentId);
   }
 
   String serializedPath(String id) {
     final canvas = file(id);
     if (canvas.isFolder) throw ArgumentError('Cannot serialize a folder as a canvas');
-    final parent = parentDirectory(id);
-    return parent.isEmpty ? '${canvas.name}.canvas.json' : '$parent/${canvas.name}.canvas.json';
+    return joinPath(parentDirectory(id), '${canvas.name}$canvasFileSuffix');
   }
 
-  /// Validates literal library names and their serialized transfer tree paths.
+  /// Checks the names and that every file and folder can be exported. [validate] covers the structure.
+  ///
+  /// This is stricter than a portable tree: siblings need different names even when one is a canvas and the other a
+  /// folder, and each name must be a valid path by itself, so `A/Plan: B` is refused.
   void validatePaths() {
-    final byId = <String, CanvasFile>{};
-    for (final entry in files) {
-      if (entry.id.isEmpty || byId.containsKey(entry.id)) {
-        throw const FormatException('Invalid or duplicate library id');
-      }
-      byId[entry.id] = entry;
-      if (entry.name.isEmpty) throw const FormatException('Empty library name');
-      if (entry.name.contains('/')) throw FormatException('Invalid library name: ${entry.name}');
-      validateAttachmentDirectory(entry.name);
-      if (entry.isFolder && (entry.name == 'attachments' || entry.name == '.git')) {
-        throw FormatException('Reserved folder name: ${entry.name}');
-      }
-    }
-
     final siblingNames = <(String?, String)>{};
     for (final entry in files) {
+      if (entry.name.trim().isEmpty) throw const FormatException('Empty library name');
+      if (entry.name.contains('/')) throw FormatException('Invalid library name: ${entry.name}');
+      validatePortablePath(entry.name);
       if (!siblingNames.add((entry.parentId, entry.name))) {
         throw FormatException('Duplicate sibling name: ${entry.name}');
       }
-      final ancestors = <String>{entry.id};
-      var parentId = entry.parentId;
-      while (parentId != null) {
-        if (!ancestors.add(parentId)) throw const FormatException('Folder cycle');
-        final parent = byId[parentId];
-        if (parent == null || !parent.isFolder) throw const FormatException('Invalid parent folder');
-        parentId = parent.parentId;
-      }
     }
-
-    final entries = <TransferEntry>[
-      for (final entry in files)
-        if (entry.isFolder)
-          TransferEntry(path: path(entry.id).map((part) => part.name).join('/'), kind: TransferEntryKind.directory)
-        else
-          TransferEntry(path: serializedPath(entry.id), kind: TransferEntryKind.regularFile),
-    ];
-    validateTransferEntries(entries);
+    final (:documents, :directories) = allTransferCanvases;
+    checkLibraryTree(files: documents.keys, folders: directories);
   }
+
+  /// What an export of the open canvas holds.
+  TransferCanvases get currentTransferCanvas => singleTransferCanvas(serializedPath(currentId), current.document!);
+
+  /// What an export of the whole library holds.
+  TransferCanvases get allTransferCanvases => (
+    documents: {
+      for (final file in files)
+        if (!file.isFolder) serializedPath(file.id): file.document!,
+    },
+    directories: {
+      for (final file in files)
+        if (file.isFolder) folderPath(file.id),
+    },
+  );
 
   CanvasLibrary copyWith({
     List<CanvasFile>? files,

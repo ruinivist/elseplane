@@ -402,7 +402,7 @@ class GitHubSync extends ChangeNotifier {
         );
         if (_disposed || message == null) return;
         final progress = notification = notifications.begin('Committing canvas…');
-        final tree = await encodeTransfer(captured, attachmentStore, TransferScope.currentCanvas);
+        final tree = await encodeTransfer(captured.currentTransferCanvas, attachmentStore);
         if (_disposed) return;
         final baseline = GitHubBaseline.capture(saved, path, captured.current.document!, tree.files);
         resumeCanvasInput();

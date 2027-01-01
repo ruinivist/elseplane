@@ -78,7 +78,6 @@ final Map<String, Set<String>> _mayImport = {
 const Map<(String, String), String> _exceptions = {
   ('canvas/elements/markdown', _clipboard): 'Markdown fields read pasted pictures with it.',
   ('canvas/elements/media', _clipboard): 'Media reads picked and pasted files with it.',
-  ('project/canvas_transfer.dart', 'library/canvas_library.dart'): 'It encodes files from a whole library.',
 };
 
 /// The only outside libraries these may import.

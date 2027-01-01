@@ -70,13 +70,13 @@ void main() {
     });
   }
 
-  test('ZIP preflight rejects unsafe paths, duplicate names, links, and encryption', () async {
+  test('ZIP import rejects unsafe paths, duplicate names, links, and encryption', () async {
     await expectLater(
-      ZipTransferSource(_zip({'../outside': Uint8List(0)})).entries(),
+      decodeTransfer(ZipTransferSource(_zip({'../outside': Uint8List(0)}))),
       throwsFormatExceptionWith('Invalid attachment path'),
     );
     await expectLater(
-      ZipTransferSource(_duplicateFirst(_zip({'README': Uint8List(0)}))).entries(),
+      decodeTransfer(ZipTransferSource(_duplicateFirst(_zip({'README': Uint8List(0)})))),
       throwsFormatExceptionWith('Duplicate transfer path: README'),
     );
     await expectLater(

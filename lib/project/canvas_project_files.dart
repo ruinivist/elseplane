@@ -3,6 +3,7 @@
 
 import 'dart:typed_data';
 
+import 'package:elseplane/project/portable_paths.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
@@ -32,7 +33,7 @@ final class _PlatformCanvasProjectFiles implements CanvasProjectFiles {
     );
     if (selected == null) return null;
     final name = selected.name;
-    if (!name.endsWith('.canvas.json') && !name.endsWith('.zip')) {
+    if (!name.endsWith(canvasFileSuffix) && !name.endsWith('.zip')) {
       throw const FormatException('Unsupported transfer file');
     }
     return (name: name, bytes: await selected.readAsBytes());

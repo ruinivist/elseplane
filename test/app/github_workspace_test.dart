@@ -991,9 +991,8 @@ void main() {
     final store = _savedStore();
     final requests = <String>[];
     final content = (await encodeTransfer(
-      store.library,
+      store.library.currentTransferCanvas,
       TestAttachmentStore(),
-      TransferScope.currentCanvas,
     )).files['Physics.canvas.json']!;
     final api = _commitApi(
       requests: requests,
@@ -1224,7 +1223,7 @@ void main() {
     expect(_marker, findsOneWidget);
     expect(store.library.current.document, same(document));
 
-    final exported = await encodeTransfer(store.library, attachments, TransferScope.currentCanvas);
+    final exported = await encodeTransfer(store.library.currentTransferCanvas, attachments);
     final portable = jsonDecode(utf8.decode(exported.files['Physics.canvas.json']!));
     expect(portable, document.toJson());
     expect(exported.files[_imagePath], changedBytes);

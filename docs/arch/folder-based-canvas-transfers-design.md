@@ -114,7 +114,7 @@ compile-ready code. Use concrete types for this closed transfer contract, not a
 provider registry or generic import/export framework:
 
 ```dart
-enum TransferScope { currentCanvas, wholeLibrary }
+typedef TransferCanvases = ({Map<String, CanvasDocument> documents, Set<String> directories});
 
 final class TransferTree {
   final Map<String, Uint8List> files; // full root-relative file paths
@@ -148,11 +148,7 @@ final class TransferIssue {
   final String reason; // sanitized; never includes document contents or raw parser details
 }
 
-Future<TransferTree> encodeTransfer(
-  CanvasLibrary captured,
-  AttachmentStore attachments,
-  TransferScope scope,
-);
+Future<TransferTree> encodeTransfer(TransferCanvases canvases, AttachmentStore attachments);
 
 Future<TransferImport> decodeTransfer(TransferSource source);
 
@@ -196,8 +192,9 @@ no-changes state from candidate changes and confirmed writes, not from a success
 outcome in the report.
 
 Maps, sets, and report lists are unmodifiable copies; byte arrays are copied and
-treated as immutable. `encodeTransfer` uses `captured.currentId` for the current-canvas
-scope and never rereads selection or library state after an await.
+treated as immutable. `CanvasLibrary` chooses what an export holds: the open canvas
+with the folders above it, or every canvas and folder. `encodeTransfer` takes those
+paths and documents and never reads the library.
 `decodeTransfer` scans one source root. It reports malformed documents through
 `skippedCanvases` and never creates document values for them. Attachment
 discovery derives missing references from valid documents; no duplicate
@@ -213,7 +210,8 @@ flowchart LR
   Decode --> Import[TransferImport]
   Import --> Preview[previewTransferImport]
   Preview --> Merge[TransferMerge]
-  Library[Captured CanvasLibrary] --> Encode[encodeTransfer]
+  Library[Captured CanvasLibrary] --> Canvases[TransferCanvases]
+  Canvases --> Encode[encodeTransfer]
   Encode --> Tree[TransferTree]
   Tree --> Transport[ZIP / GitHub transport]
 ```
@@ -264,7 +262,9 @@ No filename map or automatic image forking is part of the accepted transfer.
 
 ## Tree adapters and path rules
 
-`TransferTree` is prepared output. ZIP input/output wraps it: validate the
+`TransferTree` is prepared output. Creating one checks its paths, kinds and sizes,
+so ZIP export and GitHub commits do not check them again. `decodeTransfer` checks
+the paths of every source once, before it reads a file. ZIP input validates the
 central directory and declared sizes before bounded inflation, then verify
 actual sizes and CRCs. ZIP is not a separate document format. `TransferSource`
 is lazy input; the ZIP adapter reads archive entries and GitHub blobs are fetched
@@ -274,7 +274,8 @@ GitHub inputs implement the same source contract. The existing
 local ZIP exports; the ZIP adapter exposes archive entries through
 `TransferSource`.
 
-The codec applies the same path rules to every adapter. The source root is
+The path rules live in [portable_paths.dart](../../lib/project/portable_paths.dart)
+and apply to every adapter, share links and the library. The source root is
 implicit; entry paths are relative and literal. Reject absolute paths, empty,
 `.` or `..` segments, backslashes, controls, exact duplicate paths,
 file/directory prefix conflicts, symbolic links, and unsupported Git objects.
@@ -287,6 +288,11 @@ mechanism.
 A canvas filename loses exactly one final `.canvas.json` suffix; an empty name
 after stripping is invalid. A file name collision with the synthetic suffix,
 or a file/folder prefix collision, is structural and fails with its path.
+
+The library is stricter than a portable tree in two ways. A canvas and a folder in
+the same place need different names, and each name must be a valid path by itself,
+so a nested `Plan: B` is refused. An import that breaks either rule stops before
+anything is written.
 
 Sibling local names follow `CanvasLibrary.nameError` case-sensitive matching;
 only an exact sibling spelling is reused or rejected as a duplicate.

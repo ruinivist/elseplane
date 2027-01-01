@@ -38,7 +38,7 @@ flowchart LR
 
 ## 1. The whole app
 
-An arrow means "imports". The red dashed arrow closes a loop. Everything that draws UI also imports `theme/` and `ui/common/`; those
+An arrow means "imports". Everything that draws UI also imports `theme/` and `ui/common/`; those
 arrows are left out.
 
 ```mermaid
@@ -70,9 +70,7 @@ flowchart TB
   project --> attachments
   settings --> document
   document -->|"path check only"| attachments
-  project -.->|"CanvasLibrary"| library
 
-  linkStyle 16 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16
@@ -89,7 +87,7 @@ flowchart TB
 | `canvas/`, other than the next two | 14,400 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/session/editor_session.dart) |
 | `canvas/document/` | 1,800 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
 | `canvas/geometry/` | 600 | Pure math on document values | [element_geometry.dart](../lib/canvas/geometry/element_geometry.dart) |
-| `project/` | 800 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
+| `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
 | `library/` | 2,500 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
 | `attachments/` | 500 | Reads and writes media bytes | [attachment_store.dart](../lib/attachments/attachment_store.dart) |
 | `github/` | 3,100 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
@@ -505,7 +503,8 @@ flowchart TB
 ## 7. Import, export and sync
 
 ZIP files, GitHub and the Linux mirror share one format, defined in
-[canvas_transfer.dart](../lib/project/canvas_transfer.dart).
+[canvas_transfer.dart](../lib/project/canvas_transfer.dart). Its path rules are in
+[portable_paths.dart](../lib/project/portable_paths.dart).
 
 ### Coming in
 
@@ -594,9 +593,8 @@ These are observations to discuss, not decisions. The largest come first.
 | 4 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 5 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
 | 6 | Four places in the app write media bytes, and they do not all send the same change notice. | Should one owner write media and announce it? |
-| 7 | `library/canvas_library.dart` and `project/canvas_transfer.dart` import each other. | Move the shared path rules below both? |
-| 8 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
-| 9 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
+| 7 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
+| 8 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 
 The [editor modularity research](research/editor-input-and-command-modularity.md)
 goes deeper on items 1 to 4 and suggests small steps.

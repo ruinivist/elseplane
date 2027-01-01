@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/portable_paths.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:path/path.dart' as p;
 
@@ -14,7 +14,7 @@ final _digest = RegExp(r'^[0-9a-f]{64}$');
 Never _stop(String message) => throw Exception(message);
 
 void _path(String name) {
-  validateTransferPath(name);
+  validatePortablePath(name);
   if (utf8.decode(utf8.encode(name)) != name ||
       name.contains('\uFFFD') ||
       name.split('/').any((s) => s.toLowerCase() == '.git' || utf8.encode(s).length > 255)) {

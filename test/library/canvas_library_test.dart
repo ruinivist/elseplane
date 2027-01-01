@@ -44,7 +44,7 @@ void main() {
   test('rejects unsafe literal names', () {
     final library = _library(name: 'Map');
     expect(library.nameError('Room 2', null), isNull);
-    for (final name in ['', '.', '..', 'School/Room', r'School\Room', 'https:Map', 'C:Map']) {
+    for (final name in ['', ' ', '.', '..', 'School/Room', r'School\Room', 'https:Map', 'C:Map']) {
       expect(library.nameError(name, null), isNotNull, reason: name);
       expect(_library(name: name).validatePaths, throwsFormatException, reason: name);
     }

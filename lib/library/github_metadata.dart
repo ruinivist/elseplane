@@ -5,8 +5,9 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/portable_paths.dart';
 
 final class GitHubDestination {
   const GitHubDestination({
@@ -58,7 +59,7 @@ final class GitHubBaseline {
     Map<String, Uint8List> files,
   ) : legacyDocumentHash = null,
       attachmentHashes = Map.unmodifiable({
-        for (final key in _attachmentKeys(path, document))
+        for (final key in transferImagePaths(path, document))
           if (files[key] case final bytes?) key: sha256.convert(bytes).toString(),
       });
 
@@ -71,8 +72,8 @@ final class GitHubBaseline {
     _checkKeys(json, ['destination', 'path', if (legacy) 'document', 'attachments']);
     if (legacy != (document == null)) throw const FormatException('GitHub baseline does not match its document record');
     final path = _string(json['path'], 'path');
-    validateAttachmentDirectory(path);
-    if (!path.endsWith('.canvas.json')) throw const FormatException('Invalid GitHub baseline canvas path');
+    validatePortablePath(path);
+    if (!path.endsWith(canvasFileSuffix)) throw const FormatException('Invalid GitHub baseline canvas path');
     final attachments = _object(json['attachments'], 'GitHub baseline attachments');
     attachments.keys.forEach(validateAttachmentPath);
     return GitHubBaseline._(
@@ -114,17 +115,11 @@ final class GitHubBaseline {
       ? GitHubBaseline._(destination, path, current, null, attachmentHashes)
       : this;
 
-  static Iterable<String> _attachmentKeys(String path, CanvasDocument document) {
-    final slash = path.lastIndexOf('/');
-    final parent = slash < 0 ? '' : path.substring(0, slash);
-    return canvasAttachmentPaths(document.elements).map((reference) => resolveAttachmentPath(parent, reference));
-  }
-
   /// Reads and hashes every attachment of the committed canvas.
   Future<bool> matchesAttachments(AttachmentStore store) async {
     final committed = document;
     if (committed == null) return false;
-    for (final key in _attachmentKeys(path, committed)) {
+    for (final key in transferImagePaths(path, committed)) {
       final bytes = await store.readIfExists(key);
       if ((bytes == null ? null : sha256.convert(bytes).toString()) != attachmentHashes[key]) return false;
     }

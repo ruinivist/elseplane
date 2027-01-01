@@ -58,7 +58,7 @@ void main() {
       expect(decodeCanvasClipboard(payload)!.elements, document.elements);
       final exported = TestLibraryStore(document).library;
       final tree = await tester.runAsync(
-        () => encodeTransfer(exported, TestAttachmentStore(), TransferScope.currentCanvas),
+        () => encodeTransfer(exported.currentTransferCanvas, TestAttachmentStore()),
       );
       final imported = await tester.runAsync(() => decodeTransfer(ZipTransferSource(encodeTransferZip(tree!))));
       expect(imported!.canvases.values.single.elements, document.elements);

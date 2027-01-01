@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
@@ -205,7 +204,7 @@ void main() {
         ('Folder/attachments', TransferEntryKind.directory, null),
       ]);
       expect(
-        () => entries.add(TransferEntry(path: 'other', kind: TransferEntryKind.regularFile)),
+        () => entries.add(const TransferEntry(path: 'other', kind: TransferEntryKind.regularFile)),
         throwsUnsupportedError,
       );
       final documentBytes = await source.read('Folder/Map.canvas.json');
@@ -442,25 +441,21 @@ void main() {
       expect(cleanupCalled, isTrue);
     });
 
-    test('rejects unsafe tree paths and oversized declared images before blob reads', () async {
-      for (final entry in [
-        for (final path in [
-          '/Map.canvas.json',
-          'Folder//Map.canvas.json',
-          '../Map.canvas.json',
-          r'Folder\Map.canvas.json',
-        ])
-          _blobEntry(path, _documentSha, 1),
-        _blobEntry(_imagePath, _imageSha, attachmentMaximumBytes + 1),
+    test('rejects unsafe tree paths before blob reads', () async {
+      for (final path in [
+        '/Map.canvas.json',
+        'Folder//Map.canvas.json',
+        '../Map.canvas.json',
+        r'Folder\Map.canvas.json',
       ]) {
         var blobReads = 0;
         final api = _api((request) async {
           if (request.url.path.contains('/git/blobs/')) blobReads++;
-          return _snapshot(request, [entry]);
+          return _snapshot(request, [_blobEntry(path, _documentSha, 1)]);
         });
 
-        await expectLater(api.readRepository(_destination()), _invalidData, reason: '${entry['path']}');
-        expect(blobReads, 0, reason: '${entry['path']}');
+        await expectLater(api.readRepository(_destination()), _invalidData, reason: path);
+        expect(blobReads, 0, reason: path);
       }
     });
 
@@ -780,27 +775,6 @@ void main() {
         ),
       );
       expect(blobPosts, 1);
-    });
-
-    test('rejects non-transfer output before session or repository requests', () async {
-      var requests = 0;
-      final api = _api((request) async {
-        requests++;
-        return _snapshot(request);
-      });
-      await expectLater(
-        api.commitTransfer(
-          _destination(),
-          TransferTree(
-            files: {
-              'README.md': Uint8List.fromList([1]),
-            },
-          ),
-          message: 'docs: save transfer',
-        ),
-        _invalidData,
-      );
-      expect(requests, 0);
     });
   });
 }

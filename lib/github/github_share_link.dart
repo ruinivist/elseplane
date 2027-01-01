@@ -1,6 +1,4 @@
-import 'package:elseplane/project/canvas_transfer.dart';
-
-const _canvasSuffix = '.canvas.json';
+import 'package:elseplane/project/portable_paths.dart';
 
 final class GitHubShareLink {
   GitHubShareLink({
@@ -14,10 +12,7 @@ final class GitHubShareLink {
         !isValidGitHubBranch(branch)) {
       throw const FormatException('Invalid GitHub share destination');
     }
-    validateTransferPath(canvasPath);
-    if (!canvasPath.endsWith(_canvasSuffix) ||
-        canvasName.trim().isEmpty ||
-        canvasDirectory.split('/').any((segment) => segment == 'attachments' || segment == '.git')) {
+    if (portableFileKind(canvasPath) != PortableFileKind.canvas) {
       throw const FormatException('Invalid shared canvas path');
     }
   }
@@ -47,13 +42,9 @@ final class GitHubShareLink {
   final String branch;
   final String canvasPath;
 
-  String get canvasDirectory {
-    final slash = canvasPath.lastIndexOf('/');
-    return slash < 0 ? '' : canvasPath.substring(0, slash);
-  }
+  String get canvasDirectory => parentPath(canvasPath);
 
-  String get canvasName =>
-      canvasPath.substring(canvasPath.lastIndexOf('/') + 1, canvasPath.length - _canvasSuffix.length);
+  String get canvasName => canvasNameFromPath(canvasPath);
 
   Uri get uri => Uri(
     scheme: 'https',
@@ -63,7 +54,7 @@ final class GitHubShareLink {
   );
 
   Uri rawUri(String rootRelativePath) {
-    validateTransferPath(rootRelativePath);
+    validatePortablePath(rootRelativePath);
     return Uri(
       scheme: 'https',
       host: 'raw.githubusercontent.com',

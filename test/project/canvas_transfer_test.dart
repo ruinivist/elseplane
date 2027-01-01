@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,51 +46,12 @@ void main() {
     expect(result.writtenImagePaths.clear, throwsUnsupportedError);
   });
 
-  test('accepts explicit parent directories and adds implied directories', () {
-    final directories = validateTransferEntries([
-      TransferEntry(path: 'Projects', kind: TransferEntryKind.directory),
-      TransferEntry(path: 'Projects/Maps/Map.canvas.json', kind: TransferEntryKind.regularFile, size: 4),
-    ]);
-
-    expect(directories, {'Projects', 'Projects/Maps'});
-  });
-
-  test('rejects duplicate, unsafe, and file-prefix paths while preserving case', () {
-    final duplicate = TransferEntry(path: 'Map.canvas.json', kind: TransferEntryKind.regularFile);
-    expect(() => validateTransferEntries([duplicate, duplicate]), throwsFormatException);
+  test('an export tree refuses stray files and oversized attachments', () {
+    const image = 'attachments/123e4567-e89b-42d3-a456-426614174000.png';
+    expect(() => TransferTree(files: {'README.md': Uint8List(1)}), throwsFormatException);
     expect(
-      () => validateTransferEntries([
-        TransferEntry(path: 'Projects', kind: TransferEntryKind.regularFile),
-        TransferEntry(path: 'Projects/Map.canvas.json', kind: TransferEntryKind.regularFile),
-      ]),
-      throwsFormatException,
-    );
-    expect(
-      () => validateTransferEntries([
-        TransferEntry(path: 'Projects', kind: TransferEntryKind.regularFile),
-        TransferEntry(path: 'Projects', kind: TransferEntryKind.directory),
-      ]),
-      throwsFormatException,
-    );
-    for (final path in [
-      '',
-      '/Map.canvas.json',
-      'Projects/../Map.canvas.json',
-      r'Projects\Map.canvas.json',
-      'Projects//Map.canvas.json',
-    ]) {
-      expect(
-        () => TransferEntry(path: path, kind: TransferEntryKind.regularFile),
-        throwsFormatException,
-        reason: path,
-      );
-    }
-    expect(
-      validateTransferEntries([
-        TransferEntry(path: 'School/Map.canvas.json', kind: TransferEntryKind.regularFile),
-        TransferEntry(path: 'school/Map.canvas.json', kind: TransferEntryKind.regularFile),
-      ]),
-      {'School', 'school'},
+      () => TransferTree(files: {image: Uint8List(attachmentMaximumBytes + 1)}),
+      throwsA(isA<AttachmentTooLarge>()),
     );
   });
 }

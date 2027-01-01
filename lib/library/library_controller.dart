@@ -13,10 +13,9 @@ import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:elseplane/project/demo_canvas.dart';
+import 'package:elseplane/project/portable_paths.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
-
-const _transferCanvasSuffix = '.canvas.json';
 
 // ---------- Controller ----------
 
@@ -226,7 +225,6 @@ class LibraryController extends ChangeNotifier {
     await flush();
     final current = library;
     final preview = _mergeTransferCandidate(current, candidate);
-    preview.library.validatePaths();
     return TransferMerge(
       candidate: candidate,
       expectedChangeRevision: changeRevision,
@@ -269,7 +267,6 @@ class LibraryController extends ChangeNotifier {
       }
 
       late final _TransferCandidateMerge prepared;
-      late final List<String> imagePaths;
       try {
         prepared = _mergeTransferCandidate(
           library,
@@ -277,8 +274,6 @@ class LibraryController extends ChangeNotifier {
           githubDestination: githubDestination,
           baselineFiles: baselineFiles,
         );
-        prepared.library.validatePaths();
-        imagePaths = _eligibleTransferImages(candidate);
       } on FormatException {
         return result(
           written: const [],
@@ -305,7 +300,7 @@ class LibraryController extends ChangeNotifier {
       final written = <String>[];
       final affected = <String>{};
       try {
-        for (final path in imagePaths) {
+        for (final path in candidate.attachmentPaths.toList()..sort()) {
           affected.add(path);
           try {
             await _attachments.write(path, await candidate.readAttachment(path));
@@ -367,62 +362,36 @@ class LibraryController extends ChangeNotifier {
     GitHubDestination? githubDestination,
     Map<String, Uint8List> baselineFiles = const {},
   }) {
-    current.validatePaths();
     final folderIds = <String, String>{};
     final existingCanvasIds = <String, String>{};
     for (final file in current.files) {
       if (file.isFolder) {
-        folderIds[current.path(file.id).map((part) => part.name).join('/')] = file.id;
+        folderIds[current.folderPath(file.id)] = file.id;
       } else {
         existingCanvasIds[current.serializedPath(file.id)] = file.id;
       }
     }
 
-    final directoryPaths = <String>{};
-    void addDirectoryAndParents(String path) {
-      final segments = path.split('/');
-      for (var length = 1; length <= segments.length; length++) {
-        directoryPaths.add(segments.take(length).join('/'));
-      }
-    }
-
-    candidate.directories.forEach(addDirectoryAndParents);
-    for (final path in candidate.canvases.keys) {
-      if (!path.endsWith(_transferCanvasSuffix)) throw FormatException('Invalid canvas path: $path');
-      final segments = path.split('/');
-      if (segments.length > 1) addDirectoryAndParents(segments.take(segments.length - 1).join('/'));
-    }
+    final directoryPaths = {
+      ...candidate.directories,
+      for (final path in [...candidate.directories, ...candidate.canvases.keys]) ...foldersAbove(path),
+    };
 
     final files = current.files.toList();
     final usedIds = files.map((file) => file.id).toSet();
     var changed = false;
-    final orderedDirectories = directoryPaths.toList()
-      ..sort((a, b) {
-        final depth = a.split('/').length.compareTo(b.split('/').length);
-        return depth != 0 ? depth : a.compareTo(b);
-      });
-    for (final path in orderedDirectories) {
+    // A folder sorts before everything inside it.
+    for (final path in directoryPaths.toList()..sort()) {
       if (folderIds.containsKey(path)) continue;
-      final segments = path.split('/');
-      final parentPath = segments.length == 1 ? '' : segments.take(segments.length - 1).join('/');
-      final parentId = parentPath.isEmpty ? null : folderIds[parentPath];
-      if (parentPath.isNotEmpty && parentId == null) throw FormatException('Invalid folder path: $path');
       final id = _newLocalId(usedIds);
       usedIds.add(id);
-      files.add(CanvasFile(id: id, name: segments.last, parentId: parentId));
+      files.add(CanvasFile(id: id, name: path.split('/').last, parentId: folderIds[parentPath(path)]));
       folderIds[path] = id;
       changed = true;
     }
 
     final overwritePaths = <String>{};
     for (final path in candidate.canvases.keys.toList()..sort()) {
-      final segments = path.split('/');
-      final filename = segments.last;
-      final name = filename.substring(0, filename.length - _transferCanvasSuffix.length);
-      if (name.isEmpty || name.trim().isEmpty) throw FormatException('Invalid canvas path: $path');
-      final parentPath = segments.length == 1 ? '' : segments.take(segments.length - 1).join('/');
-      final parentId = parentPath.isEmpty ? null : folderIds[parentPath];
-      if (parentPath.isNotEmpty && parentId == null) throw FormatException('Invalid canvas path: $path');
       final existingId = existingCanvasIds[path];
       final document = candidate.canvases[path]!;
       final baseline = githubDestination == null
@@ -435,30 +404,25 @@ class LibraryController extends ChangeNotifier {
       } else {
         final id = _newLocalId(usedIds);
         usedIds.add(id);
-        files.add(CanvasFile(id: id, name: name, parentId: parentId, document: document, githubBaseline: baseline));
+        files.add(
+          CanvasFile(
+            id: id,
+            name: canvasNameFromPath(path),
+            parentId: folderIds[parentPath(path)],
+            document: document,
+            githubBaseline: baseline,
+          ),
+        );
       }
       changed = true;
     }
 
     return _TransferCandidateMerge(
-      library: current.copyWith(files: files),
+      library: current.copyWith(files: files)..validatePaths(),
       overwritePaths: Set.unmodifiable(overwritePaths),
       existingCanvasIds: Map.unmodifiable(existingCanvasIds),
       changed: changed,
     );
-  }
-
-  List<String> _eligibleTransferImages(TransferImport candidate) {
-    candidate.attachmentPaths.forEach(validateAttachmentPath);
-    final referenced = <String>{};
-    for (final entry in candidate.canvases.entries) {
-      final segments = entry.key.split('/');
-      final parent = segments.length == 1 ? '' : segments.take(segments.length - 1).join('/');
-      for (final reference in canvasAttachmentPaths(entry.value.elements)) {
-        referenced.add(resolveAttachmentPath(parent, reference));
-      }
-    }
-    return candidate.attachmentPaths.where(referenced.contains).toList()..sort();
   }
 
   Future<void> _persistHierarchy(CanvasLibrary next) async {
@@ -504,14 +468,14 @@ class LibraryController extends ChangeNotifier {
 
   Future<bool> exportCanvas(String fileId) async {
     final captured = snapshot.select(fileId);
-    final tree = await encodeTransfer(captured, _attachments, TransferScope.currentCanvas);
+    final tree = await encodeTransfer(captured.currentTransferCanvas, _attachments);
     final bytes = encodeTransferZip(tree);
     return await _files.save(bytes, suggestedName: 'canvas.elseplane.zip', mimeType: 'application/zip');
   }
 
   Future<bool> exportLibrary() async {
     final captured = snapshot;
-    final tree = await encodeTransfer(captured, _attachments, TransferScope.wholeLibrary);
+    final tree = await encodeTransfer(captured.allTransferCanvases, _attachments);
     final bytes = encodeTransferZip(tree);
     return await _files.save(bytes, suggestedName: 'library.elseplane.zip', mimeType: 'application/zip');
   }
@@ -526,10 +490,9 @@ class LibraryController extends ChangeNotifier {
     final usedIds = library.files.map((file) => file.id).toSet();
     final id = _newLocalId(usedIds);
     final document = demo.canvases['Demo.canvas.json']!;
-    final imagePaths = _eligibleTransferImages(demo);
     final attempted = <String>{};
     try {
-      for (final path in imagePaths) {
+      for (final path in demo.attachmentPaths) {
         attempted.add(path);
         await _attachments.write(path, await demo.readAttachment(path));
       }

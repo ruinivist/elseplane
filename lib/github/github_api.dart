@@ -10,6 +10,7 @@ import 'package:elseplane/github/github_share_link.dart' show isValidGitHubBranc
 import 'package:elseplane/github/transfer_timeout.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/portable_paths.dart';
 import 'package:http/http.dart' as http;
 
 const Duration _discoveryTimeout = Duration(seconds: 60);
@@ -280,13 +281,13 @@ final class GitHubApi {
       (path) {
         _checkImportCurrent(isCurrent);
         final entry = byPath[path];
-        final isImage = _isTransferAttachmentPath(path);
-        if (entry == null || !entry.isRegularBlob || (!isImage && !_isTransferDocumentPath(path))) {
+        final kind = portableFileKind(path);
+        if (entry == null || !entry.isRegularBlob || kind == PortableFileKind.other) {
           _invalid('Unsupported GitHub transfer read');
         }
         return reads.putIfAbsent(
           entry.sha.toLowerCase(),
-          () => _readTransferBlob(destination, token, entry, isImage, isCurrent),
+          () => _readTransferBlob(destination, token, entry, kind, isCurrent),
         );
       },
       () => _checkImportCurrent(isCurrent),
@@ -304,7 +305,6 @@ final class GitHubApi {
     if (!isValidGitHubCommitMessage(message)) {
       _invalid('A commit message is required.');
     }
-    _validateTransferTree(tree);
 
     final token = await _transferToken(destination);
     final current = await _snapshot(destination, token);
@@ -333,7 +333,7 @@ final class GitHubApi {
         changes.add({'path': path, 'mode': '100644', 'type': 'blob', 'sha': blobId});
         continue;
       }
-      if (_isTransferDocumentPath(path)) {
+      if (path.endsWith(canvasFileSuffix)) {
         try {
           changes.add({
             'path': path,
@@ -975,9 +975,8 @@ final class GitHubApi {
     final result = <TransferEntry>[];
     final declaredSizesBySha = <String, int>{};
     for (final entry in snapshot.entries.values) {
-      if (!_isSafeRepoPath(entry.path)) _invalid('Invalid GitHub tree path');
       try {
-        validateTransferPath(entry.path);
+        validatePortablePath(entry.path);
       } on FormatException {
         _invalid('Invalid GitHub tree path');
       }
@@ -993,9 +992,6 @@ final class GitHubApi {
       if (size == null && !isGitMetadata) _invalid('GitHub did not declare a size for ${entry.path}');
       if (size != null) {
         if (size > _maximumGitHubBlobBytes) _invalid("File exceeds GitHub's 100 MiB blob limit: ${entry.path}");
-        if (_isRepositoryAttachmentPath(entry.path) && size > attachmentMaximumBytes) {
-          _invalid('Attachment exceeds $attachmentMaximumLabel: ${entry.path}');
-        }
         final sha = entry.sha.toLowerCase();
         final previousSize = declaredSizesBySha[sha];
         if (previousSize != null && previousSize != size) {
@@ -1006,11 +1002,6 @@ final class GitHubApi {
       result.add(TransferEntry(path: entry.path, kind: TransferEntryKind.regularFile, size: size));
     }
 
-    try {
-      validateTransferEntries(result);
-    } on FormatException {
-      _invalid('Invalid GitHub repository tree');
-    }
     return List.unmodifiable(result);
   }
 
@@ -1018,7 +1009,7 @@ final class GitHubApi {
     GitHubDestination destination,
     String token,
     GitHubTreeEntry entry,
-    bool isImage,
+    PortableFileKind kind,
     bool Function()? isCurrent,
   ) async {
     _checkImportCurrent(isCurrent);
@@ -1026,62 +1017,18 @@ final class GitHubApi {
       destination,
       token,
       entry,
-      maximumBytes: isImage ? attachmentMaximumBytes : _maximumGitHubBlobBytes,
+      maximumBytes: kind == PortableFileKind.attachment ? attachmentMaximumBytes : _maximumGitHubBlobBytes,
       isCurrent: isCurrent,
     );
     return bytes.asUnmodifiableView();
   }
 
-  void _validateTransferTree(TransferTree tree) {
-    try {
-      validateTransferEntries([
-        for (final path in tree.files.keys) TransferEntry(path: path, kind: TransferEntryKind.regularFile),
-        for (final path in tree.directories) TransferEntry(path: path, kind: TransferEntryKind.directory),
-      ]);
-    } on FormatException {
-      _invalid('Invalid transfer tree');
-    }
-
-    if (tree.directories.any(
-      (path) => path.split('/').any((segment) => segment == 'attachments' || segment == '.git'),
-    )) {
-      _invalid('Reserved transfer directory');
-    }
-
-    for (final entry in tree.files.entries) {
-      final path = entry.key;
-      final isDocument = _isTransferDocumentPath(path);
-      final isImage = _isTransferAttachmentPath(path);
-      if ((!isDocument && !isImage) || path.split('/').contains('.git')) {
-        _invalid('Unsupported transfer output path: $path');
-      }
-      if (isImage && entry.value.length > attachmentMaximumBytes) {
-        _invalid('Attachment exceeds $attachmentMaximumLabel: $path');
-      }
-      if (entry.value.length > _maximumGitHubBlobBytes) {
-        _invalid("File exceeds GitHub's 100 MiB blob limit: $path");
-      }
-    }
-  }
-
   void _validateTransferOutput(GitHubSnapshot snapshot, TransferTree tree) {
-    final requiredDirectories = <String>{};
-    for (final path in tree.files.keys) {
-      var parent = _parentPath(path);
-      while (parent.isNotEmpty) {
-        requiredDirectories.add(parent);
-        parent = _parentPath(parent);
-      }
-      if (_isTransferDocumentPath(path)) {
-        final attachments = _joinPath(_parentPath(path), 'attachments');
-        requiredDirectories.add(attachments);
-        parent = _parentPath(attachments);
-        while (parent.isNotEmpty) {
-          requiredDirectories.add(parent);
-          parent = _parentPath(parent);
-        }
-      }
-    }
+    final requiredDirectories = {
+      for (final path in tree.files.keys) ...foldersAbove(path),
+      for (final path in tree.files.keys)
+        if (path.endsWith(canvasFileSuffix)) joinPath(parentPath(path), 'attachments'),
+    };
 
     for (final path in requiredDirectories.toList()..sort()) {
       final existing = snapshot.entries[path];
@@ -1096,7 +1043,7 @@ final class GitHubApi {
         _conflict('A repository object occupies this output path', path);
       }
       for (final remote in snapshot.entries.values) {
-        if (_isAncestorPath(path, remote.path)) {
+        if (remote.path.startsWith('$path/')) {
           _conflict('The output path blocks existing repository content', remote.path);
         }
       }
@@ -1373,43 +1320,6 @@ final class GitHubApi {
       unawaited(subscription.cancel().catchError((Object _) {}));
     }
   }
-
-  String _parentPath(String path) => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
-
-  String _joinPath(String parent, String relative) => parent.isEmpty ? relative : '$parent/$relative';
-
-  bool _isAncestorPath(String ancestor, String child) => child.startsWith('$ancestor/');
-
-  bool _isRepositoryAttachmentPath(String path) {
-    final segments = path.split('/');
-    return segments.length >= 2 && attachmentPathPattern.hasMatch(segments.skip(segments.length - 2).join('/'));
-  }
-
-  bool _isTransferAttachmentPath(String path) {
-    final segments = path.split('/');
-    return _isRepositoryAttachmentPath(path) &&
-        !segments.take(segments.length - 2).any((segment) => segment == 'attachments' || segment == '.git');
-  }
-
-  bool _isTransferDocumentPath(String path) {
-    final segments = path.split('/');
-    return path.endsWith('.canvas.json') &&
-        !segments.take(segments.length - 1).any((segment) => segment == 'attachments' || segment == '.git');
-  }
-
-  bool _isSafeRepoPath(String path) =>
-      path.isNotEmpty &&
-      !path.startsWith('/') &&
-      !path.contains(r'\') &&
-      path
-          .split('/')
-          .every(
-            (segment) =>
-                segment.isNotEmpty &&
-                segment != '.' &&
-                segment != '..' &&
-                !segment.contains(RegExp(r'[\x00-\x1f\x7f-\x9f]')),
-          );
 
   void _validateDestination(GitHubDestination destination) {
     if (destination.accountId <= 0 ||

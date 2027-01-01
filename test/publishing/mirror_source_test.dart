@@ -28,9 +28,8 @@ void main() {
     store.data[_key] = Uint8List.fromList([1, 2]);
     store.data[_image] = Uint8List(1);
     await source.prepare(library, {});
-    final zip = ZipTransferSource(encodeTransferZip(await encodeTransfer(library, store, TransferScope.wholeLibrary)));
+    final zip = ZipTransferSource(encodeTransferZip(await encodeTransfer(library.allTransferCanvases, store)));
     final entries = await zip.entries();
-    expect(source.directories, validateTransferEntries(entries));
     expect(source.directories, {'École', 'École/Empty', 'École/attachments'});
     final files = entries.where((entry) => entry.kind == TransferEntryKind.regularFile);
     expect(source.files.keys, unorderedEquals(files.map((entry) => entry.path)));
@@ -101,11 +100,11 @@ void main() {
     }
     await source.prepare(library, {});
     expect(source.files, hasLength(6));
-    expect((await encodeTransfer(library, store, TransferScope.wholeLibrary)).files, hasLength(6));
+    expect((await encodeTransfer(library.allTransferCanvases, store)).files, hasLength(6));
     final key = 'École/${images.first}';
     store.data[key] = Uint8List(attachmentMaximumBytes + 1);
     await expectLater(source.prepare(library, {key}), throwsFormatException);
-    await expectLater(encodeTransfer(library, store, TransferScope.wholeLibrary), throwsFormatException);
+    await expectLater(encodeTransfer(library.allTransferCanvases, store), throwsFormatException);
   });
 }
 

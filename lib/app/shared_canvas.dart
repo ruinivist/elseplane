@@ -7,7 +7,6 @@ import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/github/github_public_share_client.dart';
 import 'package:elseplane/github/github_share_link.dart';
-import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
@@ -172,22 +171,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
     }
     setState(() => _exporting = true);
     try {
-      // This snapshot preserves the GitHub-relative export paths, not a saved library.
-      final folders = link.canvasDirectory.isEmpty ? const <String>[] : link.canvasDirectory.split('/');
-      final snapshot = CanvasLibrary(
-        currentId: 'shared',
-        files: [
-          for (var index = 0; index < folders.length; index++)
-            CanvasFile(id: '$index', parentId: index == 0 ? null : '${index - 1}', name: folders[index]),
-          CanvasFile(
-            id: 'shared',
-            name: link.canvasName,
-            parentId: folders.isEmpty ? null : '${folders.length - 1}',
-            document: document,
-          ),
-        ],
-      );
-      final tree = await encodeTransfer(snapshot, _attachments, TransferScope.currentCanvas);
+      final tree = await encodeTransfer(singleTransferCanvas(link.canvasPath, document), _attachments);
       if (!mounted || _client == null) return false;
       return await widget.projectFiles.save(
         encodeTransferZip(tree),

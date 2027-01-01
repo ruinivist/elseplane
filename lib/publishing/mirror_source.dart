@@ -5,6 +5,7 @@ import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/portable_paths.dart';
 
 /// Keeps a portable inventory, materializing only one file at a time.
 final class MirrorSource {
@@ -27,11 +28,11 @@ final class MirrorSource {
     } else {
       _checkedImages.removeAll(changedImages);
     }
-    final paths = transferPaths(library, TransferScope.wholeLibrary);
+    final canvases = library.allTransferCanvases;
     final files = <String, String>{};
     final references = <String, Set<String>>{};
     final images = <String>{};
-    for (final entry in paths.documents.entries) {
+    for (final entry in canvases.documents.entries) {
       final path = entry.key;
       final document = entry.value;
       if (!full && identical(document, _documents[path])) {
@@ -53,12 +54,9 @@ final class MirrorSource {
       }
     }
 
-    _directories = validateTransferEntries([
-      for (final path in paths.directories) TransferEntry(path: path, kind: TransferEntryKind.directory),
-      for (final path in files.keys) TransferEntry(path: path, kind: TransferEntryKind.regularFile),
-    ]);
+    _directories = checkLibraryTree(files: files.keys, folders: canvases.directories);
     _files = Map.unmodifiable(files);
-    _documents = paths.documents;
+    _documents = canvases.documents;
     _references = references;
     _checkedImages = images;
   }
