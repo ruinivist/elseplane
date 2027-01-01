@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/elements/frame/frame_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
@@ -14,10 +13,10 @@ import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/canvas_input_viewport.dart';
 import 'package:elseplane/canvas/input/canvas_keys.dart';
 import 'package:elseplane/canvas/input/canvas_shortcuts.dart';
-import 'package:elseplane/canvas/input/gestures/canvas_gesture.dart';
 import 'package:elseplane/canvas/search/canvas_search_client.dart';
 import 'package:elseplane/canvas/search/canvas_search_ranking.dart';
 import 'package:elseplane/canvas/session/editor_session.dart';
+import 'package:elseplane/canvas/view/arrow_handles.dart';
 import 'package:elseplane/canvas/view/canvas_background.dart';
 import 'package:elseplane/canvas/view/canvas_clipboard.dart';
 import 'package:elseplane/canvas/view/canvas_draft_layers.dart';
@@ -29,7 +28,6 @@ import 'package:elseplane/canvas/view/object_menu.dart';
 import 'package:elseplane/canvas/view/selection_popup.dart';
 import 'package:elseplane/canvas/view/zoom_control.dart';
 import 'package:elseplane/canvas/widgets/canvas_actions.dart';
-import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -566,7 +564,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                         controller: _canvasController,
                         overlays: [
                           const Positioned.fill(child: CanvasDraftLayers()),
-                          Positioned.fill(child: _ArrowHandles(elements: _elements)),
+                          Positioned.fill(child: ArrowHandles(elements: _elements)),
                         ],
                       ),
                     ),
@@ -708,49 +706,6 @@ class _DropHighlight extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(color: colors.surface, borderRadius: BGeo.radiusMedium),
             child: const Text('Drop media to add'),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ArrowHandles extends StatelessWidget {
-  const _ArrowHandles({required this.elements});
-
-  final MountedElements elements;
-
-  @override
-  Widget build(BuildContext context) {
-    // The lifetime differs when undo restores an equal arrow, which is mounted anew.
-    final shown = context.select<EditorSession, ({String id, Object? lifetime})?>((session) {
-      final value = session.element(session.controlsId);
-      return value is ArrowElementData && !session.isLocked(value.id)
-          ? (id: value.id, lifetime: session.elementLifetime(value.id))
-          : null;
-    });
-    if (shown == null) return const SizedBox.shrink();
-    final gesture = context.select<CanvasInput, WidgetGesture?>(
-      (input) => switch (input.gesture) {
-        final WidgetGesture gesture when gesture.id == shown.id => gesture,
-        _ => null,
-      },
-    );
-    final element = elements[shown.id]!;
-    final target = element.target(context.read<CanvasInput>());
-    final grid = context.read<LazyCanvasController>();
-    return ListenableBuilder(
-      listenable: Listenable.merge([grid, element.state, gesture]),
-      builder: (context, _) => Listener(
-        onPointerDown: (event) => target.pointerDown(event, control: true),
-        child: CanvasPressScope(
-          entry: target,
-          child: ArrowEditor(
-            key: ValueKey(shown.id),
-            geometry: element.state.value!.arrowGeometry!,
-            snapPoint: gesture?.arrowEnd?.snapPoint,
-            canvasOffset: grid.offset,
-            canvasScale: grid.scale,
           ),
         ),
       ),
