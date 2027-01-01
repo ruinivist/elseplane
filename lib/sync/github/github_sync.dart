@@ -30,7 +30,7 @@ class GitHubSync extends ChangeNotifier {
   }) : session = GitHubController(api),
        installUri = gitHubAppInstallationUri(appSlug) {
     session.addListener(_sessionChanged);
-    library.addListener(_updateUncommitted);
+    library.addListener(_libraryChanged);
     _edits = library.edits.listen((_) => _updateUncommitted());
   }
 
@@ -238,6 +238,8 @@ class GitHubSync extends ChangeNotifier {
           newPath: path,
         );
         if (_disposed || message == null) return;
+        // This window may have finished an upload behind the dialog. Edits from now on belong to the next commit.
+        final document = library.captureDocument();
         // Another window may have taken the canvas and given it back with other content behind the dialog.
         final unchanged =
             await library.look() &&
@@ -252,8 +254,6 @@ class GitHubSync extends ChangeNotifier {
           );
           return;
         }
-        // This window may have finished an upload meanwhile.
-        final document = library.captureDocument();
         final progress = notification = host.notifications.begin('Committing canvas…');
         final tree = await encodeTransfer(singleTransferCanvas(path, document), host.attachments);
         if (_disposed) return;
@@ -346,6 +346,12 @@ class GitHubSync extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Another window may have renamed the canvas or chosen another repository.
+  void _libraryChanged() {
+    _updateUncommitted();
+    notifyListeners();
+  }
+
   /// Runs on every edit, so it must stay cheap while a canvas is being dragged.
   void _updateUncommitted() {
     if (_disposed) return;
@@ -375,7 +381,7 @@ class GitHubSync extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    library.removeListener(_updateUncommitted);
+    library.removeListener(_libraryChanged);
     unawaited(_edits.cancel());
     session.dispose();
     super.dispose();

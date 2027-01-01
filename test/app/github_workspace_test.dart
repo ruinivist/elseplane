@@ -1393,6 +1393,67 @@ void main() {
 
     expect(patches, 2);
   });
+
+  testWidgets('edits made after submitting stay out of the commit', (tester) async {
+    final before = _document('saved');
+    final store = _savedStore(
+      document: before.copyWith(
+        elements: [
+          (before.elements.single as TextElementData).copyWith(position: const Offset(180, 180)),
+        ],
+      ),
+    );
+    final server = _CommitServer()..confirm();
+    await _pumpWorkspace(tester, store, server.api);
+    await _openCommitDialog(tester);
+    final paused = store.pauseNextSave();
+    final otherWindow = store.change((latest) => LibraryChange(latest!));
+    await _submitCommitMessage(tester);
+    await tester.pumpAndSettle();
+    expect(paused.started.isCompleted, isTrue);
+    expect(_submitCommit, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('text-markdown-preview-surface')), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    final editor = find.byKey(const ValueKey('text-markdown-editor'));
+    await tester.showKeyboard(editor);
+    await tester.enterText(editor, 'private draft');
+    await tester.pump();
+    paused.release.complete();
+    await otherWindow;
+    await pumpUntil(tester, () => find.text('Canvas committed to GitHub.').evaluate().isNotEmpty);
+    expect(_markdown(store.document()), 'private draft');
+    expect(_markdown(server.uploaded), 'saved');
+    expect(_marker, findsOneWidget);
+  });
+
+  testWidgets('a repository chosen in another window shows here', (tester) async {
+    final store = _savedStore(document: CanvasDocument.empty());
+    final api = _commitApi(
+      repositories: [
+        _repositoryJson(),
+        _repositoryJson(id: 42, name: 'readonly', canPush: false),
+      ],
+    );
+    await _pumpWorkspace(tester, store, api);
+    await _waitForEnabledButton(tester, _commitAction);
+    await _openSync(tester);
+    await _waitForRepositoryPicker(tester);
+    expect(find.text('owner/repo'), findsOneWidget);
+    const next = GitHubDestination(
+      accountId: 7,
+      repositoryId: 42,
+      owner: 'owner',
+      repository: 'readonly',
+      branch: 'main',
+    );
+    await store.change((latest) => LibraryChange(latest!.copyWith(githubDestination: next)));
+    store.announce();
+    await tester.pumpAndSettle();
+    expect(canvasProvided<LibraryController>(tester).library.githubDestination?.repositoryId, 42);
+    expect(find.text('owner/readonly'), findsOneWidget);
+    await _closeSync(tester);
+    expect(_commitAction, findsNothing);
+  });
 }
 
 final Finder _repositoryPicker = find.byKey(const ValueKey('github-repository-select'));
