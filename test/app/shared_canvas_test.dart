@@ -128,7 +128,7 @@ void main() {
 
     final text = textBlock(tester);
     await tester.runAsync(
-      () => text.field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: text.field.images.canvasDirectory),
+      () => text.field.insertPastedImage(onePixelPngBytes, 'png'),
     );
     final pasted = canvasAttachmentPaths([text.data]).singleWhere((path) => path != _image);
     expect(await sharedImages.read(pasted), onePixelPngBytes);

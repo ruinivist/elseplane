@@ -14,10 +14,9 @@ class ShapeEditorResources extends ElementResources<ShapeElementData> {
   ShapeEditorResources(
     EditorSession session,
     ShapeElementData data,
-    Attachments attachments, {
-    String canvasDirectory = '',
-  }) : super(session, data) {
-    field = TextMarkdownField(this, data.text, attachments, canvasDirectory: canvasDirectory);
+    Attachments attachments,
+  ) : super(session, data) {
+    field = TextMarkdownField(this, data.text, attachments);
   }
 
   late final TextMarkdownField field;

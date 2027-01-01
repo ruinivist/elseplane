@@ -19,18 +19,15 @@ void main() {
   late TestAttachmentStore attachments;
   late TestProjectFiles files;
   late LibraryController controller;
-  final attachmentNotifications = <Set<String>>[];
 
   setUp(() async {
     store = TestLibraryStore.empty();
     attachments = TestAttachmentStore();
     files = TestProjectFiles();
-    attachmentNotifications.clear();
     controller = LibraryController(
       store: store,
       attachments: Attachments(attachments),
       files: files,
-      onAttachmentsChanged: attachmentNotifications.add,
     );
     await controller.load();
   });
@@ -78,9 +75,6 @@ void main() {
     expect(result.failure, isNull);
     expect(result.metadataSaved, isTrue);
     expect(attachments.writes, [_referenceB, _referenceA]);
-    expect(attachmentNotifications, [
-      {_referenceA, _referenceB},
-    ]);
     expect(store.writes, hasLength(1));
     expect(controller.library.currentId, selectedId);
     expect(controller.library.githubDestination?.toJson(), testGitHubDestination.toJson());
@@ -142,9 +136,6 @@ void main() {
     expect(result.failure?.path, _referenceB);
     expect(result.failure?.reason, 'Image write failed');
     expect(store.writes, isEmpty);
-    expect(attachmentNotifications, [
-      {_referenceA},
-    ]);
   });
 
   test('a pending edit during image writes invalidates before metadata save', () async {
@@ -170,9 +161,6 @@ void main() {
     expect(result.metadataSaved, isFalse);
     expect(store.writes, isEmpty);
     expect(controller.library.files.any((file) => file.name == 'Imported'), isFalse);
-    expect(attachmentNotifications, [
-      {_referenceA},
-    ]);
     await controller.flush();
   });
 
@@ -202,9 +190,6 @@ void main() {
     expect(controller.documentToken, same(originalToken));
     expect(controller.library.file(currentId).document, isNot(same(candidate.canvases['Untitled.canvas.json'])));
     expect(controller.isDirty, isTrue);
-    expect(attachmentNotifications, [
-      {_referenceA},
-    ]);
     store.failSaves = false;
     await controller.flush();
     expect(controller.isDirty, isFalse);
@@ -225,7 +210,6 @@ void main() {
 
     expect(attachments.reads, isEmpty);
     expect(attachments.writes, isEmpty);
-    expect(attachmentNotifications, isEmpty);
     await controller.exportCanvas('map');
     final exported = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(exported.canvases.keys, {'Work/Renamed.canvas.json'});

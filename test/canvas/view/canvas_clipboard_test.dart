@@ -55,7 +55,7 @@ void main() {
         },
       );
       final cut = clipboard.copy(null, cut: true);
-      expect(decodeCanvasClipboard(payload!)!.elements, framedDocument.elements);
+      expect(decodeCanvasClipboard(payload!), framedDocument.elements);
       final lateMember = (session.element('title')! as TextElementData).copyWith(id: 'late');
       session
         ..insert([lateMember])
@@ -92,7 +92,7 @@ void main() {
       readClipboard: () async => (text: payload, file: null),
     );
     await clipboard.copy(null);
-    expect(decodeCanvasClipboard(payload!)!.elements, framedDocument.elements);
+    expect(decodeCanvasClipboard(payload!), framedDocument.elements);
     await clipboard.paste(null);
     final originals = framedDocument.elements.map((v) => v.id).toSet();
     final copies = session.document.elements.where((v) => !originals.contains(v.id)).toList();
@@ -108,7 +108,7 @@ void main() {
     expect(session.document.outline, framedDocument.outline);
     session.setSelection(['title']);
     await clipboard.copy(null);
-    final lone = decodeCanvasClipboard(payload!)!.elements.single as TextElementData;
+    final lone = decodeCanvasClipboard(payload!)!.single as TextElementData;
     expect(lone.frameId, isNull);
     expect(lone.autoFrame, isFalse);
   });
@@ -324,7 +324,7 @@ void main() {
         readClipboard: () async => (text: payload, file: null),
       );
       await clipboard.copy(null, cut: cut);
-      expect(payload, encodeCanvasClipboard([original.elements.first], sourceDirectory: ''));
+      expect(payload, encodeCanvasClipboard([original.elements.first]));
       final afterCopy = session.document;
       if (cut) {
         expect(session.element('a'), isNull);
@@ -372,7 +372,7 @@ void main() {
         ...['a', 'b'].take(targetCount),
       ]);
       await clipboard.copy(null);
-      final captured = decodeCanvasClipboard(payload!)!.elements.first as ArrowElementData;
+      final captured = decodeCanvasClipboard(payload!)!.first as ArrowElementData;
       expect(captured.start, projected.start);
       expect(captured.end, projected.end);
       expect(captured.startAttachment, targetCount >= 1 ? _boundArrow.startAttachment : null);
@@ -411,7 +411,6 @@ void main() {
 
   for (final (defect, change) in <(String, void Function(Map<String, Object?>))>[
     ('a missing arrow target', (json) => (json['elements']! as List).add(_boundArrow.toJson())),
-    ('an unsafe source folder', (json) => json['sourceDirectory'] = '../Source'),
     ('the previous version', (json) => json['version'] = canvasClipboardVersion - 1),
   ]) {
     test('pasting canvas data with $defect reports an error before attachment I/O', () async {
@@ -420,12 +419,11 @@ void main() {
       final session = testSession(_emptyDocument);
       final errors = <String>[];
       final media = MediaElementData(id: 'b', position: Offset.zero, width: 280, url: path);
-      final json = jsonDecode(encodeCanvasClipboard([media], sourceDirectory: 'Source')) as Map<String, Object?>;
+      final json = jsonDecode(encodeCanvasClipboard([media])) as Map<String, Object?>;
       change(json);
       final clipboard = _clipboard(
         session,
         attachments: attachments,
-        canvasDirectory: 'Destination',
         onError: errors.add,
         readClipboard: () async => (text: jsonEncode(json), file: null),
       );
@@ -485,27 +483,23 @@ void main() {
       ].indexed)
         MediaElementData(id: 'media-$index', position: Offset.zero, width: 480, url: url),
     ];
-    final restored = decodeCanvasClipboard(encodeCanvasClipboard(elements, sourceDirectory: 'Projects/Map'))!;
-    expect(restored.elements, elements);
-    expect(restored.sourceDirectory, 'Projects/Map');
+    final restored = decodeCanvasClipboard(encodeCanvasClipboard(elements))!;
+    expect(restored, elements);
   });
 
   test('clipboard ignores ordinary text and rejects a truncated payload', () {
-    final payload = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: '');
+    final payload = encodeCanvasClipboard(_menuDocument.elements);
     expect(decodeCanvasClipboard('ordinary clipboard text'), isNull);
     expect(() => decodeCanvasClipboard(payload.substring(0, payload.length - 1)), throwsFormatException);
   });
 
   for (final (defect, message, change) in <(String, String, void Function(Map<String, Object?>))>[
-    ('no source directory', 'Malformed', (json) => json.remove('sourceDirectory')),
     ('the previous version', 'Malformed', (json) => json['version'] = canvasClipboardVersion - 1),
     ('an unknown key', 'Malformed', (json) => json['extra'] = true),
     ('no elements', 'must not be empty', (json) => json['elements'] = <Object>[]),
-    for (final directory in _unsafeDirectories)
-      ('source directory $directory', 'Invalid attachment path', (json) => json['sourceDirectory'] = directory),
   ]) {
     test('clipboard rejects a payload with $defect', () {
-      final payload = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: 'Projects/Map');
+      final payload = encodeCanvasClipboard(_menuDocument.elements);
       final json = jsonDecode(payload) as Map<String, Object?>;
       change(json);
       expect(
@@ -515,33 +509,7 @@ void main() {
     });
   }
 
-  test('copying rejects an unsafe source directory', () {
-    for (final directory in _unsafeDirectories) {
-      expect(() => encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: directory), throwsFormatException);
-    }
-  });
-
-  test('copy captures its source directory before the clipboard write', () async {
-    final session = testSession(_menuDocument)..setSelection(['a']);
-    final write = Completer<void>();
-    String? payload;
-    final clipboard = _clipboard(
-      session,
-      canvasDirectory: 'Before/Move',
-      writeClipboardText: (text) {
-        payload = text;
-        return write.future;
-      },
-    );
-
-    final copy = clipboard.copy(null);
-    clipboard.canvasDirectory = 'After/Move';
-    write.complete();
-    await copy;
-    expect(decodeCanvasClipboard(payload!)!.sourceDirectory, 'Before/Move');
-  });
-
-  test('pasting into another folder shares the pictures without reads or writes', () async {
+  test('pasting canvas elements shares their pictures without reads or writes', () async {
     const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
     final element = MediaElementData(id: 'image', position: Offset.zero, width: 280, url: path);
     final attachments = TestAttachmentStore();
@@ -549,9 +517,8 @@ void main() {
     final clipboard = _clipboard(
       session,
       attachments: attachments,
-      canvasDirectory: 'Destination',
       readClipboard: () async => (
-        text: encodeCanvasClipboard([element], sourceDirectory: 'Source'),
+        text: encodeCanvasClipboard([element]),
         file: null,
       ),
     );
@@ -574,7 +541,7 @@ void main() {
       );
 
       await clipboard.copy(null, cut: cut);
-      expect(decodeCanvasClipboard(payload!)!.elements.map((value) => value.id), ['a', 'b']);
+      expect(decodeCanvasClipboard(payload!)!.map((value) => value.id), ['a', 'b']);
       expect(session.document.elements, cut ? isEmpty : _menuDocument.elements);
       await clipboard.paste(null);
       final pasted = session.document.elements.skip(cut ? 0 : 2).toList();
@@ -734,7 +701,6 @@ void main() {
       _document.elements.map(
         (element) => element.copyWith(id: 'external-${element.id}'),
       ),
-      sourceDirectory: '',
     );
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await tester.pumpAndSettle();
@@ -770,7 +736,7 @@ void main() {
         await tester.pump();
         expect(find.text('Arrange'), findsNothing);
         if (action != 'Delete') {
-          expect(decodeCanvasClipboard(payload!)!.elements.map((element) => element.id), group ? ['a', 'b'] : ['a']);
+          expect(decodeCanvasClipboard(payload!)!.map((element) => element.id), group ? ['a', 'b'] : ['a']);
           write.complete();
           await tester.pump();
         }
@@ -852,7 +818,7 @@ void main() {
         await mouse.moveTo(const Offset(750, 550));
         canvas.updateScalebyDelta(0.25);
         await tester.pump();
-        read.complete((text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''), file: null));
+        read.complete((text: encodeCanvasClipboard(_menuDocument.elements), file: null));
         await tester.pumpAndSettle();
         expect(_selectedBounds(tester).center, target);
         final pasted = _models(tester).where((model) => model.selected).toList();
@@ -928,7 +894,7 @@ void main() {
           platform: platform,
           writeClipboardText: (text) async => payload = text,
           readClipboard: () async => (
-            text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''),
+            text: encodeCanvasClipboard(_menuDocument.elements),
             file: null,
           ),
         );
@@ -942,7 +908,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Arrange'), findsNothing);
         if (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX) {
-          expect(decodeCanvasClipboard(payload!)!.elements.single.id, 'a');
+          expect(decodeCanvasClipboard(payload!)!.single.id, 'a');
         }
         if (key == LogicalKeyboardKey.keyX || deletes) {
           expect(_models(tester).single.data.id, 'b');
@@ -1011,7 +977,7 @@ void main() {
           read.completeError(StateError('denied'));
         } else {
           read.complete((
-            text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''),
+            text: encodeCanvasClipboard([_menuDocument.elements.first]),
             file: null,
           ));
         }
@@ -1090,7 +1056,7 @@ void main() {
       expect(session.selectedIds, isEmpty);
       change(session, (value) => pressing = value);
       final countBefore = session.document.elements.length;
-      read.complete((text: encodeCanvasClipboard([_menuDocument.elements.first], sourceDirectory: ''), file: null));
+      read.complete((text: encodeCanvasClipboard([_menuDocument.elements.first]), file: null));
       await paste;
 
       expect(session.document.elements, hasLength(countBefore + 1));
@@ -1103,7 +1069,7 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore(_menuDocument), readClipboard: () => read.future);
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await _openMenu(tester, const Offset(310, 310));
-    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), file: null));
+    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last]), file: null));
     await tester.pumpAndSettle();
     expect(find.text('Delete'), findsOneWidget);
     final session = canvasSession(tester);
@@ -1125,7 +1091,7 @@ void main() {
     await drag.moveBy(const Offset(40, 30));
     await tester.pump();
     expect(session.document.elements, hasLength(3), reason: 'the drag made a copy');
-    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last], sourceDirectory: ''), file: null));
+    read.complete((text: encodeCanvasClipboard([_menuDocument.elements.last]), file: null));
     await tester.pumpAndSettle();
     expect(session.document.elements, hasLength(4));
     expect(session.selectedIds, isEmpty);
@@ -1179,7 +1145,7 @@ void main() {
       await tester.pumpAndSettle();
       await replaceTestEditor(tester, _menuDocument);
       await tester.pumpAndSettle();
-      read.complete((text: encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: ''), file: null));
+      read.complete((text: encodeCanvasClipboard(_menuDocument.elements), file: null));
       write.complete();
       await tester.pumpAndSettle();
       expect(canvasController(tester).childOrder, ['a', 'b']);
@@ -1510,7 +1476,7 @@ void main() {
     expect(url, matches(attachmentPathPattern));
     expect(attachments.files, {url: onePixelPngBytes});
 
-    text = encodeCanvasClipboard(_menuDocument.elements, sourceDirectory: '');
+    text = encodeCanvasClipboard(_menuDocument.elements);
     await pressCommand(tester, LogicalKeyboardKey.keyV);
     await tester.pumpAndSettle();
     expect(find.byType(ShapeElementView), findsNWidgets(2));
@@ -1584,7 +1550,6 @@ void main() {
 CanvasClipboard _clipboard(
   EditorSession session, {
   AttachmentStore? attachments,
-  String canvasDirectory = '',
   bool Function()? enabled,
   bool Function()? editing,
   bool Function()? pressing,
@@ -1592,7 +1557,6 @@ CanvasClipboard _clipboard(
   Rect Function(CanvasElementData)? boundsOf,
   double mediaWidth = 100,
   void Function(String)? onError,
-  void Function(Set<String>)? invalidateAttachments,
   Future<CanvasClipboardSnapshot> Function()? readClipboard,
   Future<void> Function(String)? writeClipboardText,
   ArrowGeometry Function(ArrowElementData)? resolveArrow,
@@ -1600,7 +1564,6 @@ CanvasClipboard _clipboard(
 }) => CanvasClipboard(
   session: session,
   attachments: Attachments(attachments ?? TestAttachmentStore()),
-  canvasDirectory: canvasDirectory,
   enabled: enabled ?? () => true,
   editing: editing ?? () => false,
   pressing: pressing ?? () => false,
@@ -1617,7 +1580,6 @@ CanvasClipboard _clipboard(
       ),
   mediaWidth: mediaWidth,
   onError: onError ?? fail,
-  invalidateAttachments: invalidateAttachments,
   readClipboard: readClipboard,
   writeClipboardText: writeClipboardText,
   resolveArrow: resolveArrow,
@@ -1706,8 +1668,6 @@ void _expectShifted(
 // ---------- Fixtures ----------
 
 const _bareAddress = '  example.com:8080/articles/design?source=paste#part  ';
-
-const _unsafeDirectories = ['/absolute', 'Projects/../Map', 'Projects//Map'];
 
 final _document = CanvasDocument(
   background: CanvasBackgroundKind.plain,

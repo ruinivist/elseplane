@@ -42,8 +42,6 @@ final class GitHubShareLink {
   final String branch;
   final String canvasPath;
 
-  String get canvasDirectory => parentPath(canvasPath);
-
   String get canvasName => canvasNameFromPath(canvasPath);
 
   Uri get uri => Uri(

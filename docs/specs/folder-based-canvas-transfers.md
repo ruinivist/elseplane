@@ -234,8 +234,8 @@ The library import is an additive union:
   metadata save, resetting its history and tools. Discard pending saved revisions
   only for replaced canvases after durable success. Do not delete old attachments
   or retained history data.
-- After storing attachments, tell the open canvas their references, so an image
-  or PDF that was missing loads. Keep an unchanged editor and its history.
+- Each stored attachment is announced, so an image or PDF that was missing on the
+  open canvas loads. Keep an unchanged editor and its history.
 
 ### Moves and clipboard paste
 

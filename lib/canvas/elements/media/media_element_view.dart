@@ -185,7 +185,6 @@ class _MediaElementViewState extends State<MediaElementView> {
 
   Future<void> _pickFile() async {
     final model = widget.resources;
-    final canvasDirectory = model.canvasDirectory;
     if (!model.editing) widget.onActivate();
     try {
       final file = await openFile(acceptedTypeGroups: const [_mediaTypes]);
@@ -198,10 +197,7 @@ class _MediaElementViewState extends State<MediaElementView> {
       final bytes = await file.readAsBytes();
       if (!model.attached) return;
       final extension = file.name.substring(separator + 1).toLowerCase();
-      await model.importFile(
-        (bytes: bytes, extension: extension, name: file.name),
-        canvasDirectory: canvasDirectory,
-      );
+      await model.importFile((bytes: bytes, extension: extension, name: file.name));
     } on FormatException catch (error) {
       if (!mounted || !model.attached) return;
       final explained = error is AttachmentTooLarge || error.message == 'Invalid or encrypted PDF';
@@ -714,14 +710,13 @@ Widget _mediaScaleTransition(Widget child, Animation<double> animation) => Scale
 
 extension MediaClipboardEdits on MediaResources {
   Future<void> paste(Future<ClipboardReader> readerFuture) async {
-    final canvasDirectory = this.canvasDirectory;
     try {
       final reader = await readerFuture;
       if (!attached) return;
       final clipboard = await readCanvasClipboard(reader, pdf: true);
       if (!attached) return;
       if (clipboard.file case final file?) {
-        await importFile(file, canvasDirectory: canvasDirectory);
+        await importFile(file);
       } else if (clipboard.text case final text?) {
         pasteIntoField(controller, text);
         if (!focusNode.hasFocus) commitUrl();

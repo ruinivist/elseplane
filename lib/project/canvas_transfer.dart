@@ -148,9 +148,7 @@ Uint8List encodeTransferDocument(CanvasDocument document) =>
 /// Where a tree holds the attachments of the canvas at [documentPath].
 Set<String> transferImagePaths(String documentPath, CanvasDocument document) {
   final directory = parentPath(documentPath);
-  return {
-    for (final reference in canvasAttachmentPaths(document.elements)) resolveAttachmentPath(directory, reference),
-  };
+  return {for (final reference in canvasAttachmentPaths(document.elements)) joinPath(directory, reference)};
 }
 
 /// Reads the stored file that belongs at [path] in a tree.

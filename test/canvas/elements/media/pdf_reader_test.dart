@@ -105,10 +105,9 @@ void main() {
     expect(model.data.pdf!.position, initialPdfPosition);
   });
 
-  for (final (name, file, bytes, moves) in [
-    ('PDF', 'picked.pdf', samplePdf(), false),
-    ('image', 'picked.png', onePixelPngBytes, false),
-    ('image picked before the canvas moved to another folder', 'picked.png', onePixelPngBytes, true),
+  for (final (name, file, bytes) in [
+    ('PDF', 'picked.pdf', samplePdf()),
+    ('image', 'picked.png', onePixelPngBytes),
   ]) {
     testWidgets('a picked $name is one step beneath the typing in another object', (tester) async {
       final directory = Directory.systemTemp.createTempSync('elseplane-test');
@@ -136,7 +135,6 @@ void main() {
       final session = canvasSession(tester)
         ..editField(field)
         ..setMarkdown('shape', 'one');
-      if (moves) model.setCanvasDirectory('Elsewhere');
       picker.complete([path]);
       await pumpUntil(
         tester,
@@ -170,17 +168,18 @@ void main() {
     expect(model.data, empty);
   });
 
-  testWidgets('missing PDF recovers when the same attachment is replaced', (tester) async {
+  testWidgets('a missing PDF loads once its file is added', (tester) async {
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, TestLibraryStore(mediaDocument(_block())), attachmentStore: attachments);
     await tester.pumpAndSettle();
     expect(find.text('PDF missing or unreadable'), findsOneWidget);
     final model = mediaBlock(tester);
     final first = model.pdfDocument;
-    attachments.files[_path] = samplePdf();
-    model.invalidateAttachmentPaths({_path.replaceFirst('.pdf', '.png')});
+    final added = canvasProvided<Attachments>(tester);
+    await added.adopt(_path.replaceFirst('123', '456'), samplePdf());
+    await tester.pumpAndSettle();
     expect(model.pdfDocument, same(first));
-    model.invalidateAttachmentPaths({_path});
+    await added.adopt(_path, samplePdf());
     await _waitForPages(tester);
     expect(find.text('PDF missing or unreadable'), findsNothing);
     expect(model.data.url, _path);

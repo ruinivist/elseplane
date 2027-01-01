@@ -16,10 +16,9 @@ class TextEditorResources extends ElementResources<TextElementData> {
   TextEditorResources(
     EditorSession session,
     TextElementData data,
-    Attachments attachments, {
-    String canvasDirectory = '',
-  }) : super(session, data) {
-    field = TextMarkdownField(this, data.markdown, attachments, canvasDirectory: canvasDirectory);
+    Attachments attachments,
+  ) : super(session, data) {
+    field = TextMarkdownField(this, data.markdown, attachments);
   }
 
   // ---------- State and geometry ----------

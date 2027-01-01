@@ -47,7 +47,6 @@ class _SharedCanvasState extends State<SharedCanvas> {
   GitHubPublicShareClient? _client;
   late GitHubShareLink _link;
   EditorSession? _editor;
-  void Function(Set<String>)? _invalidate;
   String? _documentError;
   String? _imageFailure;
   bool _fetchingImages = false;
@@ -88,17 +87,14 @@ class _SharedCanvasState extends State<SharedCanvas> {
     _fetchingImages = true;
     var loaded = false;
     try {
-      final paths = [for (final reference in _unresolved) resolveAttachmentPath(_link.canvasDirectory, reference)];
+      final folder = parentPath(_link.canvasPath);
+      final paths = [for (final reference in _unresolved) joinPath(folder, reference)];
       await client.loadAttachments(_link, paths, (path, bytes) async {
         final reference = attachmentReference(path);
         if (bytes != null) await _attachments.adopt(reference, bytes);
         if (!mounted || !identical(_client, client)) return;
         _unresolved.remove(reference);
-        if (bytes == null) {
-          _missing.add(reference);
-        } else {
-          _invalidate?.call({reference});
-        }
+        if (bytes == null) _missing.add(reference);
       });
       loaded = true;
     } on GitHubShareFailure catch (error) {
@@ -120,10 +116,6 @@ class _SharedCanvasState extends State<SharedCanvas> {
     severity: NotificationSeverity.warning,
     action: NotificationAction(label: 'Retry missing images', onPressed: () => unawaited(_loadImages(retry: true))),
   );
-
-  // Keep the same callback across rebuilds so CanvasView retains its registration.
-  // ignore: use_setters_to_change_properties
-  void _registerInvalidator(void Function(Set<String>)? invalidate) => _invalidate = invalidate;
 
   Future<void> _showExplorer() async {
     final openLibrary = await showScaleDialog<bool>(
@@ -221,9 +213,7 @@ class _SharedCanvasState extends State<SharedCanvas> {
       ],
       child: CanvasPage(
         libraryPath: [link.canvasName],
-        canvasDirectory: link.canvasDirectory,
         blocked: _exporting,
-        onAttachmentInvalidatorChanged: _registerInvalidator,
         onOpenLibrary: _showExplorer,
         onExportCanvas: _exportCanvas,
       ),

@@ -4,7 +4,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/attachments/media_files.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
@@ -127,8 +126,6 @@ class CanvasView extends StatefulWidget {
     required this.onOpenLibrary,
     this.onViewportChanged,
     this.onOpenFind,
-    this.canvasDirectory = '',
-    this.onAttachmentInvalidatorChanged,
     this.blocked = false,
     this.libraryOpen = false,
     this.readClipboard,
@@ -143,8 +140,6 @@ class CanvasView extends StatefulWidget {
   final Future<void> Function(CanvasInput) onOpenLibrary;
   final Future<CanvasFindChoice?> Function(CanvasSearchClient, List<CanvasFindRow> Function(CanvasSearchResults))?
   onOpenFind;
-  final String canvasDirectory;
-  final void Function(void Function(Set<String>)?)? onAttachmentInvalidatorChanged;
   final bool blocked;
   final bool libraryOpen;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
@@ -182,8 +177,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   final _geometryListeners = <String, VoidCallback>{};
   final _resources = <String, ElementResources>{};
   final _renderStates = <String, ValueNotifier<_ElementRenderState?>>{};
-  late final void Function(Set<String>) _attachmentInvalidator = _invalidateAttachments;
-  void Function(void Function(Set<String>)?)? _registeredInvalidatorCallback;
   final _declaredSizes = <String, Size>{};
   final _arrowGeometries = <String, ArrowGeometry>{};
   final ValueNotifier<int> _arrowLayout = ValueNotifier(0);
@@ -305,8 +298,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       removeElements: _removeIds,
       mediaWidth: mediaNodeDefaultWidth,
       onError: _showCanvasError,
-      canvasDirectory: widget.canvasDirectory,
-      invalidateAttachments: _invalidateAttachments,
       readClipboard: widget.readClipboard,
       writeClipboardText: widget.writeClipboardText,
     );
@@ -371,7 +362,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       ?..registerCopyEventListener(_handleWebCopy)
       ..registerCutEventListener(_handleWebCut)
       ..registerPasteEventListener(_handleWebPaste);
-    _updateInvalidatorRegistration();
   }
 
   CanvasElementData? _element(String? id) => _elements.where((a) => a.id == id).firstOrNull;
@@ -406,13 +396,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       _canvasController.stopAnimation();
       _interruptAfterFrame();
     }
-    if (identical(oldWidget.session, widget.session) && oldWidget.canvasDirectory != widget.canvasDirectory) {
-      _updateCanvasDirectory(widget.canvasDirectory);
-    }
-    if (identical(oldWidget.session, widget.session) &&
-        oldWidget.onAttachmentInvalidatorChanged != widget.onAttachmentInvalidatorChanged) {
-      _updateInvalidatorRegistration();
-    }
   }
 
   /// Ends the current gesture once the page is blocked, even if it is unblocked within the same frame.
@@ -424,51 +407,10 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     });
   }
 
-  void _updateCanvasDirectory(String directory) {
-    validateAttachmentDirectory(directory);
-    _clipboard.canvasDirectory = directory;
-    for (final resource in _resources.values) {
-      switch (resource) {
-        case TextEditorResources(:final field) || ShapeEditorResources(:final field):
-          field.images.setCanvasDirectory(directory);
-        case final MediaResources media:
-          media.setCanvasDirectory(directory);
-        default:
-          break;
-      }
-    }
-    _updateArrowPresentation(refreshBackdrops: true);
-  }
-
-  void _updateInvalidatorRegistration() {
-    final callback = widget.onAttachmentInvalidatorChanged;
-    if (identical(callback, _registeredInvalidatorCallback)) return;
-    _registeredInvalidatorCallback?.call(null);
-    _registeredInvalidatorCallback = callback;
-    callback?.call(_attachmentInvalidator);
-  }
-
-  void _invalidateAttachments(Set<String> paths) {
-    if (!mounted || paths.isEmpty) return;
-    for (final resource in _resources.values) {
-      switch (resource) {
-        case TextEditorResources(:final field) || ShapeEditorResources(:final field):
-          field.images.invalidateAttachmentPaths(paths);
-        case final MediaResources media:
-          media.invalidateAttachmentPaths(paths);
-        default:
-          break;
-      }
-    }
-    _updateArrowPresentation(refreshBackdrops: true);
-  }
-
   void _detachSession(EditorSession session) {
     _dropHovering.value = false;
     _interruptJump();
     _search.dispose();
-    _registeredInvalidatorCallback?.call(null);
-    _registeredInvalidatorCallback = null;
     session.removeListener(_sessionChanged);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleFindKey);
@@ -972,26 +914,11 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   ElementResources? _createResources(CanvasElementData value) => switch (value) {
     final FrameElementData a => FrameEditorResources(_session, a),
-    final TextElementData a => TextEditorResources(
-      _session,
-      a,
-      _attachments,
-      canvasDirectory: widget.canvasDirectory,
-    ),
+    final TextElementData a => TextEditorResources(_session, a, _attachments),
     final CodeElementData a => CodeEditorResources(_session, a),
-    final MediaElementData a => MediaResources(
-      _session,
-      a,
-      _attachments,
-      canvasDirectory: widget.canvasDirectory,
-    ),
+    final MediaElementData a => MediaResources(_session, a, _attachments),
     final PenElementData a => PenResources(_session, a),
-    final ShapeElementData a => ShapeEditorResources(
-      _session,
-      a,
-      _attachments,
-      canvasDirectory: widget.canvasDirectory,
-    ),
+    final ShapeElementData a => ShapeEditorResources(_session, a, _attachments),
     _ => null,
   };
 

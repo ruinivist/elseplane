@@ -27,7 +27,7 @@ void main() {
     final base = _library([_image, 'https://example.org/photo.jpg', _image.replaceFirst('123', '456')]);
     final library = base.replace(base.file('B').copyWith(document: framedDocument));
     store.data[_image] = Uint8List.fromList([1, 2]);
-    await source.prepare(library, {});
+    await source.prepare(library);
     final zip = ZipTransferSource(
       encodeTransferZip(await encodeTransfer(library.allTransferCanvases, Attachments(store))),
     );
@@ -46,9 +46,9 @@ void main() {
   test('reuses shared images, tracks moves and drops the last reference', () async {
     final library = _library([_image]);
     store.data[_image] = Uint8List(1);
-    await source.prepare(library, {});
+    await source.prepare(library);
     final single = library.copyWith(files: library.files.sublist(0, 3));
-    await source.prepare(single, {});
+    await source.prepare(single);
     expect(store.reads, [_image]);
     expect(source.files.keys, unorderedEquals([_key, 'École/A.canvas.json']));
     final moved = single.copyWith(
@@ -57,26 +57,29 @@ void main() {
         ...single.files.skip(1),
       ],
     );
-    await source.prepare(moved, {});
-    await source.prepare(moved, {});
+    await source.prepare(moved);
+    await source.prepare(moved);
     expect(store.reads, [_image, _image]);
     expect(source.files, contains('New/$_image'));
-    await source.prepare(_library([]), {});
+    await source.prepare(_library([]));
     expect(source.files, isNot(contains('New/$_image')));
   });
 
-  test('retries invalidations after failed preparation and verifies bytes again on read', () async {
+  test('looks again for missing pictures, and verifies bytes again on read', () async {
     final library = _library([_image]);
-    await source.prepare(library, {});
+    await source.prepare(library);
+    expect(source.lacks(_image), isTrue);
+    expect(source.lacks(_image.replaceFirst('123', '456')), isFalse);
     store.fail = true;
-    await expectLater(source.prepare(library, {_image}), throwsStateError);
+    await expectLater(source.prepare(library), throwsStateError);
     store.fail = false;
     store.data[_image] = Uint8List(1);
-    await source.prepare(library, {});
+    await source.prepare(library);
+    expect(source.lacks(_image), isFalse);
     expect(await source.read(_key), [0]);
     store.data[_image] = Uint8List.fromList([1]);
     await expectLater(source.read(_key), throwsStateError);
-    await source.prepare(library, {_image});
+    await source.prepare(library, full: true);
     expect(await source.read(_key), [1]);
     store.data.remove(_image);
     await expectLater(source.read(_key), throwsStateError);
@@ -86,7 +89,7 @@ void main() {
     final library = _library([]);
     for (final name in ['..', '.git', 'A.canvas.json']) {
       final files = [...library.files]..[1] = library.files[1].copyWith(name: name);
-      await expectLater(source.prepare(library.copyWith(files: files), {}), throwsFormatException);
+      await expectLater(source.prepare(library.copyWith(files: files)), throwsFormatException);
     }
   });
 
@@ -97,12 +100,12 @@ void main() {
     for (final image in images) {
       store.data[image] = bytes;
     }
-    await source.prepare(library, {});
+    await source.prepare(library);
     expect(source.files, hasLength(6));
     expect((await encodeTransfer(library.allTransferCanvases, Attachments(store))).files, hasLength(6));
     final key = images.first;
     store.data[key] = Uint8List(attachmentMaximumBytes + 1);
-    await expectLater(source.prepare(library, {key}), throwsFormatException);
+    await expectLater(source.prepare(library, full: true), throwsFormatException);
     await expectLater(encodeTransfer(library.allTransferCanvases, Attachments(store)), throwsFormatException);
   });
 }

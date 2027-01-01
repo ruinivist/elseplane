@@ -708,10 +708,7 @@ void main() {
       if (tool == 'media') {
         final model = mediaBlock(tester);
         await tester.runAsync(
-          () => model.importFile(
-            (bytes: onePixelPngBytes, extension: 'png', name: null),
-            canvasDirectory: model.canvasDirectory,
-          ),
+          () => model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null)),
         );
       }
       await tester.pumpAndSettle();
@@ -1379,10 +1376,7 @@ void main() {
     await pumpCanvas(tester, TestLibraryStore(_editorDocument('media')), attachmentStore: TestAttachmentStore());
     final model = mediaBlock(tester);
     await tester.runAsync(
-      () => model.importFile(
-        (bytes: onePixelPngBytes, extension: 'png', name: null),
-        canvasDirectory: model.canvasDirectory,
-      ),
+      () => model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null)),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);

@@ -89,7 +89,6 @@ void main() {
       store: store,
       attachments: attachments,
       files: TestProjectFiles(),
-      onAttachmentsChanged: (references) => publisher.attachmentsChanged(references),
     );
     await library.load();
     await start();
@@ -164,6 +163,22 @@ void main() {
     expect(File('$root/Elseplane/$key').readAsBytesSync(), [1]);
     expect(file.readAsStringSync(), saved);
     expect(File('$root/Elseplane/New.canvas.json').existsSync(), isFalse);
+    expect(errors, isEmpty);
+  });
+
+  test('a missing picture is mirrored once it is stored', () async {
+    const key = 'attachments/00000000-0000-4000-8000-000000000001.png';
+    final document = CanvasDocument(
+      background: CanvasBackgroundKind.plain,
+      elements: [MediaElementData(id: 'image', position: Offset.zero, width: 120, url: key)],
+    );
+    await library.create(CanvasFile(id: 'map', name: 'Map', document: document));
+    await enable();
+    final file = File('$root/Elseplane/$key');
+    expect(file.existsSync(), isFalse);
+    await attachments.adopt(key, Uint8List.fromList([1]));
+    await _until(publisher, () => !publisher.busy && file.existsSync());
+    expect(file.readAsBytesSync(), [1]);
     expect(errors, isEmpty);
   });
 

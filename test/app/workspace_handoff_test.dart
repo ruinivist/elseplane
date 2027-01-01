@@ -43,12 +43,12 @@ void main() {
                     bytes: onePixelPngBytes,
                     extension: 'png',
                     name: null,
-                  ), canvasDirectory: '')
+                  ))
                 : tester
                       .widget<TextElementView>(find.byType(TextElementView))
                       .resources
                       .field
-                      .insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: '');
+                      .insertPastedImage(onePixelPngBytes, 'png');
             await write.started.future;
           });
           await _switchToB(tester);
@@ -82,7 +82,7 @@ void main() {
     final model = tester.widget<MediaElementView>(find.byType(MediaElementView)).resources;
     late Future<void> upload;
     await tester.runAsync(() async {
-      upload = model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null), canvasDirectory: '');
+      upload = model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null));
       await write.started.future;
     });
     model.focusNode.unfocus();
@@ -104,7 +104,7 @@ void main() {
     final attachments = TestAttachmentStore();
     await pumpCanvas(tester, store, attachmentStore: attachments);
     final model = tester.widget<TextElementView>(find.byType(TextElementView)).resources;
-    await tester.runAsync(() => model.field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: ''));
+    await tester.runAsync(() => model.field.insertPastedImage(onePixelPngBytes, 'png'));
     store.failSaves = true;
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();
@@ -258,9 +258,7 @@ void main() {
         expect(reads, 1);
 
         read.complete((
-          text: serialized
-              ? encodeCanvasClipboard(_document().elements, sourceDirectory: '')
-              : 'https://example.com/image.png',
+          text: serialized ? encodeCanvasClipboard(_document().elements) : 'https://example.com/image.png',
           file: null,
         ));
         await tester.pumpAndSettle();

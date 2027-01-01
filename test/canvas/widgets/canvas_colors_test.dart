@@ -55,8 +55,8 @@ void main() {
     expect(session.document, exact);
 
     for (final document in [preset, exact]) {
-      final payload = encodeCanvasClipboard(document.elements, sourceDirectory: '');
-      expect(decodeCanvasClipboard(payload)!.elements, document.elements);
+      final payload = encodeCanvasClipboard(document.elements);
+      expect(decodeCanvasClipboard(payload), document.elements);
       final exported = TestLibraryStore(document).library;
       final tree = await tester.runAsync(
         () => encodeTransfer(exported.currentTransferCanvas, Attachments(TestAttachmentStore())),

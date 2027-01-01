@@ -14,6 +14,5 @@ typedef PublisherFactory = Publisher Function({
 
 abstract interface class Publisher {
   Widget get settings;
-  void attachmentsChanged(Set<String> references);
   void dispose();
 }

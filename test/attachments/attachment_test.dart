@@ -117,7 +117,7 @@ void main() {
         );
       final bytes = onePixelPngBytes;
 
-      await model.field.insertPastedImage(bytes, 'png', canvasDirectory: '');
+      await model.field.insertPastedImage(bytes, 'png');
 
       final path = store.files.keys.single;
       expect(attachmentPathPattern.hasMatch(path), isTrue);
@@ -140,7 +140,7 @@ void main() {
       final value = model.field.controller.value;
       final document = model.session.document;
 
-      await expectLater(model.field.insertPastedImage(bytes, 'png', canvasDirectory: ''), throwsA(error));
+      await expectLater(model.field.insertPastedImage(bytes, 'png'), throwsA(error));
 
       expect(store.writes, hasLength(failWrites ? 1 : 0));
       expect(model.field.controller.value, value);

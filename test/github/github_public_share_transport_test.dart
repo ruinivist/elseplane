@@ -33,14 +33,12 @@ void main() {
       'https://elseplane.ruiny.de/s/gh/Owner/repo/%C3%9Cnicode%20%23%3F/Demo%20%252F.canvas.json?branch=chore%2Ftab-ref',
     );
     final parsed = GitHubShareLink.parse(link.uri);
-    expect(parsed.canvasDirectory, 'Ünicode #?');
     expect(parsed.canvasName, 'Demo %2F');
     expect(parsed.canvasPath, link.canvasPath);
     expect(
       parsed.rawUri(parsed.canvasPath).toString(),
       'https://raw.githubusercontent.com/Owner/repo/refs%2Fheads%2Fchore%2Ftab-ref/%C3%9Cnicode%20%23%3F/Demo%20%252F.canvas.json',
     );
-    expect(GitHubShareLink.parse(_link.uri).canvasDirectory, '');
   });
 
   test('recognizes invalid descendants but rejects invalid branch and path input', () {

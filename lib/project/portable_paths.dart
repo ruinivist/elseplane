@@ -7,12 +7,7 @@ const canvasFileSuffix = '.canvas.json';
 
 // ---------- Paths ----------
 
-/// Rejects an empty, absolute or relative (`..`) path, an empty part, a backslash, a control character and a
-/// leading `name:`.
-void validatePortablePath(String path) {
-  if (path.isEmpty) throw const FormatException('Invalid attachment path');
-  validateAttachmentDirectory(path);
-}
+void validatePortablePath(String path) => validateRelativePath(path);
 
 /// The folder that holds [path], or '' for the root.
 String parentPath(String path) => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';

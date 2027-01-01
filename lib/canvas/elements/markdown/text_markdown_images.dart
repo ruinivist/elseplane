@@ -12,24 +12,21 @@ import 'package:markdown/markdown.dart' as md;
 
 /// Lazily loads referenced images and keeps their streams alive across culling.
 class TextMarkdownImages extends ChangeNotifier {
-  TextMarkdownImages(String source, this.attachments, {String canvasDirectory = ''})
-    : canvasDirectory = canvasDirectory {
-    validateAttachmentDirectory(canvasDirectory);
+  TextMarkdownImages(String source, this.attachments) {
+    _added = attachments.added.listen(_attachmentAdded);
     synchronize(source);
   }
 
   final Attachments attachments;
-  String canvasDirectory;
+  late final StreamSubscription<String> _added;
   Set<String> _sources = {};
   final _images = <String, _RetainedImage>{};
-  final _localImages = <String>{};
   bool _retired = false;
 
   /// Returns a retained provider, null while loading, or a failed snapshot.
   ({ImageProvider<Object>? provider, bool failed}) resolve(Uri uri) {
     final source = uri.toString();
     if (_retired || !_sources.contains(source)) return (provider: null, failed: true);
-    if (isImageReference(source)) _localImages.add(source);
     final image = _images.putIfAbsent(source, () {
       final image = _RetainedImage(notifyListeners);
       if (isImageReference(source)) {
@@ -55,30 +52,15 @@ class TextMarkdownImages extends ChangeNotifier {
     _sources = _imageSources(document.parse(source)).toSet();
     for (final source in _images.keys.where((source) => !_sources.contains(source)).toList()) {
       _images.remove(source)!.retire();
-      _localImages.remove(source);
     }
   }
 
-  void setCanvasDirectory(String directory) {
-    validateAttachmentDirectory(directory);
-    if (canvasDirectory == directory) return;
-    canvasDirectory = directory;
-    for (final identity in _localImages) {
-      _images.remove(identity)?.retire(evict: true);
-    }
-    _localImages.clear();
-    if (_sources.any(isImageReference)) notifyListeners();
-  }
-
-  void invalidateAttachmentPaths(Set<String> paths) {
-    var changed = false;
-    for (final source in _sources.where(isImageReference)) {
-      if (!paths.contains(source)) continue;
-      _images.remove(source)?.retire(evict: true);
-      _localImages.remove(source);
-      changed = true;
-    }
-    if (changed) notifyListeners();
+  /// A file is only added if it was missing, so an earlier load of it has failed or will.
+  void _attachmentAdded(String reference) {
+    final image = _images.remove(reference);
+    if (image == null) return;
+    image.retire();
+    notifyListeners();
   }
 
   Future<void> _loadAttachment(String source, _RetainedImage image) async {
@@ -96,11 +78,11 @@ class TextMarkdownImages extends ChangeNotifier {
   /// Invalidates pending work immediately, before consumers detach.
   void retire() {
     _retired = true;
+    unawaited(_added.cancel());
     for (final image in _images.values) {
       image.retire();
     }
     _images.clear();
-    _localImages.clear();
     _sources.clear();
   }
 
@@ -141,16 +123,14 @@ class _RetainedImage {
     _listener = listener;
   }
 
-  void retire({bool evict = false}) {
+  void retire() {
     retired = true;
     final stream = _stream;
     final listener = _listener;
     if (stream != null && listener != null) stream.removeListener(listener);
     _stream = null;
     _listener = null;
-    final current = provider;
     provider = null;
-    if (evict && current != null) unawaited(current.evict().then<void>((_) {}));
   }
 }
 

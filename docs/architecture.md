@@ -584,13 +584,12 @@ These are observations to discuss, not decisions. The largest come first.
 | # | What the code does today | Question for us |
 | --- | --- | --- |
 | 1 | `CanvasView` is the hub. It draws, wires, builds menus, places arrows, ranks search results and converts blocks. | Which jobs can become plain logic with no widget? |
-| 2 | `CanvasView` passes 51 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
+| 2 | `CanvasView` passes 50 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
 | 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
 | 4 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
 | 5 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
-| 6 | `Attachments` writes all media, but only imports announce it, through callbacks in `Workspace`. | Should everyone listen to `Attachments.added`? |
-| 7 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
-| 8 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
+| 6 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
+| 7 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 
 The [editor modularity research](research/editor-input-and-command-modularity.md)
 goes deeper on items 1 to 4 and suggests small steps.

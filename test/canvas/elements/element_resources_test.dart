@@ -9,7 +9,6 @@ import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/elements/frame/frame_editor_resources.dart';
 import 'package:elseplane/canvas/elements/markdown/text_markdown_field.dart';
-import 'package:elseplane/canvas/elements/markdown/text_markdown_preview.dart';
 import 'package:elseplane/canvas/elements/media/media_element_view.dart';
 import 'package:elseplane/canvas/elements/media/media_resources.dart';
 import 'package:elseplane/canvas/elements/shape/shape_editor_resources.dart';
@@ -279,7 +278,7 @@ void main() {
 
   for (final label in [false, true]) {
     testWidgets(
-      'a stored file refreshes its images in ${label ? 'a label' : 'a Text'} and Media',
+      'an added file loads the images that missed it in ${label ? 'a label' : 'a Text'} and Media',
       (tester) async {
         await _cacheImage(tester);
         const reference = 'attachments/11111111-1111-4111-8111-111111111111.png';
@@ -293,18 +292,16 @@ void main() {
           ],
         );
         final session = testSession(document);
-        void Function(Set<String>)? invalidate;
-        void registerInvalidator(void Function(Set<String>)? value) => invalidate = value;
+        final added = Attachments(attachments);
         final canvas = provideEditor(
           session: session,
-          attachmentStore: attachments,
+          attachments: added,
           child: MaterialApp(
             theme: buildThemeData(starlessLight),
             home: Scaffold(
               body: CanvasView(
                 key: const ValueKey('canvas-view'),
                 session: session,
-                onAttachmentInvalidatorChanged: registerInvalidator,
                 chrome: const SizedBox.shrink(),
                 onOpenLibrary: (_) async {},
               ),
@@ -321,13 +318,10 @@ void main() {
         final media = mediaBlock(tester);
         markdown.images.resolve(Uri.parse(reference));
         await tester.pumpAndSettle();
-        expect(invalidate, isNotNull);
         expect(attachments.reads, [reference, reference]);
 
-        attachments
-          ..delay = null
-          ..files[reference] = onePixelPngBytes;
-        invalidate!({reference});
+        attachments.delay = null;
+        await added.adopt(reference, onePixelPngBytes);
         await tester.pumpAndSettle();
         expect(field(), same(markdown));
         expect(mediaBlock(tester), same(media));
@@ -335,7 +329,7 @@ void main() {
         final provider = media.image;
         expect(provider, isA<MemoryImage>());
         expect(markdown.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
-        expect(attachments.reads, hasLength(4));
+        expect(attachments.reads, hasLength(5));
         expect(media.data.aspectRatio, 1);
 
         firstRead.completeError(StateError('late failure'));
@@ -343,62 +337,14 @@ void main() {
         expect(media.image, same(provider), reason: 'the first read must not replace the current one');
         expect(markdown.images.resolve(Uri.parse(reference)).failed, isFalse);
 
-        final oldMediaProvider = media.image;
-        await _pan(tester, -20000);
-        expect(find.byType(TextMarkdownPreview), findsNothing);
-        expect(find.byType(MediaElementView), findsNothing);
-        invalidate!({reference});
+        await added.adopt(reference, onePixelPngBytes);
+        await added.add(onePixelPngBytes, 'png');
         await tester.pumpAndSettle();
-        expect(media.image, isNot(same(oldMediaProvider)));
-        expect(attachments.reads, hasLength(5));
-        await _pan(tester, 20000);
-        expect(markdown.images.resolve(Uri.parse(reference)).provider, isA<MemoryImage>());
-        expect(attachments.reads, hasLength(6));
-
-        await tester.pumpWidget(const SizedBox());
-        await tester.pumpAndSettle();
-        expect(invalidate, isNull, reason: 'CanvasView unregisters when detached');
+        expect(media.image, same(provider), reason: 'a loaded picture stays when other files are added');
         expect(tester.takeException(), isNull);
       },
     );
   }
-
-  testWidgets('CanvasView re-registers the invalidator across callback and session changes', (tester) async {
-    final document = CanvasDocument(background: CanvasBackgroundKind.plain, elements: const []);
-    final firstSession = testSession(document);
-    final nextSession = testSession(document);
-    final firstRegistrations = <void Function(Set<String>)?>[];
-    final nextRegistrations = <void Function(Set<String>)?>[];
-    void registerFirst(void Function(Set<String>)? callback) => firstRegistrations.add(callback);
-    void registerNext(void Function(Set<String>)? callback) => nextRegistrations.add(callback);
-
-    Widget view(EditorSession session, void Function(void Function(Set<String>)?) callback) => provideEditor(
-      session: session,
-      child: MaterialApp(
-        theme: buildThemeData(starlessLight),
-        home: Scaffold(
-          body: CanvasView(
-            key: const ValueKey('canvas-view'),
-            session: session,
-            chrome: const SizedBox.shrink(),
-            onOpenLibrary: (_) async {},
-            onAttachmentInvalidatorChanged: callback,
-          ),
-        ),
-      ),
-    );
-
-    await tester.pumpWidget(view(firstSession, registerFirst));
-    expect(firstRegistrations, [isNotNull]);
-    await tester.pumpWidget(view(firstSession, registerNext));
-    expect(firstRegistrations, [isNotNull, isNull]);
-    expect(nextRegistrations, [isNotNull]);
-    await tester.pumpWidget(view(nextSession, registerNext));
-    expect(nextRegistrations, [isNotNull, isNull, isNotNull]);
-    await tester.pumpWidget(const SizedBox());
-    expect(nextRegistrations, [isNotNull, isNull, isNotNull, isNull]);
-    expect(tester.takeException(), isNull);
-  });
 
   testWidgets('removal invalidates a delayed image read before resources dispose', (tester) async {
     PaintingBinding.instance.imageCache.clear();

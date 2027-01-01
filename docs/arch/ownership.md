@@ -126,16 +126,16 @@ both of them.
 
 Workspace owns the open editor session and connects its snapshots to the
 library. It also owns the shared local/GitHub import coordinator, transfer
-interlock, settings transfer callbacks, active canvas-directory context, and
-editor replacement after durable overwrite. Settings preferences are
+interlock, settings transfer callbacks, and editor replacement after durable
+overwrite. Settings preferences are
 independent of document history, and changing the theme never rewrites saved
 content. Library durability details are in [persistence](persistence.md).
 
 `app/app_platform.dart` selects web or native composition at compile time.
 Platform-specific workspace events own pointer and visibility subscriptions.
 Linux supplies a `PublisherFactory` bound to the private support directory.
-Workspace creates one publisher after load, forwards attachment invalidations
-and supplies the transfer interlock and Settings slot. `lib/publishing/`
+Workspace creates one publisher after load and supplies the transfer interlock
+and Settings slot. `lib/publishing/`
 owns the mirror, publishing records, Git subprocesses and native Sync UI.
 There is no native GitHub client or share route.
 `app/app_platform_web.dart` creates the browser GitHub client from an HTTPS mediator URL
@@ -147,7 +147,7 @@ for its lifetime, including across Settings opens and canvas switches. The
 GitHub feature owns session restoration, repository discovery and validation,
 baseline comparison, and GitHub transport and browser navigation. Workspace
 supplies the transfer interlock and shared import coordinator, connects
-document and attachment changes to baseline comparison, and replaces the
+document changes to baseline comparison, and replaces the
 editor after a durable overwrite. The library queue publishes destinations and
 baselines. Installation IDs and credentials
 remain in memory. CanvasPage and Settings accept generic title actions and

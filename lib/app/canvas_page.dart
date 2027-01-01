@@ -38,8 +38,6 @@ class CanvasPage extends StatefulWidget {
     this.onViewportChanged,
     this.onImport,
     this.onExportLibrary,
-    this.canvasDirectory = '',
-    this.onAttachmentInvalidatorChanged,
     this.blocked = false,
     this.readClipboard,
     this.writeClipboardText,
@@ -59,8 +57,6 @@ class CanvasPage extends StatefulWidget {
   final Future<bool> Function()? onImport;
   final Future<bool> Function() onExportCanvas;
   final Future<bool> Function()? onExportLibrary;
-  final String canvasDirectory;
-  final void Function(void Function(Set<String>)?)? onAttachmentInvalidatorChanged;
   final bool blocked;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
   final Future<void> Function(String text)? writeClipboardText;
@@ -168,8 +164,6 @@ class _CanvasPageState extends State<CanvasPage> {
       body: CanvasView(
         session: session,
         onViewportChanged: widget.onViewportChanged,
-        canvasDirectory: widget.canvasDirectory,
-        onAttachmentInvalidatorChanged: widget.onAttachmentInvalidatorChanged,
         blocked: blocked,
         libraryOpen: _filePickerOpen,
         readClipboard: widget.readClipboard,

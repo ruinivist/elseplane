@@ -46,6 +46,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     required this.report,
   }) : _source = MirrorSource(attachments) {
     library.addListener(_libraryChanged);
+    _added = attachments.added.listen(_attachmentAdded);
     ready = _run(_restore);
   }
 
@@ -56,9 +57,9 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   final VoidCallback resumeInput;
   final ValueChanged<String> report;
   final MirrorSource _source;
+  late final StreamSubscription<String> _added;
   late final Future<void> ready;
   late final _file = File(p.join(supportPath, 'publishing.json'));
-  final _images = <String>{};
   CanvasLibrary? _scheduled;
   var _records = <String, dynamic>{};
   Future<void> _writes = Future.value();
@@ -100,6 +101,7 @@ class NativePublisher extends ChangeNotifier implements Publisher {
   void dispose() {
     _disposed = true;
     library.removeListener(_libraryChanged);
+    unawaited(_added.cancel());
     super.dispose();
   }
 
@@ -151,11 +153,9 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     _schedule();
   }
 
-  @override
-  void attachmentsChanged(Set<String> references) {
-    if (root == null) return;
-    _images.addAll(references);
-    _schedule();
+  void _attachmentAdded(String reference) {
+    // A running refresh may already have found this file missing.
+    if (root != null && (_busy || _source.lacks(reference))) _schedule();
   }
 
   void _schedule() {
@@ -194,10 +194,8 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     _requested = false;
     if (!library.hasDurableLibrary || root == null || _disposed) return;
     final saved = _scheduled = library.library;
-    final images = {..._images};
-    _images.clear();
     try {
-      await _source.prepare(saved, images, full: _full);
+      await _source.prepare(saved, full: _full);
       if (_disposed || _requested) return;
       await Mirror(root!, supportPath).refresh(
         identity: _entry['identity'] as String,
@@ -313,7 +311,6 @@ class NativePublisher extends ChangeNotifier implements Publisher {
         }
         final text = await confirm(preview);
         if (text == null || _disposed) return;
-        if (_images.isNotEmpty) throw const FormatException('Images changed. Review the latest version and retry.');
         await _validateCheckout();
         final String oid;
         if (preview.changes.isEmpty) {

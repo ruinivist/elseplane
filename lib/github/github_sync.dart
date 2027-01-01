@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachments.dart';
+import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/github/github_commit_dialog.dart';
 import 'package:elseplane/github/github_controller.dart';
@@ -52,9 +53,11 @@ class GitHubSync extends ChangeNotifier {
   }) : session = GitHubController(api),
        installUri = gitHubAppInstallationUri(appSlug) {
     session.addListener(_sessionChanged);
+    _added = attachments.added.listen(_attachmentAdded);
   }
 
   final GitHubController session;
+  late final StreamSubscription<String> _added;
   final LibraryController library;
   final Attachments attachments;
   final NotificationController notifications;
@@ -81,7 +84,6 @@ class GitHubSync extends ChangeNotifier {
   String? _progress;
   String? message;
   GitHubImport? _importAttempt;
-  var _attachmentRevision = 0;
   _AttachmentCheck? _attachmentCheck;
   ({String fileId, GitHubDestination destination})? _markedCanvas;
   var _uncommitted = false;
@@ -493,8 +495,10 @@ class GitHubSync extends ChangeNotifier {
     notifyListeners();
   }
 
-  void attachmentsChanged() {
-    _attachmentRevision++;
+  void _attachmentAdded(String reference) {
+    final committed = _attachmentCheck?.baseline.document;
+    if (committed == null || !canvasAttachmentPaths(committed.elements).contains(reference)) return;
+    _attachmentCheck = null;
     updateCanvas();
   }
 
@@ -527,13 +531,13 @@ class GitHubSync extends ChangeNotifier {
   }
 
   /// Returns null while the attachments are being read. Edits reuse the result,
-  /// because only a new baseline or changed attachment bytes can affect it.
+  /// because only a new baseline or an added file can affect it.
   bool? _attachmentsMatch(GitHubBaseline baseline) {
     final current = _attachmentCheck;
-    if (current != null && identical(current.baseline, baseline) && current.revision == _attachmentRevision) {
+    if (current != null && identical(current.baseline, baseline)) {
       return current.matches;
     }
-    final check = _attachmentCheck = _AttachmentCheck(baseline, _attachmentRevision);
+    final check = _attachmentCheck = _AttachmentCheck(baseline);
     unawaited(() async {
       var matches = false;
       try {
@@ -557,6 +561,7 @@ class GitHubSync extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_added.cancel());
     final attempt = _importAttempt;
     _importAttempt = null;
     if (attempt != null) _cancelImport(attempt);
@@ -571,9 +576,8 @@ final class _GitHubImportCancelled implements Exception {
 
 /// One comparison of a baseline's attachments with the local bytes.
 class _AttachmentCheck {
-  _AttachmentCheck(this.baseline, this.revision);
+  _AttachmentCheck(this.baseline);
 
   final GitHubBaseline baseline;
-  final int revision;
   bool? matches;
 }

@@ -104,15 +104,8 @@ void main() {
         late Future<void> pending;
         await tester.runAsync(() async {
           pending = media
-              ? image!.importFile(
-                  (bytes: onePixelPngBytes, extension: 'png', name: null),
-                  canvasDirectory: image.canvasDirectory,
-                )
-              : text!.field.insertPastedImage(
-                  onePixelPngBytes,
-                  'png',
-                  canvasDirectory: text.field.images.canvasDirectory,
-                );
+              ? image!.importFile((bytes: onePixelPngBytes, extension: 'png', name: null))
+              : text!.field.insertPastedImage(onePixelPngBytes, 'png');
           await attachments.started.future;
         });
         await tester.pumpWidget(const SizedBox());
@@ -135,11 +128,7 @@ void main() {
       final text = textBlock(tester);
       late Future<void> pending;
       await tester.runAsync(() async {
-        pending = text.field.insertPastedImage(
-          onePixelPngBytes,
-          'png',
-          canvasDirectory: text.field.images.canvasDirectory,
-        );
+        pending = text.field.insertPastedImage(onePixelPngBytes, 'png');
         await attachments.started.future;
       });
       if (removal) {

@@ -42,19 +42,17 @@ class MediaResources extends ElementResources<MediaElementData> {
     EditorSession session,
     MediaElementData data,
     this.attachments, {
-    String canvasDirectory = '',
     http.Client? previewClient,
-  }) : canvasDirectory = canvasDirectory,
-       _injectedPreviewClient = previewClient,
+  }) : _injectedPreviewClient = previewClient,
        super(session, data) {
-    validateAttachmentDirectory(canvasDirectory);
+    _added = attachments.added.listen(_attachmentAdded);
     controller = TextEditingController(text: data.url);
     focusNode.addListener(_commitOnFocusLost);
     _loadMedia();
   }
 
   final Attachments attachments;
-  String canvasDirectory;
+  late final StreamSubscription<String> _added;
   final http.Client? _injectedPreviewClient;
   http.Client? _ownedPreviewClient;
   late final TextEditingController controller;
@@ -66,7 +64,6 @@ class MediaResources extends ElementResources<MediaElementData> {
   bool _imageFailed = false;
   bool _applyingDeviceImage = false;
   Object? _imageIdentity;
-  String? _attachmentKey;
   Object _previewIdentity = Object();
   bool _previewStarted = false;
   bool _previewFailed = false;
@@ -143,7 +140,6 @@ class MediaResources extends ElementResources<MediaElementData> {
   void applyDeviceImage(Uint8List bytes, double ratio, String path) {
     _detachImage();
     _image = MemoryImage(bytes);
-    _attachmentKey = path;
     _applyingDeviceImage = true;
     try {
       importSource(path, aspectRatio: ratio);
@@ -153,7 +149,7 @@ class MediaResources extends ElementResources<MediaElementData> {
   }
 
   /// Imports a picked or pasted image or PDF as its own undo step and closes the open field of this block.
-  Future<void> importFile(MediaFile file, {required String canvasDirectory}) async {
+  Future<void> importFile(MediaFile file) async {
     try {
       if (file.extension == 'pdf') {
         final reference = await importCanvasPdf(
@@ -187,18 +183,6 @@ class MediaResources extends ElementResources<MediaElementData> {
     promote: true,
   );
 
-  void setCanvasDirectory(String directory) {
-    validateAttachmentDirectory(directory);
-    if (canvasDirectory == directory) return;
-    canvasDirectory = directory;
-    if (isCanvasAttachmentReference(data.url)) _loadMedia(evictCurrent: true);
-  }
-
-  void invalidateAttachmentPaths(Set<String> paths) {
-    final key = _attachmentKey;
-    if (key != null && paths.contains(key)) _loadMedia(evictCurrent: true);
-  }
-
   // ---------- Private helpers ----------
 
   @override
@@ -223,25 +207,30 @@ class MediaResources extends ElementResources<MediaElementData> {
     if (!focusNode.hasFocus) commitUrl();
   }
 
-  void _loadMedia({bool evictCurrent = false}) {
-    _detachImage(evict: evictCurrent);
+  /// A file is only added if it was missing, so an earlier load of it has failed or will.
+  void _attachmentAdded(String reference) {
+    if (!attached || data.url != reference) return;
+    _loadMedia();
+    notifyListeners();
+  }
+
+  void _loadMedia() {
+    _detachImage();
     final source = data.url;
     pdfDocument = null;
     if (data.pdf case final pdf?) {
       titleController.text = pdf.title;
-      _attachmentKey = source;
       pdfDocument = PdfDocumentRefByLoader(
         (_) async => await openCanvasPdf(await _readAttachment(source)),
+        // pdfrx remembers a failed load under its key, so each attempt needs its own.
         key: PdfDocumentRefKey(source, [Object()]),
       );
-      if (evictCurrent) notifyListeners();
       return;
     }
     if (!isImageMediaSource(source)) return;
     final identity = Object();
     _imageIdentity = identity;
     if (isCanvasAttachmentReference(source)) {
-      _attachmentKey = source;
       unawaited(_loadAttachment(source, identity));
       return;
     }
@@ -354,14 +343,11 @@ class MediaResources extends ElementResources<MediaElementData> {
     _thumbnailImage = null;
   }
 
-  void _detachImage({bool evict = false}) {
-    final provider = _image;
+  void _detachImage() {
     _stopMeasuring();
     _imageIdentity = null;
-    _attachmentKey = null;
     _image = null;
     _imageFailed = false;
-    if (evict && provider != null) unawaited(provider.evict().then<void>((_) {}));
   }
 
   // ---------- Lifecycle ----------
@@ -375,6 +361,7 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   @override
   void dispose() {
+    unawaited(_added.cancel());
     _detachImage();
     _resetLinkPreview();
     controller.dispose();

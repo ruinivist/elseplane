@@ -24,7 +24,6 @@ class LibraryController extends ChangeNotifier {
     required LibraryStore store,
     required Attachments attachments,
     required CanvasProjectFiles files,
-    this.onAttachmentsChanged,
   }) : // Public names cannot use private initializing formals.
        // Public named parameters must stay separate from private fields.
        // ignore: prefer_initializing_formals
@@ -41,9 +40,6 @@ class LibraryController extends ChangeNotifier {
   final LibraryStore _store;
   final Attachments _attachments;
   final CanvasProjectFiles _files;
-
-  /// Receives the references that an import stored.
-  final void Function(Set<String> references)? onAttachmentsChanged;
   late CanvasLibrary _library;
   final _pending = <String, ({int revision, CanvasDocument document})>{};
   final _durableRevisions = <String, int>{};
@@ -320,26 +316,20 @@ class LibraryController extends ChangeNotifier {
   /// documents that use it get the name that the new file was stored under.
   Future<Map<String, CanvasDocument>> _storeAttachments(TransferImport candidate) async {
     final documents = {...candidate.canvases};
-    final stored = <String>{};
-    try {
-      for (final path in candidate.attachmentPaths.toList()..sort()) {
-        try {
-          final reference = attachmentReference(path);
-          final used = await _attachments.adopt(reference, await candidate.readAttachment(path));
-          stored.add(used);
-          if (used == reference) continue;
-          for (final MapEntry(key: canvas, value: document) in candidate.canvases.entries) {
-            if (!transferImagePaths(canvas, document).contains(path)) continue;
-            documents[canvas] = renameAttachment(documents[canvas]!, from: reference, to: used);
-          }
-        } on Object {
-          throw _AttachmentNotStored(path);
+    for (final path in candidate.attachmentPaths.toList()..sort()) {
+      try {
+        final reference = attachmentReference(path);
+        final used = await _attachments.adopt(reference, await candidate.readAttachment(path));
+        if (used == reference) continue;
+        for (final MapEntry(key: canvas, value: document) in candidate.canvases.entries) {
+          if (!transferImagePaths(canvas, document).contains(path)) continue;
+          documents[canvas] = renameAttachment(documents[canvas]!, from: reference, to: used);
         }
+      } on Object {
+        throw _AttachmentNotStored(path);
       }
-      return documents;
-    } finally {
-      if (stored.isNotEmpty) onAttachmentsChanged?.call(Set.unmodifiable(stored));
     }
+    return documents;
   }
 
   _TransferCandidateMerge _mergeTransferCandidate(

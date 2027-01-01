@@ -44,7 +44,7 @@ String attachmentFileName(String path) {
 }
 
 void validateAttachmentPath(String rootRelativePath) {
-  final segments = _validateDirectoryPath(rootRelativePath, allowEmpty: false);
+  final segments = validateRelativePath(rootRelativePath);
   if (segments.length < 2 ||
       segments[segments.length - 2] != 'attachments' ||
       !_attachmentFilePattern.hasMatch(segments.last)) {
@@ -52,32 +52,16 @@ void validateAttachmentPath(String rootRelativePath) {
   }
 }
 
-String resolveAttachmentPath(String canvasDirectory, String reference) {
-  if (!isCanvasAttachmentReference(reference)) {
-    throw const FormatException('Invalid canvas attachment reference');
-  }
-  final directory = _validateDirectoryPath(canvasDirectory, allowEmpty: true);
-  final path = [...directory, reference].join('/');
-  validateAttachmentPath(path);
-  return path;
-}
-
-/// Validates a literal root-relative directory, with the root represented by ''.
-void validateAttachmentDirectory(String canvasDirectory) {
-  _validateDirectoryPath(canvasDirectory, allowEmpty: true);
-}
-
 final _attachmentFilePattern = RegExp('^$attachmentLeafPattern\$');
 final _uriSchemePattern = RegExp('^[A-Za-z][A-Za-z0-9+.-]*:');
 final _drivePrefixPattern = RegExp('^[A-Za-z]:');
 final _controlCharactersPattern = RegExp(r'[\u0000-\u001F\u007F-\u009F]');
 
-List<String> _validateDirectoryPath(String path, {required bool allowEmpty}) {
-  if (path.isEmpty) {
-    if (allowEmpty) return const [];
-    throw const FormatException('Invalid attachment path');
-  }
-  if (path.startsWith('/') ||
+/// Rejects an empty, absolute or relative (`..`) path, an empty part, a backslash, a control character and a
+/// leading `name:`. Returns the parts.
+List<String> validateRelativePath(String path) {
+  if (path.isEmpty ||
+      path.startsWith('/') ||
       path.endsWith('/') ||
       path.contains(r'\') ||
       _controlCharactersPattern.hasMatch(path) ||

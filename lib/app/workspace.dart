@@ -72,7 +72,6 @@ class _WorkspaceState extends State<Workspace> {
     store: widget.libraryStore,
     attachments: _attachments,
     files: widget.projectFiles,
-    onAttachmentsChanged: _invalidateAttachments,
   );
   late final _notifications = NotificationController();
   Publisher? _publisher;
@@ -104,7 +103,6 @@ class _WorkspaceState extends State<Workspace> {
   var _blocked = false;
   var _transferActive = false;
   var _returnToSync = false;
-  void Function(Set<String>)? _attachmentInvalidator;
 
   @override
   void initState() {
@@ -192,16 +190,6 @@ class _WorkspaceState extends State<Workspace> {
     }
     _github?.updateCanvas();
   }
-
-  void _invalidateAttachments(Set<String> references) {
-    _attachmentInvalidator?.call(references);
-    _github?.attachmentsChanged();
-    _publisher?.attachmentsChanged(references);
-  }
-
-  // Keep a stable callback tear-off so CanvasView does not re-register on every rebuild.
-  // ignore: use_setters_to_change_properties
-  void _registerAttachmentInvalidator(void Function(Set<String>)? invalidator) => _attachmentInvalidator = invalidator;
 
   /// What the title shows about uncommitted work.
   ({bool uncommitted, bool canCommit}) _commitState(GitHubSync? sync) => (
@@ -518,13 +506,6 @@ class _WorkspaceState extends State<Workspace> {
               for (final file in controller.library.path(controller.library.currentId)) file.name,
             ],
           );
-    final canvasDirectory = fileId == null
-        ? ''
-        : context.select<LibraryController, String>(
-            (controller) => controller.library.files.any((file) => file.id == fileId)
-                ? controller.library.parentDirectory(fileId)
-                : '',
-          );
     final (:uncommitted, :canCommit) = context.select(_commitState);
     return CanvasPage(
       onViewportChanged: _viewportChanged,
@@ -534,8 +515,6 @@ class _WorkspaceState extends State<Workspace> {
       onImport: _import,
       onExportCanvas: _exportCanvas,
       onExportLibrary: _exportLibrary,
-      canvasDirectory: canvasDirectory,
-      onAttachmentInvalidatorChanged: _registerAttachmentInvalidator,
       readClipboard: widget.readClipboard,
       writeClipboardText: widget.writeClipboardText,
       syncSettings: github == null ? _publisher?.settings ?? platform.syncNotice : GitHubSyncSettings(sync: github),

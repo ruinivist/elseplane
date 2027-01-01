@@ -47,15 +47,13 @@ void main() {
     expect(saved, isNot(contains(CanvasView)));
   });
 
-  testWidgets('renaming or moving the open canvas updates its title and directory', (tester) async {
+  testWidgets('renaming or moving the open canvas updates its title', (tester) async {
     await pumpCanvas(tester, TestLibraryStore.withLibrary(_library()));
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
     final library = canvasProvided<LibraryController>(tester);
     List<String> title() => tester.widget<CanvasTitle>(find.byType(CanvasTitle)).path;
-    String directory() => tester.widget<CanvasView>(find.byType(CanvasView)).canvasDirectory;
     expect(title(), ['Draft']);
-    expect(directory(), '');
 
     await library.rename('canvas', 'Map');
     await tester.pump();
@@ -65,12 +63,10 @@ void main() {
     await library.move('canvas', parentId: 'folder');
     await tester.pump();
     expect(title(), ['Projects', 'Map']);
-    expect(directory(), 'Projects');
 
     await library.rename('folder', 'Work');
     await tester.pump();
     expect(title(), ['Work', 'Map']);
-    expect(directory(), 'Work');
     expect(canvasSession(tester), same(session));
 
     final unrelated = await _rebuiltDuring(tester, () async {

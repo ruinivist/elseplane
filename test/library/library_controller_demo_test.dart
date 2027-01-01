@@ -22,17 +22,14 @@ void main() {
   late TestLibraryStore store;
   late TestAttachmentStore attachments;
   late LibraryController controller;
-  final invalidations = <Set<String>>[];
 
   setUp(() async {
     store = TestLibraryStore.empty();
     attachments = TestAttachmentStore();
-    invalidations.clear();
     controller = LibraryController(
       store: store,
       attachments: Attachments(attachments),
       files: TestProjectFiles(),
-      onAttachmentsChanged: invalidations.add,
     );
     await controller.load();
   });
@@ -48,9 +45,6 @@ void main() {
     expect(controller.library.currentId, firstId);
     expect(store.writes, hasLength(1));
     expect(attachments.writes, [_demoImagePath]);
-    expect(invalidations, [
-      {_demoImagePath},
-    ]);
 
     final secondId = await controller.createDemo();
     expect(controller.library.file(secondId).name, 'Demo 2');
@@ -71,7 +65,6 @@ void main() {
     expect(controller.library, same(before));
     expect(store.writes, isEmpty);
     expect(attachments.writes, [_demoImagePath]);
-    expect(invalidations, isEmpty);
     expect(await (await loadDemoCanvas()).readAttachment(_demoImagePath), _demoImageBytes);
   });
 
@@ -85,9 +78,6 @@ void main() {
     expect(store.writes, hasLength(1));
     expect(attachments.writes, [_demoImagePath]);
     expect(attachments.files[_demoImagePath], _demoImageBytes);
-    expect(invalidations, [
-      {_demoImagePath},
-    ]);
   });
 }
 

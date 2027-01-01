@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
@@ -331,7 +330,7 @@ void main() {
     await _closeReport(tester);
   });
 
-  testWidgets('nested current-canvas context is used by the editor and export', (tester) async {
+  testWidgets('exporting a canvas keeps its folder', (tester) async {
     final store = TestLibraryStore.withLibrary(
       _library(
         _imageDocument('Nested'),
@@ -346,7 +345,6 @@ void main() {
       attachmentStore: TestAttachmentStore({_path0: onePixelPngBytes}),
       projectFiles: files,
     );
-    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).canvasDirectory, 'Work');
     await _openCanvasSettings(tester);
 
     await tester.tap(find.byKey(const ValueKey('canvas-export-button')));
@@ -357,7 +355,7 @@ void main() {
     expect(transfer.attachmentPaths, {'Work/$_path0'});
   });
 
-  testWidgets('moving the active canvas while the picker is open updates only its directory context', (tester) async {
+  testWidgets('moving the open canvas keeps its editor and loaded pictures', (tester) async {
     final store = TestLibraryStore.withLibrary(
       _library(
         _imageDocument('Nested'),
@@ -368,6 +366,7 @@ void main() {
     final attachments = TestAttachmentStore({_path0: onePixelPngBytes});
     await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments);
     final session = canvasSession(tester);
+    expect(attachments.reads, [_path0]);
     await tester.tap(find.byType(CanvasTitle));
     await tester.pumpAndSettle();
     final picker = tester.widget<CanvasFilePicker>(find.byType(CanvasFilePicker));
@@ -376,8 +375,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(store.library.parentDirectory('current'), '');
-    expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
-    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).canvasDirectory, '');
+    expect(attachments.reads, [_path0]);
     expect(identical(canvasSession(tester), session), isTrue);
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
@@ -397,7 +395,7 @@ void main() {
     final field = textBlock(tester).field;
     late Future<void> paste;
     await tester.runAsync(() async {
-      paste = field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: field.images.canvasDirectory);
+      paste = field.insertPastedImage(onePixelPngBytes, 'png');
       await write.started.future;
     });
     final library = canvasProvided<LibraryController>(tester);
@@ -410,6 +408,14 @@ void main() {
     await tester.pumpAndSettle();
 
     final pasted = canvasAttachmentPaths(canvasSession(tester).document.elements).single;
+    expect(field.images.resolve(Uri.parse(pasted)).provider, isA<MemoryImage>());
+    final session = canvasSession(tester)
+      ..finishOperation()
+      ..undo();
+    await tester.pumpAndSettle();
+    expect(canvasAttachmentPaths(session.document.elements), isEmpty);
+    session.redo();
+    await tester.pumpAndSettle();
     expect(field.images.resolve(Uri.parse(pasted)).provider, isA<MemoryImage>());
     await library.flush();
     expect(canvasAttachmentPaths(store.library.current.document!.elements), {pasted});

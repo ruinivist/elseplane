@@ -220,7 +220,7 @@ void main() {
       final store = TestAttachmentStore();
       final field = await _pumpField(tester, '', label: label, attachmentStore: store);
       await _open(tester, field);
-      await tester.runAsync(() => field.insertPastedImage(onePixelPngBytes, 'png', canvasDirectory: ''));
+      await tester.runAsync(() => field.insertPastedImage(onePixelPngBytes, 'png'));
       await clickAt(tester, const Offset(30, 540));
       expect(store.files.values, [onePixelPngBytes]);
       expect(tester.widget<Image>(find.byType(Image)).image, isA<MemoryImage>());

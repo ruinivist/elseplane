@@ -15,8 +15,8 @@ import 'package:flutter/widgets.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 
 class TextMarkdownField {
-  TextMarkdownField(this.resources, String source, Attachments attachments, {required String canvasDirectory})
-    : images = TextMarkdownImages(source, attachments, canvasDirectory: canvasDirectory),
+  TextMarkdownField(this.resources, String source, Attachments attachments)
+    : images = TextMarkdownImages(source, attachments),
       controller = TextEditingController(text: source) {
     controller.addListener(_save);
   }
@@ -40,13 +40,11 @@ class TextMarkdownField {
   // ---------- Pasting ----------
 
   Future<void> paste(Future<ClipboardReader> readerFuture) async {
-    // The canvas can move to another folder while the clipboard is read.
-    final canvasDirectory = images.canvasDirectory;
     try {
       final clipboard = await readCanvasClipboard(await readerFuture, pdf: false);
       if (!resources.attached) return;
       if (clipboard.file case final image?) {
-        await insertPastedImage(image.bytes, image.extension, canvasDirectory: canvasDirectory);
+        await insertPastedImage(image.bytes, image.extension);
       } else if (clipboard.text case final text?) {
         insertPastedText(text);
       }
@@ -55,7 +53,7 @@ class TextMarkdownField {
     }
   }
 
-  Future<void> insertPastedImage(Uint8List bytes, String extension, {required String canvasDirectory}) async {
+  Future<void> insertPastedImage(Uint8List bytes, String extension) async {
     final image = await importCanvasImage(
       bytes,
       extension,

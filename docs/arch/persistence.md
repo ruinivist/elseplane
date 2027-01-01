@@ -86,7 +86,8 @@ attachment store.
 ## Linux publishing
 
 The optional [mirror](../specs/native-git-publishing.md) observes the durable
-library and changed attachment keys. The publisher keeps per-file digests,
+library and looks again when a missing attachment is added. The publisher keeps
+per-file digests,
 interrupted writes and pending push information in private `publishing.json`.
 The workspace save queue never waits for publication. The mirror shares
 portable encoding with ZIP but processes one file at a time. A manual commit

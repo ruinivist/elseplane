@@ -26,24 +26,17 @@ final _formatMarker = RegExp(
   r'"format"\s*:\s*"elseplane-canvas-clipboard"',
 );
 
-const canvasClipboardVersion = 7;
+const canvasClipboardVersion = 8;
 
 // ---------- Element serialization ----------
 
-String encodeCanvasClipboard(
-  Iterable<CanvasElementData> elements, {
-  required String sourceDirectory,
-}) {
-  validateAttachmentDirectory(sourceDirectory);
-  return jsonEncode(<String, Object>{
-    'format': _format,
-    'version': canvasClipboardVersion,
-    'sourceDirectory': sourceDirectory,
-    'elements': elements.map((element) => element.toJson()).toList(),
-  });
-}
+String encodeCanvasClipboard(Iterable<CanvasElementData> elements) => jsonEncode(<String, Object>{
+  'format': _format,
+  'version': canvasClipboardVersion,
+  'elements': elements.map((element) => element.toJson()).toList(),
+});
 
-({List<CanvasElementData> elements, String sourceDirectory})? decodeCanvasClipboard(String text) {
+List<CanvasElementData>? decodeCanvasClipboard(String text) {
   Object? decoded;
   try {
     decoded = jsonDecode(text);
@@ -55,21 +48,18 @@ String encodeCanvasClipboard(
   }
   if (decoded is! Map || decoded['format'] != _format) return null;
   if (decoded.keys.any(
-        (key) => !{'format', 'version', 'sourceDirectory', 'elements'}.contains(key),
+        (key) => !{'format', 'version', 'elements'}.contains(key),
       ) ||
       decoded['version'] != canvasClipboardVersion ||
-      decoded['sourceDirectory'] is! String ||
       decoded['elements'] is! List) {
     throw const FormatException('Malformed elseplane clipboard payload');
   }
-  final sourceDirectory = decoded['sourceDirectory'] as String;
-  validateAttachmentDirectory(sourceDirectory);
   final elements = (decoded['elements'] as List).map(CanvasElementData.fromJson).toList();
   if (elements.isEmpty) {
     throw const FormatException('Clipboard elements must not be empty');
   }
   validateElementRelationships(elements);
-  return (elements: elements, sourceDirectory: sourceDirectory);
+  return elements;
 }
 
 // ---------- Canvas clipboard workflow ----------
@@ -90,17 +80,12 @@ class CanvasClipboard {
     required this.boundsOf,
     required this.mediaWidth,
     required this.onError,
-    String canvasDirectory = '',
-    this.invalidateAttachments,
     this.readClipboard,
     this.writeClipboardText,
     ArrowGeometry Function(ArrowElementData)? resolveArrow,
     void Function(Iterable<String>)? removeElements,
-  }) : _canvasDirectory = canvasDirectory,
-       _resolveArrow = resolveArrow ?? ((arrow) => arrow.geometry),
-       _removeElements = removeElements ?? session.remove {
-    validateAttachmentDirectory(canvasDirectory);
-  }
+  }) : _resolveArrow = resolveArrow ?? ((arrow) => arrow.geometry),
+       _removeElements = removeElements ?? session.remove;
   final EditorSession session;
   final Attachments attachments;
   final bool Function() enabled;
@@ -112,15 +97,7 @@ class CanvasClipboard {
   final Size Function() viewportSize;
   final Rect Function(CanvasElementData) boundsOf;
   final double mediaWidth;
-  String _canvasDirectory;
-  String get canvasDirectory => _canvasDirectory;
-  set canvasDirectory(String value) {
-    validateAttachmentDirectory(value);
-    _canvasDirectory = value;
-  }
-
   final void Function(String) onError;
-  final void Function(Set<String>)? invalidateAttachments;
   final Future<CanvasClipboardSnapshot> Function()? readClipboard;
   final Future<void> Function(String)? writeClipboardText;
   final ArrowGeometry Function(ArrowElementData) _resolveArrow;
@@ -135,12 +112,11 @@ class CanvasClipboard {
     if (!enabled() || editing()) return;
     final ids = session.selectedIds;
     if (ids.isEmpty) return;
-    final sourceDirectory = canvasDirectory;
     try {
       final selected = captureElements(session, ids, _resolveArrow);
       if (selected.isEmpty) return;
       final targetLifetimes = cut ? {for (final value in selected) value.id: session.elementLifetime(value.id)} : null;
-      final payload = encodeCanvasClipboard(selected, sourceDirectory: sourceDirectory);
+      final payload = encodeCanvasClipboard(selected);
       final write = writeClipboardText;
       if (write != null) {
         await write(payload);
@@ -190,8 +166,8 @@ class CanvasClipboard {
           : await readCanvasClipboard(await (readerFuture ?? SystemClipboard.instance!.read()), pdf: true);
       if (!session.isLive) return;
       final text = clipboard.text;
-      final decoded = text == null ? null : decodeCanvasClipboard(text);
-      if (decoded == null) {
+      final elements = text == null ? null : decodeCanvasClipboard(text);
+      if (elements == null) {
         FrameMemberData? block;
         if (clipboard.file case final file?) {
           block = await _importMedia(file, () => session.isLive);
@@ -207,7 +183,6 @@ class CanvasClipboard {
         return;
       }
       final payload = text!;
-      final elements = decoded.elements;
 
       final placeAtPointer = position != null || (pointer != null && (payload, pointer) != _pointerReference);
       final pasted = cloneElements(elements).elements;

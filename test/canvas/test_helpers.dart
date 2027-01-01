@@ -368,8 +368,6 @@ Future<void> replaceTestEditor(WidgetTester tester, CanvasDocument document) asy
           onImport: page.onImport,
           onExportCanvas: page.onExportCanvas,
           onExportLibrary: page.onExportLibrary,
-          canvasDirectory: page.canvasDirectory,
-          onAttachmentInvalidatorChanged: page.onAttachmentInvalidatorChanged,
           readClipboard: page.readClipboard,
           writeClipboardText: page.writeClipboardText,
         ),

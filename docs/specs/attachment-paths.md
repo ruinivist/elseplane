@@ -62,14 +62,12 @@ well; see [callers](#callers).
 `attachments/<uuid-v4>.<png|jpg|gif|webp|pdf>` reference pattern, separately from
 full storage-key validation. `validateAttachmentPath(rootRelativePath)`
 validates a complete root-relative storage key against the grammar above.
-`resolveAttachmentPath(canvasDirectory, reference)` is a pure operation: it
-validates the reference and parent segments, joins them with `/`, then validates
-the complete key. An empty parent leaves the reference unchanged; `School` plus
-the example reference resolves to
-`School/attachments/123e4567-e89b-42d3-a456-426614174000.png`. References from
-canvases in the same parent resolve to the same key; different parents resolve
-them to different keys. The Workspace/library owner supplies the parent from
-the canvas file's path, not global active-canvas state.
+In a tree, a reference sits below the folder of its canvas: the example reference
+of a canvas in `School` is at
+`School/attachments/123e4567-e89b-42d3-a456-426614174000.png`, and a root canvas
+leaves it unchanged. `transferImagePaths` in
+[`canvas_transfer.dart`](../../lib/project/canvas_transfer.dart) builds these
+paths. The open canvas uses only references and doesn't know its folder.
 
 Do not broaden relative-reference recognition in a way that changes URI
 classification, Markdown discovery, or external media handling. Do not trim,
@@ -132,10 +130,6 @@ mirror place a file under its canvas's folder.
   independently; a root-level existing key still reads at its original path.
 - Storage round-trips bytes at the exact supplied filename without renaming,
   flattening, or persisting a mapping.
-- `resolveAttachmentPath(canvasDirectory, reference)` returns the root key for
-  an empty parent, the nested key for a nested parent, the same key for
-  references from canvases in one parent, and different keys for the same
-  reference in different parents.
 - All four store operations reject each invalid path before any OPFS lookup or
   mutation. A write creates only required parents; read and delete create none.
 - `read` rejects a missing file; `readIfExists` returns `null` only for a

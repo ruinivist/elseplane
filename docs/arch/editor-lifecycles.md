@@ -60,8 +60,9 @@ values and grant no mutation rights.
   resources. Inline Markdown images load lazily and retain reads and image
   streams keyed by reference with text resources; preview
   widgets only render those resources. A local attachment's reference is its
-  storage key and identifies the retained read and cache entry. Storing a missing
-  file refreshes it and preserves history and controllers.
+  storage key and identifies the retained read and cache entry. When
+  `Attachments.added` announces a file that was missing, text and media
+  resources load it again and keep history and controllers.
   Media resources keep the image source but listen to its stream only until the
   first frame is measured, then save the aspect ratio through the session as
   view state, like the PDF position. The mounted `Image` widget owns decoded
@@ -89,10 +90,8 @@ values and grant no mutation rights.
   chrome it mounts. `CanvasToolOptions` picks the option panel and guards its
   edits. Replacing a session creates fresh input, clipboard,
   and resource lifetimes and applies the incoming document's saved viewport.
-- **Workspace:** owns the active canvas's parent-directory context and passes it
-  to local media, Markdown, clipboard, and upload operations. After a durable
-  move, update that context in place; do not replace an otherwise unchanged
-  editor or clear its history.
+- **Workspace:** keeps the open editor and its history when a canvas moves or is
+  renamed. The canvas doesn't know its folder, and its pictures stay loaded.
 - **Gestures:** CanvasInput creates one object per press and drops it when the
   press ends or is canceled, so no drag state outlives its drag. Drawing gestures
   produce element values, frame bounds or raw pen samples. They do not mount

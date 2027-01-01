@@ -886,7 +886,7 @@ void main() {
     final urlPanelSize = controller.getInfo(model.data.id).childSize;
     final bytes = onePixelPngBytes;
     await tester.runAsync(
-      () => model.importFile((bytes: bytes, extension: 'PNG', name: null), canvasDirectory: model.canvasDirectory),
+      () => model.importFile((bytes: bytes, extension: 'PNG', name: null)),
     );
     await tester.pumpAndSettle();
 
