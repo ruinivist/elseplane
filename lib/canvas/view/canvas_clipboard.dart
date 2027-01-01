@@ -56,6 +56,12 @@ class CanvasClipboard {
   Offset _pasteOffset = Offset.zero;
   (String, Offset?)? _pointerReference;
 
+  /// Whether [copy] works without a writer from a browser event.
+  bool get canCopyDirectly => writeClipboardText != null || SystemClipboard.instance != null;
+
+  /// Whether [paste] works without a reader from a browser event.
+  bool get canPasteDirectly => readClipboard != null || SystemClipboard.instance != null;
+
   Future<void> copy(ClipboardWriter? writer, {bool cut = false}) async {
     if (!enabled() || editing()) return;
     final ids = session.selectedIds;

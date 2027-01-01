@@ -33,6 +33,7 @@ import 'package:elseplane/canvas/view/element_transform_controls.dart';
 import 'package:elseplane/canvas/view/element_types.dart';
 import 'package:elseplane/canvas/view/glass_backdrops.dart';
 import 'package:elseplane/canvas/view/mounted_element.dart';
+import 'package:elseplane/canvas/view/object_menu.dart';
 import 'package:elseplane/canvas/view/resize_handle.dart';
 import 'package:elseplane/canvas/view/selection_popup.dart';
 import 'package:elseplane/canvas/view/zoom_control.dart';
@@ -40,7 +41,6 @@ import 'package:elseplane/canvas/widgets/canvas_actions.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/theme/fonts.dart';
 import 'package:elseplane/theme/theme.dart';
-import 'package:elseplane/ui/common/context_menu.dart';
 import 'package:elseplane/ui/common/icon_drag.dart';
 import 'package:elseplane/ui/common/notifications.dart';
 import 'package:flutter/foundation.dart';
@@ -48,7 +48,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:super_clipboard/super_clipboard.dart';
@@ -56,22 +55,6 @@ import 'package:super_drag_and_drop/super_drag_and_drop.dart' show DropOperation
 
 /// How far from its visible line an element can be pressed, in screen pixels.
 const _clickMargin = 8.0;
-
-/// Where the open context menu was opened, and the interaction state it closes with.
-@immutable
-class _ObjectMenu {
-  const _ObjectMenu({
-    required this.interaction,
-    required this.position,
-    required this.viewport,
-    required this.arrangeOnly,
-  });
-
-  final CanvasInteraction interaction;
-  final Offset position;
-  final CanvasViewport viewport;
-  final bool arrangeOnly;
-}
 
 /// The element being typed in, painted above the others. Frames stay below their members.
 String? _foregroundIdOf(EditorSession session) => switch (session.editing?.id) {
@@ -136,11 +119,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   late CanvasJumps _jumps;
   bool _findOpen = false;
   final _dropHovering = ValueNotifier<bool>(false);
-  final MenuController _contextMenuController = MenuController();
-  final GlobalKey _contextMenuKey = GlobalKey();
-  final _contextMenuFocusNode = FocusNode(debugLabel: 'Canvas context menu');
   final _canvasFocus = FocusNode(debugLabel: 'Canvas', skipTraversal: true);
-  final _objectMenu = ValueNotifier<_ObjectMenu?>(null);
+  late final _menu = ObjectMenuController(_canvasController);
   late CanvasViewport _inputViewport;
 
   /// The arrow that the grid shows with a dragged end.
@@ -173,6 +153,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   @override
   void initState() {
     super.initState();
+    _menu.addListener(_menuChanged);
     _restoreViewport();
     _attachSession();
   }
@@ -212,8 +193,8 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       fontFamily: defaultFontFamily,
       enabled: () => _documentLoaded,
       panSlop: (kind) => computePanSlop(kind, MediaQuery.maybeGestureSettingsOf(context)),
-      onCloseMenu: _closeContextMenu,
-      onOpenMenu: (id, position) => _openCanvasContextMenu(_projectedLayout?.element(id), position),
+      onCloseMenu: _menu.close,
+      onOpenMenu: (id, position) => _menu.open(_input, id, position),
       isOpenFieldAt: _isOpenFieldAt,
       onMarquee: _publishElementRenderStates,
       onArrowEnd: _syncDraggedArrow,
@@ -246,18 +227,18 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       blocked: () => widget.libraryOpen,
       currentRoute: () => ModalRoute.of(context)?.isCurrent != false,
       editing: () => _editingElement,
-      menuOpen: () => _objectMenu.value != null,
+      menuOpen: () => _menu.isOpen,
       foreignMenuOpen: () => _controlMenuOpen,
       nativeClipboard: () => _clipboardEvents != null,
       openLibrary: () => widget.onOpenLibrary(_input),
       openFind: _openFind,
       copy: ({required cut}) => _input.runCommand(() {
-        if (_canCopyDirectly) unawaited(_clipboard.copy(null, cut: cut));
+        if (_clipboard.canCopyDirectly) unawaited(_clipboard.copy(null, cut: cut));
       }),
       paste: () {
-        final position = _objectMenu.value?.position;
+        final position = _menu.value?.position;
         _input.runCommand(() {
-          if (_canPasteDirectly) unawaited(_clipboard.paste(null, position: position));
+          if (_clipboard.canPasteDirectly) unawaited(_clipboard.paste(null, position: position));
         });
       },
       escape: () {
@@ -329,7 +310,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     session.removeListener(_project);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleFindKey);
-    _closeContextMenu();
+    _menu.close();
     _clipboardEvents
       ?..unregisterCopyEventListener(_handleWebCopy)
       ..unregisterCutEventListener(_handleWebCut)
@@ -343,10 +324,9 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   @override
   void dispose() {
     _detachSession(_session);
-    _contextMenuFocusNode.dispose();
     _canvasFocus.dispose();
     _controlsAnchorId.dispose();
-    _objectMenu.dispose();
+    _menu.dispose();
     _dropHovering.dispose();
     _canvasController.removeListener(_viewportChanged);
     _canvasController.dispose();
@@ -376,14 +356,16 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
       _projectedBackground = document.background;
       _canvasController.background = document.background.build(BTheme.of(context).colors);
     }
-    if (_objectMenu.value case final menu? when !identical(menu.interaction, _session.interaction)) {
-      _closeContextMenu();
-    }
+    _menu.closeIfStale(_session);
     if (_session.controlsId case final id?) _controlsAnchorId.value = id;
     _publishElementRenderStates();
   }
 
   // ---------- Input presentation effects ----------
+
+  void _menuChanged() {
+    if (_menu.isOpen) _dropHovering.value = false;
+  }
 
   void _inputChanged() {
     if (!mounted) return;
@@ -407,278 +389,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   Offset _screenToCanvas(Offset position) => screenToCanvas(position);
 
-  // ---------- Object context menu and ordering ----------
-
-  Offset _arrangeMenuPosition(Rect buttonBounds) {
-    final left = buttonBounds.left - ContextMenu.widthOf(context, _arrangeContextMenuActions(standalone: true)) - 4;
-    return Offset(
-      left >= MediaQuery.paddingOf(context).left ? left : buttonBounds.right + 4,
-      buttonBounds.top,
-    );
-  }
-
-  void _openArrangeMenu(CanvasElementData value, Rect buttonBounds) {
-    if (_canvasInputBlocked || _session.element(value.id) == null || _session.tool != CanvasTool.select) return;
-    _session.endTyping();
-    _showMenu(_arrangeMenuPosition(buttonBounds), arrangeOnly: true);
-  }
-
-  void _openCanvasContextMenu(CanvasElementData? model, Offset position) {
-    if ((model != null && _session.element(model.id) == null) || _session.tool != CanvasTool.select) return;
-    if (model == null || !_session.isSelected(model.id)) _session.setSelection([?model?.id]);
-    if (model != null) _promoteAuto([model]);
-    _showMenu(position);
-  }
-
-  void _showMenu(Offset position, {bool arrangeOnly = false}) {
-    _session.finishOperation();
-    _dropHovering.value = false;
-    // Reopening would otherwise close the old menu after the new menu is stored.
-    if (_contextMenuController.isOpen) _closeContextMenu();
-    final box = _contextMenuKey.currentContext!.findRenderObject()! as RenderBox;
-    final menu = _objectMenu.value = _ObjectMenu(
-      interaction: _session.interaction,
-      position: _screenToCanvas(box.globalToLocal(position)),
-      viewport: _viewport,
-      arrangeOnly: arrangeOnly,
-    );
-    // Build the menu items before opening; editor release callbacks finish first.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !identical(menu, _objectMenu.value)) return;
-      final box = _contextMenuKey.currentContext!.findRenderObject()! as RenderBox;
-      _contextMenuController.open(position: box.globalToLocal(position));
-      _contextMenuFocusNode.requestFocus();
-    });
-  }
-
-  void _contextMenuClosed() {
-    _objectMenu.value = null;
-    _contextMenuFocusNode.unfocus();
-  }
-
-  void _closeContextMenu() {
-    _contextMenuController.close();
-    _contextMenuClosed();
-  }
-
   void _viewportChanged() {
     final viewport = _viewport;
     if (_inputViewport == viewport) return;
     _inputViewport = viewport;
     _input.viewportChanged();
-    if (_objectMenu.value case final menu? when menu.viewport != viewport) _closeContextMenu();
+    _menu.closeIfStale(_session);
     (widget.onViewportChanged ?? _session.setViewport)(viewport);
-  }
-
-  bool _canArrange(ArrangeAction action, Set<String> ids) => _session.layout.arrangedOrder(ids, action) != null;
-
-  void _promoteAuto(Iterable<CanvasElementData> targets, {bool contentChanged = false}) {
-    if (!_documentLoaded || (!contentChanged && _canvasInputBlocked)) return;
-    _session.promoteAuto(targets.where((a) => _session.element(a.id) != null).map((model) => model.id));
-  }
-
-  bool get _canCopyDirectly => widget.writeClipboardText != null || SystemClipboard.instance != null;
-
-  bool get _canPasteDirectly => widget.readClipboard != null || SystemClipboard.instance != null;
-
-  List<List<ContextMenuAction>> _arrangeContextMenuActions({bool standalone = false}) {
-    final targets = _selectedInStackingOrder;
-    final members = targets.where((value) => value is! FrameElementData);
-    final auto = members.isNotEmpty && members.every((model) => model.autoArrange);
-    var needsFocus = standalone && members.isEmpty;
-    ContextMenuAction arrange(ArrangeAction action, String label, IconData icon) {
-      final enabled = _canArrange(action, _session.selectedIds);
-      final focus = needsFocus && enabled;
-      if (focus) needsFocus = false;
-      return ContextMenuAction(
-        label: label,
-        focusNode: focus ? _contextMenuFocusNode : null,
-        icon: icon,
-        onPressed: enabled
-            ? () {
-                if (_input.canRunCommand) _session.arrange(_session.selectedIds, action);
-              }
-            : null,
-        closeOnActivate: false,
-        shortcut: _keys.arrange(action).first,
-      );
-    }
-
-    return [
-      if (members.isNotEmpty)
-        [
-          ContextMenuAction.toggle(
-            label: 'Auto',
-            value: auto,
-            focusNode: standalone ? _contextMenuFocusNode : null,
-            onPressed: () {
-              final live = _selectedInStackingOrder.where((value) => value is! FrameElementData);
-              if (live.isEmpty || !_input.canRunCommand) return;
-              _session.setAutoArrange(_session.selectedIds, value: !live.every((model) => model.autoArrange));
-            },
-            closeOnActivate: false,
-          ),
-        ],
-      [
-        arrange(ArrangeAction.forward, 'Bring Forward', LucideIcons.arrowUp),
-        arrange(ArrangeAction.backward, 'Send Backward', LucideIcons.arrowDown),
-      ],
-      [
-        arrange(ArrangeAction.front, 'Bring to Front', LucideIcons.bringToFront),
-        arrange(ArrangeAction.back, 'Send to Back', LucideIcons.sendToBack),
-      ],
-    ];
-  }
-
-  List<List<ContextMenuAction>> _objectContextMenuActions() {
-    final targets = _selectedInStackingOrder;
-    final position = _objectMenu.value?.position;
-    final keys = _keys;
-    final ids = targets.map((v) => v.id).toSet();
-    final frame = targets.length == 1 && targets.first is FrameElementData ? targets.first as FrameElementData : null;
-    final members = targets.whereType<FrameMemberData>().toList();
-    final frames = _elements.whereType<FrameElementData>();
-    final transfer = _session.canTransfer(ids);
-    final names = <String, int>{};
-    if (members.isNotEmpty) {
-      for (final f in frames) {
-        names.update(f.displayName, (count) => count + 1, ifAbsent: () => 1);
-      }
-    }
-    final auto = members.every((v) => v.autoFrame);
-    final lock = _session.lockChange(ids);
-    VoidCallback run(VoidCallback command) =>
-        () => _input.runCommand(command);
-    return [
-      [
-        if (targets.isNotEmpty) ...[
-          if (frame != null)
-            ContextMenuAction(
-              label: 'Rename',
-              icon: LucideIcons.pencil,
-              focusNode: _contextMenuFocusNode,
-              onPressed: run(
-                () => _mounted[frame.id]!.target(_input).activateWithoutPress(edit: EditorField.frameName),
-              ),
-            ),
-          ContextMenuAction(
-            label: 'Cut',
-            icon: LucideIcons.scissors,
-            shortcut: keys.cut,
-            focusNode: frame == null && _canCopyDirectly ? _contextMenuFocusNode : null,
-            onPressed: _canCopyDirectly ? run(() => unawaited(_clipboard.copy(null, cut: true))) : null,
-          ),
-          ContextMenuAction(
-            label: 'Copy',
-            icon: LucideIcons.copy,
-            shortcut: keys.copy,
-            onPressed: _canCopyDirectly ? run(() => unawaited(_clipboard.copy(null))) : null,
-          ),
-        ],
-        ContextMenuAction(
-          label: 'Paste',
-          icon: LucideIcons.clipboardPaste,
-          shortcut: keys.paste,
-          focusNode: frame == null && (targets.isEmpty || !_canCopyDirectly) && _canPasteDirectly
-              ? _contextMenuFocusNode
-              : null,
-          onPressed: _canPasteDirectly ? run(() => unawaited(_clipboard.paste(null, position: position))) : null,
-        ),
-      ],
-      if (targets.isNotEmpty) ...[
-        [
-          ContextMenuAction(
-            label: 'Arrange',
-            icon: LucideIcons.layers,
-            focusNode: frame == null && !_canCopyDirectly && !_canPasteDirectly ? _contextMenuFocusNode : null,
-            groups: _arrangeContextMenuActions(),
-          ),
-          if (frame != null)
-            ContextMenuAction(
-              label: 'Fit to contents',
-              icon: LucideIcons.scan,
-              onPressed: frame.locked || !_session.hasMembers(frame.id) ? null : run(() => _session.fitFrame(frame.id)),
-            ),
-          if (members.length == targets.length) ...[
-            ContextMenuAction(
-              label: 'Frame selection',
-              icon: LucideIcons.frame,
-              shortcut: keys.wrapInFrame,
-              onPressed: transfer ? run(() => _session.wrapInFrame(ids)) : null,
-            ),
-            ContextMenuAction(
-              label: 'Frame',
-              icon: LucideIcons.frame,
-              groups: [
-                [
-                  ContextMenuAction.toggle(
-                    label: 'Auto',
-                    value: auto,
-                    onPressed: transfer ? run(() => _session.setAutoFrame(ids, enabled: !auto)) : null,
-                  ),
-                  if (members.any((m) => m.frameId != null))
-                    ContextMenuAction(
-                      label: 'Remove from frame',
-                      icon: LucideIcons.circleMinus,
-                      onPressed: transfer ? run(() => _session.transfer(ids, null)) : null,
-                    ),
-                  ContextMenuAction(
-                    label: 'Move to',
-                    icon: LucideIcons.folderInput,
-                    groups: frames.isEmpty
-                        ? const []
-                        : [
-                            [
-                              for (final (index, f) in frames.indexed)
-                                ContextMenuAction(
-                                  label: names[f.displayName] == 1 ? f.displayName : '${f.displayName} (${index + 1})',
-                                  icon: LucideIcons.frame,
-                                  onPressed: !transfer || f.locked ? null : run(() => _session.transfer(ids, f.id)),
-                                ),
-                            ],
-                          ],
-                  ),
-                ],
-              ],
-            ),
-          ],
-          ContextMenuAction(
-            label: lock.lock ? 'Lock' : 'Unlock',
-            icon: lock.lock ? LucideIcons.lock : LucideIcons.lockOpen,
-            shortcut: keys.lock,
-            onPressed: lock.ids.isEmpty ? null : run(() => _session.toggleLock(ids)),
-          ),
-          if (targets.every((value) => value is TextElementData))
-            ContextMenuAction(
-              label: 'Convert to code',
-              icon: LucideIcons.codeXml,
-              onPressed: run(() => _session.convert(ids, fontFamily: defaultFontFamily)),
-            ),
-          if (targets.every((value) => value is CodeElementData))
-            ContextMenuAction(
-              label: 'Convert to text',
-              icon: LucideIcons.type,
-              onPressed: run(() => _session.convert(ids, fontFamily: defaultFontFamily)),
-            ),
-        ],
-        [
-          if (targets.any((v) => v is FrameElementData))
-            ContextMenuAction(
-              label: 'Ungroup',
-              icon: LucideIcons.ungroup,
-              shortcut: keys.ungroup,
-              onPressed: run(() => _session.ungroup(ids)),
-            ),
-          ContextMenuAction(
-            label: 'Delete',
-            icon: BIcons.delete,
-            destructive: true,
-            shortcut: keys.delete.first,
-            onPressed: run(() => _session.delete(ids)),
-          ),
-        ],
-      ],
-    ];
   }
 
   // ---------- Element transforms ----------
@@ -858,7 +575,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
 
   // ---------- Media drops ----------
 
-  bool get _dropBlocked => outlineBlocked || _objectMenu.value != null;
+  bool get _dropBlocked => outlineBlocked || _menu.isOpen;
 
   void _setDropHover(bool hovering) {
     if (mounted) _dropHovering.value = hovering;
@@ -891,9 +608,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     return focus != null && MenuController.maybeOf(focus)?.isOpen == true;
   }
 
-  List<CanvasElementData> get _selectedInStackingOrder =>
-      _elements.where((model) => _session.isSelected(model.id)).toList();
-
   void _handleWebCopy(ClipboardWriteEvent event) => _handleWebWrite(event, cut: false);
 
   void _handleWebCut(ClipboardWriteEvent event) => _handleWebWrite(event, cut: true);
@@ -905,7 +619,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
   void _handleWebPaste(ClipboardReadEvent event) {
     if (_filePickerOpen) return;
     if (ModalRoute.of(context)?.isCurrent == false || _editingElement) return;
-    final position = _objectMenu.value?.position;
+    final position = _menu.value?.position;
     _input.runCommand(() => unawaited(_clipboard.paste(event.getClipboardReader(), position: position)));
   }
 
@@ -1045,7 +759,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
                                     ),
                               rotation: _rotation(anchor),
                               onMove: target.move,
-                              onArrange: (bounds) => _openArrangeMenu(anchor, bounds),
+                              onArrange: (bounds) => _menu.openArrange(_input, bounds),
                               onRotate: controls.canRotate
                                   ? (angle) => target.transform(() => _session.rotate(anchor.id, angle))
                                   : null,
@@ -1162,7 +876,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     final popup = SelectionPopup(
       count: ids.length,
       lock: lock.lock,
-      onArrange: (bounds) => _showMenu(_arrangeMenuPosition(bounds), arrangeOnly: true),
+      onArrange: (bounds) => _menu.openArrange(_input, bounds),
       onLock: lock.ids.isEmpty ? null : run(() => _session.toggleLock(ids)),
       onFrame: _session.canTransfer(ids) ? run(() => _session.wrapInFrame(ids)) : null,
       onDuplicate: run(() => _session.duplicate(ids, scale: scale)),
@@ -1191,35 +905,13 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
     );
   }
 
-  Widget _buildContextMenu(BuildContext context, _ObjectMenu? menu, Widget? child) {
-    // Edits can change the targets, their order or the frames they can move to while the menu is open.
-    context.select<EditorSession, List<CanvasElementData>?>(
-      (session) => menu == null ? null : session.document.elements,
-    );
-    return ContextMenu(
-      key: _contextMenuKey,
-      controller: _contextMenuController,
-      // A replaced menu reports closing after the new targets are captured.
-      onClose: () {
-        if (identical(menu, _objectMenu.value)) _contextMenuClosed();
-      },
-      consumeOutsideTap: false,
-      title: menu != null && menu.arrangeOnly ? 'Arrange' : null,
-      groups: switch (menu) {
-        null => const [],
-        _ObjectMenu(arrangeOnly: true) => _arrangeContextMenuActions(standalone: true),
-        _ => _objectContextMenuActions(),
-      },
-      child: child!,
-    );
-  }
-
   // Shared state that these widgets show is selected below, so edits and gestures do not rebuild the view.
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       ChangeNotifierProvider<CanvasInput>.value(value: _input),
       ChangeNotifierProvider<LazyCanvasController>.value(value: _canvasController),
+      ChangeNotifierProvider<ObjectMenuController>.value(value: _menu),
       Provider<CanvasActions>.value(value: this),
     ],
     child: Stack(
@@ -1276,11 +968,7 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
         Positioned(
           left: 0,
           top: 0,
-          child: ValueListenableBuilder(
-            valueListenable: _objectMenu,
-            builder: _buildContextMenu,
-            child: const SizedBox.shrink(),
-          ),
+          child: ObjectMenu(clipboard: _clipboard),
         ),
         const SafeArea(
           child: Align(
