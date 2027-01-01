@@ -272,18 +272,28 @@ class LibraryController extends ChangeNotifier {
     });
   }
 
-  /// Saves without anyone waiting for the result, and reports a failure in [saveError].
+  /// The open canvas with what the open field still held back, which ends the field.
+  CanvasDocument captureDocument() {
+    _endField?.call();
+    return _document;
+  }
+
+  /// Saves without anyone waiting for the result, and reports a failure in [saveError]. An open field stays open.
   Future<void> autosave() async {
     try {
-      await save();
+      await _inTurn(_saveAll);
     } on Object catch (error) {
       _saveError = error;
       _notify();
     }
   }
 
-  /// Returns when nothing is unsaved, including edits made meanwhile. After a failure, tries again in 5 seconds.
-  Future<void> save() => _inTurn(_saveAll);
+  /// Ends the open field and returns when nothing is unsaved, including edits made meanwhile. After a failure, tries
+  /// again in 5 seconds.
+  Future<void> save() {
+    _endField?.call();
+    return _inTurn(_saveAll);
+  }
 
   /// Runs one operation at a time, so that none meets a canvas that another one is just opening or losing.
   Future<void> _inTurn(Future<void> Function() operation) {
@@ -592,14 +602,18 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// Exports the open canvas, including unsaved work.
-  Future<bool> exportCanvas() => _export(singleTransferCanvas(_openPath, _document), 'canvas.elseplane.zip');
+  Future<bool> exportCanvas() => _export(singleTransferCanvas(_openPath, captureDocument()), 'canvas.elseplane.zip');
 
-  /// Exports every canvas as stored. Call [save] first.
+  /// Exports every canvas as stored, and the open one including unsaved work.
   Future<bool> exportLibrary() async {
+    final live = _state == OpenCanvasState.open ? {_openId: captureDocument()} : const <String, CanvasDocument>{};
     final stored = await readStored();
-    final library = stored?.library ?? _library;
+    final library = switch (stored) {
+      null => _library,
+      final stored => _isStored ? stored.library : _withOpen(stored.library),
+    };
     return await _export((
-      documents: library.canvasPaths.map((path, id) => MapEntry(path, stored?.document(id) ?? _document)),
+      documents: library.canvasPaths.map((path, id) => MapEntry(path, live[id] ?? stored!.document(id))),
       directories: library.folderPaths.keys.toSet(),
     ), 'library.elseplane.zip');
   }
@@ -634,7 +648,7 @@ class LibraryController extends ChangeNotifier {
     _disposed = true;
     _saveTimer?.cancel();
     unawaited(_changedElsewhere.cancel());
-    unawaited(save().catchError((Object error) => debugPrint('Could not save canvas on disposal: $error')));
+    unawaited(_inTurn(_saveAll).catchError((Object error) => debugPrint('Could not save canvas on disposal: $error')));
     super.dispose();
   }
 }

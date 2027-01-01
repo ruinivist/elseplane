@@ -8,6 +8,8 @@ import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/error_matchers.dart';
@@ -220,6 +222,77 @@ void main() {
     expect(store.document(first.openId), _text('typed link'));
   });
 
+  for (final (name, take) in <(String, Future<CanvasDocument> Function())>[
+    (
+      'saving',
+      () async {
+        await first.save();
+        return store.document('plan');
+      },
+    ),
+    (
+      'exporting the canvas',
+      () async {
+        await first.exportCanvas();
+        return await first.exported('Folder/Plan.canvas.json');
+      },
+    ),
+    (
+      'exporting the library',
+      () async {
+        await first.exportLibrary();
+        return await first.exported('Folder/Plan.canvas.json');
+      },
+    ),
+    ('committing', () async => first.captureDocument()),
+    (
+      'importing',
+      () async {
+        await first.import({'New.canvas.json': _text('new')});
+        return store.document('plan');
+      },
+    ),
+  ]) {
+    test('$name includes what an open field still held back', () async {
+      await first.take();
+      first.field.content = _text('typed link');
+      expect(await take(), _text('typed link'));
+    });
+  }
+
+  test('an autosave leaves an open field alone', () async {
+    await first.take();
+    first
+      ..update(_text('edit'))
+      ..field.content = _text('typed link');
+    await first.autosave();
+    expect(store.document('plan'), _text('edit'));
+    expect(first.field.content, isNotNull);
+  });
+
+  test('exports hold unsaved work while saving fails', () async {
+    await first.take();
+    store.failSaves = true;
+    first.update(_text('unsaved'));
+    await expectLater(first.save(), throwsStateError);
+    for (final export in [first.exportCanvas, first.exportLibrary]) {
+      await export();
+      expect(await first.exported('Folder/Plan.canvas.json'), _text('unsaved'));
+    }
+    expect(await first.exported('Other.canvas.json'), _text('other'));
+    store.failSaves = false;
+  });
+
+  test('a library export holds a copy that is not stored yet', () async {
+    first.update(_text('unsaved'));
+    store.failSaves = true;
+    await first.look();
+    await first.exportLibrary();
+    expect(await first.exported('Folder/Plan copy.canvas.json'), _text('unsaved'));
+    expect(await first.exported('Folder/Plan.canvas.json'), _text('stored'));
+    store.failSaves = false;
+  });
+
   test('an edit made while the canvas is being reopened is kept', () async {
     await second.openCanvas('other');
     final reopening = store.pauseNextSave();
@@ -410,17 +483,17 @@ void main() {
 const _picture = 'attachments/00000000-0000-4000-8000-000000000001.png';
 
 class _Window extends LibraryController {
-  _Window._(TestCanvasStore store, this.files, this.field, this.reports)
+  _Window._(TestCanvasStore store, this.files, this.exports, this.field, this.reports)
     : super(
         store: store,
         attachments: Attachments(files),
-        files: TestProjectFiles(),
+        files: exports,
         endField: field.end,
         report: reports.add,
       );
 
   static Future<_Window> open(TestCanvasStore store) async {
-    final window = _Window._(store, TestAttachmentStore(), _Field(), []);
+    final window = _Window._(store, TestAttachmentStore(), TestProjectFiles(), _Field(), []);
     window.field.update = window.update;
     window.addListener(() => window.notified++);
     addTearDown(() {
@@ -431,6 +504,7 @@ class _Window extends LibraryController {
   }
 
   final TestAttachmentStore files;
+  final TestProjectFiles exports;
   final _Field field;
   final List<String> reports;
   int notified = 0;
@@ -444,6 +518,10 @@ class _Window extends LibraryController {
 
   @override
   Future<void> delete(String id, {CanvasLibrary? seen}) => super.delete(id, seen: library);
+
+  /// A canvas of the last export.
+  Future<CanvasDocument> exported(String path) async =>
+      (await decodeTransfer(ZipTransferSource(exports.saved!.bytes))).canvases[path]!;
 
   Future<void> import(Map<String, CanvasDocument> canvases, {Map<String, Uint8List> attachments = const {}}) async {
     final merge = await previewTransferImport(testTransferImport(canvases: canvases, attachments: attachments));
