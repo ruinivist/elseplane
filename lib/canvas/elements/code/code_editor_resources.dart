@@ -39,17 +39,13 @@ class CodeEditorResources extends ElementResources<CodeElementData> {
   @override
   late final fields = {EditorField.source: focusNode, EditorField.title: titleFocusNode};
 
-  // ---------- Geometry and language ----------
+  // ---------- Geometry and title ----------
 
   Size get canvasSize => Size(size.width, size.height + elementTitleHeight);
 
   Size get size => data.size;
 
-  double get rotation => data.rotation;
-  CodeLanguage get language => data.language;
   String get title => data.title;
-  BlockBackgroundKind get background => data.background;
-  bool get showLineNumbers => data.showLineNumbers;
 
   // ---------- Synchronization ----------
 

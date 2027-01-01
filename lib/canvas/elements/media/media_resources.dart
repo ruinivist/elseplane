@@ -91,8 +91,6 @@ class MediaResources extends ElementResources<MediaElementData> {
 
   http.Client get _previewClient => _injectedPreviewClient ?? (_ownedPreviewClient ??= http.Client());
 
-  double get rotation => data.rotation;
-
   double get urlPanelWidth =>
       hasImage || isLink ? math.max(mediaUrlPanelMinimumWidth, data.width) : mediaUrlPanelMinimumWidth;
 

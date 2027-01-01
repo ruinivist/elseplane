@@ -855,8 +855,8 @@ void main() {
     );
     final screenDelta =
         Offset(
-          math.cos(model.rotation) * 20 - math.sin(model.rotation) * 10,
-          math.sin(model.rotation) * 20 + math.cos(model.rotation) * 10,
+          math.cos(model.data.rotation) * 20 - math.sin(model.data.rotation) * 10,
+          math.sin(model.data.rotation) * 20 + math.cos(model.data.rotation) * 10,
         ) *
         scale;
     await resize.moveBy(screenDelta);

@@ -81,10 +81,10 @@ void main() {
       expect(find.descendant(of: results, matching: find.text('Python')), findsOneWidget);
       expect(model.controller.text, source);
       expect(model.data.source, source);
-      expect(model.language, CodeLanguage.dart);
+      expect(model.data.language, CodeLanguage.dart);
 
       await click(outsideBlock(results));
-      expect(model.language, CodeLanguage.python);
+      expect(model.data.language, CodeLanguage.python);
       expect(model.showControls, isTrue);
       expect(search, findsNothing);
       expect(model.controller.text, source);

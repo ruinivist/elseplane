@@ -559,12 +559,12 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await tester.pumpAndSettle();
-    final rotation = model.rotation;
+    final rotation = model.data.rotation;
     expect(rotation, isNot(0));
     model.session.undo();
-    expect(model.rotation, 0);
+    expect(model.data.rotation, 0);
     model.session.redo();
-    expect(model.rotation, rotation);
+    expect(model.data.rotation, rotation);
     expect(launcher.launched, isEmpty);
   });
 
@@ -954,7 +954,7 @@ void main() {
     expect(controller.getInfo(model.data.id).childSize, model.canvasSize);
     expect(controller.getInfo(model.data.id).childSize, isNot(urlPanelSize));
     model.rotate(math.pi / 4);
-    expect(controller.getInfo(model.data.id).rotation, model.rotation);
+    expect(controller.getInfo(model.data.id).rotation, model.data.rotation);
     expect(controller.getInfo(model.data.id).childSize, model.canvasSize);
     await tester.pump();
     expect(find.byKey(const ValueKey('media-image')), findsOneWidget);
@@ -1078,9 +1078,9 @@ void main() {
     final controlOffset = tester.getCenter(rotate) - center;
     await tester.drag(rotate, const Offset(0, 40), kind: PointerDeviceKind.mouse);
     await tester.pump();
-    expect(model.rotation, isNot(0));
+    expect(model.data.rotation, isNot(0));
     Offset rotated(Offset value) {
-      final (cosine, sine) = (math.cos(model.rotation), math.sin(model.rotation));
+      final (cosine, sine) = (math.cos(model.data.rotation), math.sin(model.data.rotation));
       return Offset(value.dx * cosine - value.dy * sine, value.dx * sine + value.dy * cosine);
     }
 

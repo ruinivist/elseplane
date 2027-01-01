@@ -30,7 +30,6 @@ abstract class ElementResources<T extends CanvasElementData> extends ChangeNotif
   bool get selected => attached && session.isSelected(data.id);
   bool get showControls => attached && session.controlsId == data.id;
   bool get locked => attached && session.isLocked(data.id);
-  bool get autoArrange => data.autoArrange;
   bool get attached =>
       _targetLifetime != null &&
       !disposed &&

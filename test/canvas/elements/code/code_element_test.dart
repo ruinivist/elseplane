@@ -173,7 +173,7 @@ void main() {
     final bounds = tester.getRect(surface);
 
     BorderSide border() {
-      if (model.background == BlockBackgroundKind.transparent) {
+      if (model.data.background == BlockBackgroundKind.transparent) {
         return (tester.widget<Material>(surface).shape! as RoundedRectangleBorder).side;
       }
       final edge = find.descendant(

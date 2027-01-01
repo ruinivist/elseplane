@@ -265,13 +265,13 @@ void main() {
     expect(controller.canUndo, isFalse);
     expect(titleController.text, 'main.dart');
     expect(find.text('main.dart'), findsOneWidget);
-    expect(code.rotation, 0);
+    expect(code.data.rotation, 0);
     expect(code.size, const Size(280, 240));
     await _shortcut(tester, redo: true);
     expect(controller.text, 'changed source');
     expect(titleController.text, 'changed.dart');
     expect(find.text('changed.dart'), findsOneWidget);
-    expect(code.rotation, 0.2);
+    expect(code.data.rotation, 0.2);
     final canvas = canvasController(tester);
     expect(canvas.getInfo(code.data.id).gsPosition, code.canvasPosition);
     await _shortcut(tester);
@@ -406,12 +406,12 @@ void main() {
       ..session.resizeBy(media.data.id, const Offset(50, 50));
     await _shortcut(tester);
     expect(media.data.position, const Offset(200, 200));
-    expect(media.rotation, 0);
+    expect(media.data.rotation, 0);
     expect(media.data.width, 160);
     expect(media.image, same(image));
     expect(attachments.reads, hasLength(1));
     await _shortcut(tester, redo: true);
-    expect(media.rotation, 0.3);
+    expect(media.data.rotation, 0.3);
     expect(media.image, same(image));
     media.controller.text = 'attachments/22222222-2222-4222-8222-222222222222.png';
     media.commitUrl();
@@ -445,7 +445,7 @@ void main() {
     expect(document.elements.single, same(original));
     expect(model.data.position, original.position + const Offset(20, 10));
     expect(original.markdown, isNot('changed'));
-    expect(original.autoArrange, isNot(model.autoArrange));
+    expect(original.autoArrange, isNot(model.data.autoArrange));
     model.session.undo();
     expect(model.field.controller.text, 'changed', reason: 'Auto is its own step');
     model.session.undo();
@@ -799,7 +799,7 @@ void main() {
     }
 
     Future<void> expectPersisted(BlockBackgroundKind background) async {
-      expect(model().background, background);
+      expect(model().data.background, background);
       await pumpPastSave(tester);
       expect((store.persisted!.elements.first as CodeElementData).background, background);
       expect((store.persisted!.elements.last as CodeElementData).background, BlockBackgroundKind.card);
@@ -831,7 +831,7 @@ void main() {
     final saved = CanvasDocument.fromJson(store.persisted!.toJson());
     await tester.pumpWidget(const SizedBox());
     await pumpCanvas(tester, TestCanvasStore(saved));
-    expect(model().background, BlockBackgroundKind.glass);
+    expect(model().data.background, BlockBackgroundKind.glass);
     expect(model().showControls, isFalse);
   });
 }

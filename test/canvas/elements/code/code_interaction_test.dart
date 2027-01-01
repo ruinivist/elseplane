@@ -28,7 +28,7 @@ void main() {
     await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
     await tester.pump();
     final code = codeBlock(tester);
-    expect(code.language, CodeLanguage.plainText);
+    expect(code.data.language, CodeLanguage.plainText);
     expect(tester.getTopLeft(find.byKey(const ValueKey('code-block-surface'))), const Offset(120, 200));
     expect(code.showControls, isTrue);
     expect(code.focusNode.hasFocus, isTrue);
@@ -108,7 +108,7 @@ void main() {
         .onPressed!();
     await tester.pump();
     expect(model.title, 'main.dart');
-    expect(model.showLineNumbers, isFalse);
+    expect(model.data.showLineNumbers, isFalse);
     expect(
       tester.widget<LabeledSwitch>(find.byKey(const ValueKey('code-show-line-numbers'))).value,
       isFalse,
@@ -175,7 +175,7 @@ void main() {
     await gesture.up();
     await tester.pump();
 
-    expect(model.rotation.abs(), closeTo(math.pi / 2, 0.01));
+    expect(model.data.rotation.abs(), closeTo(math.pi / 2, 0.01));
     expect(model.showControls, isTrue);
     expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
     FocusManager.instance.primaryFocus?.unfocus();
