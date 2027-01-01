@@ -30,6 +30,10 @@ lib/
     library_controller.dart           # Library operations and save queue
     library_store.dart                # Storage contract and implementation
     library_store_native.dart         # SQLite library records
+    library_list.dart                 # The file tree without canvas contents
+    canvas_store.dart                 # Claims, and the rules for reading and saving canvases
+    canvas_store_web.dart             # IndexedDB transactions and messages between windows
+    canvas_store_native.dart          # SQLite transactions
     widgets/                          # File picker and file tree
     previews/
   attachments/

@@ -88,7 +88,7 @@ flowchart TB
 | `canvas/document/` | 2,000 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
 | `canvas/geometry/` | 800 | Pure math on document values | [canvas_layout.dart](../lib/canvas/geometry/canvas_layout.dart) |
 | `project/` | 700 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
-| `library/` | 2,500 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
+| `library/` | 3,000 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
 | `attachments/` | 400 | Stores media bytes by reference | [attachments.dart](../lib/attachments/attachments.dart) |
 | `github/` | 3,100 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
 | `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/publishing/publisher_native.dart) |
@@ -504,6 +504,9 @@ flowchart TB
 
 - [`app_platform.dart`](../lib/app/app_platform.dart) picks the web or native
   version at compile time. The rest of the app sees only the two contracts.
+- [`CanvasStore`](../lib/library/canvas_store.dart) reads and saves the same records
+  with one claim per open canvas, so that only the newest window can save it. Nothing
+  in the app uses it yet.
 - Pan and zoom changes wait 300 ms in `Workspace`, then go through
   `EditorSession.setViewport` and save like any edit.
 - `Attachments` announces every file it stores. The canvas then loads pictures

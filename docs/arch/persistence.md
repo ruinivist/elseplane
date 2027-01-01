@@ -58,6 +58,29 @@ defines save and load behavior. Old `localStorage` libraries are not migrated.
 Library metadata is at version 2. Other versions are not migrated: loading
 reports an error and leaves the saved records unchanged.
 
+### Canvas store
+
+`CanvasStore` is a second way to read and save the same library. Its tests use it;
+the app saves through `LibraryStore`. The rules live in `CanvasStore`, and its
+web and native versions only supply transactions.
+
+- Opening a canvas stores a new claim for it. A save compares its claim with the
+  stored one in the transaction that writes, and writes nothing if they differ.
+  The newest window therefore wins, and an old claim never becomes valid again.
+- A file change reads the latest list, applies the change and writes the result in
+  one transaction. Deleting or replacing a canvas removes the claims of other
+  windows on it.
+- `LibraryList` holds no canvas contents. One unreadable canvas, or one without its
+  committed copy, fails only when that canvas is opened or read. An unreadable list
+  fails every function and is never replaced.
+- In the browser, claims are records in version 3 of the database. A commit that
+  changes claims sends an empty `BroadcastChannel` message, after which other
+  windows read their claim again. Session storage remembers the canvas that a
+  window opened last. On Linux, claims end with the process.
+- Lists use the version 2 metadata format. SQLite databases must have version 2.
+
+### Saving rules
+
 - Every queued write captures file identity, revision, and snapshot. Failed
   writes retain unsaved state; a late write cannot mark newer content saved.
 - Failed loading must not silently overwrite unreadable saved data with an
