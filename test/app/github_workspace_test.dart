@@ -9,9 +9,11 @@ import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/geometry/element_geometry.dart';
+import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/github/github_api.dart';
 import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/github_metadata.dart';
+import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/theme/starless.dart';
@@ -29,6 +31,7 @@ import 'package:infinite_lazy_grid/infinite_lazy_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../canvas/test_helpers.dart';
+import '../support/library_fixtures.dart';
 import '../support/pump_until.dart';
 
 const _head = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -722,7 +725,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('workspace interlock rejects duplicate GitHub operations', (tester) async {
+  testWidgets('pressing Connect twice starts one authorization', (tester) async {
     final response = Completer<http.Response>();
     final requests = <String>[];
     Uri? navigation;
@@ -745,10 +748,8 @@ void main() {
 
   testWidgets('failed completed-edit save prevents authorization navigation', (tester) async {
     final store = TestCanvasStore(_document('before'));
-    final requests = <String>[];
     var navigations = 0;
-    final api = _signedOutApi(requests: requests);
-    await _pumpWorkspace(tester, store, api, navigate: (_) => navigations++);
+    await _pumpWorkspace(tester, store, _signedOutApi(), navigate: (_) => navigations++);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' unsaved');
     await tester.pump();
     store.failSaves = true;
@@ -762,27 +763,75 @@ void main() {
       'failed authorization save message',
     );
 
-    expect(requests, isNot(contains(_startAuthorization)));
     expect(navigations, 0);
-    expect(find.text('Could not save canvas. GitHub authorization was not started.'), findsOneWidget);
     expect(tester.widget<TextElementView>(find.byType(TextElementView)).resources.data.markdown, 'before unsaved');
+    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
     store.failSaves = false;
+    await _tapVisible(tester, _connectButton);
+    await pumpUntilBusySafe(tester, () => navigations == 1, 'authorization navigation');
   });
 
-  testWidgets('commit save failure before dialog shows a one-off error', (tester) async {
+  testWidgets('signing in saves a typed link, and the page works after coming back', (tester) async {
+    final store = TestCanvasStore(
+      CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [MediaElementData(id: 'media', position: const Offset(150, 200), width: 280, url: '')],
+      ),
+    );
+    String link() => store.document().elements.whereType<MediaElementData>().single.url;
+    final response = Completer<http.Response>();
+    final requests = <String>[];
+    final leftWith = <String>[];
+    // Leaving changes nothing here, like a page that the browser keeps and shows again.
+    await _pumpWorkspace(
+      tester,
+      store,
+      _signedOutApi(requests: requests, start: () => response.future),
+      navigate: (_) => leftWith.add(link()),
+    );
+    await _openSync(tester);
+    await _waitForEnabledButton(tester, _connectButton);
+    await _tapVisible(tester, _connectButton);
+    await pumpUntilBusySafe(tester, () => requests.contains(_startAuthorization), 'GitHub authorization request');
+    await _closeSync(tester);
+    canvasSession(tester).editField((id: 'media', field: EditorField.mediaUrl));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('media-url-field')), 'example.com');
+
+    final save = store.pauseNextSave();
+    response.complete(_json({'authorization_url': 'https://github.com/login/oauth/authorize?client_id=app'}));
+    await pumpUntilBusySafe(tester, () => save.started.isCompleted, 'the save before leaving');
+    await tester.pump();
+    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isTrue);
+    expect(leftWith, isEmpty);
+    save.release.complete();
+    await pumpUntilBusySafe(tester, () => leftWith.isNotEmpty, 'authorization navigation');
+    expect(leftWith, ['example.com']);
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('toolbar-text')));
+    await tester.pump();
+    await tester.tapAt(const Offset(500, 450), kind: PointerDeviceKind.mouse);
+    await tester.pump();
+    expect(canvasSession(tester).document.elements, hasLength(2));
+    await _openSync(tester);
+    await _tapVisible(tester, _connectButton);
+    await pumpUntilBusySafe(tester, () => leftWith.length == 2, 'a second sign-in');
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a commit includes work that this browser cannot save', (tester) async {
     final store = _savedStore();
-    final api = _commitApi();
-    await _pumpWorkspace(tester, store, api);
+    final server = _CommitServer()..confirm();
+    await _pumpWorkspace(tester, store, server.api);
     await _waitForEnabledButton(tester, _commitAction);
     tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' edited');
     await tester.pump();
     store.failSaves = true;
-
-    await _tapVisible(tester, _commitAction);
-    await pumpUntil(tester, () => find.text('storage unavailable').evaluate().isNotEmpty);
-
-    expect(find.byKey(const ValueKey('github-commit-message')), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await _openCommitDialog(tester);
+    await _submitCommitMessage(tester);
+    await pumpUntil(tester, () => find.textContaining('Could not save its local sync baseline.').evaluate().isNotEmpty);
+    expect(_markdown(server.uploaded), 'saved edited');
     expect(_marker, findsOneWidget);
     store.failSaves = false;
   });
@@ -1051,12 +1100,11 @@ void main() {
     await pumpPastSave(tester);
   });
 
-  testWidgets('canceling the commit dialog publishes nothing and unlocks the canvas', (tester) async {
+  testWidgets('canceling the commit dialog publishes nothing and allows another commit', (tester) async {
     final store = _savedStore();
     final server = _CommitServer();
     await _pumpWorkspace(tester, store, server.api);
     await _openCommitDialog(tester);
-    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isTrue);
     await _tapVisible(tester, find.text('Cancel'));
     await _waitForEnabledButton(tester, _commitAction);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
@@ -1101,7 +1149,6 @@ void main() {
     await _submitCommitMessage(tester);
     await pumpUntilBusySafe(tester, () => attachments.readStarted.isCompleted, 'attachment preparation');
     await tester.pump();
-    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isTrue);
 
     attachments.failPendingRead();
     await pumpUntil(tester, () => find.text('Attachment preparation failed').evaluate().isNotEmpty);
@@ -1160,7 +1207,7 @@ void main() {
     expect(_marker, findsOneWidget);
   });
 
-  testWidgets('a commit in progress rejects other transfers and canvas switching', (tester) async {
+  testWidgets('a commit in progress refuses GitHub actions and allows files, import and export', (tester) async {
     final projectFiles = _TrackingProjectFiles();
     final server = _CommitServer();
     await _pumpWorkspace(tester, _savedStore(), server.api, projectFiles: projectFiles);
@@ -1175,30 +1222,28 @@ void main() {
     expect(_submitCommit, findsNothing);
     await _dismissCommitNotice(tester);
 
-    await tester.tapAt(tester.getCenter(find.text('Physics')), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(find.byType(CanvasFilePicker), findsNothing);
-    await _dismissCommitNotice(tester);
-
     await pressCommand(tester, LogicalKeyboardKey.keyP);
-    expect(find.byType(CanvasFilePicker), findsNothing);
-    await _dismissCommitNotice(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CanvasFilePicker), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('file-tree-close')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     await _openSync(tester);
-    await _tapVisible(tester, _importButton);
-    await tester.pump();
-    expect(_importDialog, findsNothing);
-    expect(find.text(_commitBlockedNotice), findsWidgets);
-    expect(find.byTooltip('Dismiss notification').hitTestable(), findsNothing);
-
+    for (final action in [_importButton, find.byKey(const ValueKey('github-logout'))]) {
+      expect(tester.widget<ButtonStyleButton>(action).onPressed, isNull);
+    }
     await _tapVisible(tester, find.ancestor(of: find.text('Canvas').first, matching: find.byType(InkWell)).first);
     await tester.pump();
-    for (final action in ['canvas-import-button', 'canvas-export-button', 'library-export-button']) {
+    for (final (action, calls) in [
+      ('canvas-import-button', (1, 0)),
+      ('canvas-export-button', (1, 1)),
+      ('library-export-button', (1, 2)),
+    ]) {
       await _tapVisible(tester, find.byKey(ValueKey(action)));
+      await pumpUntilBusySafe(tester, () => (projectFiles.opens, projectFiles.saves) == calls, action);
       await tester.pump();
-      expect(find.text(_commitBlockedNotice), findsWidgets);
     }
-    expect((projectFiles.opens, projectFiles.saves), (0, 0));
 
     await _tapVisible(tester, find.byKey(const ValueKey('settings-close')));
     await tester.pump();
@@ -1206,6 +1251,41 @@ void main() {
     await pumpUntil(tester, () => find.text('Canvas committed to GitHub.').evaluate().isNotEmpty);
     expect(server.requests, requests);
   });
+
+  for (final (name, change, kept) in <(String, Future<void> Function(LibraryController), bool)>[
+    ('renamed', (library) => library.rename('local', 'Renamed'), true),
+    (
+      'replaced by an import',
+      (library) async {
+        final merge = await library.previewTransferImport(
+          testTransferImport(canvases: {'Physics.canvas.json': _document('imported')}),
+        );
+        expect((await library.importTransfer(merge)).metadataSaved, isTrue);
+      },
+      true,
+    ),
+    ('deleted', (library) => library.delete('local', seen: library.library), false),
+  ]) {
+    testWidgets('a canvas that is $name during its commit keeps the right baseline', (tester) async {
+      final store = _savedStore();
+      final server = _CommitServer();
+      await _pumpWorkspace(tester, store, server.api);
+      await _openCommitDialog(tester);
+      await _submitCommitMessage(tester);
+      await pumpUntilBusySafe(tester, () => server.updatingBranch, 'the branch update');
+      var changedCanvas = false;
+      unawaited(change(canvasProvided<LibraryController>(tester)).then((_) => changedCanvas = true));
+      await pumpUntilBusySafe(tester, () => changedCanvas, 'the change');
+      final changed = store.document();
+      server.confirm();
+      await pumpUntil(tester, () => find.text('Canvas committed to GitHub.').evaluate().isNotEmpty);
+
+      expect(store.library.find('local')?.githubBaseline?.path, kept ? 'Physics.canvas.json' : null);
+      expect(store.committed('local'), kept ? _document('saved') : null);
+      expect(store.document(), changed);
+      expect(_marker, findsOneWidget);
+    });
+  }
 
   testWidgets('a baseline save failure reports the confirmed commit without a second remote write', (tester) async {
     final store = _savedStore();

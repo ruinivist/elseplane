@@ -10,9 +10,12 @@ import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachment_store_native.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/github/github_sync_settings.dart';
 import 'package:elseplane/library/canvas_store_native.dart';
 import 'package:elseplane/library/library_controller.dart';
+import 'package:elseplane/library/widgets/canvas_file_picker.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:elseplane/ui/common/canvas_title.dart';
 import 'package:flutter/gestures.dart';
@@ -20,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../canvas/test_helpers.dart';
+import '../support/pump_until.dart';
 
 void main() {
   test('native library reopens moved images and exports the portable tree', () async {
@@ -143,6 +147,66 @@ void main() {
     expect(store.document().elements, hasLength(1));
   });
 
+  testWidgets('closing right after typing a link saves it, and closing again waits for the same save', (tester) async {
+    final store = TestCanvasStore(
+      CanvasDocument(
+        background: CanvasBackgroundKind.plain,
+        elements: [MediaElementData(id: 'media', position: const Offset(150, 200), width: 280, url: '')],
+      ),
+    );
+    await pumpElseplaneApp(tester, libraryStore: store);
+    await tester.pumpAndSettle();
+    canvasSession(tester).editField((id: 'media', field: EditorField.mediaUrl));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('media-url-field')), 'example.com');
+
+    final save = store.pauseNextSave();
+    final closing = [for (var press = 0; press < 2; press++) tester.binding.handleRequestAppExit()];
+    await tester.pump();
+    expect(save.started.isCompleted, isTrue);
+    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isTrue);
+    save.release.complete();
+    expect(await Future.wait(closing), [AppExitResponse.exit, AppExitResponse.exit]);
+    expect((store.document().elements.single as MediaElementData).url, 'example.com');
+    expect(find.textContaining('import'), findsNothing);
+  });
+
+  testWidgets('closing waits for an import that is being saved, and says so', (tester) async {
+    final store = TestCanvasStore();
+    final files = _ImportFiles(
+      encodeTransferZip(
+        await encodeTransfer((
+          documents: {'New.canvas.json': CanvasDocument.empty()},
+          directories: const {},
+        ), Attachments(TestAttachmentStore())),
+      ),
+    );
+    await pumpElseplaneApp(tester, libraryStore: store, projectFiles: files);
+    await tester.tap(find.byKey(const ValueKey('settings-button')));
+    await tester.pumpAndSettle();
+    final save = store.pauseNextSave();
+    await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
+    await pumpUntilBusySafe(tester, () => save.started.isCompleted, 'the import to be saved');
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.cancel);
+    await tester.pump();
+    expect(find.text('An import is still being saved. Try closing again when it is done.'), findsOneWidget);
+
+    save.release.complete();
+    await pumpUntil(tester, () => find.text('Imported 1 canvas.').evaluate().isNotEmpty);
+    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+    expect(store.library.canvasPaths, contains('New.canvas.json'));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('closing works while the file picker is open', (tester) async {
+    await pumpElseplaneApp(tester, libraryStore: TestCanvasStore());
+    await tester.tap(find.byType(CanvasTitle));
+    await tester.pumpAndSettle();
+    expect(find.byType(CanvasFilePicker), findsOneWidget);
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+  });
+
   testWidgets('Linux shows the Sync notice without configuring GitHub or offering actions', (tester) async {
     final store = TestCanvasStore();
     await tester.pumpWidget(
@@ -180,6 +244,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<MenuItemButton>(find.widgetWithText(MenuItemButton, 'Copy link')).onPressed, isNull);
   });
+}
+
+class _ImportFiles extends TestProjectFiles {
+  _ImportFiles(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Future<({String name, Uint8List bytes})?> open() async => (name: 'library.elseplane.zip', bytes: bytes);
 }
 
 class _ExportFiles extends TestProjectFiles {

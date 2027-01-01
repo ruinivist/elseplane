@@ -19,17 +19,11 @@ PublisherFactory nativePublisher(String supportPath) =>
     ({
       required library,
       required attachments,
-      required beginTransfer,
-      required endTransfer,
-      required resumeInput,
       required report,
     }) => NativePublisher(
       supportPath: supportPath,
       library: library,
       attachments: attachments,
-      beginTransfer: beginTransfer,
-      endTransfer: endTransfer,
-      resumeInput: resumeInput,
       report: report,
     );
 
@@ -38,9 +32,6 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     required this.supportPath,
     required this.library,
     required Attachments attachments,
-    required this.beginTransfer,
-    required this.endTransfer,
-    required this.resumeInput,
     required this.report,
   }) : _source = MirrorSource(attachments) {
     _saved = library.contentSaved.listen((_) => _contentSaved());
@@ -50,9 +41,6 @@ class NativePublisher extends ChangeNotifier implements Publisher {
 
   final String supportPath;
   final LibraryController library;
-  final bool Function() beginTransfer;
-  final VoidCallback endTransfer;
-  final VoidCallback resumeInput;
   final ValueChanged<String> report;
   final MirrorSource _source;
   late final StreamSubscription<void> _saved;
@@ -282,57 +270,51 @@ class NativePublisher extends ChangeNotifier implements Publisher {
     if (!available || !git || _paused || pending != null) return;
     var push = false;
     await _run(() async {
-      if (!beginTransfer()) return;
-      try {
-        _message = null;
-        await library.save();
-        if (await library.readStored() == null) {
-          _message = (text: 'Nothing to publish.', error: false);
-          return;
-        }
-        resumeInput();
-        _full = true;
-        await _refresh();
-        if (_paused || _disposed) return;
-        if (_requested) throw const FormatException('Library changed. Review the latest version and retry.');
-        final repo = GitRepository(root!);
-        final preview = await repo.preview(mirrorFiles(_mirror), mirrorDeletions(_mirror));
-        _checkBinding(preview.target);
-        await _checkOutgoing(repo);
-        if (preview.changes.isEmpty && !preview.outgoing) {
-          _message = (text: 'Nothing to publish.', error: false);
-          return;
-        }
-        final text = await confirm(preview);
-        if (text == null || _disposed) return;
-        await _validateCheckout();
-        final String oid;
-        if (preview.changes.isEmpty) {
-          await repo.revalidate(preview);
-          oid = preview.target.head;
-        } else {
-          try {
-            oid = await repo.commit(
-              preview,
-              text,
-              beforeCommit: (tree) async {
-                _entry['verifying'] = {'parent': preview.target.head, 'tree': tree};
-                await _save();
-              },
-            );
-          } on Object {
-            if (_entry['verifying'] != null) await _recordRejections(repo);
-            rethrow;
-          }
-          _entry.remove('verifying');
-        }
-        clearMirrorDeletions(_mirror);
-        _entry['pending'] = oid;
-        await _save();
-        push = true;
-      } finally {
-        endTransfer();
+      _message = null;
+      await library.save();
+      if (await library.readStored() == null) {
+        _message = (text: 'Nothing to publish.', error: false);
+        return;
       }
+      _full = true;
+      await _refresh();
+      if (_paused || _disposed) return;
+      if (_requested) throw const FormatException('Library changed. Review the latest version and retry.');
+      final repo = GitRepository(root!);
+      final preview = await repo.preview(mirrorFiles(_mirror), mirrorDeletions(_mirror));
+      _checkBinding(preview.target);
+      await _checkOutgoing(repo);
+      if (preview.changes.isEmpty && !preview.outgoing) {
+        _message = (text: 'Nothing to publish.', error: false);
+        return;
+      }
+      final text = await confirm(preview);
+      if (text == null || _disposed) return;
+      await _validateCheckout();
+      final String oid;
+      if (preview.changes.isEmpty) {
+        await repo.revalidate(preview);
+        oid = preview.target.head;
+      } else {
+        try {
+          oid = await repo.commit(
+            preview,
+            text,
+            beforeCommit: (tree) async {
+              _entry['verifying'] = {'parent': preview.target.head, 'tree': tree};
+              await _save();
+            },
+          );
+        } on Object {
+          if (_entry['verifying'] != null) await _recordRejections(repo);
+          rethrow;
+        }
+        _entry.remove('verifying');
+      }
+      clearMirrorDeletions(_mirror);
+      _entry['pending'] = oid;
+      await _save();
+      push = true;
     });
     if (push) await _push();
   }

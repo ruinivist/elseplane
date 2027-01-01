@@ -4,15 +4,18 @@ library;
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:elseplane/app/app.dart';
 import 'package:elseplane/app/canvas_page.dart';
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/canvas/session/editor_session.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/publishing/publisher_native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import '../support/git_fixture.dart';
 import '../support/library_fixtures.dart';
@@ -54,16 +57,12 @@ void main() {
   late Attachments attachments;
   late TestCanvasStore store;
   late List<String> errors;
-  late bool interlocked;
 
   Future<void> start() async {
     publisher = NativePublisher(
       supportPath: support,
       library: library,
       attachments: attachments,
-      beginTransfer: () => interlocked = true,
-      endTransfer: () => interlocked = false,
-      resumeInput: () {},
       report: errors.add,
     );
     await publisher.ready;
@@ -82,7 +81,6 @@ void main() {
     images = _Images();
     attachments = Attachments(images);
     errors = [];
-    interlocked = false;
     store = TestCanvasStore();
     library = LibraryController(
       store: store,
@@ -278,7 +276,7 @@ void main() {
     expect(git(['--git-dir=$remote', 'rev-parse', 'main']), isNot(oid));
   });
 
-  test('release workspace before push, mirror newer saves, restart and retry exact commit', () async {
+  test('mirrors newer saves during a push, and retries the exact commit after a restart', () async {
     final remote = await setupGit();
     final hook = writeExecutable('$remote/hooks/pre-receive', 'exit 1');
     final publishing = publisher.publish((preview) async {
@@ -286,7 +284,6 @@ void main() {
       return 'Publish library';
     });
     await _until(publisher, () => publisher.pushing);
-    expect(interlocked, isFalse);
     await library.create(testFolder('notes', 'Notes').entry);
     await _until(publisher, () => !publisher.busy);
     expect(Directory('$root/Elseplane/Notes').existsSync(), isTrue);
@@ -307,6 +304,66 @@ void main() {
     expect(publisher.pending, isNull, reason: publisher.message);
     expect(git(['--git-dir=$remote', 'rev-parse', 'main']), oid);
     expect(git(['rev-list', '--count', 'HEAD']), '2');
+  });
+
+  test('a commit that Git finished after the app closed is offered for pushing', () async {
+    final remote = await setupGit();
+    writeExecutable('$root/.git/hooks/pre-commit', 'cp "$support/publishing.json" "$support/interrupted"');
+    final reject = writeExecutable('$remote/hooks/pre-receive', 'exit 1');
+    await publisher.publish((_) async => 'Publish library');
+    final commit = git(['rev-parse', 'HEAD']);
+    publisher.dispose();
+    File('$support/interrupted').copySync('$support/publishing.json');
+    reject.deleteSync();
+    await start();
+    expect(publisher.pending, isNull);
+    await publisher.publish((preview) async {
+      expect(preview.changes, isEmpty);
+      expect(preview.outgoing, isTrue);
+      return 'Push';
+    });
+    expect(git(['--git-dir=$remote', 'rev-parse', 'main']), commit);
+  });
+
+  testWidgets('closing does not wait for a running commit', (tester) async {
+    late NativePublisher running;
+    await tester.runAsync(() async {
+      await setupGit();
+      publisher.dispose();
+      writeExecutable(
+        '$root/.git/hooks/pre-commit',
+        'touch "$support/started"\nwhile [ ! -e "$support/go" ]; do sleep 0.05; done',
+      );
+      await tester.pumpWidget(
+        ElseplaneApp(
+          libraryStore: store,
+          attachmentStore: images,
+          publisher: ({required library, required attachments, required report}) => running = NativePublisher(
+            supportPath: support,
+            library: library,
+            attachments: attachments,
+            report: report,
+          ),
+        ),
+      );
+      for (var frame = 0; frame < 3; frame++) {
+        await tester.pump();
+        await Future<void>.delayed(Duration.zero);
+      }
+      await running.ready;
+      final publishing = running.publish((_) async => 'Publish library');
+      while (running.busy && !File('$support/started').existsSync()) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      tester.element(find.byType(CanvasPage)).read<EditorSession>().setBackground(CanvasBackgroundKind.plain);
+      expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+      expect(running.busy, isTrue);
+      expect(store.document().background, CanvasBackgroundKind.plain);
+      File('$support/go').createSync();
+      await publishing;
+    });
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(start);
   });
 
   testWidgets('Linux Settings exposes publishing without a title action', (tester) async {

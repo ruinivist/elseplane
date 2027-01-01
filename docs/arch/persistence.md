@@ -75,7 +75,13 @@ Unknown names are rejected. Old `localStorage` libraries are not migrated.
   including edits made while it ran.
 - A failed save keeps the document and tries again after 5 seconds, or earlier when
   there is a new edit.
-- Saves, file actions, opening a canvas and looking again run one at a time.
+- Saves, file actions, opening a canvas and looking again run one at a time. They are
+  the only thing that orders transfers: files, import and export work during a commit.
+- A link field passes its text on only when it ends. Closing, signing in, importing,
+  exporting, committing and losing the canvas end it first. An autosave leaves it open.
+- Exports and commits take the open canvas as it is, so they work while saving fails.
+- Closing on Linux is refused with a message while an import is stored. It does not wait
+  for a Git commit or push.
 - A file action that fails changes nothing. Opening another canvas keeps the current
   one if either step fails.
 - The first canvas is stored with the first edit or file action. Moving around it
@@ -142,8 +148,8 @@ per-file digests,
 interrupted writes and pending push information in private `publishing.json`.
 Saving never waits for publication. The mirror shares
 portable encoding with ZIP but processes one file at a time. A manual commit
-pins the mirror through index and commit verification. The network push runs
-outside the transfer interlock and is never required for application exit.
+pins the mirror through index and commit verification. Neither the commit nor the
+network push is required for application exit.
 
 ## Folder-based transfers
 

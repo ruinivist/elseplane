@@ -40,9 +40,7 @@ class GitHubSync extends ChangeNotifier {
     required this.library,
     required this.attachments,
     required this.notifications,
-    required this.beginTransfer,
-    required this.endTransfer,
-    required this.resumeCanvasInput,
+    required this.whileBlocked,
     required this.prepareImport,
     required this.applyImport,
     required String appSlug,
@@ -58,9 +56,9 @@ class GitHubSync extends ChangeNotifier {
   final LibraryController library;
   final Attachments attachments;
   final NotificationController notifications;
-  final bool Function() beginTransfer;
-  final VoidCallback endTransfer;
-  final VoidCallback resumeCanvasInput;
+
+  /// Blocks the canvas while an action runs.
+  final Future<void> Function(Future<void> Function() action) whileBlocked;
   final Future<TransferMerge?> Function(TransferSource source, bool Function() isCurrent) prepareImport;
   final Future<TransferImportResult> Function(
     TransferMerge merge,
@@ -145,12 +143,6 @@ class GitHubSync extends ChangeNotifier {
     }
   }
 
-  bool rejectDuringCommit() {
-    if (!_commitInProgress) return false;
-    notifications.show('Wait for the current commit to finish, then try again.');
-    return true;
-  }
-
   String? get repositoryStatus {
     if (_refreshRequired || session.discoveryLoading || session.discoveryError != null) return null;
     final saved = destination;
@@ -181,20 +173,22 @@ class GitHubSync extends ChangeNotifier {
   }
 
   Future<void> connect() => _run('Connecting to GitHub…', () async {
-    try {
-      await library.save();
-    } on Object {
-      _report('Could not save canvas. GitHub authorization was not started.');
-      return;
-    }
-    if (_disposed) return;
     final authorization = await session.run(session.api.startAuthorization);
-    if (!_disposed) navigate(authorization);
+    if (_disposed) return;
+    // Leaving would lose an edit made during the save. The block ends before the page goes, because the browser can
+    // bring the page back exactly as it was left.
+    await whileBlocked(() async {
+      try {
+        await library.save();
+      } on Object {
+        return _report('Could not save canvas. GitHub authorization was not started.');
+      }
+      if (!_disposed) navigate(authorization);
+    });
   });
 
   Future<void> selectRepository(int id) => _run('Checking repository…', () async {
-    await library.save();
-    if (_disposed || !canSelect) return;
+    if (!canSelect) return;
     final account = session.account;
     final repo = session.repositories.where((repo) => repo.id == id).firstOrNull;
     if (account == null || repo == null) {
@@ -218,10 +212,7 @@ class GitHubSync extends ChangeNotifier {
     }
   });
 
-  Future<void> manageAccess(Uri uri) => _run('Saving canvas…', () async {
-    await library.save();
-    if (!_disposed) openLink(uri.toString());
-  });
+  void manageAccess(Uri uri) => openLink(uri.toString());
 
   Future<void> refreshRepositories() => _run('Refreshing repositories…', () async {
     await session.refreshRepositories();
@@ -233,7 +224,7 @@ class GitHubSync extends ChangeNotifier {
   // ---------- Transfers ----------
 
   GitHubImport? startImport() {
-    if (rejectDuringCommit() || _disposed || busy || !canImport) return null;
+    if (_disposed || busy || !canImport) return null;
     final saved = destination;
     if (saved == null) return null;
     final attempt = GitHubImport._(saved);
@@ -247,13 +238,6 @@ class GitHubSync extends ChangeNotifier {
     if (!_isCurrentImport(attempt) || attempt.phase != GitHubImportPhase.confirm) return;
     final merge = attempt._merge;
     if (merge == null) return;
-    if (!beginTransfer()) {
-      _setImportResult(
-        attempt,
-        'Another workspace transfer is in progress. Wait for it to finish, then start the import again.',
-      );
-      return;
-    }
     attempt._phase = GitHubImportPhase.saving;
     notifyListeners();
     unawaited(_applyImport(attempt, merge));
@@ -322,8 +306,6 @@ class GitHubSync extends ChangeNotifier {
     } on Object catch (error) {
       if (!_isCurrentImport(attempt)) return;
       _setImportResult(attempt, _errorMessage(error));
-    } finally {
-      endTransfer();
     }
   }
 
@@ -372,16 +354,18 @@ class GitHubSync extends ChangeNotifier {
   }
 
   Future<void> commit(BuildContext context) async {
-    if (rejectDuringCommit() || !canCommitCurrent) return;
+    if (_commitInProgress) {
+      notifications.show('Wait for the current commit to finish, then try again.');
+      return;
+    }
+    if (!canCommitCurrent) return;
     NotificationOperation? notification;
     await _run(
       'Committing canvas…',
       () async {
-        await library.save();
-        if (_disposed || !context.mounted || !canCommit || library.state != OpenCanvasState.open) return;
         final repo = _readableRepository!;
         final saved = destination!;
-        final (id, path, document) = (library.openId, library.openPath, library.document);
+        final (id, path, document) = (library.openId, library.openPath, library.captureDocument());
         final message = await showGitHubCommitDialog(
           context,
           repository: repo.fullName,
@@ -406,7 +390,6 @@ class GitHubSync extends ChangeNotifier {
         final progress = notification = notifications.begin('Committing canvas…');
         final tree = await encodeTransfer(singleTransferCanvas(path, document), attachments);
         if (_disposed) return;
-        resumeCanvasInput();
         final result = await session.run(
           () => session.api.commitTransfer(saved, tree, message: message),
         );
@@ -457,7 +440,7 @@ class GitHubSync extends ChangeNotifier {
     bool commitOnly = false,
     void Function(Object)? onError,
   }) async {
-    if (_disposed || busy || !beginTransfer()) return;
+    if (_disposed || busy) return;
     if (commitOnly) _commitInProgress = true;
     _progress = progress;
     message = null;
@@ -472,10 +455,7 @@ class GitHubSync extends ChangeNotifier {
     } finally {
       if (commitOnly) _commitInProgress = false;
       _progress = null;
-      if (!_disposed) {
-        endTransfer();
-        notifyListeners();
-      }
+      if (!_disposed) notifyListeners();
     }
   }
 

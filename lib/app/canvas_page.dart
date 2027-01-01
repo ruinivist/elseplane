@@ -207,7 +207,7 @@ class _CanvasPageState extends State<CanvasPage> {
         onPressed: enabled ? () => _showSettingsDialog(input: context.read<CanvasInput>()) : null,
         icon: const Icon(LucideIcons.settings),
       ),
-      toolOptions: CanvasToolOptions(enabled: enabled && !widget.blocked),
+      toolOptions: CanvasToolOptions(enabled: enabled && !widget.blocked && !_filePickerOpen),
       notification: const NotificationHost(),
       outline: outline,
     );

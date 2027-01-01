@@ -17,6 +17,7 @@ class Attachments {
   final _added = StreamController<String>.broadcast();
   final _writing = <String, Future<void>>{};
   List<String>? _held;
+  var _holders = 0;
 
   /// The reference of each file once it is stored, or once the [holdAdded] it was stored in has ended.
   Stream<String> get added => _added.stream;
@@ -43,14 +44,17 @@ class Attachments {
   }
 
   /// Announces files stored during [action] only when it has finished or failed. An open canvas saves the shape of a
-  /// picture that arrives, which an import would take for an edit. Run one at a time.
+  /// picture that arrives, which an import would take for an edit. Actions that overlap are announced together.
   Future<T> holdAdded<T>(Future<T> Function() action) async {
-    final held = _held = [];
+    final held = _held ??= [];
+    _holders++;
     try {
       return await action();
     } finally {
-      _held = null;
-      held.forEach(_added.add);
+      if (--_holders == 0) {
+        _held = null;
+        held.forEach(_added.add);
+      }
     }
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_reference.dart';
@@ -55,6 +56,22 @@ void main() {
     expect(store.files, {_reference: _first, renamed: _second});
     await pumpEventQueue();
     expect(added, [_reference, renamed]);
+  });
+
+  test('overlapping imports announce their files once the last one has ended', () async {
+    final pause = Completer<void>();
+    final longer = attachments.holdAdded(() async {
+      await attachments.adopt(_reference, _first);
+      await pause.future;
+    });
+    late String other;
+    await attachments.holdAdded(() async => other = await attachments.add(_second, 'png'));
+    await pumpEventQueue();
+    expect(added, isEmpty);
+    pause.complete();
+    await longer;
+    await pumpEventQueue();
+    expect(added, [_reference, other]);
   });
 
   test('adopting one reference twice at once keeps both files', () async {

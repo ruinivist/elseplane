@@ -39,9 +39,6 @@ void main() {
         supportPath: (Directory('${temp.path}/private')..createSync()).path,
         library: library,
         attachments: Attachments(TestAttachmentStore()),
-        beginTransfer: () => true,
-        endTransfer: () {},
-        resumeInput: () {},
         report: (_) {},
       );
       addTearDown(publisher.dispose);

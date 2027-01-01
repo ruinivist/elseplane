@@ -6,9 +6,6 @@ import 'package:flutter/widgets.dart';
 typedef PublisherFactory = Publisher Function({
   required LibraryController library,
   required Attachments attachments,
-  required bool Function() beginTransfer,
-  required VoidCallback endTransfer,
-  required VoidCallback resumeInput,
   required ValueChanged<String> report,
 });
 

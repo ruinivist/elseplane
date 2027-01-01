@@ -47,9 +47,9 @@ contracts. The document layer gains no storage, editor, network, or browser
 imports. The library does not import GitHub networking.
 
 App composition in `Workspace` connects the GitHub feature and the local file
-boundary. `Workspace` owns the editor lifetime and transfer interlock. The
-feature calls Workspace through transfer-start/end, interaction-finishing, and
-editor-replacement callbacks; it does not import the app or `Workspace`.
+boundary. `Workspace` owns the editor lifetime and blocks canvas input. The
+feature calls Workspace through input-blocking and import callbacks; it does not
+import the app or `Workspace`.
 `LibraryController` owns the open canvas, its unsaved work and local attachment
 writes. `CanvasStore` owns everything that is saved. The controller uses the shared codec contracts for import and export. There is no second mutable
 library, provider registry, or framework.
@@ -59,7 +59,7 @@ shares the stored files. Neither copies attachments.
 
 ```mermaid
 flowchart LR
-  App[App composition] --> W["Workspace<br/>editor + transfer interlock"]
+  App[App composition] --> W["Workspace<br/>editor + input block"]
   W --> F[GitHub feature UI]
   W --> B[Local file + ZIP boundary]
   F --> L["LibraryController<br/>open canvas + merge"]
@@ -75,7 +75,7 @@ flowchart LR
   B -. consumes .-> T
   G -. consumes .-> T
   L --> P[CanvasStore]
-  F -. "transfer, interlock, finish, and editor callbacks" .-> W
+  F -. "input block and import callbacks" .-> W
 ```
 
 Solid arrows show imports or composition. Dashed arrows show an implementation
@@ -344,13 +344,11 @@ sequenceDiagram
   participant L as LibraryController
   participant A as Attachments
   participant P as CanvasStore
-  W->>W: Synchronously finish interaction and acquire transfer interlock
   W->>B: Open picker for `.canvas.json` or ZIP
   alt Picker canceled
     B-->>W: cancel; no source read or import writes
   else File selected
     B-->>W: selected file
-    W->>L: Save the open canvas
     W->>S: read and validate complete source
     S-->>W: immutable TransferImport
     W->>L: previewTransferImport(candidate)
@@ -359,8 +357,9 @@ sequenceDiagram
     alt User cancels the dialog
       W-->>W: no apply; zero import writes; retain skipped issues
     else User confirms or no dialog was needed
+      W->>W: block canvas input
       W->>L: importTransfer(preview)
-      L->>L: save the open canvas
+      L->>L: end the open field and save the open canvas
       L->>A: store referenced bytes in path order
       A-->>L: references used
       alt first image write fails
@@ -377,7 +376,7 @@ sequenceDiagram
       end
     end
   end
-  W->>W: release transfer interlock in finally
+  W->>W: unblock canvas input in finally
 ```
 
 The first failed write stops the sequence, and its path is in
@@ -555,8 +554,6 @@ sequenceDiagram
     H-->>G: complete installation/repository pages
     G-->>F: installations + repositories record
   else User imports repository
-    F->>W: finish interaction; acquire interlock; flush completed edits
-    W-->>F: ready for import; interlock held
     F->>G: readRepository(destination)
     G->>H: capture selected branch head and recursive tree by commit SHA
     H-->>G: import head + tree entries
@@ -569,14 +566,15 @@ sequenceDiagram
     alt User cancels
       F-->>F: no apply; zero import writes
     else Confirmed or no dialog needed
-      F->>L: apply the confirmed preview through additive merge
+      F->>W: block canvas input and apply the confirmed preview
+      W->>L: additive merge
     end
   else User checkpoints current canvas
-    F->>W: finish interaction; acquire interlock and block canvas input; flush and capture canvas
-    W-->>F: immutable current-canvas snapshot
+    F->>U: ask for a commit message
+    F->>L: end the open field and capture the canvas
+    L-->>F: immutable current-canvas snapshot
     F->>C: encodeTransfer(captured canvas)
     C-->>F: TransferTree
-    F->>W: resume canvas input; keep transfer interlock
     F->>G: commitTransfer(destination, tree, message: message)
     G->>H: capture selected branch head and recursive tree by commit SHA
     H-->>G: checkpoint head + bounded tree entries
@@ -588,7 +586,6 @@ sequenceDiagram
       F->>L: save captured baseline for the original canvas
     end
   end
-  F->>W: release transfer interlock in finally
 ```
 
 The branches are mutually exclusive user actions. Import does not checkpoint
@@ -633,7 +630,7 @@ integration, automated checks, and required reviews.
 | Action | Existing behavior or owner | Proposed result |
 | --- | --- | --- |
 | Reuse | Attachment discovery, `isCanvasAttachmentReference`, `Attachments`, and the library save queue | Keep path resolution in the shared codec and attachment storage plus metadata ownership in `LibraryController`; do not use image decoding as transfer validation. |
-| Reuse | Workspace transfer interlock, editor lifetime callbacks, OAuth/session, GitHub identity checks, and saved repository destination | Keep their current owners; do not move app composition into the feature. |
+| Reuse | Workspace editor lifetime callbacks, OAuth/session, GitHub identity checks, and saved repository destination | Keep their current owners; do not move app composition into the feature. |
 | Replace | Separate canvas-project, library-archive, and GitHub document codecs | Use one transfer codec and a thin ZIP adapter around `TransferTree`. |
 | Replace | `addGitHubCanvas` and destructive settings restore/import flows | Use one provider-neutral additive import with best-effort local image writes and one metadata save after all image writes succeed. |
 | Replace | Bundled demo ZIP layout and its tests/fixtures | Move them to the transfer tree and shared codec; do not retain an old decoder only for the demo asset. |

@@ -134,7 +134,10 @@ class _GitHubImportDialog extends StatelessWidget {
         FilledButton(
           style: attempt.overwritePaths.isEmpty ? null : filledStyle(BTheme.of(context), danger: true),
           onPressed: () {
-            if (attempt.phase == GitHubImportPhase.confirm) sync.confirmImport(attempt);
+            if (attempt.phase != GitHubImportPhase.confirm) return;
+            // This button goes away, and no other one may take its focus.
+            FocusManager.instance.primaryFocus?.unfocus();
+            sync.confirmImport(attempt);
           },
           child: const Text('Import canvases'),
         ),

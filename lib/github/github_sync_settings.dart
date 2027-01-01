@@ -177,9 +177,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
           _manageAccessMenu(context),
         FilledButton(
           key: const ValueKey('github-import'),
-          onPressed: (disabled && !_sync.commitInProgress) || !_sync.canImport
-              ? null
-              : () => unawaited(_openImportDialog()),
+          onPressed: disabled || !_sync.canImport ? null : () => unawaited(_openImportDialog()),
           child: const Text('Import from GitHub'),
         ),
       ],

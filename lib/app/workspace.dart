@@ -88,11 +88,9 @@ class _WorkspaceState extends State<Workspace> {
           library: _library,
           attachments: _attachments,
           notifications: _notifications,
-          beginTransfer: _beginTransfer,
-          endTransfer: _endTransfer,
-          resumeCanvasInput: _resumeCanvasInput,
+          whileBlocked: _whileBlocked,
           prepareImport: _prepareGitHubImport,
-          applyImport: _applyGitHubImport,
+          applyImport: _saveImport,
           navigate: widget.navigateGitHubAuthorization!,
           consumeCompletion: widget.consumeGitHubCompletion!,
           openLink: widget.openGitHubLink!,
@@ -104,8 +102,11 @@ class _WorkspaceState extends State<Workspace> {
 
   /// Set while saves keep failing, even after the person closes the card.
   VoidCallback? _closeSaveError;
-  var _blocked = false;
-  var _transferActive = false;
+
+  /// How many actions block the canvas now.
+  var _blockers = 0;
+  var _importsSaving = 0;
+  Future<AppExitResponse>? _closing;
   var _returnToSync = false;
   Route<void>? _cover;
   var _pickerOpen = false;
@@ -118,23 +119,26 @@ class _WorkspaceState extends State<Workspace> {
     unawaited(_load());
   }
 
-  Future<AppExitResponse> _requestExit() async {
+  /// Closing again while the canvas is still being saved waits for the same result.
+  Future<AppExitResponse> _requestExit() => _closing ??= _close().whenComplete(() => _closing = null);
+
+  Future<AppExitResponse> _close() async {
     if (_editor == null) return AppExitResponse.exit;
-    if (_blocked || _transferActive) return AppExitResponse.cancel;
-    setState(() => _blocked = true);
-    try {
-      _flushViewport();
-      await _library.save();
-    } on Object {
-      if (mounted) {
-        setState(() => _blocked = false);
-        _notifications.showError('Could not save canvas. Try closing again.');
-      }
+    if (_importsSaving > 0) {
+      _notifications.show('An import is still being saved. Try closing again when it is done.');
       return AppExitResponse.cancel;
     }
-    _editor?.endLifetime();
-    await platform.closeLibrary(widget.libraryStore);
-    return AppExitResponse.exit;
+    return await _whileBlocked(() async {
+      try {
+        await _library.save();
+      } on Object {
+        _notifications.showError('Could not save canvas. Try closing again.');
+        return AppExitResponse.cancel;
+      }
+      _editor?.endLifetime();
+      await platform.closeLibrary(widget.libraryStore);
+      return AppExitResponse.exit;
+    });
   }
 
   Future<void> _load() async {
@@ -146,9 +150,6 @@ class _WorkspaceState extends State<Workspace> {
       final publisher = widget.publisher?.call(
         library: _library,
         attachments: _attachments,
-        beginTransfer: _beginTransfer,
-        endTransfer: _endTransfer,
-        resumeInput: _resumeCanvasInput,
         report: _notifications.showError,
       );
       setState(() => _publisher = publisher);
@@ -160,27 +161,14 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  bool _beginTransfer() {
-    if (_transferActive || _blocked || _editor == null) return false;
-    setState(() {
-      _transferActive = true;
-      _blocked = true;
-    });
-    FocusManager.instance.primaryFocus?.unfocus();
-    _flushViewport();
-    return true;
-  }
-
-  void _endTransfer() {
-    if (!mounted) return;
-    setState(() {
-      _transferActive = false;
-      _blocked = false;
-    });
-  }
-
-  void _resumeCanvasInput() {
-    if (mounted) setState(() => _blocked = false);
+  /// Blocks the canvas while [action] runs, because an edit made meanwhile would get lost.
+  Future<T> _whileBlocked<T>(Future<T> Function() action) async {
+    setState(() => _blockers++);
+    try {
+      return await action();
+    } finally {
+      if (mounted) setState(() => _blockers--);
+    }
   }
 
   void _libraryChanged() {
@@ -286,21 +274,11 @@ class _WorkspaceState extends State<Workspace> {
 
   // ---------- File presentation ----------
 
-  Future<void> _showLibrary() async {
-    if (_github?.rejectDuringCommit() == true) return;
-    if (_editor == null || _transferActive || _blocked) return;
-    setState(() => _blocked = true);
-    try {
-      _flushViewport();
-      await _showPicker();
-    } finally {
-      if (mounted) setState(() => _blocked = false);
-    }
-  }
-
   Future<void> _showPicker() async {
     if (_pickerOpen) return;
     _pickerOpen = true;
+    // The view belongs to this canvas, and the picker may open another one before it is saved.
+    _flushViewport();
     await _library.look();
     if (!mounted) return;
     await showScaleDialog<void>(
@@ -336,30 +314,7 @@ class _WorkspaceState extends State<Workspace> {
 
   // ---------- Settings transfers ----------
 
-  void _commitCanvas(BuildContext context) {
-    final github = _github!;
-    if (!github.commitInProgress) _flushViewport();
-    unawaited(github.commit(context));
-  }
-
-  Future<bool> _exportCanvas() => _runExport(_library.exportCanvas);
-
-  Future<bool> _exportLibrary() => _runExport(_library.exportLibrary);
-
-  Future<bool> _runExport(Future<bool> Function() save) async {
-    if (_github?.rejectDuringCommit() == true) return false;
-    if (!_beginTransfer()) return false;
-    try {
-      await _library.save();
-      return await save();
-    } finally {
-      _endTransfer();
-    }
-  }
-
   Future<bool> _import() async {
-    if (_github?.rejectDuringCommit() == true) return false;
-    if (!_beginTransfer()) return false;
     try {
       final source = await _library.readTransferSource();
       if (!mounted || source == null) return false;
@@ -374,8 +329,6 @@ class _WorkspaceState extends State<Workspace> {
         ),
       );
       return false;
-    } finally {
-      _endTransfer();
     }
   }
 
@@ -386,7 +339,6 @@ class _WorkspaceState extends State<Workspace> {
     }
 
     try {
-      await _library.save();
       candidate = await decodeTransfer(source);
       final merge = await _library.previewTransferImport(candidate);
       if (!mounted) {
@@ -399,7 +351,7 @@ class _WorkspaceState extends State<Workspace> {
       }
       if (!mounted) return _transferResult(candidate.skippedCanvases);
 
-      final result = await _library.importTransfer(merge);
+      final result = await _saveImport(merge);
       await presentResult(result);
       return result;
     } on Exception {
@@ -413,16 +365,20 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Future<TransferMerge?> _prepareGitHubImport(TransferSource source, bool Function() isCurrent) async {
-    if (!mounted || !isCurrent()) return null;
-    await _library.save();
-    if (!mounted || !isCurrent()) return null;
     final candidate = await decodeTransfer(source, maxConcurrentReads: 8, isCurrent: isCurrent);
     if (!mounted || !isCurrent()) return null;
     return await _library.previewTransferImport(candidate);
   }
 
-  Future<TransferImportResult> _applyGitHubImport(TransferMerge merge, GitHubDestination destination) =>
-      _library.importTransfer(merge, githubDestination: destination);
+  Future<TransferImportResult> _saveImport(TransferMerge merge, [GitHubDestination? githubDestination]) =>
+      _whileBlocked(() async {
+        _importsSaving++;
+        try {
+          return await _library.importTransfer(merge, githubDestination: githubDestination);
+        } finally {
+          _importsSaving--;
+        }
+      });
 
   TransferImportResult _transferResult(
     List<TransferIssue> skipped, {
@@ -501,12 +457,12 @@ class _WorkspaceState extends State<Workspace> {
     final (:uncommitted, :canCommit) = context.select(_commitState);
     return CanvasPage(
       onViewportChanged: _viewportChanged,
-      blocked: _blocked || covered,
+      blocked: _blockers > 0 || covered,
       libraryPath: openPath.substring(0, openPath.length - canvasFileSuffix.length).split('/'),
-      onOpenLibrary: _showLibrary,
+      onOpenLibrary: _showPicker,
       onImport: _import,
-      onExportCanvas: _exportCanvas,
-      onExportLibrary: _exportLibrary,
+      onExportCanvas: _library.exportCanvas,
+      onExportLibrary: _library.exportLibrary,
       readClipboard: widget.readClipboard,
       writeClipboardText: widget.writeClipboardText,
       syncSettings: github == null ? _publisher?.settings ?? platform.syncNotice : GitHubSyncSettings(sync: github),
@@ -515,7 +471,7 @@ class _WorkspaceState extends State<Workspace> {
       titleIndicatorLabel: 'Uncommitted changes',
       titleActionLabel: 'Commit',
       showTitleActionWithoutHover: widget.showTitleActionWithoutHover ?? _events.touchOnly,
-      onTitleAction: canCommit && _editor != null ? _commitCanvas : null,
+      onTitleAction: canCommit ? github?.commit : null,
     );
   }
 }

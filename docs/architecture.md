@@ -571,8 +571,10 @@ flowchart LR
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-`Workspace` holds one transfer lock. File transfers, GitHub and the publisher all
-take it through callbacks, so two transfers cannot overlap.
+Transfers may overlap. `LibraryController` merges each change into the latest list, so
+files, import and export work during a commit. `GitHubSync` and `NativePublisher` each run
+one operation at a time. `Workspace` blocks the canvas only while an import is stored, and
+while it saves before closing or signing in.
 
 ## 8. What one element type touches
 

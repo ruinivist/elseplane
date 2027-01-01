@@ -127,9 +127,10 @@ only its temporary objects. Never provide the saved attachment store above
 both of them.
 
 Workspace owns the open editor session and passes its documents to the
-library. It also owns the shared local/GitHub import coordinator, transfer
-interlock, settings transfer callbacks, and editor replacement after durable
-overwrite. Settings preferences are
+library. It also owns the shared local/GitHub import coordinator,
+settings transfer callbacks, and editor replacement after durable
+overwrite. It blocks the canvas only while an edit would get lost: while an import is
+stored, and while the canvas is saved before closing the app or leaving for GitHub. Settings preferences are
 independent of document history, and changing the theme never rewrites saved
 content. Library durability details are in [persistence](persistence.md).
 
@@ -141,8 +142,7 @@ canvas and keeps the file picker in front of the cover.
 Platform-specific workspace events own pointer and visibility subscriptions. On web they
 also say when the person returns to the page.
 Linux supplies a `PublisherFactory` bound to the private support directory.
-Workspace creates one publisher after load and supplies the transfer interlock
-and Settings slot. `lib/publishing/`
+Workspace creates one publisher after load and supplies the Settings slot. `lib/publishing/`
 owns the mirror, publishing records, Git subprocesses and native Sync UI.
 There is no native GitHub client or share route.
 `app/app_platform_web.dart` creates the browser GitHub client from an HTTPS mediator URL
@@ -153,7 +153,7 @@ Tests can inject the API and browser callbacks. Workspace owns one `GitHubSync`
 for its lifetime, including across Settings opens and canvas switches. The
 GitHub feature owns session restoration, repository discovery and validation,
 baseline comparison, and GitHub transport and browser navigation. Workspace
-supplies the transfer interlock and shared import coordinator, connects
+supplies the input block and shared import coordinator, connects
 document changes to baseline comparison, and replaces the
 editor after a durable overwrite. The library stores destinations and
 baselines. Installation IDs and credentials
