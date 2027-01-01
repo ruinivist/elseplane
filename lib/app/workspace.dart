@@ -47,6 +47,8 @@ class Workspace extends StatefulWidget {
 }
 
 class _WorkspaceState extends State<Workspace> {
+  static const _exporting = 'An export is still being saved.';
+
   // ---------- Lifetime ----------
 
   late final platform.WorkspaceEvents _events;
@@ -73,7 +75,7 @@ class _WorkspaceState extends State<Workspace> {
   /// How many actions block the canvas now.
   var _blockers = 0;
 
-  /// The imports and exports that leaving now would cut off.
+  /// Says for each action that leaving now would cut off that it still runs.
   final _unfinished = <String>[];
   Future<AppExitResponse>? _closing;
   var _returnToSync = false;
@@ -133,6 +135,7 @@ class _WorkspaceState extends State<Workspace> {
         notifications: _notifications,
         whileBlocked: _whileBlocked,
         mayLeave: _mayLeave,
+        finishFirst: _finishFirst,
         showImport: _showImport,
       ),
     );
@@ -150,16 +153,16 @@ class _WorkspaceState extends State<Workspace> {
   /// Otherwise says what has to finish first.
   bool _mayLeave() {
     if (_unfinished.isEmpty) return true;
-    _notifications.show('An ${_unfinished.first} is still being saved. Try again when it is done.');
+    _notifications.show('${_unfinished.first} Try again when it is done.');
     return false;
   }
 
-  Future<T> _finishFirst<T>(String name, Future<T> Function() action) async {
-    _unfinished.add(name);
+  Future<T> _finishFirst<T>(String message, Future<T> Function() action) async {
+    _unfinished.add(message);
     try {
       return await action();
     } finally {
-      _unfinished.remove(name);
+      _unfinished.remove(message);
     }
   }
 
@@ -330,7 +333,7 @@ class _WorkspaceState extends State<Workspace> {
       name: name,
       open: open,
       destination: destination,
-      whileSaving: (save) => _finishFirst('import', () => _whileBlocked(save)),
+      whileSaving: (save) => _finishFirst('An import is still being saved.', () => _whileBlocked(save)),
     );
   }
 
@@ -357,8 +360,8 @@ class _WorkspaceState extends State<Workspace> {
       libraryPath: openPath.substring(0, openPath.length - canvasFileSuffix.length).split('/'),
       onOpenLibrary: _showPicker,
       onImport: _importFile,
-      onExportCanvas: () => _finishFirst('export', _library.exportCanvas),
-      onExportLibrary: () => _finishFirst('export', _library.exportLibrary),
+      onExportCanvas: () => _finishFirst(_exporting, _library.exportCanvas),
+      onExportLibrary: () => _finishFirst(_exporting, _library.exportLibrary),
       readClipboard: widget.readClipboard,
       writeClipboardText: widget.writeClipboardText,
       syncSettings: widget.services.createSync == null ? platform.syncNotice : _sync?.settings,

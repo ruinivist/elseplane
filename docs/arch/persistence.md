@@ -85,8 +85,8 @@ Unknown names are rejected. Old `localStorage` libraries are not migrated.
 - A link field passes its text on only when it ends. Closing, signing in, importing,
   exporting, committing and losing the canvas end it first. An autosave leaves it open.
 - Exports and commits take the open canvas as it is, so they work while saving fails.
-- Closing on Linux is refused with a message while an import is stored. It does not wait
-  for a Git commit or push.
+- Closing on Linux is refused with a message while an import or export is stored, or while
+  Git stages and commits files. It does not wait for a push.
 - A file action that fails changes nothing. Opening another canvas keeps the current
   one if either step fails.
 - The first canvas is stored with the first edit or file action. Moving around it

@@ -42,6 +42,8 @@ and the [Linux plan](../plans/linux-desktop.md) for implementation and checks.
 - Closing first ends the open field, so a link that was just typed is saved too. Say
   why whenever the window stays open. While an import or export is being stored, that is
   **An import is still being saved. Try again when it is done.** or the same for an export.
+  While Git commits, it is
+  [its own message](native-git-publishing.md#commit-and-push).
 - Panning or zooming an otherwise untouched first-launch canvas and closing
   the window must not create a saved library.
 - Do not promise to finish [pending pastes or uploads](../adr/0001-cancel-unfinished-pastes.md)

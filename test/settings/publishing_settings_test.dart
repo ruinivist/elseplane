@@ -41,6 +41,7 @@ void main() {
         library: library,
         attachments: Attachments(TestAttachmentStore()),
         report: (_) {},
+        finishFirst: <T>(_, action) => action(),
       );
       addTearDown(publisher.dispose);
       await publisher.start();

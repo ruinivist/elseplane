@@ -67,6 +67,7 @@ void main() {
       library: library,
       attachments: attachments,
       report: errors.add,
+      finishFirst: <T>(_, action) => action(),
     );
     await publisher.start();
   }
@@ -328,15 +329,14 @@ void main() {
     expect(git(['--git-dir=$remote', 'rev-parse', 'main']), commit);
   });
 
-  testWidgets('closing does not wait for a running commit', (tester) async {
+  testWidgets('closing waits for a running commit and says so, but not for the push', (tester) async {
     late NativePublisher running;
     await tester.runAsync(() async {
-      await setupGit();
+      final remote = await setupGit();
       publisher.dispose();
-      writeExecutable(
-        '$root/.git/hooks/pre-commit',
-        'touch "$support/started"\nwhile [ ! -e "$support/go" ]; do sleep 0.05; done',
-      );
+      String waitFor(String go) => 'touch "$support/started"\nwhile [ ! -e "$support/$go" ]; do sleep 0.05; done';
+      writeExecutable('$root/.git/hooks/pre-commit', waitFor('commit'));
+      writeExecutable('$remote/hooks/pre-receive', waitFor('push'));
       await tester.pumpWidget(
         ElseplaneApp(
           services: testServices(
@@ -360,10 +360,16 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       tester.element(find.byType(CanvasPage)).read<EditorSession>().setBackground(CanvasBackgroundKind.plain);
+      expect(await tester.binding.handleRequestAppExit(), AppExitResponse.cancel);
+      await tester.pump();
+      expect(find.text('Git is still committing your canvases. Try again when it is done.'), findsOneWidget);
+
+      File('$support/commit').createSync();
+      await _until(running, () => running.pushing);
       expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
-      expect(running.busy, isTrue);
+      expect(running.pushing, isTrue);
       expect(store.document().background, CanvasBackgroundKind.plain);
-      File('$support/go').createSync();
+      File('$support/push').createSync();
       await publishing;
     });
     await tester.pumpWidget(const SizedBox());

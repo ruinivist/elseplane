@@ -138,7 +138,9 @@ Retry must finish safe changes or report a conflict without losing external work
 Editing, saving, switching canvases, importing and exporting remain available
 during the commit and the push. The mirror waits for the commit, but not for the
 push. Prevent overlapping Git publishing actions.
-Closing Settings leaves the push running. Allow normal app close without
+Closing Settings leaves the push running. While Git stages and commits files, keep the app
+open and say **Git is still committing your canvases. Try again when it is done.**, because
+staged files would block the next commit. Allow normal app close without
 waiting for the push or prompting about it. Local save checks still apply.
 An interrupted push has an unknown outcome. Offer **Retry push** on the
 next launch without automatically contacting the remote.

@@ -19,6 +19,7 @@ class NativePublisher extends ChangeNotifier {
     required this.library,
     required Attachments attachments,
     required this.report,
+    required this.finishFirst,
   }) : _source = MirrorSource(attachments) {
     _saved = library.contentSaved.listen((_) => _contentSaved());
     _added = attachments.added.listen(_attachmentAdded);
@@ -27,6 +28,9 @@ class NativePublisher extends ChangeNotifier {
   final String supportPath;
   final LibraryController library;
   final ValueChanged<String> report;
+
+  /// Keeps the app open while an action runs.
+  final Future<T> Function<T>(String message, Future<T> Function() action) finishFirst;
   final MirrorSource _source;
   late final StreamSubscription<void> _saved;
   late final StreamSubscription<String> _added;
@@ -282,13 +286,17 @@ class NativePublisher extends ChangeNotifier {
         oid = preview.target.head;
       } else {
         try {
-          oid = await repo.commit(
-            preview,
-            text,
-            beforeCommit: (tree) async {
-              _entry['verifying'] = {'parent': preview.target.head, 'tree': tree};
-              await _save();
-            },
+          // Closing halfway could leave files staged, which blocks the next commit.
+          oid = await finishFirst(
+            'Git is still committing your canvases.',
+            () => repo.commit(
+              preview,
+              text,
+              beforeCommit: (tree) async {
+                _entry['verifying'] = {'parent': preview.target.head, 'tree': tree};
+                await _save();
+              },
+            ),
           );
         } on Object {
           if (_entry['verifying'] != null) await _recordRejections(repo);

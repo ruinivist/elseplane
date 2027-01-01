@@ -13,6 +13,7 @@ SyncFactory nativePublishing(String supportPath) => (host) {
     library: host.library,
     attachments: host.attachments,
     report: host.notifications.showError,
+    finishFirst: host.finishFirst,
   );
   return Sync(
     changes: publisher,

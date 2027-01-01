@@ -47,6 +47,7 @@ final class SyncHost {
     required this.notifications,
     required this.whileBlocked,
     required this.mayLeave,
+    required this.finishFirst,
     required this.showImport,
   });
 
@@ -59,6 +60,9 @@ final class SyncHost {
 
   /// Whether nothing would be cut off by leaving the app. Otherwise tells the person why.
   final bool Function() mayLeave;
+
+  /// Keeps the app open while `action` runs. If the person tries to leave, `message` says what still runs.
+  final Future<T> Function<T>(String message, Future<T> Function() action) finishFirst;
 
   /// Opens the import dialog and returns once it is closed. The dialog shows `name` and calls `open` for the source.
   final Future<void> Function(
