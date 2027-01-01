@@ -106,7 +106,31 @@ void main() {
       ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
     _expectView(tester, const Offset(40, -20), 1.5);
     await tester.pump(_debounce * 2);
+    await _hideAndShow(tester);
     expect(store.persisted, isNull);
+  });
+
+  testWidgets('hiding the page saves pending edits and the view at once, and nothing when there are none', (
+    tester,
+  ) async {
+    final store = _savedLibrary();
+    await pumpCanvas(tester, store);
+
+    await _hideAndShow(tester);
+    expect(store.writes, isEmpty);
+
+    canvasSession(tester).setBackground(CanvasBackgroundKind.plain);
+    await _hideAndShow(tester);
+    expect(store.library.file(_a).document!.background, CanvasBackgroundKind.plain);
+
+    canvasController(tester).scrollBy(const Offset(40, -20));
+    await _hideAndShow(tester);
+    expect(store.library.file(_a).document!.viewport, (offset: const Offset(40, -20), scale: 1.0));
+
+    final saves = store.writes.length;
+    await _hideAndShow(tester);
+    await tester.pump(_debounce);
+    expect(store.writes, hasLength(saves));
   });
 
   testWidgets('deleting the temporary blank does not save its pending view', (tester) async {
@@ -158,6 +182,17 @@ void _expectView(WidgetTester tester, Offset offset, double scale) {
   expect(grid.offset.dx, closeTo(offset.dx, 1e-9));
   expect(grid.offset.dy, closeTo(offset.dy, 1e-9));
   expect(grid.scale, closeTo(scale, 1e-9));
+}
+
+/// Lets the saves that hiding starts finish, without reaching the autosave delay.
+Future<void> _hideAndShow(WidgetTester tester) async {
+  [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(tester.binding.handleAppLifecycleStateChanged);
+  await tester.pump();
 }
 
 Future<void> _openPicker(WidgetTester tester) async {

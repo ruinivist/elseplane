@@ -105,7 +105,7 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void initState() {
     super.initState();
-    _events = platform.WorkspaceEvents(_autosaveViewport, () => setState(() {}), _requestExit);
+    _events = platform.WorkspaceEvents(_autosave, () => setState(() {}), _requestExit);
     _library.addListener(_libraryChanged);
     unawaited(_load());
   }
@@ -222,20 +222,22 @@ class _WorkspaceState extends State<Workspace> {
 
   void _scheduleViewportSave() {
     _viewportSaveTimer?.cancel();
-    _viewportSaveTimer = Timer(const Duration(milliseconds: 300), _autosaveViewport);
+    _viewportSaveTimer = Timer(const Duration(milliseconds: 300), _autosave);
   }
 
-  void _autosaveViewport() {
-    if (_flushViewport()) unawaited(_library.autosave());
+  /// Saves the pending view and edits without waiting for the autosave delay.
+  void _autosave() {
+    _flushViewport();
+    if (_library.isDirty) unawaited(_library.autosave());
   }
 
-  bool _flushViewport({bool allowTemporary = false}) {
+  void _flushViewport({bool allowTemporary = false}) {
     _viewportSaveTimer?.cancel();
     _viewportSaveTimer = null;
     final view = _pendingViewport;
-    if (view == null || (!allowTemporary && !_library.hasDurableLibrary && !_library.isDirty)) return false;
+    if (view == null || (!allowTemporary && !_library.hasDurableLibrary && !_library.isDirty)) return;
     _pendingViewport = null;
-    return _fileId == _library.library.currentId && (_editor?.setViewport(view) ?? false);
+    if (_fileId == _library.library.currentId) _editor?.setViewport(view);
   }
 
   void _replaceEditor() => setState(() {
