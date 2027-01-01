@@ -32,7 +32,13 @@ final class TransferTree {
   final Set<String> directories;
 }
 
-enum TransferEntryKind { regularFile, directory, unsupported }
+enum TransferEntryKind {
+  regularFile,
+  directory,
+
+  /// Anything else, such as a link or a Git submodule.
+  unsupported,
+}
 
 /// One entry as its source lists it. [decodeTransfer] checks the path.
 final class TransferEntry {
@@ -56,11 +62,7 @@ abstract interface class TransferSource {
 final class StandaloneCanvasTransferSource implements TransferSource {
   StandaloneCanvasTransferSource({required String name, required Uint8List bytes})
     : _path = name,
-      _bytes = _immutableBytes(bytes) {
-    if (name.contains('/') || portableFileKind(name) != PortableFileKind.canvas) {
-      throw const FormatException('Invalid canvas filename');
-    }
-  }
+      _bytes = _immutableBytes(bytes);
 
   final String _path;
   final Uint8List _bytes;
@@ -80,18 +82,18 @@ final class StandaloneCanvasTransferSource implements TransferSource {
   }
 }
 
-/// The decoded part of a source that [decodeTransfer] has checked.
+/// The usable part of a source, as [decodeTransfer] checked it.
 final class TransferImport {
   TransferImport({
     required Map<String, CanvasDocument> canvases,
     required Set<String> attachmentPaths,
     required this.readAttachment,
     required Set<String> directories,
-    required List<TransferIssue> skippedCanvases,
+    required List<TransferIssue> skipped,
   }) : canvases = Map.unmodifiable(canvases),
        attachmentPaths = Set.unmodifiable(attachmentPaths),
        directories = Set.unmodifiable(directories),
-       skippedCanvases = List.unmodifiable(skippedCanvases);
+       skipped = List.unmodifiable(skipped);
 
   final Map<String, CanvasDocument> canvases;
 
@@ -100,8 +102,12 @@ final class TransferImport {
 
   /// Reads one of [attachmentPaths]. Callers should hold one file at a time.
   final Future<Uint8List> Function(String path) readAttachment;
+
+  /// The folders that the source names and that hold nothing at all.
   final Set<String> directories;
-  final List<TransferIssue> skippedCanvases;
+
+  /// The canvases and attachments that the import leaves out.
+  final List<TransferIssue> skipped;
 }
 
 final class TransferIssue {
@@ -111,42 +117,14 @@ final class TransferIssue {
   final String reason;
 }
 
-/// A canvas as it was stored when the person agreed to replace it. An untouched first canvas has no text yet.
-typedef ReplacedCanvas = ({String id, String? text});
+/// A failed transfer whose [message] is written for the person.
+class TransferException implements Exception {
+  const TransferException(this.message);
 
-/// An import, and the canvases of the library that it replaces.
-final class TransferMerge {
-  TransferMerge({required this.candidate, required Map<String, ReplacedCanvas> overwrites})
-    : overwrites = Map.unmodifiable(overwrites);
+  final String message;
 
-  final TransferImport candidate;
-
-  /// Each replaced canvas by its path. By the time the import runs, it may hold newer work, or another canvas may have
-  /// that path.
-  final Map<String, ReplacedCanvas> overwrites;
-  Set<String> get overwritePaths => overwrites.keys.toSet();
-}
-
-final class TransferImportResult {
-  TransferImportResult({
-    required List<TransferIssue> skippedCanvases,
-    required this.metadataSaved,
-    this.failure,
-  }) : skippedCanvases = List.unmodifiable(skippedCanvases);
-
-  final List<TransferIssue> skippedCanvases;
-  final bool metadataSaved;
-  final TransferFailure? failure;
-}
-
-enum TransferFailureStage { preparation, imageWrite, publication }
-
-final class TransferFailure {
-  const TransferFailure({required this.reason, required this.stage, this.path});
-
-  final String? path;
-  final String reason;
-  final TransferFailureStage stage;
+  @override
+  String toString() => message;
 }
 
 Uint8List encodeTransferDocument(CanvasDocument document) =>
@@ -182,7 +160,8 @@ Future<TransferTree> encodeTransfer(TransferCanvases canvases, Attachments attac
   return TransferTree(files: files, directories: canvases.directories);
 }
 
-/// Validates a source, decodes its supported canvases and checks the attachments they use.
+/// Checks a source, decodes its canvases and checks the attachments they use. Skips what Elseplane cannot use, and
+/// throws if the source as a whole is damaged.
 Future<TransferImport> decodeTransfer(
   TransferSource source, {
   int maxConcurrentReads = 1,
@@ -191,46 +170,36 @@ Future<TransferImport> decodeTransfer(
   if (maxConcurrentReads < 1) throw ArgumentError.value(maxConcurrentReads, 'maxConcurrentReads');
   final sourceEntries = await source.entries();
   _checkTransferDecodeCurrent(isCurrent);
-  for (final entry in sourceEntries) {
-    if (entry.kind == TransferEntryKind.unsupported) {
-      throw FormatException('Unsupported transfer entry: ${entry.path}');
-    }
-    if (entry.size != null && entry.size! < 0) {
-      throw FormatException('Invalid transfer entry size: ${entry.path}');
-    }
-  }
-  final directories = checkPortableTree(
-    files: sourceEntries.where((entry) => entry.kind == TransferEntryKind.regularFile).map((entry) => entry.path),
-    folders: sourceEntries.where((entry) => entry.kind == TransferEntryKind.directory).map((entry) => entry.path),
-  );
-  final sizes = <String, int?>{};
-  final imagePaths = <String>{};
+  final seen = <String>{};
+  final directories = <String>{};
+  final sizes = <String, int>{};
   final documentPaths = <String>[];
-  for (final TransferEntry(:path, kind: entryKind, :size) in sourceEntries) {
-    if (entryKind == TransferEntryKind.directory) {
-      if (size != null && size != 0) throw FormatException('Invalid transfer directory size: $path');
+  final skipped = <TransferIssue>[];
+  for (final TransferEntry(:path, :kind, :size) in sourceEntries) {
+    if (!seen.add(path)) throw FormatException('Duplicate transfer path: $path');
+    if (kind == TransferEntryKind.directory) {
+      directories.add(path);
       continue;
     }
-    final kind = portableFileKind(path);
-    if (size != null) _validateFileSize(path, kind, size);
-    sizes[path] = size;
-    switch (kind) {
-      case PortableFileKind.canvas:
-        documentPaths.add(path);
-      case PortableFileKind.attachment:
-        imagePaths.add(path);
-      case PortableFileKind.other:
-        if (size == null) throw FormatException('Missing transfer entry size: $path');
+    if (kind == TransferEntryKind.regularFile && size == null) {
+      throw FormatException('Missing transfer entry size: $path');
     }
+    if (!belongsToCanvases(path)) continue;
+    if (_skipReason(path, kind, size) case final reason?) {
+      skipped.add(TransferIssue(path: path, reason: reason));
+      continue;
+    }
+    sizes[path] = size!;
+    if (path.endsWith(canvasFileSuffix)) documentPaths.add(path);
   }
+  final filled = {for (final entry in sourceEntries) ...foldersAbove(entry.path)};
+  directories.removeWhere(
+    (path) => filled.contains(path) || path.split('/').any((name) => !isUsableName(name) || isReservedFolder(name)),
+  );
 
   Future<Uint8List> read(String path) async {
     final bytes = await source.read(path);
-    final declaredSize = sizes[path];
-    if (declaredSize != null && bytes.length != declaredSize) {
-      throw FormatException('Transfer entry size mismatch: $path');
-    }
-    _validateFileSize(path, portableFileKind(path), bytes.length);
+    if (bytes.length != sizes[path]) throw FormatException('Transfer entry size mismatch: $path');
     return bytes;
   }
 
@@ -263,7 +232,6 @@ Future<TransferImport> decodeTransfer(
   final decoded = <String, ({CanvasDocument? document, TransferIssue? issue})>{};
   await readEach(documentPaths, (path, bytes) => decoded[path] = _decodeCanvas(path, bytes));
   final canvases = <String, CanvasDocument>{};
-  final skipped = <TransferIssue>[];
   for (final path in documentPaths) {
     final (:document, :issue) = decoded[path]!;
     if (document != null) {
@@ -275,7 +243,7 @@ Future<TransferImport> decodeTransfer(
 
   final attachmentPaths = {
     for (final entry in canvases.entries) ...transferImagePaths(entry.key, entry.value),
-  }.intersection(imagePaths);
+  }.intersection(sizes.keys.toSet());
   final held = <String, Uint8List>{};
   await readEach(attachmentPaths, (path, bytes) {
     if (!source.canReadAgain) held[path] = bytes;
@@ -284,9 +252,31 @@ Future<TransferImport> decodeTransfer(
     canvases: canvases,
     attachmentPaths: attachmentPaths,
     readAttachment: source.canReadAgain ? read : (path) async => held[path]!,
-    directories: directories.where((path) => !path.split('/').any(isReservedFolder)).toSet(),
-    skippedCanvases: skipped,
+    directories: directories,
+    skipped: skipped,
   );
+}
+
+/// Why an import leaves out the canvas or attachment at [path], or null if it can use it.
+String? _skipReason(String path, TransferEntryKind kind, int? size) {
+  if (kind == TransferEntryKind.unsupported) return 'This is a link, not a file';
+  final isCanvas = path.endsWith(canvasFileSuffix);
+  final folders = path.split('/');
+  final file = folders.removeLast();
+  if (![...folders, if (isCanvas) canvasNameFromPath(path) else file].every(isUsableName)) {
+    return 'Elseplane cannot use this name';
+  }
+  try {
+    portableFileKind(path);
+  } on FormatException {
+    return isCanvas
+        ? 'A canvas cannot be in an attachments folder'
+        : 'This is not a picture or PDF that Elseplane saved';
+  }
+  final (limit, label) = isCanvas
+      ? (canvasDocumentMaximumBytes, '100 MiB')
+      : (attachmentMaximumBytes, attachmentMaximumLabel);
+  return size! > limit ? 'This file is larger than $label' : null;
 }
 
 void _checkTransferDecodeCurrent(bool Function()? isCurrent) {

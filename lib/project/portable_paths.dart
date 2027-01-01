@@ -24,6 +24,16 @@ void validatePortablePath(String path) {
   }
 }
 
+/// Whether a canvas or folder can have [name], which must be a valid path by itself.
+bool isUsableName(String name) {
+  try {
+    validatePortablePath(name);
+    return name.trim().isNotEmpty && !name.contains('/');
+  } on FormatException {
+    return false;
+  }
+}
+
 /// The folder that holds [path], or '' for the root.
 String parentPath(String path) => path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : '';
 
@@ -70,6 +80,13 @@ PortableFileKind portableFileKind(String path) {
   if (folders.contains('attachments')) throw FormatException('Canvas inside attachments namespace: $path');
   if (canvasNameFromPath(path).trim().isEmpty) throw FormatException('Invalid canvas path: $path');
   return PortableFileKind.canvas;
+}
+
+/// Whether an import has to mention the file at [path] if it skips it. The path may be unusable, and a ZIP from Windows
+/// may hold backslashes. Anything that is no canvas and not in an `attachments` folder is ignored like a README.
+bool belongsToCanvases(String path) {
+  final folders = path.split(RegExp(r'[/\\]'))..removeLast();
+  return !folders.contains('.git') && (path.endsWith(canvasFileSuffix) || folders.contains('attachments'));
 }
 
 // ---------- Trees ----------

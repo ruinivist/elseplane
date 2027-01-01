@@ -19,23 +19,6 @@ import 'package:flutter/widgets.dart';
 
 // ---------- Workspace workflow ----------
 
-enum GitHubImportPhase { preparing, confirm, saving, result }
-
-final class GitHubImport {
-  GitHubImport._(this.destination);
-
-  final GitHubDestination destination;
-  final Completer<void> _cancelled = Completer<void>();
-  GitHubImportPhase _phase = GitHubImportPhase.preparing;
-  String? _result;
-  TransferMerge? _merge;
-
-  GitHubImportPhase get phase => _phase;
-  int get canvasCount => _merge?.candidate.canvases.length ?? 0;
-  Set<String> get overwritePaths => _merge?.overwritePaths ?? const {};
-  String? get result => _result;
-}
-
 class GitHubSync extends ChangeNotifier {
   GitHubSync({
     required GitHubApi api,
@@ -44,8 +27,7 @@ class GitHubSync extends ChangeNotifier {
     required this.notifications,
     required this.whileBlocked,
     required this.mayLeave,
-    required this.prepareImport,
-    required this.applyImport,
+    required this.showImport,
     required String appSlug,
     required this.navigate,
     required this.consumeCompletion,
@@ -65,12 +47,13 @@ class GitHubSync extends ChangeNotifier {
 
   /// Whether nothing would be cut off by leaving the page. Otherwise tells the person why.
   final bool Function() mayLeave;
-  final Future<TransferMerge?> Function(TransferSource source, bool Function() isCurrent) prepareImport;
-  final Future<TransferImportResult> Function(
-    TransferMerge merge,
+
+  /// Opens the import dialog and returns once it is closed. The dialog calls `open` for the source.
+  final Future<void> Function(
     GitHubDestination destination,
+    Future<TransferSource> Function(bool Function() isCurrent) open,
   )
-  applyImport;
+  showImport;
   final Uri installUri;
   final void Function(Uri) navigate;
   final bool Function() consumeCompletion;
@@ -83,11 +66,11 @@ class GitHubSync extends ChangeNotifier {
   var _commitInProgress = false;
   String? _progress;
   String? message;
-  GitHubImport? _importAttempt;
+  var _importing = false;
   var _uncommitted = false;
   bool get uncommitted => _uncommitted;
   String? get progress => _progress;
-  bool get busy => _progress != null || session.busy || _importAttempt != null;
+  bool get busy => _progress != null || session.busy || _importing;
   bool get commitInProgress => _commitInProgress;
   GitHubDestination? get destination {
     final saved = library.library.githubDestination;
@@ -229,134 +212,21 @@ class GitHubSync extends ChangeNotifier {
 
   // ---------- Transfers ----------
 
-  GitHubImport? startImport() {
-    if (_disposed || busy || !canImport) return null;
+  /// GitHub stays busy until the import dialog is closed.
+  Future<void> import() async {
     final saved = destination;
-    if (saved == null) return null;
-    final attempt = GitHubImport._(saved);
-    _importAttempt = attempt;
+    if (_disposed || busy || !canImport || saved == null) return;
+    _importing = true;
     notifyListeners();
-    unawaited(_prepareImport(attempt));
-    return attempt;
-  }
-
-  void confirmImport(GitHubImport attempt) {
-    if (!_isCurrentImport(attempt) || attempt.phase != GitHubImportPhase.confirm) return;
-    final merge = attempt._merge;
-    if (merge == null) return;
-    attempt._phase = GitHubImportPhase.saving;
-    notifyListeners();
-    unawaited(_applyImport(attempt, merge));
-  }
-
-  void closeImport(GitHubImport attempt) {
-    if (!_isCurrentImport(attempt) || attempt.phase == GitHubImportPhase.saving) return;
-    _importAttempt = null;
-    _cancelImport(attempt);
-    notifyListeners();
-  }
-
-  Future<void> _prepareImport(GitHubImport attempt) async {
     try {
-      final source = await session.run<TransferSource?>(() async {
-        try {
-          final source = await Future.any<TransferSource?>([
-            session.api
-                .readRepository(
-                  attempt.destination,
-                  isCurrent: () => _isPreparingImport(attempt),
-                )
-                .then<TransferSource?>((source) => source),
-            attempt._cancelled.future.then<TransferSource?>((_) => null),
-          ]);
-          if (!_isCurrentImport(attempt)) throw const _GitHubImportCancelled();
-          return source;
-        } on Object {
-          if (!_isCurrentImport(attempt)) throw const _GitHubImportCancelled();
-          rethrow;
-        }
-      });
-      if (!_isCurrentImport(attempt)) return;
-      if (source == null) {
-        _setImportResult(attempt, 'Could not prepare the GitHub import. Try again.');
-        return;
-      }
-      final merge = await prepareImport(source, () => _isPreparingImport(attempt));
-      if (!_isCurrentImport(attempt)) return;
-      if (merge == null) {
-        _setImportResult(attempt, 'Could not prepare the GitHub import. Try again.');
-        return;
-      }
-      attempt._merge = merge;
-      if (attempt.canvasCount == 0) {
-        _setImportResult(attempt, _formatEmptyImport(merge.candidate.skippedCanvases));
-      } else {
-        attempt._phase = GitHubImportPhase.confirm;
-        notifyListeners();
-      }
-    } on Object catch (error) {
-      if (!_isCurrentImport(attempt)) return;
-      _setImportResult(attempt, _errorMessage(error));
-    }
-  }
-
-  Future<void> _applyImport(GitHubImport attempt, TransferMerge merge) async {
-    try {
-      if (!_isCurrentImport(attempt)) return;
-      final result = await applyImport(merge, attempt.destination);
-      if (!_isCurrentImport(attempt)) return;
-      _setImportResult(
-        attempt,
-        _formatImportResult(result, attempt.canvasCount),
+      await showImport(
+        saved,
+        (isCurrent) => session.watch(() => session.api.readRepository(saved, isCurrent: isCurrent)),
       );
-    } on Object catch (error) {
-      if (!_isCurrentImport(attempt)) return;
-      _setImportResult(attempt, _errorMessage(error));
+    } finally {
+      _importing = false;
+      if (!_disposed) notifyListeners();
     }
-  }
-
-  bool _isCurrentImport(GitHubImport attempt) => !_disposed && identical(_importAttempt, attempt);
-
-  bool _isPreparingImport(GitHubImport attempt) =>
-      _isCurrentImport(attempt) && attempt.phase == GitHubImportPhase.preparing;
-
-  void _cancelImport(GitHubImport attempt) {
-    if (!attempt._cancelled.isCompleted) attempt._cancelled.complete();
-  }
-
-  void _setImportResult(GitHubImport attempt, String result) {
-    if (!_isCurrentImport(attempt)) return;
-    attempt
-      .._result = result
-      .._phase = GitHubImportPhase.result;
-    notifyListeners();
-  }
-
-  String _formatEmptyImport(List<TransferIssue> skipped) {
-    final lines = ['No canvases to import.'];
-    _appendSkippedCanvases(lines, skipped);
-    return lines.join('\n');
-  }
-
-  String _formatImportResult(TransferImportResult result, int canvasCount) {
-    final lines = <String>[];
-    if (result.metadataSaved) {
-      lines.add('Imported $canvasCount ${canvasCount == 1 ? 'canvas' : 'canvases'}.');
-    } else if (result.failure case final failure?) {
-      if (failure.stage != TransferFailureStage.preparation) lines.add('Imported canvases were not saved.');
-      lines.add('${failure.reason}${failure.path == null ? '' : ': ${failure.path}'}');
-    } else {
-      lines.add('No canvases to import.');
-    }
-    _appendSkippedCanvases(lines, result.skippedCanvases);
-    return lines.join('\n');
-  }
-
-  void _appendSkippedCanvases(List<String> lines, List<TransferIssue> skipped) {
-    if (skipped.isEmpty) return;
-    lines
-      ..add('Skipped canvases:')
-      ..addAll(skipped.map((issue) => '${issue.path}: ${issue.reason}'));
   }
 
   Future<void> commit(BuildContext context) async {
@@ -516,14 +386,7 @@ class GitHubSync extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    final attempt = _importAttempt;
-    _importAttempt = null;
-    if (attempt != null) _cancelImport(attempt);
     session.dispose();
     super.dispose();
   }
-}
-
-final class _GitHubImportCancelled implements Exception {
-  const _GitHubImportCancelled();
 }

@@ -28,8 +28,8 @@ widget to use.
 Settings owns section navigation and its responsive layout. Workspace supplies
 Linux publishing or web GitHub content for Sync. Linux keeps publishing
 controls in Settings only. Web GitHub uses the shared searchable select and
-themed buttons, with setup feedback in the section. The GitHub feature owns
-the [import dialog](../specs/github-sync-ux.md#import) opened from Sync.
+themed buttons, with setup feedback in the section. Workspace opens the library's
+[import dialog](../specs/github-sync-ux.md#import) for Sync and for files.
 Canvas chrome lays out the generic title indicator and action. The title keeps
 the name in place while hover or descendant focus reveals the action. It also
 provides a generic widget slot directly below the title for workspace

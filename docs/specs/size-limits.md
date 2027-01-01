@@ -66,8 +66,9 @@ A request that times out is aborted, so it does not compete with a retry.
   more is rejected when it is added, with an error that states the limit.
 - A library of valid canvases exports and imports at any total size that fits
   in memory, including a ZIP over 4 GiB or 65,535 entries.
-- A damaged or oversized file that a canvas uses rejects the import before
-  anything is saved. Files that no canvas uses are never unpacked.
+- A damaged file that a canvas uses rejects the import before anything is saved. An
+  oversized one is [skipped and listed](folder-based-canvas-transfers.md#skipped-files).
+  Files that no canvas uses are never unpacked.
 - A shared canvas over 250 MB stops downloading with an error that states the
   limit.
 - A large transfer on a slow connection can take longer than 15 seconds. A

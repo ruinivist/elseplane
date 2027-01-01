@@ -443,35 +443,30 @@ void main() {
       expect(cleanupCalled, isTrue);
     });
 
-    test('rejects unsafe tree paths before blob reads', () async {
-      for (final path in [
-        '/Map.canvas.json',
-        'Folder//Map.canvas.json',
-        '../Map.canvas.json',
-        r'Folder\Map.canvas.json',
-      ]) {
-        var blobReads = 0;
-        final api = _api((request) async {
-          if (request.url.path.contains('/git/blobs/')) blobReads++;
-          return _snapshot(request, [_blobEntry(path, _documentSha, 1)]);
-        });
-
-        await expectLater(api.readRepository(_destination()), _invalidData, reason: path);
-        expect(blobReads, 0, reason: path);
-      }
+    test('lists links, submodules and unusable paths for the import to skip', () async {
+      final api = _api(
+        (request) async => _snapshot(
+          request,
+          _entries([
+            (path: 'link.canvas.json', sha: _documentSha, type: 'blob', mode: '120000', size: 1),
+            (path: 'vendor', sha: _commitSha, type: 'commit', mode: '160000', size: null),
+            (path: r'Folder\Map.canvas.json', sha: _documentSha, type: 'blob', mode: '100644', size: 1),
+          ]),
+        ),
+      );
+      final source = await api.readRepository(_destination());
+      expect((await source.entries()).map((entry) => (entry.path, entry.kind)), [
+        ('link.canvas.json', TransferEntryKind.unsupported),
+        ('vendor', TransferEntryKind.unsupported),
+        (r'Folder\Map.canvas.json', TransferEntryKind.regularFile),
+      ]);
+      await expectLater(source.read('link.canvas.json'), _invalidData);
     });
 
-    test('rejects truncated and unsupported tree metadata before blob reads', () async {
+    test('rejects truncated and incomplete tree metadata before blob reads', () async {
       for (final body in [
         {'truncated': false, 'tree': <Object?>[]},
         {'sha': _treeSha, 'truncated': true, 'tree': <Map<String, Object?>>[]},
-        {
-          'sha': _treeSha,
-          'truncated': false,
-          'tree': _entries([
-            (path: 'link.canvas.json', sha: _documentSha, type: 'blob', mode: '120000', size: 1),
-          ]),
-        },
       ]) {
         var blobReads = 0;
         final api = _api((request) async {

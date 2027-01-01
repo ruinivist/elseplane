@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:elseplane/github/bounded_request.dart';
+import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:http/http.dart' as http;
 
 // ---------- Failures ----------
@@ -20,9 +21,10 @@ enum GitHubErrorKind {
   server,
 }
 
-class GitHubApiException implements Exception {
+class GitHubApiException implements TransferException {
   const GitHubApiException(this.message, {required this.kind});
 
+  @override
   final String message;
   final GitHubErrorKind kind;
 

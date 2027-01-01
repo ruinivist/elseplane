@@ -501,8 +501,8 @@ void main() {
     await _waitForImportText(tester, '1 canvas ready to import.');
     expect(_importButtonHasFocus(), isFalse);
     final controls = [
-      find.byKey(const ValueKey('github-import-close')),
-      find.byKey(const ValueKey('github-import-cancel')),
+      find.byKey(const ValueKey('import-close')),
+      find.byKey(const ValueKey('import-cancel')),
       find.widgetWithText(FilledButton, 'Import canvases'),
     ];
     // The second round proves that Tab wraps straight back to the first control.
@@ -1300,10 +1300,7 @@ void main() {
     (
       'replaced by an import',
       (library) async {
-        final merge = await library.previewTransferImport(
-          testTransferImport(canvases: {'Physics.canvas.json': _document('imported')}),
-        );
-        expect((await library.importTransfer(merge)).metadataSaved, isTrue);
+        await importCanvases(library, testTransferImport(canvases: {'Physics.canvas.json': _document('imported')}));
       },
       true,
     ),
@@ -1400,8 +1397,8 @@ void main() {
 final Finder _repositoryPicker = find.byKey(const ValueKey('github-repository-select'));
 final Finder _connectButton = find.byKey(const ValueKey('github-connect'));
 final Finder _importButton = find.byKey(const ValueKey('github-import'));
-final Finder _importDialog = find.byKey(const ValueKey('github-import-dialog'));
-final Finder _importClose = find.byKey(const ValueKey('github-import-close'));
+final Finder _importDialog = find.byKey(const ValueKey('import-dialog'));
+final Finder _importClose = find.byKey(const ValueKey('import-close'));
 final Finder _importConfirm = find.descendant(
   of: _importDialog,
   matching: find.text('Import canvases'),

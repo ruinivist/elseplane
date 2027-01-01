@@ -14,7 +14,7 @@ Future<TransferImport> loadDemoCanvas() async {
   );
   if (transfer.canvases.length != 1 ||
       !transfer.canvases.containsKey('Demo.canvas.json') ||
-      transfer.skippedCanvases.isNotEmpty) {
+      transfer.skipped.isNotEmpty) {
     throw const FormatException('Invalid bundled demo canvas');
   }
   return transfer;

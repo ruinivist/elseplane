@@ -20,7 +20,7 @@ void main() {
     final bytes = await File('assets/demo/canvas.elseplane.zip').readAsBytes();
     final transfer = await decodeTransfer(ZipTransferSource(bytes));
 
-    expect(transfer.skippedCanvases, isEmpty);
+    expect(transfer.skipped, isEmpty);
     expect(transfer.canvases.keys, {'Demo.canvas.json'});
     final references = canvasAttachmentPaths(transfer.canvases.values.single.elements);
     expect(references, isNotEmpty);
@@ -41,12 +41,10 @@ void main() {
     );
     addTearDown(library.dispose);
     await library.load();
-    final merge = await library.previewTransferImport(
-      await decodeTransfer(ZipTransferSource(encodeTransferZip(TransferTree(files: tree)))),
-    );
-    expect(merge.candidate.skippedCanvases, isEmpty);
-    expect(merge.candidate.attachmentPaths, hasLength(3));
-    expect((await library.importTransfer(merge)).metadataSaved, isTrue);
+    final source = await decodeTransfer(ZipTransferSource(encodeTransferZip(TransferTree(files: tree))));
+    expect(source.skipped, isEmpty);
+    expect(source.attachmentPaths, hasLength(3));
+    await importCanvases(library, source);
 
     await library.openCanvas(library.library.files.singleWhere((file) => file.parentId != null).id);
     await library.exportCanvas();

@@ -206,8 +206,7 @@ void main() {
     expect(find.byType(SettingsDialog), findsNothing);
     expect(_opened, findsOneWidget);
     await tester.tap(_useHere);
-    await tester.pumpAndSettle();
-    expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
+    await pumpUntil(tester, () => !tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked);
   });
 }
 

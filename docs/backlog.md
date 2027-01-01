@@ -8,14 +8,6 @@ confirmed behavior.
 
 ## Bugs
 
-- **Reproduced — import can fail without a report:** If saving the open canvas
-  fails with a `StateError` before an import, the import stops with an unhandled
-  error and no Import result dialog. `_import` and `_importTransfer` in
-  `lib/app/workspace.dart` catch only `Exception`, while both library stores
-  throw `StateError` for stale records. Browser `DOMException`s may escape too;
-  that is not tested. Seen in a widget test with a failing store. When fixed,
-  drop the `Exception` override in `test/app/workspace_transfer_test.dart`,
-  "failed dirty flush stops import before any transfer writes".
 - **Reproduced — Shift+Tab from the canvas gets stuck:** In the web build, draw a
   shape and an arrow, then press Shift+Tab. Focus leaves the app for Flutter's hidden
   accessibility control, which turns on the accessibility layer. After that, Tab and
@@ -31,9 +23,6 @@ confirmed behavior.
 - **Reproduced — dragging a closed code block's scrollbar also moves the block:** It
   scrolls the code and moves the block at once. While the block is open for typing, it
   only scrolls.
-- **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
-  only canvases in an old format skips them, but still creates their empty folders.
-  See `lib/library/library_controller.dart` and `lib/project/canvas_transfer.dart`.
 - **Reproduced — a typed link is lost on reload:** Type an address into the link field
   of a picture or web page and reload without pressing Enter or clicking elsewhere. The
   field saves only when it ends, and hiding the page leaves it open so that typing can go

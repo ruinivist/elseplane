@@ -125,8 +125,8 @@ Opening a covered canvas again keeps the editor and its Undo if the stored conte
 what the editor shows. File actions check the latest list, and the picker shows why one
 was refused. Deleting a folder is refused if it holds something that was not in the list
 when the person confirmed. An import that finishes in a covered window is kept, but does
-not take its canvas back. An import stops if another window saved newer work in a canvas
-that it would replace, and a commit stops if the canvas changed while its dialog was open.
+not take its canvas back. An import asks again if another window saved newer work in a
+canvas that it would replace, and a commit stops if the canvas changed while its dialog was open.
 
 Known limits:
 
@@ -167,10 +167,10 @@ transfers remain unsupported. Remote media persists only its source URL and
 geometry; provider metadata and thumbnails remain runtime-only. See the accepted
 [media link cards decision](../adr/0003-media-link-cards-without-embeds.md).
 
-`LibraryController` merges imports into the library. After complete validation and
-one collision confirmation, it stores available referenced attachments, stops on
+`applyImport` merges imports into the library through `LibraryController.change`. After
+all checks and the confirmation, it stores available referenced attachments, stops on
 the first write failure, and only then writes the merged list and canvases in one
-change. That change merges into the latest list and refuses to replace a canvas
+change. That change runs `planImport` again on the latest list and refuses to replace a canvas
 that was not confirmed. If a name already
 holds another file, the new one gets a name made from its contents, which the
 imported canvases then use. A failure leaves the library and every stored file

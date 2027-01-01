@@ -42,7 +42,8 @@ About   |
 
 **Import from GitHub** opens one dialog over Sync. Use the same dialog whether
 or not any local canvases would be replaced. Clicking outside never dismisses
-it.
+it. Importing a [file](interaction-model.md#canvas-files) uses it too,
+[with a few differences](#importing-a-file).
 
 ```text
 1. PREPARING — cancellable
@@ -91,22 +92,30 @@ it.
 2. **Confirm.** Show how many canvases are ready to import. If any local canvases
    would be replaced, show their count and paths. Let long lists scroll without moving the
    buttons. Cancel, Close, or Escape returns to Sync without import writes.
-   **Import canvases** starts saving, with or without replacements.
+   **Import canvases** starts saving, with or without replacements. If another window
+   changed what would be replaced by then, the dialog returns here with the new list and
+   says **Your canvases changed in the meantime. Check the import again.**
 3. **Saving.** Keep the dialog open. Show a spinner with **Saving canvases…**,
    remove **Cancel**, and visibly disable Close. Escape does nothing. The user
    cannot dismiss the dialog once saving starts.
 4. **Result.** Show **Imported 1 canvas.** or **Imported N canvases.** on success,
-   without a replacement count or list. If nothing can be imported or
-   preparation fails, go straight to the result without confirmation. On
-   failure, explain what failed and say that the canvases were not saved.
+   without a replacement count or list, then
+   [what was skipped](folder-based-canvas-transfers.md#skipped-files). If nothing can be
+   imported or preparation fails, go straight to the result without confirmation. On
+   failure, explain what failed. If saving had started, also say that the canvases were not saved.
    **Done**, Close, or Escape
    returns to Sync.
 
 Do not focus an action automatically when the dialog opens or changes phase.
 Keep normal keyboard traversal so users can Tab to an action and activate it.
 
-This flow applies to GitHub import only. Local import follows the
-[canvas file interaction model](interaction-model.md).
+### Importing a file
+
+- The file is picked first. Canceling the picker shows nothing.
+- The dialog is called **Import from file** and shows the file name in place of the
+  repository and branch.
+- It asks only if local canvases would be replaced, or if they changed since the question.
+  Settings closes after a successful import.
 
 ## Uncommitted changes
 

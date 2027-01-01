@@ -70,19 +70,14 @@ void main() {
     });
   }
 
-  test('ZIP import rejects unsafe paths, duplicate names, links, and encryption', () async {
-    await expectLater(
-      decodeTransfer(ZipTransferSource(_zip({'../outside': Uint8List(0)}))),
-      throwsFormatExceptionWith('Invalid attachment path'),
-    );
+  test('ZIP import rejects duplicate names and encryption, and tells links apart', () async {
     await expectLater(
       decodeTransfer(ZipTransferSource(_duplicateFirst(_zip({'README': Uint8List(0)})))),
       throwsFormatExceptionWith('Duplicate transfer path: README'),
     );
-    await expectLater(
-      ZipTransferSource(_markFirstAsSymlink(_zip({'README': Uint8List(0)}))).entries(),
-      throwsFormatExceptionWith('Invalid ZIP entry: README'),
-    );
+    final link = ZipTransferSource(_markFirstAsSymlink(_zip({'README': Uint8List(0)})));
+    expect((await link.entries()).single.kind, TransferEntryKind.unsupported);
+    await expectLater(link.read('README'), throwsFormatException);
     await expectLater(
       ZipTransferSource(_markFirstEncrypted(_zip({'README': Uint8List(0)}))).entries(),
       throwsFormatExceptionWith('Invalid ZIP entry: README'),

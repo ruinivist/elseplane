@@ -144,17 +144,17 @@ void main() {
     expect(notifications, 0);
     final file = File('$root/Elseplane/Map.canvas.json');
     final saved = file.readAsStringSync();
-    final merge = await library.previewTransferImport(
+    final importing = importCanvases(
+      library,
       testTransferImport(
         canvases: {'Map.canvas.json': document, 'New.canvas.json': document},
         attachments: {
           key: Uint8List.fromList([2]),
         },
       ),
+      meanwhile: () async => store.failSaves = true,
     );
-    store.failSaves = true;
-    final result = await library.importTransfer(merge);
-    expect(result.failure, isNotNull);
+    await expectLater(importing, throwsStateError);
     await _until(publisher, () => !publisher.busy);
     expect(File('$root/Elseplane/$key').readAsBytesSync(), [1]);
     expect(file.readAsStringSync(), saved);

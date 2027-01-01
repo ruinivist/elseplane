@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:elseplane/library/canvas_import.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/file_tree_popup.dart';
@@ -158,7 +159,7 @@ class _CanvasFilePickerState extends State<CanvasFilePicker> {
 
   Future<void> _createDemo() async {
     if (!kDebugMode || _busy || !await _commitPendingEdit() || !mounted) return;
-    if (await _save(widget.controller.createDemo) && mounted) Navigator.of(context).pop();
+    if (await _save(() => createDemo(widget.controller)) && mounted) Navigator.of(context).pop();
   }
 
   void _close() {

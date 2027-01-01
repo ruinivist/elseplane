@@ -4,7 +4,6 @@
 import 'dart:async';
 
 import 'package:elseplane/attachments/attachments.dart';
-import 'package:elseplane/canvas/document/attachment_references.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/canvas_store.dart';
@@ -12,7 +11,6 @@ import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
-import 'package:elseplane/project/demo_canvas.dart';
 import 'package:elseplane/project/portable_paths.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -28,14 +26,14 @@ enum OpenCanvasState {
   deleted,
 }
 
-/// What a person looks at while agreeing to delete something.
+/// What a person looks at while agreeing to delete or replace something.
 typedef SeenLibrary = ({CanvasLibrary library, StoredCanvases? stored, Claim? claim});
 
 /// The open canvas is the only thing that may be unsaved. The store decides whether this window may still save it.
 class LibraryController extends ChangeNotifier {
   LibraryController({
     required this._store,
-    required this._attachments,
+    required this.attachments,
     required this._files,
     this._endField,
     this._report,
@@ -45,7 +43,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   final CanvasStore _store;
-  final Attachments _attachments;
+  final Attachments attachments;
   final CanvasProjectFiles _files;
 
   /// Passes on what the open field or a moving view still holds back.
@@ -102,7 +100,7 @@ class LibraryController extends ChangeNotifier {
   /// Every canvas as stored, without unsaved work. Null if nothing is saved yet.
   Future<StoredCanvases?> readStored() => _store.readAll();
 
-  /// What [delete] needs. Call it before asking, because another window may save newer work meanwhile.
+  /// What [delete] and an import need. Call it before asking, because another window may save newer work meanwhile.
   Future<SeenLibrary> see() async {
     final (library, claim) = (_library, _claim);
     return (library: library, stored: await readStored(), claim: claim);
@@ -343,7 +341,7 @@ class LibraryController extends ChangeNotifier {
   // ---------- File actions ----------
 
   /// Opens a new canvas, unless [open] is false.
-  Future<void> create(LibraryEntry entry, {bool open = true}) => _change((library) {
+  Future<void> create(LibraryEntry entry, {bool open = true}) => change((library) {
     _checkName(library, entry.name, entry.parentId, isFolder: entry.isFolder);
     return LibraryChange(
       library.add(entry.copyWith(name: entry.name.trim())),
@@ -352,20 +350,20 @@ class LibraryController extends ChangeNotifier {
     );
   });
 
-  Future<void> rename(String id, String name) => _change((library) {
+  Future<void> rename(String id, String name) => change((library) {
     final file = library.file(id);
     _checkName(library, name, file.parentId, exceptId: id, isFolder: file.isFolder);
     return LibraryChange(library.replace(file.copyWith(name: name.trim())));
   });
 
   Future<void> move(String id, {required String? parentId, String? beforeId}) =>
-      _change((library) => LibraryChange(library.move(id, parentId: parentId, beforeId: beforeId)));
+      change((library) => LibraryChange(library.move(id, parentId: parentId, beforeId: beforeId)));
 
   /// Deletes a canvas or a folder with everything in it, unless another window added something or saved newer work since
   /// [seen]. If the open canvas goes too, opens the first one left, or a new one.
   Future<void> delete(String id, {required SeenLibrary seen}) async {
     try {
-      await _change((library) => _deletion(library, id, seen));
+      await change((library) => _deletion(library, id, seen));
     } on CanvasChanged {
       final kind = seen.library.file(id).isFolder ? 'folder' : 'canvas';
       throw LibraryRefusal('This $kind changed in another window. Check it and delete it again.');
@@ -386,14 +384,14 @@ class LibraryController extends ChangeNotifier {
       documents: {?blank?.id: CanvasDocument.empty()},
       expected: {
         for (final canvas in library.canvases)
-          if (deleted.contains(canvas.id)) canvas.id: ?_seenText(canvas.id, seen),
+          if (deleted.contains(canvas.id)) canvas.id: ?seenText(canvas.id, seen),
       },
       open: deleted.contains(_openId) ? open : null,
     );
   }
 
   /// The stored text that the person saw. As long as this window has kept its canvas, that is what it stored last.
-  String? _seenText(String id, SeenLibrary seen) {
+  String? seenText(String id, SeenLibrary seen) {
     if (id == _openId && _state == OpenCanvasState.open && _claim == seen.claim) return encodeStoredCanvas(_stored!);
     final stored = seen.stored;
     return stored != null && stored.library.hasCanvas(id) ? stored.text(id) : null;
@@ -405,10 +403,10 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<void> setGitHubDestination(GitHubDestination destination) =>
-      _change((library) => LibraryChange(library.copyWith(githubDestination: destination)));
+      change((library) => LibraryChange(library.copyWith(githubDestination: destination)));
 
   /// Records that GitHub has [document]. Does nothing if the canvas was deleted meanwhile.
-  Future<void> saveGitHubBaseline(String id, GitHubBaseline baseline, CanvasDocument document) => _change((library) {
+  Future<void> saveGitHubBaseline(String id, GitHubBaseline baseline, CanvasDocument document) => change((library) {
     if (!library.hasCanvas(id)) return LibraryChange(library);
     return LibraryChange(
       library.replace(library.file(id).copyWith(githubBaseline: baseline)),
@@ -418,16 +416,16 @@ class LibraryController extends ChangeNotifier {
 
   /// Runs one file action on the latest list, after saving the open canvas. If either fails, nothing changes. Throws a
   /// [LibraryRefusal] if [apply] throws a [FormatException].
-  Future<void> _change(LibraryChange Function(CanvasLibrary library) apply) => _inTurn(() async {
+  Future<void> change(LibraryChange Function(CanvasLibrary library) apply) => _inTurn(() async {
     if (!_isStored) _stored = null;
     await _saveAll();
-    late LibraryChange change;
+    late LibraryChange applied;
     final ({CanvasLibrary library, OpenedCanvas? opened}) result;
     try {
       result = await _store.change((latest) {
         if (latest == null) throw StateError('The library no longer exists');
         try {
-          return change = apply(latest);
+          return applied = apply(latest);
         } on FormatException catch (error) {
           throw LibraryRefusal(error.message);
         }
@@ -441,7 +439,7 @@ class LibraryController extends ChangeNotifier {
       _show(result.library, opened);
     } else {
       await _follow(result.library);
-      _committed = change.committed[_openId] ?? _committed;
+      _committed = applied.committed[_openId] ?? _committed;
       if (!_library.hasCanvas(_openId)) await _look();
     }
     // At once: until the editor is replaced, it would report its edits for the canvas that just opened.
@@ -449,170 +447,7 @@ class LibraryController extends ChangeNotifier {
     _contentSaved.add(null);
   });
 
-  // ---------- Transfers ----------
-
-  Future<TransferSource?> readTransferSource() async {
-    final selected = await _files.open();
-    return selected == null ? null : transferSourceFromFile(name: selected.name, bytes: selected.bytes);
-  }
-
-  Future<TransferMerge> previewTransferImport(TransferImport candidate) async {
-    await look();
-    await save();
-    final overwrites = _merge(_library, candidate).overwrites;
-    final stored = overwrites.isEmpty ? null : await readStored();
-    return TransferMerge(
-      candidate: candidate,
-      overwrites: overwrites.map((path, id) {
-        final isStored = stored != null && stored.library.hasCanvas(id);
-        return MapEntry(path, (id: id, text: isStored ? stored.text(id) : null));
-      }),
-    );
-  }
-
-  /// Adds the canvases and folders of [merge] to the library. It replaces only the canvases that [merge] names, and only
-  /// while they hold what they held then.
-  Future<TransferImportResult> importTransfer(TransferMerge merge, {GitHubDestination? githubDestination}) async {
-    final candidate = merge.candidate;
-    TransferImportResult result({bool saved = false, TransferFailure? failure}) => TransferImportResult(
-      skippedCanvases: candidate.skippedCanvases,
-      metadataSaved: saved,
-      failure: failure,
-    );
-
-    await save();
-    if (candidate.canvases.isEmpty &&
-        _merge(_library, candidate).change.library.files.length == _library.files.length) {
-      return result();
-    }
-    return await _attachments.holdAdded(() async {
-      try {
-        final documents = await _storeAttachments(candidate);
-        // Another window may have taken the open canvas meanwhile. The import must not take it back.
-        await look();
-        await _change((library) {
-          final (:change, :overwrites) = _merge(
-            library,
-            candidate,
-            documents: documents,
-            githubDestination: githubDestination,
-          );
-          if (overwrites.entries.any((entry) => merge.overwrites[entry.key]?.id != entry.value)) {
-            throw const CanvasChanged();
-          }
-          return LibraryChange(
-            change.library,
-            documents: change.documents,
-            expected: {for (final (:id, :text) in merge.overwrites.values) id: ?text},
-            committed: change.committed,
-            open: change.open,
-          );
-        });
-        return result(saved: true);
-      } on _AttachmentNotStored catch (error) {
-        return result(
-          failure: TransferFailure(
-            reason: 'Image write failed',
-            path: error.path,
-            stage: TransferFailureStage.imageWrite,
-          ),
-        );
-      } on Object catch (error) {
-        return result(
-          failure: TransferFailure(
-            reason: error is CanvasChanged ? 'Library changed during import' : 'Library save failed',
-            stage: TransferFailureStage.publication,
-          ),
-        );
-      }
-    });
-  }
-
-  /// Stores the attachments of [candidate] and returns its documents. Where a name already holds another file, the
-  /// documents that use it get the name that the new file was stored under.
-  Future<Map<String, CanvasDocument>> _storeAttachments(TransferImport candidate) async {
-    final documents = {...candidate.canvases};
-    late final imagePaths = {
-      for (final MapEntry(key: canvas, value: document) in candidate.canvases.entries)
-        canvas: transferImagePaths(canvas, document),
-    };
-    for (final path in candidate.attachmentPaths.toList()..sort()) {
-      try {
-        final reference = attachmentReference(path);
-        final used = await _attachments.adopt(reference, await candidate.readAttachment(path));
-        if (used == reference) continue;
-        for (final MapEntry(key: canvas, value: paths) in imagePaths.entries) {
-          if (!paths.contains(path)) continue;
-          documents[canvas] = renameAttachment(documents[canvas]!, from: reference, to: used);
-        }
-      } on Object {
-        throw _AttachmentNotStored(path);
-      }
-    }
-    return documents;
-  }
-
-  /// Opens the open canvas again if the import replaces it.
-  ({LibraryChange change, Map<String, String> overwrites}) _merge(
-    CanvasLibrary current,
-    TransferImport candidate, {
-    GitHubDestination? githubDestination,
-    Map<String, CanvasDocument>? documents,
-  }) {
-    final folderIds = current.folderPaths;
-    final canvasIds = current.canvasPaths;
-    final overwrites = {
-      for (final path in candidate.canvases.keys) path: ?canvasIds[path],
-    };
-    final directoryPaths = {
-      ...candidate.directories,
-      for (final path in [...candidate.directories, ...candidate.canvases.keys]) ...foldersAbove(path),
-    };
-
-    var library = current;
-    // A folder sorts before everything inside it.
-    for (final path in directoryPaths.toList()..sort()) {
-      if (folderIds.containsKey(path)) continue;
-      final id = folderIds[path] = const Uuid().v4();
-      library = library.add(
-        LibraryEntry(id: id, name: path.split('/').last, isFolder: true, parentId: folderIds[parentPath(path)]),
-      );
-    }
-
-    final imported = <String, CanvasDocument>{};
-    final committed = <String, CanvasDocument>{};
-    for (final path in candidate.canvases.keys.toList()..sort()) {
-      final id = canvasIds[path] ?? const Uuid().v4();
-      if (!canvasIds.containsKey(path)) {
-        library = library.add(
-          LibraryEntry(
-            id: id,
-            name: canvasNameFromPath(path),
-            isFolder: false,
-            parentId: folderIds[parentPath(path)],
-          ),
-        );
-      }
-      imported[id] = (documents ?? candidate.canvases)[path]!;
-      if (githubDestination != null) {
-        library = library.replace(
-          library.file(id).copyWith(githubBaseline: (destination: githubDestination, path: path)),
-        );
-        // The baseline keeps the document as GitHub has it.
-        committed[id] = candidate.canvases[path]!;
-      }
-    }
-    library.validatePaths();
-    return (
-      change: LibraryChange(
-        library,
-        documents: imported,
-        committed: committed,
-        open: _state == OpenCanvasState.open && imported.containsKey(_openId) ? _openId : null,
-      ),
-      overwrites: overwrites,
-    );
-  }
+  // ---------- Exports ----------
 
   /// Exports the open canvas, including unsaved work.
   Future<bool> exportCanvas() => _export(singleTransferCanvas(_openPath, captureDocument()), 'canvas.elseplane.zip');
@@ -632,22 +467,8 @@ class LibraryController extends ChangeNotifier {
   }
 
   Future<bool> _export(TransferCanvases canvases, String name) async {
-    final tree = await encodeTransfer(canvases, _attachments);
+    final tree = await encodeTransfer(canvases, attachments);
     return await _files.save(encodeTransferZip(tree), suggestedName: name, mimeType: 'application/zip');
-  }
-
-  Future<void> createDemo() async {
-    if (!kDebugMode) throw UnsupportedError('Demo is only available in debug builds');
-    await save();
-    final document = (await _storeAttachments(await loadDemoCanvas()))['Demo.canvas.json']!;
-    final id = const Uuid().v4();
-    await _change(
-      (library) => LibraryChange(
-        library.add(LibraryEntry(id: id, name: library.freeName('Demo'), isFolder: false)),
-        documents: {id: document},
-        open: id,
-      ),
-    );
   }
 
   // ---------- Lifetime ----------
@@ -669,10 +490,4 @@ class LibraryController extends ChangeNotifier {
 /// A file action that the latest list does not allow. The person reads [message].
 final class LibraryRefusal extends FormatException {
   const LibraryRefusal(super.message);
-}
-
-final class _AttachmentNotStored implements Exception {
-  const _AttachmentNotStored(this.path);
-
-  final String path;
 }

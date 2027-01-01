@@ -65,7 +65,9 @@ final class ZipTransferSource implements TransferSource {
         throw FormatException('Invalid ZIP entry: $name');
       }
       final unixKind = header.versionMadeBy >> 8 == 3 ? (header.externalFileAttributes >> 28) & 0xf : 0;
-      final isDirectory = name.endsWith('/') || unixKind == 4;
+      // Anything but a file or folder on Unix, and a reparse point on Windows.
+      final isLink = !const [0, 4, 8].contains(unixKind) || (header.externalFileAttributes & 0x400) != 0;
+      final isDirectory = !isLink && (name.endsWith('/') || unixKind == 4);
       final path = name.endsWith('/') ? name.substring(0, name.length - 1) : name;
       if (file == null ||
           file.unsupportedMethod != null ||
@@ -73,9 +75,7 @@ final class ZipTransferSource implements TransferSource {
           header.generalPurposeBitFlag != file.flags ||
           header.crc32 != file.crc32 ||
           (header.generalPurposeBitFlag & (0x1 | 0x40 | 0x2000)) != 0 ||
-          (header.externalFileAttributes & 0x400) != 0 ||
           header.diskNumberStart != 0 ||
-          (unixKind != 0 && unixKind != 8 && unixKind != 4) ||
           (unixKind == 8 && isDirectory)) {
         throw FormatException('Invalid ZIP entry: $name');
       }
@@ -93,8 +93,12 @@ final class ZipTransferSource implements TransferSource {
         throw FormatException('Invalid ZIP directory: $path');
       }
 
-      final kind = isDirectory ? TransferEntryKind.directory : TransferEntryKind.regularFile;
-      if (!isDirectory) files[path] = header;
+      final kind = isLink
+          ? TransferEntryKind.unsupported
+          : isDirectory
+          ? TransferEntryKind.directory
+          : TransferEntryKind.regularFile;
+      if (kind == TransferEntryKind.regularFile) files[path] = header;
       entries.add(TransferEntry(path: path, kind: kind, size: isDirectory ? 0 : header.uncompressedSize));
     }
     _files = files;

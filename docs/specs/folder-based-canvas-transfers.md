@@ -35,26 +35,21 @@ and add recognized content to the local library.
 - Local ZIP exports retain the download names `canvas.elseplane.zip` and
   `library.elseplane.zip` for current-canvas and whole-library scope,
   respectively, and use the `application/zip` media type.
-- Before import writes, validate all paths, entry kinds, exact duplicate paths,
-  prefix collisions, local hierarchy conflicts, and [size limits](size-limits.md).
-  Paths differing only by case remain distinct. Canvases and the attachments
-  they use must pass bounded inflation, declared and actual size checks, and
-  checksums. Source read, network, archive, path, and size failures reject the
-  candidate before import writes.
-- Skip an individual canvas with invalid UTF-8, JSON, or document schema only
-  after its path, size, and archive integrity checks pass. Report its path and a
-  sanitized reason. Never use a broad parse catch to hide source or size
-  failures, and never load skipped document state.
+- Before import writes, read and check everything that will be saved. A damaged or
+  cut-off archive, a duplicate path, a failed checksum, a size that differs from the
+  declared one, and a failed read or download stop the whole import. Paths differing
+  only by case remain distinct. Canvases and the attachments they use must pass
+  bounded inflation and checksums.
+- One odd file never stops an import. [Skip it](#skipped-files), import the rest and
+  list it with a short reason. Never rename it, and never write it.
 - Check image paths and byte limits without decoding or sniffing image content.
   Store available bytes only for references in valid imported canvases. Unreferenced images and images referenced only by skipped
   canvases do not change local storage. Missing source bytes preserve the saved
   reference and never delete stored bytes.
-- Local imports are additive. List all valid canvas-path collisions in one
-  confirmation dialog with **Overwrite and import** and **Cancel**. Do not ask per canvas or ask
-  separately about images. With no canvas collisions, proceed without a dialog.
-  Cancel aborts all import writes. One `TransferImportResult` reports
-  skipped canvases, whether metadata was saved, and an optional failure with
-  stage, path, and sanitized reason. A write or metadata failure may leave
+- Local imports are additive. One [dialog](github-sync-ux.md#import) serves files and
+  GitHub. It lists all canvases that would be replaced. Do not ask per canvas or ask
+  separately about images. A file with nothing to replace is saved without a question.
+  Cancel closes the dialog and writes nothing. A write or metadata failure may leave
   unused new files and never changes a stored one.
 - A local merge keeps unrelated local content. GitHub commits preserve unrelated
   repository content and publish the document and included images in one commit.
@@ -161,31 +156,49 @@ downloads as `canvas.elseplane.zip`; whole-library export downloads as
 
 An import discovers every supported canvas file under the supplied root. A
 standalone `.canvas.json` is a root canvas. ZIP and repository inputs are
-full-root inputs, not selected-subtree imports. Unrelated regular files are
-ignored; unsafe paths and unsupported file kinds such as links or submodules
-fail validation. Use ZIP entry paths from the central directory and interpret
+full-root inputs, not selected-subtree imports. Unrelated files are
+ignored. Use ZIP entry paths from the central directory and interpret
 them literally after one unzip.
 
 For each supported canvas path, remove exactly one final `.canvas.json` suffix
 to get its full library name and parent path. Keep spaces and Unicode spelling;
-do not URL-decode or silently sanitize names. Validate all entries, full paths,
-exact duplicate paths, path-prefix conflicts, local hierarchy conflicts,
-and size limits before asking for confirmation or writing. Every ZIP entry a
-canvas uses must also pass bounded inflation and checksum checks. Validate every recognized
-image's path and size, but do not decode its bytes. Missing referenced images
+do not URL-decode or silently sanitize names. Finish all reading and checking
+before asking for confirmation or writing. Do not decode the bytes of images. Missing referenced images
 are allowed: preserve the reference, use the stored file if there is one,
 and otherwise show a missing image.
 
 Decode every supported canvas before writes. Invalid UTF-8, JSON, or document
-schema skips only that canvas and adds a `TransferIssue` with its path and a
-sanitized reason to `TransferImport.skippedCanvases`. Do not overwrite a local
-canvas for a skipped source document. Keep read, network, size, path, and archive
-integrity failures outside the document-parser catch: those fail preparation and
-cause zero import writes. Unknown document schema versions are skipped.
+schema, including an unknown version, skips only that canvas and adds a
+`TransferIssue` with its path and a sanitized reason to `TransferImport.skipped`. Do
+not overwrite a local canvas for a skipped source document. Keep read, network and
+archive integrity failures outside the document-parser catch: those fail preparation
+and cause zero import writes.
+
+#### Skipped files
+
+Skip these and list them under **Skipped:** in the result:
+
+- a name or path that Elseplane can't use, such as `Plan: B.canvas.json`, `..` or a
+  backslash
+- a file in an `attachments` folder whose name isn't an attachment name, and a canvas
+  inside one
+- a canvas or attachment over its [size limit](size-limits.md)
+- a link, a submodule or anything else that is no ordinary file
+- a canvas and a folder with the same name, or a folder called like the file of a
+  canvas. Within the import the folder wins and the canvas is skipped. In the library
+  the local one wins.
+
+Mention a file only if it has the ending of a canvas or is in an `attachments` folder
+outside `.git`. Ignore every other one like a `README`. List ten and then **and 12 more**.
+If a canvas uses a skipped picture, import the canvas and keep the reference.
+
+#### Folders
+
+Create a folder only if an imported canvas is in it, or if the source names it and it
+holds nothing at all. A folder with only skipped canvases or other files doesn't appear.
 
 Only bytes referenced by valid imported documents are eligible for local writes.
-Never read other attachments or unrelated regular files. Validate only their
-entry paths and kinds, and the declared sizes of attachments. Reserve literal case-sensitive `attachments` and
+Never read other attachments or unrelated files. Reserve literal case-sensitive `attachments` and
 `.git` folder segments: they cannot become explorer folders. Exclude `.git`
 metadata from discovery without treating ordinary Git metadata as an error.
 
@@ -195,21 +208,15 @@ The library import is an additive union:
   folders and create new folders and canvases with new local UUIDs. Preserve
   local-only library settings such as the saved GitHub destination; portable
   transfers do not supply those settings or local IDs.
-- Compare full paths case-sensitively, matching only exact spelling. List all
-  valid same-path canvas collisions in one dialog. Its buttons are **Overwrite
-  and import** and **Cancel**. There is no per-canvas question, selective skip, or separate
-  image prompt. With no canvas collisions, continue without a dialog. Confirmed
-  overwrites replace documents while retaining their file IDs; Cancel aborts
-  the entire import with zero writes.
-- A file-versus-folder or path-prefix conflict is structural. Stop and report
-  its path before overwrite confirmation or writes; do not rename, move, or
-  otherwise repair either side automatically.
-- Ask for the single overwrite confirmation before any write. Cancel aborts with zero
-  import writes. Saves of edits made before the import are not rolled back.
+- Compare full paths case-sensitively, matching only exact spelling. A canvas with the
+  same path is replaced and keeps its file ID. List all of them in the dialog, with
+  **Import canvases** and **Cancel**. There is no question per canvas and none about images.
+- Ask before any write. Saves of edits made before the import are not rolled back.
 - Merge into the library as it is when the import is saved, so files that were added,
   renamed or moved since the confirmation are kept. Replace only confirmed canvases.
-  If another canvas is in the way by then, or a confirmed one has newer work from
-  another window, save no metadata and say **Library changed during import**. This is a publication failure, and files already stored remain.
+  If another canvas would be replaced by then, or a confirmed one has newer work from
+  another window, save nothing and ask again with the new list and the reason. Files
+  already stored remain.
 - Store available referenced files in path order before saving metadata. A stored
   reference never gets different bytes. If a name already holds another file,
   store the new one under a name made from its contents, and use that name in the
@@ -219,14 +226,8 @@ The library import is an additive union:
 - Stop at the first failed write and do not save metadata. If all files are
   stored, save merged metadata once. A failure leaves the library unchanged and
   may leave unused new files. Files that canvases already use never change.
-- `TransferImportResult` has `skippedCanvases`, `metadataSaved`, and optional
-  `failure`. A failure has a sanitized `reason`, an optional `path`, and a stage
-  of preparation, image write, or publication. Publication failures cover a
-  canvas that would be replaced without confirmation, or a metadata-save failure.
-  The coordinator reports expected preparation errors the same way; it does not turn programmer defects into input
-  failures. On cancel, do not apply the merge; keep skipped-canvas issues, with no
-  writes, no metadata save, and no failure. Show imported-canvas summaries only
-  when `metadataSaved` is true. No automatic retry or rollback is promised.
+- Every failure ends in the dialog's result with a reason, including a failed save of
+  the open canvas. Nothing is retried or rolled back automatically.
 - Keep the current file ID and do not select an imported canvas. Overwriting the
   current canvas reinitializes only its editor session after the successful
   metadata save, resetting its history and tools. Do not delete old attachments

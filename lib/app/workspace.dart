@@ -19,8 +19,10 @@ import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/github_metadata.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
+import 'package:elseplane/library/widgets/import_dialog.dart';
 import 'package:elseplane/project/canvas_project_files.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
+import 'package:elseplane/project/canvas_transfer_zip.dart';
 import 'package:elseplane/project/portable_paths.dart';
 import 'package:elseplane/publishing/publisher.dart';
 import 'package:elseplane/ui/common/notifications.dart';
@@ -90,8 +92,11 @@ class _WorkspaceState extends State<Workspace> {
           notifications: _notifications,
           whileBlocked: _whileBlocked,
           mayLeave: _mayLeave,
-          prepareImport: _prepareGitHubImport,
-          applyImport: _saveImport,
+          showImport: (destination, open) => _showImport(
+            '${destination.owner}/${destination.repository} · ${destination.branch}',
+            open,
+            destination: destination,
+          ),
           navigate: widget.navigateGitHubAuthorization!,
           consumeCompletion: widget.consumeGitHubCompletion!,
           openLink: widget.openGitHubLink!,
@@ -328,121 +333,34 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  // ---------- Settings transfers ----------
+  // ---------- Imports ----------
 
-  Future<bool> _import() async {
+  /// Picks a file and imports it. Returns false if nothing was imported.
+  Future<bool> _importFile() async {
+    final ({String name, Uint8List bytes})? file;
     try {
-      final source = await _library.readTransferSource();
-      if (!mounted || source == null) return false;
-      final result = await _importTransfer(source);
-      return result.failure == null && result.metadataSaved;
-    } on Exception {
-      await _showTransferReport(
-        TransferImportResult(
-          skippedCanvases: const [],
-          metadataSaved: false,
-          failure: const TransferFailure(reason: 'Could not prepare transfer', stage: TransferFailureStage.preparation),
-        ),
-      );
-      return false;
+      file = await widget.projectFiles.open();
+    } on Object catch (error, stackTrace) {
+      return await _showImport('', (_) => Future.error(error, stackTrace));
     }
+    if (file == null) return false;
+    final (:name, :bytes) = file;
+    return await _showImport(name, (_) async => transferSourceFromFile(name: name, bytes: bytes));
   }
 
-  Future<TransferImportResult> _importTransfer(TransferSource source) async {
-    TransferImport? candidate;
-    Future<void> presentResult(TransferImportResult result, {bool cancelled = false}) async {
-      await _showTransferReport(result, candidate: candidate, cancelled: cancelled);
-    }
-
-    try {
-      candidate = await decodeTransfer(source);
-      final merge = await _library.previewTransferImport(candidate);
-      if (!mounted) {
-        return _transferResult(candidate.skippedCanvases);
-      }
-      if (merge.overwritePaths.isNotEmpty && !await _confirmTransferOverwrite(merge.overwritePaths)) {
-        final result = _transferResult(candidate.skippedCanvases);
-        await presentResult(result, cancelled: true);
-        return result;
-      }
-      if (!mounted) return _transferResult(candidate.skippedCanvases);
-
-      final result = await _saveImport(merge);
-      await presentResult(result);
-      return result;
-    } on Exception {
-      final result = _transferResult(
-        candidate?.skippedCanvases ?? const [],
-        failure: const TransferFailure(reason: 'Could not prepare transfer', stage: TransferFailureStage.preparation),
-      );
-      await presentResult(result);
-      return result;
-    }
-  }
-
-  Future<TransferMerge?> _prepareGitHubImport(TransferSource source, bool Function() isCurrent) async {
-    final candidate = await decodeTransfer(source, maxConcurrentReads: 8, isCurrent: isCurrent);
-    if (!mounted || !isCurrent()) return null;
-    return await _library.previewTransferImport(candidate);
-  }
-
-  Future<TransferImportResult> _saveImport(TransferMerge merge, [GitHubDestination? githubDestination]) => _finishFirst(
-    'import',
-    () => _whileBlocked(() => _library.importTransfer(merge, githubDestination: githubDestination)),
-  );
-
-  TransferImportResult _transferResult(
-    List<TransferIssue> skipped, {
-    TransferFailure? failure,
-  }) => TransferImportResult(
-    skippedCanvases: skipped,
-    metadataSaved: false,
-    failure: failure,
-  );
-
-  Future<bool> _confirmTransferOverwrite(Set<String> paths) async {
-    if (!mounted) return false;
-    return await showConfirmation(
-      context,
-      title: 'Overwrite canvases?',
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('The following canvas paths already exist.'),
-          const SizedBox(height: 12),
-          for (final path in paths.toList()..sort()) Text(path),
-        ],
-      ),
-      action: 'Overwrite and import',
-      danger: true,
-    );
-  }
-
-  Future<void> _showTransferReport(
-    TransferImportResult result, {
-    TransferImport? candidate,
-    bool cancelled = false,
+  Future<bool> _showImport(
+    String name,
+    Future<TransferSource> Function(bool Function() isCurrent) open, {
+    GitHubDestination? destination,
   }) async {
-    if (!mounted) return;
-    final lines = <String>[
-      if (cancelled) 'Import canceled.',
-      if (!cancelled && result.metadataSaved)
-        'Imported ${candidate?.canvases.length ?? 0} ${candidate?.canvases.length == 1 ? 'canvas' : 'canvases'}.',
-      if (result.failure case final failure?) ...[
-        if (failure.stage != TransferFailureStage.preparation) 'Imported canvases were not saved.',
-        '${failure.reason}${failure.path == null ? '' : ': ${failure.path}'}',
-      ],
-      if (result.skippedCanvases.isNotEmpty) 'Skipped canvases:',
-      for (final issue in result.skippedCanvases) '${issue.path}: ${issue.reason}',
-      if (!cancelled && result.failure == null && !result.metadataSaved) 'No changes to import.',
-    ];
-    await showScaleDialog<void>(
-      context: context,
-      builder: (context) => SurfaceConfirmationDialog(
-        title: const Text('Import result'),
-        content: Text(lines.join('\n')),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
-      ),
+    if (!mounted) return false;
+    return await showImportDialog(
+      context,
+      library: _library,
+      name: name,
+      open: open,
+      destination: destination,
+      whileSaving: (save) => _finishFirst('import', () => _whileBlocked(save)),
     );
   }
 
@@ -471,7 +389,7 @@ class _WorkspaceState extends State<Workspace> {
       blocked: _blockers > 0 || covered,
       libraryPath: openPath.substring(0, openPath.length - canvasFileSuffix.length).split('/'),
       onOpenLibrary: _showPicker,
-      onImport: _import,
+      onImport: _importFile,
       onExportCanvas: () => _finishFirst('export', _library.exportCanvas),
       onExportLibrary: () => _finishFirst('export', _library.exportLibrary),
       readClipboard: widget.readClipboard,

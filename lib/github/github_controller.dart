@@ -57,7 +57,10 @@ class GitHubController extends ChangeNotifier {
     });
   }
 
-  Future<T> run<T>(Future<T> Function() operation) => _run(() async {
+  Future<T> run<T>(Future<T> Function() operation) => _run(() => watch(operation));
+
+  /// Ends the session if GitHub asks for a new sign-in. Unlike [run], it allows other operations meanwhile.
+  Future<T> watch<T>(Future<T> Function() operation) async {
     final generation = _generation;
     try {
       final result = await operation();
@@ -69,7 +72,7 @@ class GitHubController extends ChangeNotifier {
       }
       rethrow;
     }
-  });
+  }
 
   Future<void> _loadRepositories(int generation, {bool restoring = false}) async {
     var verified = false;

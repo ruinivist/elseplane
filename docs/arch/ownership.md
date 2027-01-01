@@ -29,10 +29,11 @@ lib/
     canvas_library.dart               # The file tree, its rules and its stored form
     github_metadata.dart              # Local GitHub destination and baselines
     library_controller.dart           # The open canvas, saving and file actions
+    canvas_import.dart                # Plans an import and merges it into the library
     canvas_store.dart                 # Claims, and the rules for reading and saving canvases
     canvas_store_web.dart             # IndexedDB transactions and messages between windows
     canvas_store_native.dart          # SQLite transactions
-    widgets/                          # File picker and file tree
+    widgets/                          # File picker, file tree and import dialog
     previews/
   attachments/
     attachments.dart                  # Store files by reference, never changing their bytes
@@ -76,7 +77,7 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | `canvas/view` | Every canvas folder, attachments, Flutter, theme, shared UI, grid | Requests edits; never writes document fields. The clipboard constructs no widgets. |
 | `project` | Document, attachment discovery, attachment contracts | The portable tree. No networking. |
 | `library` | Document, attachment discovery, attachments, GitHub destination values, `project`, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
-| `github` | GitHub/mediator HTTP and browser APIs, library, `project` and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
+| `github` | GitHub/mediator HTTP and browser APIs, library, `project` and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and opens the import dialog. |
 | `settings` | Flutter, theme, shared UI, canvas background values | Owns the appearance controller and Settings UI. Receives sync content and transfer callbacks. |
 | `attachments` | Byte, image and PDF primitives, the system clipboard and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter, theme and `provider` | Never imports a feature. |
@@ -127,9 +128,10 @@ only its temporary objects. Never provide the saved attachment store above
 both of them.
 
 Workspace owns the open editor session and passes its documents to the
-library. It also owns the shared local/GitHub import coordinator,
-settings transfer callbacks, and editor replacement after durable
-overwrite. It blocks the canvas only while an edit would get lost: while an import is
+library. It also picks the files to import, opens the import dialog, and owns
+settings transfer callbacks and editor replacement after durable
+overwrite. The open dialog is the import: it holds every phase, and closing it stops
+the work at the next step. It blocks the canvas only while an edit would get lost: while an import is
 stored, and while the canvas is saved before closing the app or leaving for GitHub. Settings preferences are
 independent of document history, and changing the theme never rewrites saved
 content. Library durability details are in [persistence](persistence.md).
@@ -153,7 +155,7 @@ Tests can inject the API and browser callbacks. Workspace owns one `GitHubSync`
 for its lifetime, including across Settings opens and canvas switches. The
 GitHub feature owns session restoration, repository discovery and validation,
 baseline comparison, and GitHub transport and browser navigation. Workspace
-supplies the input block and shared import coordinator, connects
+supplies the input block and the import dialog, connects
 document changes to baseline comparison, and replaces the
 editor after a durable overwrite. The library stores destinations and
 baselines. Installation IDs and credentials

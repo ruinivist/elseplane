@@ -6,6 +6,8 @@ import 'dart:ui';
 
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/library/canvas_import.dart';
+import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
@@ -382,9 +384,10 @@ void main() {
   test('an import finishes in a window that lost its canvas without taking it back', () async {
     await first.take();
     await second.look();
+    final withPicture = _text('![new]($_picture)');
     final writing = first.files.pauseNextWrite();
     final importing = first.import(
-      {'Folder/Plan.canvas.json': _text('imported'), 'New.canvas.json': _text('new')},
+      {'Folder/Plan.canvas.json': _text('imported'), 'New.canvas.json': withPicture},
       attachments: {_picture: Uint8List(1)},
     );
     await writing.started.future;
@@ -392,22 +395,24 @@ void main() {
     writing.release.complete();
     await importing;
     expect(first.state, OpenCanvasState.taken);
-    expect(store.document(store.library.canvasPaths['New.canvas.json']), _text('new'));
+    expect(store.document(store.library.canvasPaths['New.canvas.json']), withPicture);
     await second.look();
     expect((second.state, second.document), (OpenCanvasState.open, _text('imported')));
   });
 
   test('an import does not replace work that another window saved after the confirmation', () async {
     await first.openCanvas('other');
-    final merge = await first.previewTransferImport(
+    final importing = importCanvases(
+      first,
       testTransferImport(canvases: {'Folder/Plan.canvas.json': _text('imported')}),
+      meanwhile: () async {
+        await second.openCanvas('plan');
+        second.update(_text('newer'));
+        await second.save();
+      },
     );
-    await second.openCanvas('plan');
-    second.update(_text('newer'));
-    await second.save();
 
-    final result = await first.importTransfer(merge);
-    expect(result.failure?.reason, 'Library changed during import');
+    await expectLater(importing, throwsA(isA<CanvasChanged>()));
     expect(store.document('plan'), _text('newer'));
     expect((second.state, second.document), (OpenCanvasState.open, _text('newer')));
   });
@@ -518,8 +523,9 @@ void main() {
 
   test('an import asks about a canvas that another window just added', () async {
     await second.create(testCanvas('new', 'New').entry);
-    final merge = await first.previewTransferImport(testTransferImport(canvases: {'New.canvas.json': _text('new')}));
-    expect(merge.overwritePaths, {'New.canvas.json'});
+    final seen = await seeBeforeImport(first);
+    final plan = planImport(seen.library, (documents: {'New.canvas.json': _text('new')}, directories: const {}));
+    expect(plan.replaced, {'New.canvas.json'});
   });
 }
 
@@ -569,8 +575,7 @@ class _Window extends LibraryController {
       (await decodeTransfer(ZipTransferSource(exports.saved!.bytes))).canvases[path]!;
 
   Future<void> import(Map<String, CanvasDocument> canvases, {Map<String, Uint8List> attachments = const {}}) async {
-    final merge = await previewTransferImport(testTransferImport(canvases: canvases, attachments: attachments));
-    expect((await importTransfer(merge)).metadataSaved, isTrue);
+    await importCanvases(this, testTransferImport(canvases: canvases, attachments: attachments));
   }
 
   @override

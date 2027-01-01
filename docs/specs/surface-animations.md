@@ -6,9 +6,8 @@ Status: accepted; implemented on web, pending visual verification.
 
 This specification sets the animation rule for Glass surfaces. The current
 rollout covers Settings, the canvas file picker (Explorer), the Delete
-confirmation in Explorer, the local Overwrite canvases and Import result
-dialogs, the GitHub import and commit dialogs, and the floating URL editor
-below an image or link card. It does not require changing other surfaces or
+confirmation in Explorer, the import and GitHub commit dialogs, and the floating
+URL editor below an image or link card. It does not require changing other surfaces or
 the inline URL card.
 
 ## Behavior
@@ -24,7 +23,7 @@ the inline URL card.
 - The floating media URL editor keeps its anchored scale motion on open and
   close, without a whole-panel fade.
 - Keep existing focus, dismissal, keyboard navigation, and save behavior.
-  Clicking outside the GitHub import dialog still does not dismiss it.
+  Clicking outside the import dialog still does not dismiss it.
 
 ## Acceptance criteria
 

@@ -195,7 +195,7 @@ void main() {
     save.release.complete();
     await pumpUntil(tester, () => find.text('Imported 1 canvas.').evaluate().isNotEmpty);
     expect(tester.widget<CanvasPage>(find.byType(CanvasPage)).blocked, isFalse);
-    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+    expect(await tester.runAsync(tester.binding.handleRequestAppExit), AppExitResponse.exit);
     expect(store.library.canvasPaths, contains('New.canvas.json'));
     await tester.pumpWidget(const SizedBox());
   });

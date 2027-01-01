@@ -52,7 +52,7 @@ void main() {
     expect(current.directories, {'B'});
     expect(jsonDecode(utf8.decode(current.files['B/Map.canvas.json']!)), b.toJson());
     final reimported = await decodeTransfer(ZipTransferSource(encodeTransferZip(current)));
-    expect(reimported.skippedCanvases, isEmpty);
+    expect(reimported.skipped, isEmpty);
     expect(reimported.canvases['B/Map.canvas.json'], b);
     expect(await reimported.readAttachment(imageB), [2]);
 
@@ -125,8 +125,8 @@ void main() {
     expect(decoded.canvases['Projects/Map.canvas.json'], valid);
     expect(decoded.attachmentPaths, {'Projects/$imageReference'});
     expect(await decoded.readAttachment('Projects/$imageReference'), [1, 2, 3]);
-    expect(decoded.directories, {'Projects', 'Projects/Empty'});
-    expect(decoded.skippedCanvases.map((issue) => (issue.path, issue.reason)), [
+    expect(decoded.directories, {'Projects/Empty'});
+    expect(decoded.skipped.map((issue) => (issue.path, issue.reason)), [
       ('Projects/Broken.canvas.json', 'Invalid UTF-8'),
       ('Projects/Unsupported.canvas.json', 'Unsupported canvas schema'),
     ]);
@@ -182,61 +182,111 @@ void main() {
       ),
     );
     expect(candidate.canvases, isEmpty);
-    expect(candidate.skippedCanvases.map((issue) => issue.reason), [
+    expect(candidate.skipped.map((issue) => issue.reason), [
       'Invalid JSON',
       'Invalid canvas schema',
       'Unsupported canvas schema',
     ]);
   });
 
-  test('validates all source paths and sizes before reading documents', () async {
-    final invalidPath = _MemorySource(files: {'../Map.canvas.json': Uint8List(0)});
-    await expectLater(decodeTransfer(invalidPath), throwsFormatExceptionWith('Invalid attachment path'));
-    expect(invalidPath.reads, isEmpty);
+  for (final (path, reason) in [
+    ('Plan: B.canvas.json', 'Elseplane cannot use this name'),
+    ('A/Plan: B/Map.canvas.json', 'Elseplane cannot use this name'),
+    ('../Map.canvas.json', 'Elseplane cannot use this name'),
+    ('/Map.canvas.json', 'Elseplane cannot use this name'),
+    (r'A\Map.canvas.json', 'Elseplane cannot use this name'),
+    ('A/ .canvas.json', 'Elseplane cannot use this name'),
+    // The canvas would be called "..".
+    ('A/...canvas.json', 'Elseplane cannot use this name'),
+    (r'attachments\photo.png', 'Elseplane cannot use this name'),
+    ('attachments/../../photo.png', 'Elseplane cannot use this name'),
+    ('attachments/photo.png', 'This is not a picture or PDF that Elseplane saved'),
+    ('attachments/A/$imageReference', 'This is not a picture or PDF that Elseplane saved'),
+    ('attachments/Map.canvas.json', 'A canvas cannot be in an attachments folder'),
+    ('attachments/A/Map.canvas.json', 'A canvas cannot be in an attachments folder'),
+  ]) {
+    test('skips $path and decodes the canvas beside it', () async {
+      final good = _document(imageReference, 'good');
+      final source = _MemorySource(
+        files: {
+          path: _json(_document('', 'odd').toJson()),
+          'Good.canvas.json': _json(good.toJson()),
+          imageReference: Uint8List.fromList([1]),
+        },
+      );
+      final decoded = await decodeTransfer(source);
+      expect(decoded.canvases, {'Good.canvas.json': good});
+      expect(decoded.attachmentPaths, {imageReference});
+      expect(decoded.skipped.map((issue) => (issue.path, issue.reason)), [(path, reason)]);
+      expect(source.reads, isNot(contains(path)));
+    });
+  }
 
-    final badCanvasLocation = _MemorySource(
-      files: {'attachments/Map.canvas.json': _json(_document('', 'bad').toJson())},
+  test('skips links and files over their limit without reading them', () async {
+    const largeImage = 'attachments/123e4567-e89b-42d3-a456-426614174001.png';
+    final document = _document(largeImage, 'good');
+    final source = _MemorySource(
+      files: {
+        'Map.canvas.json': _json(document.toJson()),
+        'Large.canvas.json': Uint8List(1),
+        largeImage: Uint8List(1),
+      },
+      links: {'Link.canvas.json', imageReference, 'README.md', 'vendor'},
+      declaredSizes: {
+        'Large.canvas.json': canvasDocumentMaximumBytes + 1,
+        largeImage: attachmentMaximumBytes + 1,
+      },
     );
-    await expectLater(decodeTransfer(badCanvasLocation), throwsFormatExceptionWith('Invalid attachment path'));
-    expect(badCanvasLocation.reads, isEmpty);
+    final decoded = await decodeTransfer(source);
+    expect(decoded.canvases, {'Map.canvas.json': document});
+    expect(decoded.attachmentPaths, isEmpty);
+    expect(decoded.skipped.map((issue) => (issue.path, issue.reason)), [
+      ('Large.canvas.json', 'This file is larger than 100 MiB'),
+      (largeImage, 'This file is larger than 40 MB'),
+      ('Link.canvas.json', 'This is a link, not a file'),
+      (imageReference, 'This is a link, not a file'),
+    ]);
+    expect(source.reads, ['Map.canvas.json']);
+  });
 
-    // Directly inside `attachments` the image path rule rejects it first.
-    final nestedCanvasLocation = _MemorySource(
-      files: {'attachments/Maps/Map.canvas.json': _json(_document('', 'bad').toJson())},
+  test('says nothing about odd files that have nothing to do with canvases', () async {
+    final decoded = await decodeTransfer(
+      _MemorySource(
+        files: {
+          '../outside': Uint8List(0),
+          r'src\main.c': Uint8List(0),
+          'notes: old.txt': Uint8List(0),
+          '.git/attachments/photo.png': Uint8List(0),
+        },
+        directories: {'notes: empty', '../escape', 'A/attachments', '.git/refs'},
+      ),
     );
-    await expectLater(
-      decodeTransfer(nestedCanvasLocation),
-      throwsFormatExceptionWith('Canvas inside attachments namespace: attachments/Maps/Map.canvas.json'),
-    );
-    expect(nestedCanvasLocation.reads, isEmpty);
+    expect(decoded.skipped, isEmpty);
+    expect(decoded.directories, isEmpty);
+  });
 
-    final oversizedImage = _MemorySource(
-      files: {'attachments/123e4567-e89b-42d3-a456-426614174000.png': Uint8List(1)},
-      declaredSizes: {'attachments/123e4567-e89b-42d3-a456-426614174000.png': attachmentMaximumBytes + 1},
+  test('keeps only folders that hold nothing at all', () async {
+    final decoded = await decodeTransfer(
+      _MemorySource(
+        files: {
+          'Old/Plan.canvas.json': _json({'version': 1}),
+          'src/main.c': Uint8List(0),
+        },
+        directories: {'Old', 'src', 'Ideas', 'Ideas/Later', 'Pictures', 'Pictures/attachments'},
+      ),
     );
-    await expectLater(
-      decodeTransfer(oversizedImage),
-      throwsFormatExceptionWith('Attachment exceeds 40 MB: $imageReference'),
-    );
-    expect(oversizedImage.reads, isEmpty);
+    expect(decoded.directories, {'Ideas/Later'});
+  });
 
-    final oversizedDocument = _MemorySource(
-      files: {'Map.canvas.json': Uint8List(1)},
-      declaredSizes: {'Map.canvas.json': canvasDocumentMaximumBytes + 1},
-    );
-    await expectLater(
-      decodeTransfer(oversizedDocument),
-      throwsFormatExceptionWith('Canvas exceeds 100 MiB: Map.canvas.json'),
-    );
-    expect(oversizedDocument.reads, isEmpty);
-
-    final invalidImagePath = _MemorySource(files: {'attachments/not-an-image.png': Uint8List(0)});
-    await expectLater(decodeTransfer(invalidImagePath), throwsFormatExceptionWith('Invalid attachment path'));
-    expect(invalidImagePath.reads, isEmpty);
-
+  test('a listing that is damaged stops everything before a file is read', () async {
     final missingSize = _MemorySource(files: {'README': Uint8List(0)}, omitSizes: true);
     await expectLater(decodeTransfer(missingSize), throwsFormatExceptionWith('Missing transfer entry size: README'));
-    expect(missingSize.reads, isEmpty);
+    final duplicate = _MemorySource(files: {'Map.canvas.json': Uint8List(0)}, links: {'Map.canvas.json'});
+    await expectLater(
+      decodeTransfer(duplicate),
+      throwsFormatExceptionWith('Duplicate transfer path: Map.canvas.json'),
+    );
+    expect([...missingSize.reads, ...duplicate.reads], isEmpty);
   });
 
   for (final canReadAgain in [true, false]) {
@@ -385,20 +435,12 @@ void main() {
     );
   });
 
-  test('standalone source strips only the final suffix and validates its basename', () async {
+  test('standalone source strips only the final suffix', () async {
     final source = StandaloneCanvasTransferSource(
       name: 'Résumé.canvas.json.canvas.json',
       bytes: _json(_document('', 'standalone').toJson()),
     );
     expect((await source.entries()).single.path, 'Résumé.canvas.json.canvas.json');
-    expect(
-      () => StandaloneCanvasTransferSource(name: '../Map.canvas.json', bytes: Uint8List(0)),
-      throwsFormatExceptionWith('Invalid canvas filename'),
-    );
-    expect(
-      () => StandaloneCanvasTransferSource(name: '.canvas.json', bytes: Uint8List(0)),
-      throwsFormatExceptionWith('Invalid canvas path: .canvas.json'),
-    );
   });
 }
 
@@ -415,6 +457,7 @@ class _MemorySource implements TransferSource {
   _MemorySource({
     required this.files,
     this.directories = const {},
+    this.links = const {},
     this.declaredSizes = const {},
     this.omitSizes = false,
     this.canReadAgain = false,
@@ -425,6 +468,7 @@ class _MemorySource implements TransferSource {
 
   final Map<String, Uint8List> files;
   final Set<String> directories;
+  final Set<String> links;
   final Map<String, int> declaredSizes;
   final bool omitSizes;
   final List<String> reads = [];
@@ -439,6 +483,7 @@ class _MemorySource implements TransferSource {
         size: omitSizes ? null : declaredSizes[entry.key] ?? entry.value.length,
       ),
     for (final path in directories) TransferEntry(path: path, kind: TransferEntryKind.directory),
+    for (final path in links) TransferEntry(path: path, kind: TransferEntryKind.unsupported),
   ];
 
   @override

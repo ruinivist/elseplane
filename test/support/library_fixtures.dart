@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/library/canvas_import.dart';
 import 'package:elseplane/library/canvas_library.dart';
 import 'package:elseplane/library/canvas_store.dart';
 import 'package:elseplane/library/github_metadata.dart';
@@ -33,8 +34,21 @@ TransferImport testTransferImport({
   attachmentPaths: attachments.keys.toSet(),
   readAttachment: (path) async => attachments[path]!,
   directories: directories,
-  skippedCanvases: const [],
+  skipped: const [],
 );
+
+/// Imports [source] as if the person agreed to the whole plan. [meanwhile] runs between the question and the answer.
+Future<ImportPlan> importCanvases(
+  LibraryController library,
+  TransferImport source, {
+  Future<void> Function()? meanwhile,
+  GitHubDestination? destination,
+}) async {
+  final seen = await seeBeforeImport(library);
+  final plan = planImport(seen.library, (documents: source.canvases, directories: source.directories));
+  await meanwhile?.call();
+  return await applyImport(library, source, plan, seen: seen, destination: destination);
+}
 
 /// One call held open by a test. Wait for [started], then complete [release].
 class PausedCall {

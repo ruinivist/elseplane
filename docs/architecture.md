@@ -490,7 +490,8 @@ flowchart TB
   store --> idb["IndexedDbCanvasStore"]:::io --> idbd[("Browser IndexedDB")]:::io
   store --> sql["SqliteCanvasStore"]:::io --> sqld[("library.sqlite3")]:::io
 
-  lib -->|"imports"| files{{"Attachments<br/>by reference, never changes bytes"}}:::logic
+  import["applyImport"]:::logic -->|"change"| lib
+  import --> files{{"Attachments<br/>by reference, never changes bytes"}}:::logic
   clip["CanvasClipboard<br/>paste and drop"]:::logic --> files
   text["Text editor<br/>paste image"]:::view --> files
   media["Media block<br/>pick or paste file"]:::view --> files
@@ -540,12 +541,10 @@ ZIP files, GitHub and the Linux mirror share one format, defined in
 flowchart TB
   zip(["ZIP or .canvas.json"]) --> src
   repo(["GitHub repository"]) --> api["GitHubApi"]:::io --> src
-  src{{"TransferSource"}}:::io --> decode["decodeTransfer<br/>check everything"]:::logic
-  decode --> preview["previewTransferImport<br/>find overwrites"]:::logic
-  preview --> askfile["Workspace<br/>file confirm and result dialogs"]:::app
-  preview --> askgh["GitHubSync and<br/>GitHub import dialog"]:::view
-  askfile --> apply["LibraryController.importTransfer<br/>media first, then library"]:::logic
-  askgh -->|"back through Workspace"| apply
+  src{{"TransferSource"}}:::io --> decode["decodeTransfer<br/>check everything, skip odd files"]:::logic
+  decode --> plan["planImport<br/>what is added and replaced"]:::logic
+  plan --> dialog["Import dialog<br/>asks, saves and shows the result"]:::view
+  dialog --> apply["applyImport<br/>media first, then library"]:::logic
   apply -->|"open canvas was replaced"| newed["Workspace creates<br/>a new EditorSession"]:::app
 
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
@@ -554,6 +553,10 @@ flowchart TB
   classDef data fill:#fef3c7,stroke:#d97706,color:#451a03
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
+
+Files and GitHub share one [import dialog](../lib/library/widgets/import_dialog.dart), which
+`Workspace` opens. `planImport` is the only merge. It runs for the question and again on the
+latest list when `applyImport` saves. `GitHubSync` only hands out the source.
 
 ### Going out
 
@@ -620,9 +623,8 @@ These are observations to discuss, not decisions. The largest come first.
 | --- | --- | --- |
 | 1 | `CanvasView` passes about 30 callbacks to input, shortcuts and clipboard. | Which of them can input and the clipboard ask for directly? |
 | 2 | Each element type is handled in 9 to 15 files outside its folder. | What should an element folder own, and what must stay central? |
-| 3 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
-| 4 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
-| 5 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
+| 3 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
+| 4 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 
 The [editor modularity research](research/editor-input-and-command-modularity.md)
 goes deeper on items 1 and 2 and suggests small steps.

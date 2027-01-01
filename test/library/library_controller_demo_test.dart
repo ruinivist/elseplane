@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachments.dart';
 import 'package:elseplane/canvas/document/canvas_document.dart';
+import 'package:elseplane/library/canvas_import.dart';
 import 'package:elseplane/library/library_controller.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:elseplane/project/canvas_transfer_zip.dart';
@@ -40,11 +41,11 @@ void main() {
   });
 
   test('creates and opens uniquely named demos with exact image keys', () async {
-    await controller.createDemo();
+    await createDemo(controller);
     expect(controller.openPath, 'Demo.canvas.json');
     expect(attachments.writes, [_demoImagePath]);
 
-    await controller.createDemo();
+    await createDemo(controller);
     expect(controller.openPath, 'Demo 2.canvas.json');
     expect(store.library.canvases.map((file) => file.name), ['Untitled', 'Demo', 'Demo 2']);
     expect(controller.document.elements.whereType<MediaElementData>().single.url, _demoImagePath);
@@ -57,7 +58,7 @@ void main() {
     final before = controller.library;
     attachments.failWrite = (_) => true;
 
-    await expectLater(controller.createDemo(), throwsA(anything));
+    await expectLater(createDemo(controller), throwsA(anything));
 
     expect(controller.library, same(before));
     expect(store.writes, isEmpty);
@@ -69,7 +70,7 @@ void main() {
     final before = controller.library;
     store.failSaves = true;
 
-    await expectLater(controller.createDemo(), throwsStateError);
+    await expectLater(createDemo(controller), throwsStateError);
 
     expect(controller.library, same(before));
     expect(store.writes, hasLength(1));

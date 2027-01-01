@@ -48,7 +48,7 @@ imports. The library does not import GitHub networking.
 
 App composition in `Workspace` connects the GitHub feature and the local file
 boundary. `Workspace` owns the editor lifetime and blocks canvas input. The
-feature calls Workspace through input-blocking and import callbacks; it does not
+feature calls Workspace to block input and to open the import dialog; it does not
 import the app or `Workspace`.
 `LibraryController` owns the open canvas, its unsaved work and local attachment
 writes. `CanvasStore` owns everything that is saved. The controller uses the shared codec contracts for import and export. There is no second mutable
@@ -62,7 +62,7 @@ flowchart LR
   App[App composition] --> W["Workspace<br/>editor + input block"]
   W --> F[GitHub feature UI]
   W --> B[Local file + ZIP boundary]
-  F --> L["LibraryController<br/>open canvas + merge"]
+  F --> L["Library<br/>open canvas + import"]
   F --> C
   F --> G["GitHub transport<br/>network + session"]
   L --> C[Shared transfer codec]
@@ -75,7 +75,7 @@ flowchart LR
   B -. consumes .-> T
   G -. consumes .-> T
   L --> P[CanvasStore]
-  F -. "input block and import callbacks" .-> W
+  F -. "input block and import dialog" .-> W
 ```
 
 Solid arrows show imports or composition. Dashed arrows show an implementation
@@ -116,8 +116,8 @@ final class TransferImport {
   final Map<String, CanvasDocument> canvases; // keyed by document root path
   final Set<String> attachmentPaths; // available, checked and used by canvases
   final Future<Uint8List> Function(String path) readAttachment; // bytes are not image-decoded
-  final Set<String> directories; // explorer folders, excluding attachment/metadata directories
-  final List<TransferIssue> skippedCanvases;
+  final Set<String> directories; // folders that the source names and that hold nothing at all
+  final List<TransferIssue> skipped;
 }
 
 final class TransferIssue {
@@ -129,48 +129,24 @@ Future<TransferTree> encodeTransfer(TransferCanvases canvases, Attachments attac
 
 Future<TransferImport> decodeTransfer(TransferSource source);
 
-final class TransferImportResult {
-  final List<TransferIssue> skippedCanvases;
-  final bool metadataSaved;
-  final TransferFailure? failure;
-}
-
-enum TransferFailureStage { preparation, imageWrite, publication }
-
-final class TransferFailure {
-  final String? path;
-  final String reason; // sanitized
-  final TransferFailureStage stage;
+/// Shown to the person as it is. `GitHubApiException` is one.
+class TransferException implements Exception {
+  final String message;
 }
 ```
 
-The transfer coordinator and `LibraryController.importTransfer` use this one
-report for operational outcomes. The controller returns it with an optional
-failure, including when an apply operation fails. Codec, adapter,
-and preview operations may raise their existing validation, I/O, or network
-errors; the coordinator catches expected operational failures and converts them
-to the same report, retaining skipped-canvas issues when known. Do not add a
-second exception-wrapper protocol or broadly catch programmer defects as invalid
-input. Prompt cancellation happens before apply. The coordinator may return the
-same report with the candidate's skipped issues, false
-`metadataSaved`, and no failure; the user interface knows the choice, so the
-report needs no outcome or cancellation field.
-
-`TransferFailure.path` is optional. For `imageWrite`, it is the tree path of the
-image that could not be stored. Preparation failures
-may identify an invalid or conflicting input path. Publication failures cover a
-canvas that would be replaced without confirmation or a metadata-save failure. Imported canvas
-and folder summaries come from the candidate only when `metadataSaved` is true.
+Any step may fail with an ordinary validation, I/O, network or store error. The import
+dialog catches them all and ends in its result. It shows the message of a
+`FormatException` or `TransferException` and a fixed text for everything else.
 
 Maps, sets, and report lists are unmodifiable copies; byte arrays are copied and
 treated as immutable. `CanvasLibrary` chooses what an export holds: the open canvas
 with the folders above it, or every canvas and folder. `encodeTransfer` takes those
 paths and documents and never reads the library.
 `decodeTransfer` scans one source root. It reports malformed documents through
-`skippedCanvases` and never creates document values for them. Attachment
+`skipped` and never creates document values for them. Attachment
 discovery derives missing references from valid documents; no duplicate
-missing-reference list is stored. `importTransfer` returns a
-`TransferImportResult` rather than `void`. Use fixed, sanitized issue reasons such as `Invalid JSON` or
+missing-reference list is stored. Use fixed, sanitized issue reasons such as `Invalid JSON` or
 `Unsupported canvas schema`; never include document contents or raw parser
 messages.
 
@@ -178,8 +154,8 @@ messages.
 flowchart LR
   Source[TransferSource] --> Decode[decodeTransfer]
   Decode --> Import[TransferImport]
-  Import --> Preview[previewTransferImport]
-  Preview --> Merge[TransferMerge]
+  Import --> Plan[planImport]
+  Plan --> Apply[applyImport]
   Library[Captured CanvasLibrary] --> Canvases[TransferCanvases]
   Canvases --> Encode[encodeTransfer]
   Encode --> Tree[TransferTree]
@@ -187,7 +163,7 @@ flowchart LR
 ```
 
 This shows value flow, not adapter imports: sources feed decoding, the library
-controller previews and merges decoded candidates, and captured library values
+library plans and applies decoded candidates, and captured library values
 encode to a tree for the selected transport.
 
 Tree paths include each canvas's full parent path. A reference such as
@@ -204,20 +180,20 @@ fail export. Available bytes, including corrupt image content, are copied
 unchanged after path and byte-limit checks. Upload validation remains unchanged
 outside transfers.
 
-Before any import write, validate all source entry paths and kinds, exact
-duplicate paths, file/directory prefixes, local hierarchy conflicts, and
-[size limits](../specs/size-limits.md). Paths differing only by case remain distinct. ZIP input must pass
+Before any import write, check all source entries. `decodeTransfer` skips and lists
+[odd files](../specs/folder-based-canvas-transfers.md#skipped-files), and a duplicate path stops
+the import. Paths differing only by case remain distinct. ZIP input must pass
 declared and actual size checks, CRCs, and bounded inflation. Read or network
 failures are not document parse errors and must fail preparation rather than
 becoming skipped canvases. Decode every supported canvas before writes. Skip
-only invalid UTF-8, JSON, or document schema, recording a
+documents with invalid UTF-8, JSON, or schema, recording a
 `TransferIssue(path, sanitizedReason)`; an unknown schema
 version is also skipped. Do not load invalid document state or offer overwrite
 for a skipped document.
 
 Validate recognized image paths and sizes, and verify archive integrity, without
 decoding or sniffing image content. The codec may read image entries that will
-not be stored. The controller stores available bytes only when a valid imported
+not be stored. `applyImport` stores available bytes only when a valid imported
 canvas references them. Unreferenced images and images referenced only by skipped
 canvases are not stored. Missing bytes preserve the reference, which shows the
 stored file if there is one. If a name already holds other bytes, the new file
@@ -240,9 +216,10 @@ local ZIP exports; the ZIP adapter exposes archive entries through
 
 The path rules live in [portable_paths.dart](../../lib/project/portable_paths.dart)
 and apply to every adapter, share links and the library. The source root is
-implicit; entry paths are relative and literal. Reject absolute paths, empty,
-`.` or `..` segments, backslashes, controls, exact duplicate paths,
-file/directory prefix conflicts, symbolic links, and unsupported Git objects.
+implicit; entry paths are relative and literal. Exports refuse absolute paths, empty,
+`.` or `..` segments, backslashes, controls, duplicates and file/directory prefix
+conflicts. Imports refuse duplicates and skip the rest, like symbolic links and
+unsupported Git objects.
 Do not URL-decode, normalize Unicode, trim names, or repair a conflicting path.
 A path's case is significant: `School/Map.canvas.json` and
 `school/Map.canvas.json` are different entries. Case-insensitive filesystems
@@ -251,23 +228,23 @@ collapse case-distinct paths. The design does not add an alternate export naming
 mechanism.
 A canvas filename loses exactly one final `.canvas.json` suffix; an empty name
 after stripping is invalid. A file name collision with the synthetic suffix,
-or a file/folder prefix collision, is structural and fails with its path.
+or a file/folder prefix collision, skips one of the two.
 
 The library is stricter than a portable tree in two ways. A canvas and a folder in
 the same place need different names, and each name must be a valid path by itself,
-so a nested `Plan: B` is refused. An import that breaks either rule stops before
-anything is written.
+so a nested `Plan: B` is refused. An import skips what breaks either rule:
+`decodeTransfer` checks each name, and `planImport` finds names that clash.
 
 Sibling local names follow `CanvasLibrary.nameError` case-sensitive matching;
 only an exact sibling spelling is reused or rejected as a duplicate.
 The serialized canvas filename adds `.canvas.json` to the full canvas name;
 this can collide with an ordinary folder or file name even when the source
 library names differ. For example, `Foo.canvas.json` as a folder conflicts with
-the serialized path of a canvas named `Foo`. Such a collision is reported,
+the serialized path of a canvas named `Foo`. One of the two is skipped and listed,
 never silently suffixed.
 Reserve folder names `attachments` and `.git` literally and case-sensitively.
-Reject those names when creating, renaming, or moving an explorer folder, and
-reject an input tree that would create either as an explorer folder. Report an
+Reject those names when creating, renaming, or moving an explorer folder. An import
+never creates either as an explorer folder. Report an
 export collision with its path; do not escape or rename it. Case variants such
 as `Attachments` remain valid. These restrictions apply to folder segments, not
 canvas title text: a canvas may be named `attachments` or `.git` if its
@@ -275,124 +252,73 @@ serialized file path does not collide.
 
 Unrelated regular files are ignored, including repository `README` and
 `.gitignore`. Exclude normal `.git` metadata from ZIP and GitHub input discovery;
-it is not an error and never becomes an explorer folder. ZIP entry path, kind,
-and size checks still apply before ignoring metadata payloads. The reserved
-`attachments` namespace contains image paths, not explorer folders.
-Recognized image paths and sizes are checked even when no document references
-them; image contents are not decoded. Only available bytes referenced by valid
+it is not an error and never becomes an explorer folder. The reserved
+`attachments` namespace contains image paths, not explorer folders. Only available bytes referenced by valid
 documents are written into OPFS; unreferenced files and files referenced only by
 skipped documents do not create or change local attachments.
-`TransferImport.directories` contains only explorer folders;
-attachment-storage and Git-metadata directories never become explorer entries.
-A canvas file inside the reserved attachment namespace is a format error, not a
-canvas under an explorer folder named `attachments`. A serialized canvas
-file/folder collision fails with the offending path, never with automatic
-escaping or renaming.
+Attachment-storage and Git-metadata directories never become explorer entries.
 Empty explorer directories survive in ZIP transfers. GitHub cannot store them;
 do not invent `.gitkeep` or other synthetic files.
 
 ## Preflight and best-effort local merge
 
-`LibraryController` owns two concrete operations:
+[canvas_import.dart](../../lib/library/canvas_import.dart) holds two plain functions:
 
 ```dart
-Future<TransferMerge> previewTransferImport(TransferImport candidate);
+ImportPlan planImport(CanvasLibrary library, TransferCanvases candidate, {GitHubDestination? destination});
 
-Future<TransferImportResult> importTransfer(TransferMerge merge, {GitHubDestination? githubDestination});
-
-final class TransferMerge {
-  final TransferImport candidate;
-  final Map<String, ReplacedCanvas> overwrites; // ID and stored text by path, which need confirmation
-}
+Future<ImportPlan> applyImport(
+  LibraryController library,
+  TransferImport source,
+  ImportPlan plan, {
+  required SeenLibrary seen,
+  GitHubDestination? destination,
+});
 ```
 
-Codec preparation validates all source paths, kinds, exact duplicate and
-prefix conflicts, size limits, and the integrity of every ZIP entry a canvas uses before any import
-write. It reads data separately from document parsing so source read, network,
-archive, size, and path failures fail preparation rather than becoming skipped
-canvases. These errors remain ordinary validation, I/O, or network errors at the
-codec and adapter boundaries. The transfer coordinator catches expected
-operational errors and returns a `TransferImportResult` with a preparation-stage
-failure; it does not add a custom thrown wrapper or broadly turn programming
-defects into bad input. Every supported document is decoded before writes.
-Invalid UTF-8, JSON, or document schema skips that document with a
-`TransferIssue(path, sanitizedReason)`; it never enters the candidate library or
-gets an overwrite prompt. Transfer image entries receive path, integrity, and
-byte-size checks, not content decoding.
+`planImport` is the only merge. It is pure: from a file list and the candidate it returns the
+new list, the ID of each canvas by path, which canvases get replaced, and what doesn't fit
+because a canvas and a folder have the same name. The dialog runs it on the list that the person
+sees. `applyImport` runs it again on the latest list inside the store change. If that would
+replace a canvas that was not confirmed, including another one that now has a confirmed path or
+newer work saved in another window, it throws `CanvasChanged`, and the dialog asks again. Other
+changes since the question don't matter, because the merge keeps them.
 
-Preview is read-only and runs after the open canvas is saved. It computes full-path canvas collisions and local hierarchy
-conflicts. A file/folder or path-prefix conflict fails preview with the
-conflicting paths before confirmation. Existing valid canvas collisions are
-returned together in `TransferMerge.overwrites`. If there are any, show
-one dialog listing every colliding full path, with **Overwrite and import** and
-**Cancel**. Do not ask per canvas or ask separately about images. With no collisions, do not
-show a dialog. Cancel aborts with zero import writes. Apply
-merges the candidate again, inside the store change, into the
-latest list. If that would replace a canvas that was not confirmed, including another one that now has a confirmed path or newer work saved in another window, it returns a
-publication-stage failure and leaves stored files in place; it does not trigger
-cleanup or recalculation of overwrite choices. Other changes since the preview do
-not matter, because the merge keeps them.
-
-The transfer sequence is:
+The open [dialog](../../lib/library/widgets/import_dialog.dart) is the import. Its state holds the
+phase, and closing it stops the work at the next check. `GitHubSync` hands out the source and
+stays busy until the dialog is closed. The only thing the two sources do differently is that
+GitHub always asks, reads eight files at once and records baselines.
 
 ```mermaid
 sequenceDiagram
   participant W as Workspace
-  participant B as Local file picker and ZIP adapter
+  participant D as Import dialog
   participant S as Transfer source and codec
-  participant U as UI confirmation
-  participant L as LibraryController
+  participant I as applyImport
   participant A as Attachments
-  participant P as CanvasStore
-  W->>B: Open picker for `.canvas.json` or ZIP
-  alt Picker canceled
-    B-->>W: cancel; no source read or import writes
-  else File selected
-    B-->>W: selected file
-    W->>S: read and validate complete source
-    S-->>W: immutable TransferImport
-    W->>L: previewTransferImport(candidate)
-    L-->>W: collisions
-    W->>U: if collisions, show one list and confirm/cancel; otherwise skip
-    alt User cancels the dialog
-      W-->>W: no apply; zero import writes; retain skipped issues
-    else User confirms or no dialog was needed
-      W->>W: block canvas input
-      W->>L: importTransfer(preview)
-      L->>L: end the open field and save the open canvas
-      L->>A: store referenced bytes in path order
-      A-->>L: references used
-      alt first image write fails
-        L-->>W: imageWrite failure; stored files remain
-      else all image writes succeed
-        L->>P: merge into the latest list and write it in one change
-        alt an unconfirmed canvas would be replaced, or the write fails
-          P-->>L: failure; the saved library is unchanged
-          L-->>W: publication failure; stored files remain
-        else saved
-          P-->>L: new list, and the open canvas if it was replaced
-          L-->>W: result; notify through lifetime guards
-        end
-      end
-    end
+  participant L as LibraryController
+  W->>D: open with a picked file, or for GitHubSync
+  D->>S: read and check everything
+  S-->>D: TransferImport
+  D->>L: save the open canvas, see the library
+  D->>D: planImport, and ask if needed
+  D->>W: block canvas input, hold back closing
+  D->>I: apply the plan
+  I->>L: save the open canvas
+  I->>A: store the pictures of the planned canvases in path order
+  I->>L: change: planImport on the latest list, written at once
+  alt other canvases would be replaced
+    I-->>D: CanvasChanged, so ask again
+  else a write fails
+    I-->>D: the reason. The library is unchanged
+  else saved
+    I-->>D: what was imported and skipped
   end
-  W->>W: unblock canvas input in finally
+  W->>W: unblock canvas input
 ```
 
-The first failed write stops the sequence, and its path is in
-`TransferFailure.path`. Do not remove files that were stored, and do not save
-metadata after a failed write. A failed library change also leaves the stored files, and the saved library stays
-unchanged.
-Files that canvases already use never change.
-
-`TransferImportResult` contains only skipped-canvas issues, `metadataSaved`, and an
-optional `TransferFailure` with `path`, sanitized `reason`, and `stage`. A
-preparation failure can identify an invalid or conflicting input path; a
-publication failure covers a canvas that would be replaced without confirmation, or
-a failed write. Cancellation is already known to the user interface and does not add an
-outcome enum. `metadataSaved` is true only after the store save completes. Show
-imported canvas or folder summaries from the candidate only when it is true. An
-empty-folder addition is a metadata change and can be saved by itself.
+The first failed picture stops the sequence, and the result names its path. Files that were
+stored stay, and files that canvases already use never change.
 
 Keep local extras, the saved GitHub destination, and retained history
 attachments. Portable transfers supply no local IDs or GitHub metadata.

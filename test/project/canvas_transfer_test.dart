@@ -22,26 +22,10 @@ void main() {
       attachmentPaths: {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png'},
       readAttachment: (_) async => Uint8List(0),
       directories: {'Projects'},
-      skippedCanvases: const [TransferIssue(path: 'Skipped.canvas.json', reason: 'Invalid JSON')],
+      skipped: const [TransferIssue(path: 'Skipped.canvas.json', reason: 'Invalid JSON')],
     );
     expect(candidate.attachmentPaths.clear, throwsUnsupportedError);
-    expect(candidate.skippedCanvases.clear, throwsUnsupportedError);
-
-    final merge = TransferMerge(
-      candidate: candidate,
-      overwrites: {'Projects/Map.canvas.json': (id: 'map', text: null)},
-    );
-    expect(merge.overwrites.clear, throwsUnsupportedError);
-    final result = TransferImportResult(
-      skippedCanvases: candidate.skippedCanvases,
-      metadataSaved: false,
-      failure: const TransferFailure(
-        path: 'Projects/attachments/image.png',
-        reason: 'Write failed',
-        stage: TransferFailureStage.imageWrite,
-      ),
-    );
-    expect(result.skippedCanvases.clear, throwsUnsupportedError);
+    expect(candidate.skipped.clear, throwsUnsupportedError);
   });
 
   test('an export tree refuses stray files and oversized attachments', () {

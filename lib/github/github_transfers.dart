@@ -131,7 +131,9 @@ final class _GitHubTransferSource implements TransferSource {
       PortableFileKind.attachment => attachmentMaximumBytes,
       PortableFileKind.other => null,
     };
-    if (entry == null || size == null || maximumBytes == null) invalidGitHubData('Unsupported GitHub transfer read');
+    if (entry == null || !entry.isRegularFile || size == null || maximumBytes == null) {
+      invalidGitHubData('Unsupported GitHub transfer read');
+    }
     if (size > maximumBytes) invalidGitHubData('File exceeds its size limit: $path');
     return await _reads.putIfAbsent(entry.blobId, () => _branch._readBlob(entry, size));
   }
@@ -142,25 +144,20 @@ List<TransferEntry> _transferEntries(Iterable<_TreeEntry> files) {
   final sizes = <String, int>{};
   for (final entry in files) {
     final size = entry.size;
-    try {
-      validatePortablePath(entry.path);
-    } on FormatException {
-      invalidGitHubData('Invalid GitHub tree path');
-    }
     if (entry.isDirectory) {
       if (size != null && size != 0) invalidGitHubData('Invalid GitHub tree directory metadata');
       result.add(TransferEntry(path: entry.path, kind: TransferEntryKind.directory, size: size));
       continue;
     }
-    if (!entry.isRegularFile) invalidGitHubData('Unsupported Git object: ${entry.path}');
+    if (!entry.isRegularFile) {
+      result.add(TransferEntry(path: entry.path, kind: TransferEntryKind.unsupported));
+      continue;
+    }
     if (size == null) {
       if (!entry.path.split('/').contains('.git')) {
         invalidGitHubData('GitHub did not declare a size for ${entry.path}');
       }
     } else {
-      if (size > canvasDocumentMaximumBytes) {
-        invalidGitHubData("File exceeds GitHub's 100 MiB blob limit: ${entry.path}");
-      }
       if (sizes.putIfAbsent(entry.blobId, () => size) != size) {
         invalidGitHubData('GitHub returned inconsistent sizes for the same blob');
       }

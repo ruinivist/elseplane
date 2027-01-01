@@ -3,7 +3,6 @@
 
 import 'dart:async';
 
-import 'package:elseplane/github/github_import_dialog.dart';
 import 'package:elseplane/github/github_sync.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/ui/common/inline_status.dart';
@@ -27,7 +26,6 @@ class GitHubSyncSettings extends StatefulWidget {
 
 class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
   final _manageAccessFocus = FocusNode(debugLabel: 'Manage GitHub access');
-  var _importDialogOpen = false;
   GitHubSync get _sync => widget.sync;
 
   @override
@@ -87,7 +85,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
               child: const Text('Connect GitHub'),
             ),
           for (final error in {session.error, session.discoveryError, _sync.message}.nonNulls) InlineStatus(error),
-          if (!_importDialogOpen && (_sync.progress != null || session.busy)) ...[
+          if (_sync.progress != null || session.busy) ...[
             InlineStatus(
               _sync.progress ?? (session.discoveryLoading ? 'Checking repository access…' : 'Checking GitHub session…'),
               error: false,
@@ -177,7 +175,7 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
           _manageAccessMenu(context),
         FilledButton(
           key: const ValueKey('github-import'),
-          onPressed: disabled || !_sync.canImport ? null : () => unawaited(_openImportDialog()),
+          onPressed: disabled || !_sync.canImport ? null : () => unawaited(_sync.import()),
           child: const Text('Import from GitHub'),
         ),
       ],
@@ -239,17 +237,5 @@ class _GitHubSyncSettingsState extends State<GitHubSyncSettings> {
         );
       },
     );
-  }
-
-  Future<void> _openImportDialog() async {
-    final attempt = _sync.startImport();
-    if (attempt == null) return;
-    setState(() => _importDialogOpen = true);
-    try {
-      await showGitHubImportDialog(context, sync: _sync, attempt: attempt);
-    } finally {
-      _sync.closeImport(attempt);
-      if (mounted) setState(() => _importDialogOpen = false);
-    }
   }
 }
