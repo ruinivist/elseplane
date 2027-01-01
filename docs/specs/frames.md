@@ -23,7 +23,7 @@ the single grouping concept in v1.
   New frames, and the preview while drawing one, use the Default preset. The
   color follows the canvas [Appearance](interaction-model.md#appearance) rules.
 - Its title header is a rounded tab flush with the top-left corner, sharing the
-  [block title tab](../../lib/canvas/editor/widgets/block_title_tab.dart)
+  [block title tab](../../lib/canvas/widgets/block_title_tab.dart)
   (`34px` tall, `minWidth: 76`, `maxWidth: frame.width`, `Untitled` placeholder
   when blank) with code blocks for sizing, typography, and editing. Its seamless
   border matches the frame's border (frame color, accent and `2px` when

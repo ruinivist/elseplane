@@ -36,7 +36,7 @@ Idle callbacks were also about 16.7 ms apart. The browser trace showed longer ma
 ## Other candidates, not yet timed
 
 - **Grid layout and paint on pan.** Each pan update rebuilds the positioned-child list, runs parent layout, and walks the mounted children to paint. This can touch nearly every object at overview zoom. It does not mean every card is rebuilt from scratch or every child reruns its own layout.
-- **Image rendering.** [Image blocks](../../lib/canvas/editor/elements/media/media_element_view.dart) request offscreen layers for anti-aliased clips. The 31 PNGs contain 36.5 million source pixels, but together draw roughly 0.21 million square CSS pixels at 10%. Decode and memory costs may affect opening the canvas; the warm pan did not isolate clipping or texture costs.
+- **Image rendering.** [Image blocks](../../lib/canvas/elements/media/media_element_view.dart) request offscreen layers for anti-aliased clips. The 31 PNGs contain 36.5 million source pixels, but together draw roughly 0.21 million square CSS pixels at 10%. Decode and memory costs may affect opening the canvas; the warm pan did not isolate clipping or texture costs.
 - **Media overlays.** The same media view keeps a layout-aware overlay portal open even when its controls are hidden. Up to 56 mounted media items can contribute work during a pan. The cost has not been measured separately.
 
 ## Selective blur and zoom

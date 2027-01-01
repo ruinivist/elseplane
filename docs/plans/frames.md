@@ -21,7 +21,7 @@ automatic layout, Find indexing or runtime migration.
   [selective glass](../specs/selective-canvas-glass.md), ownership and editor
   lifecycles. Also fix the v10 wording in
   [viewport restoration](../specs/canvas-viewport-restoration.md) and the
-  element list in the local [presentation guidance](../../lib/canvas/editor/elements/AGENTS.md).
+  element list in the local [presentation guidance](../../lib/canvas/elements/AGENTS.md).
   Preserve the default viewport when absent.
 
 Keep these distinctions explicit in the contracts and tests.
@@ -126,8 +126,8 @@ view dispatch in stage 2 before running the widget suites.
   Select and activates the frame in the placement operation. Use the existing
   default canvas color. Keep touch navigation with the grid.
 - [x] Add these files under `editor/elements/frame/` following the local
-  [element](../../lib/canvas/editor/elements/AGENTS.md) and
-  [tool](../../lib/canvas/editor/gestures/AGENTS.md) rules.
+  [element](../../lib/canvas/elements/AGENTS.md) and
+  [tool](../../lib/canvas/input/gestures/AGENTS.md) rules.
 
   | File | Responsibility |
   | --- | --- |

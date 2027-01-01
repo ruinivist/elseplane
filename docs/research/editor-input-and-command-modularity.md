@@ -16,7 +16,7 @@ Assessed why adding object duplication (`Ctrl/Cmd+D` and `Alt/Option`-drag) touc
 ### 2. Concrete sources of friction
 
 1. **Every element hand-assembles the movement protocol.**
-   [CanvasView](../../lib/canvas/editor/canvas_view.dart) threads independent `onMove`, `onChangeEnd`, and `onControlPointerDown` callbacks to each element view:
+   [CanvasView](../../lib/canvas/view/canvas_view.dart) threads independent `onMove`, `onChangeEnd`, and `onControlPointerDown` callbacks to each element view:
    - `TextMarkdownPreview` (`text_markdown_preview.dart:118`), `ShapeElementView` (`shape_element_view.dart:130`), `FrameElementView` (`frame_element_view.dart:141`), `PenElementView` (`pen_element_view.dart:57`), and `MediaElementView` (`media_element_view.dart:410, 662`) each repeat pointer-delta tracking via `onPanUpdate`.
    - `CodeElementView` (`code_element_view.dart:79`) tracks raw pointers to preserve native text selection.
    - `ElementTransformControls` (`element_transform_controls.dart:59`) and `media-panel-drag-strip` (`media_element_view.dart:630-653`) independently assemble immediate `canvasDragGestures` recognizers.

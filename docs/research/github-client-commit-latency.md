@@ -9,7 +9,7 @@ Source and documentation review of Elseplane's browser-to-GitHub sync flow:
 - Implementation: [github_api.dart](../../lib/github/github_api.dart),
   [github_controller.dart](../../lib/github/github_controller.dart),
   [github_sync.dart](../../lib/github/github_sync.dart),
-  [canvas_transfer.dart](../../lib/library/transfer/canvas_transfer.dart), and
+  [canvas_transfer.dart](../../lib/project/canvas_transfer.dart), and
   [workspace.dart](../../lib/app/workspace.dart).
 - Contracts and decisions:
   [folder-based canvas transfers](../specs/folder-based-canvas-transfers.md#github-checkpoints),
@@ -108,7 +108,7 @@ Notes on current implementation:
 - **Import reads unreferenced attachments:** `decodeTransfer` downloads every
   `.canvas.json` and `attachments/*` file in the repository and filters
   `referencedImages` only afterward
-  ([canvas_transfer.dart:262-325](../../lib/library/transfer/canvas_transfer.dart#L262-L325)).
+  ([canvas_transfer.dart:262-325](../../lib/project/canvas_transfer.dart#L262-L325)).
 
 ### Baseline commit sequence (`cbeca8c`, 10 RTTs for a text-only edit)
 

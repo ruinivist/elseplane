@@ -335,8 +335,8 @@ its Markdown in the code font, as Text does.
 - Remove the "not built yet" notes from the interaction model, frames, Find and the
   documentation map. Check that nothing old is left in the [architecture map](../architecture.md), the
   [ownership doc](../arch/ownership.md), the
-  [gesture guide](../../lib/canvas/editor/gestures/AGENTS.md) and the
-  [element guide](../../lib/canvas/editor/elements/AGENTS.md).
+  [gesture guide](../../lib/canvas/input/gestures/AGENTS.md) and the
+  [element guide](../../lib/canvas/elements/AGENTS.md).
 - Remove fixed entries from the [backlog](../backlog.md): Markdown
   in shape labels, rotated text that shifts, and Arrange and Delete controls. Recheck
   "controls act after an interrupted press".

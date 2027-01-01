@@ -21,7 +21,7 @@ Locations: [select.dart](../../lib/ui/common/select.dart), lines 66–96 and 192
 
 ### 2. Arrange and Delete bypass themed buttons entirely
 
-Locations: [element_transform_controls.dart](../../lib/canvas/editor/widgets/element_transform_controls.dart), lines 79–124; [canvas_view.dart](../../lib/canvas/editor/canvas_view.dart), lines 445–448 and 1114–1123.
+Locations: [element_transform_controls.dart](../../lib/canvas/view/element_transform_controls.dart), lines 79–124; [canvas_view.dart](../../lib/canvas/view/canvas_view.dart), lines 445–448 and 1114–1123.
 
 - **What this is:** These two click actions use `MouseRegion`, `GestureDetector`, and manually colored icons instead of buttons.
 - **Problem:** Hover and press produce no shared button feedback. Tab cannot reach either action, so Enter and Space cannot activate them, unlike toolbar and settings actions.
@@ -50,7 +50,7 @@ Locations: [select.dart](../../lib/ui/common/select.dart), lines 121–141; comp
 
 ### 5. Selection borders override keyboard focus borders
 
-Locations: [color_picker.dart](../../lib/ui/common/color_picker.dart), lines 57–65; [shape_tool_settings.dart](../../lib/canvas/editor/elements/shape/shape_tool_settings.dart), lines 89–97.
+Locations: [color_picker.dart](../../lib/ui/common/color_picker.dart), lines 57–65; [shape_tool_settings.dart](../../lib/canvas/elements/shape/shape_tool_settings.dart), lines 89–97.
 
 - **What this is:** Color swatches and No fill assign a fixed `side` based only on selection.
 - **Problem:** That border replaces the theme's state-aware focus border. An unselected focused control keeps a transparent border, while a selected unfocused control displays the same ring color used for focus. The inherited focus background still works; focus feedback is reduced, not completely absent.
@@ -59,7 +59,7 @@ Locations: [color_picker.dart](../../lib/ui/common/color_picker.dart), lines 57�
 
 ### 6. Canvas title and Settings navigation recreate partial button states
 
-Locations: [canvas_title.dart](../../lib/library/widgets/canvas_title.dart), lines 69–78; [settings_dialog.dart](../../lib/settings/settings_dialog.dart), lines 267–275.
+Locations: [canvas_title.dart](../../lib/ui/common/canvas_title.dart), lines 69–78; [settings_dialog.dart](../../lib/settings/settings_dialog.dart), lines 267–275.
 
 - **What this is:** Both click actions use `InkWell` directly and bypass the theme's button styles.
 - **Problem:** Canvas title uses the global focus color as a filled highlight instead of the shared focus outline. Settings navigation locally specifies a focus fill without that outline. Both leave the pressed highlight to Flutter's default `highlightColor`; setting `splashColor` does not set the pressed highlight, and the app disables splashes with `NoSplash`.
@@ -70,7 +70,7 @@ Locations: [canvas_title.dart](../../lib/library/widgets/canvas_title.dart), lin
 
 ### 7. Some panels omit the shared smooth pointer scrolling
 
-Locations: [settings_dialog.dart](../../lib/settings/settings_dialog.dart), lines 166–169 and 185–202; [surface_dialog.dart](../../lib/ui/common/surface_dialog.dart), line 51; [canvas_chrome.dart](../../lib/canvas/editor/widgets/canvas_chrome.dart), lines 45–49.
+Locations: [settings_dialog.dart](../../lib/settings/settings_dialog.dart), lines 166–169 and 185–202; [surface_dialog.dart](../../lib/ui/common/surface_dialog.dart), line 51; [canvas_chrome.dart](../../lib/app/canvas_chrome.dart), lines 45–49.
 
 - **What this is:** Settings, confirmation content, and the title's horizontal overflow use bare `SingleChildScrollView` widgets.
 - **Problem:** When dialog content overflows a short viewport, wheel scrolling uses Flutter's default behavior. An overflowing canvas title has the same difference with Shift + mouse wheel or horizontal wheel input. File-picker rows, menu content, and tool options use the installed `scroll_animator` pattern. Project guidance requires `scroll_animator` 0.3.0 with `ChromiumEaseInOut`.

@@ -1,7 +1,6 @@
 # Architecture map
 
-Status: snapshot of the code on 2026-12-28 after the
-[Provider migration](adr/0015-provider-for-shared-widget-state.md)
+Status: snapshot of the code on 2027-01-01
 
 This page shows how the code is wired today, so we can discuss a cleaner design.
 It is not the contract. The rules live in [Architecture](arch/README.md) and
@@ -13,7 +12,7 @@ Read it top to bottom the first time. Each section zooms in one step.
 1. [The whole app](#1-the-whole-app)
 2. [What lives how long](#2-what-lives-how-long)
 3. [The saved data](#3-the-saved-data)
-4. [Inside the editor](#4-inside-the-editor)
+4. [Inside the canvas](#4-inside-the-canvas)
 5. [How an edit happens](#5-how-an-edit-happens)
 6. [Saving](#6-saving)
 7. [Import, export and sync](#7-import-export-and-sync)
@@ -39,17 +38,17 @@ flowchart LR
 
 ## 1. The whole app
 
-An arrow means "imports". Red dashed arrows are the editor reaching into other
-features. Everything that draws UI also imports `theme/` and `ui/common/`; those
+An arrow means "imports". The red dashed arrow closes a loop. Everything that draws UI also imports `theme/` and `ui/common/`; those
 arrows are left out.
 
 ```mermaid
 flowchart TB
   app["<b>app/</b><br/>startup, Workspace, platform choice"]:::app
-  editor["<b>canvas/editor/</b><br/>everything about the open canvas"]:::view
+  editor["<b>canvas/</b><br/>session, input, elements, view<br/>everything about the open canvas"]:::view
   github["<b>github/</b><br/>web sync, share links"]:::logic
   publishing["<b>publishing/</b><br/>Linux folder mirror and Git"]:::logic
-  library["<b>library/</b><br/>files, folders, save queue, transfers"]:::logic
+  library["<b>library/</b><br/>files, folders, save queue"]:::logic
+  project["<b>project/</b><br/>portable file tree, JSON and ZIP"]:::logic
   settings["<b>settings/</b><br/>settings dialog"]:::view
   geometry["<b>canvas/geometry/</b><br/>bounds, paths, hit tests"]:::logic
   document["<b>canvas/document/</b><br/>saved canvas values and JSON"]:::data
@@ -58,21 +57,22 @@ flowchart TB
   app --> editor
   app --> github
   app --> publishing
+  app --> settings
   app --> library
   github --> library
   publishing --> library
+  library --> project
   editor --> geometry
   editor --> document
   editor --> attachments
   geometry --> document
-  library --> document
-  library --> attachments
+  project --> document
+  project --> attachments
   settings --> document
   document -->|"path check only"| attachments
-  editor -.->|"SettingsDialog"| settings
-  editor -.->|"CanvasTitle"| library
+  project -.->|"CanvasLibrary"| library
 
-  linkStyle 14,15 stroke:#dc2626,stroke-width:2px
+  linkStyle 16 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16
@@ -80,25 +80,24 @@ flowchart TB
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-`app`, `github` and `publishing` also import `document` and `attachments`
-directly. Those arrows are left out too. So is one small shared helper,
-[attachment_references.dart](../lib/canvas/attachment_references.dart), which
-sits directly in `canvas/`.
+`app`, `github`, `publishing` and `library` also import `document`, `project` and
+`attachments` directly. Those arrows are left out too.
 
 | Folder | Lines | Job | Start reading at |
 | --- | ---: | --- | --- |
-| `app/` | 1,200 | Creates everything and connects the features | [workspace.dart](../lib/app/workspace.dart) |
-| `canvas/editor/` | 15,300 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/editor/editor_session.dart) |
-| `canvas/document/` | 1,700 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
+| `app/` | 1,500 | Creates everything, connects the features and lays out the page | [workspace.dart](../lib/app/workspace.dart) |
+| `canvas/`, other than the next two | 14,400 | Shows and edits one open canvas | [editor_session.dart](../lib/canvas/session/editor_session.dart) |
+| `canvas/document/` | 1,800 | Defines what a saved canvas contains | [canvas_document.dart](../lib/canvas/document/canvas_document.dart) |
 | `canvas/geometry/` | 600 | Pure math on document values | [element_geometry.dart](../lib/canvas/geometry/element_geometry.dart) |
-| `library/` | 3,500 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
+| `project/` | 800 | Reads and writes the portable file tree | [canvas_transfer.dart](../lib/project/canvas_transfer.dart) |
+| `library/` | 2,500 | Owns the file tree and saves it | [library_controller.dart](../lib/library/library_controller.dart) |
 | `attachments/` | 500 | Reads and writes media bytes | [attachment_store.dart](../lib/attachments/attachment_store.dart) |
 | `github/` | 3,100 | Commits, imports and share links on web | [github_sync.dart](../lib/github/github_sync.dart) |
 | `publishing/` | 1,400 | Mirrors the library to a folder and Git on Linux | [publisher_native.dart](../lib/publishing/publisher_native.dart) |
 | `settings/` | 700 | Settings dialog and theme choice | [settings_dialog.dart](../lib/settings/settings_dialog.dart) |
 | `ui/common/`, `theme/` | 3,800 | Shared widgets and colors | [theme.dart](../lib/theme/theme.dart) |
 
-Lines are handwritten code, rounded. The editor is about 40% of the app.
+Lines are handwritten code, rounded. The open canvas is about 40% of the app.
 
 ## 2. What lives how long
 
@@ -248,56 +247,58 @@ classDiagram
 - The library stores GitHub details: the chosen repository, plus the last
   committed version of each canvas (`githubBaseline`).
 
-## 4. Inside the editor
+## 4. Inside the canvas
 
-Solid arrows are imports. Dashed red arrows are callbacks that `CanvasView`
-passes down, so the logic can ask the view to do things. To keep the lines
+Solid arrows are imports. Dashed red arrows point back up: callbacks that
+`CanvasView` passes down, so the logic can ask the view to do things, and the
+Markdown and Media elements, which read pasted and picked files with the
+clipboard's code. To keep the lines
 readable, arrows that skip a layer are left out: `canvas_view.dart` also imports
 the input, session, search, geometry and document files directly.
 
 ```mermaid
 flowchart TB
-  subgraph SHELL["View shell"]
-    page["canvas_page.dart<br/>chrome and dialogs"]:::view
+  subgraph SHELL["view/"]
     parts["canvas_tool_options.dart<br/>canvas_draft_layers.dart"]:::view
     view["<b>canvas_view.dart</b><br/>2,500 lines, 48 project imports"]:::view
+    panels["toolbar, outline, zoom,<br/>Find dialog, group popup"]:::view
+    clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
   end
 
   subgraph PARTS["Element UI"]
     elements["<b>elements/</b><br/>text, code, media, shape, pen, arrow, frame<br/>view, resources and options for each"]:::view
-    widgets["<b>widgets/</b><br/>toolbar, outline, find, handles, zoom"]:::view
+    resbase["element_resources.dart<br/>base class, opens and closes fields"]:::logic
+    widgets["<b>widgets/</b><br/>presses, rings, title tabs, option parts"]:::view
   end
 
-  subgraph LOGIC["Editor logic"]
-    keys["canvas_shortcuts.dart<br/>keyboard"]:::logic
-    input["canvas_input.dart<br/>pointers and gestures"]:::logic
-    gestures["<b>gestures/</b><br/>draw, select, erase, pan"]:::logic
-    clip["canvas_clipboard.dart<br/>copy, paste, file drops"]:::logic
-    search["canvas_search_client.dart"]:::logic
-    resbase["element_resources.dart<br/>base class, opens and closes fields"]:::logic
-    session["<b>editor_session.dart</b><br/>only writer of the document"]:::logic
-    history["editor_history.dart"]:::logic
+  subgraph LOGIC["Logic"]
+    keys["<b>input/</b> canvas_shortcuts.dart<br/>keyboard"]:::logic
+    input["<b>input/</b> canvas_input.dart<br/>pointers and gestures"]:::logic
+    gestures["<b>input/gestures/</b><br/>draw, select, erase, pan"]:::logic
+    search["<b>search/</b> canvas_search_client.dart"]:::logic
+    session["<b>session/</b> editor_session.dart<br/>only writer of the document"]:::logic
+    history["<b>session/</b> editor_history.dart"]:::logic
   end
 
   subgraph VALUES["Values and math"]
-    geometry["canvas/geometry/"]:::logic
-    document["canvas/document/"]:::data
+    geometry["geometry/"]:::logic
+    document["document/"]:::data
   end
 
-  page --> view
-  page --> widgets
-  page --> parts
+  view --> panels
   view --> parts
   parts --> elements
   view --> elements
   view --> widgets
   view --> keys
   view --> clip
+  panels --> widgets
+  panels --> input
+  panels --> search
   elements --> widgets
   elements --> resbase
   elements --> input
   widgets --> input
-  widgets --> search
   keys --> input
   input --> gestures
   input --> session
@@ -312,8 +313,9 @@ flowchart TB
   keys -.->|"20 callbacks"| view
   input -.->|"17 callbacks"| view
   clip -.->|"14 callbacks"| view
+  elements -.->|"reads files with it"| clip
 
-  linkStyle 24,25,26 stroke:#dc2626,stroke-width:2px
+  linkStyle 24,25,26,27 stroke:#dc2626,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16
@@ -321,9 +323,10 @@ flowchart TB
   classDef io fill:#e5e7eb,stroke:#4b5563,color:#111827
 ```
 
-The imports already flow one way: view shell, element UI, logic, values. The
-folders hide this, because the `editor/` root holds both the view shell and the
-logic. The callbacks are what tie the layers back together.
+`CanvasPage` in `app/` sits above all of this. It adds the title, the Settings
+button and the dialogs. Apart from the file reading above, imports flow one way:
+view, element UI, logic, values. The callbacks are what tie the layers back
+together.
 
 ### What CanvasView does today
 
@@ -502,7 +505,7 @@ flowchart TB
 ## 7. Import, export and sync
 
 ZIP files, GitHub and the Linux mirror share one format, defined in
-[canvas_transfer.dart](../lib/library/transfer/canvas_transfer.dart).
+[canvas_transfer.dart](../lib/project/canvas_transfer.dart).
 
 ### Coming in
 
@@ -589,13 +592,11 @@ These are observations to discuss, not decisions. The largest come first.
 | 2 | `CanvasView` passes 51 callbacks to input, shortcuts and clipboard. | Would a small "layout queries" object plus a "commands" object replace most of them? |
 | 3 | Selection commands are spread over `CanvasView`, `CanvasInput` and `CanvasClipboard`. | Should menus and shortcuts call one shared place? |
 | 4 | Each element type is handled in 7 to 11 files outside its folder. | What should an element folder own, and what must stay central? |
-| 5 | The `editor/` root mixes view and logic files, so its folders import each other in a loop. | Split the root into logic and view folders? No handwritten file there is in an import loop. |
-| 6 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
-| 7 | Four places in the app write media bytes, and they do not all send the same change notice. | Should one owner write media and announce it? |
-| 8 | The editor imports from other features: `canvas_page.dart` uses `SettingsDialog`, and `canvas_page.dart` and `canvas_chrome.dart` use `CanvasTitle`. The ownership table mentions Title and Settings but does not list either folder as an allowed import. | Should `Workspace` pass these in, as it already does for sync settings? |
-| 9 | `canvas_library.dart` and `canvas_transfer.dart` import each other. | Move the shared path rules below both? |
-| 10 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
-| 11 | `publishing/` and `settings/` have no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may each depend on? |
+| 5 | Import has two flows. `Workspace` runs file imports. `GitHubSync` runs its own steps and calls back into `Workspace`. Both word the result messages separately. | Can one import flow serve both, outside `Workspace`? |
+| 6 | Four places in the app write media bytes, and they do not all send the same change notice. | Should one owner write media and announce it? |
+| 7 | `library/canvas_library.dart` and `project/canvas_transfer.dart` import each other. | Move the shared path rules below both? |
+| 8 | The `Publisher` contract returns a settings widget, so `publisher_native.dart` and its settings file import each other. | Should publishing expose state and let the UI sit on top? |
+| 9 | `publishing/` has no row in the [ownership table](arch/ownership.md#allowed-dependencies). | What may it depend on? |
 
 The [editor modularity research](research/editor-input-and-command-modularity.md)
 goes deeper on items 1 to 4 and suggests small steps.

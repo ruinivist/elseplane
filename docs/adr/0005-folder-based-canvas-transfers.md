@@ -86,7 +86,7 @@ this is structural preservation, not content comparison or conflict resolution.
 Local best-effort writes do not change that remote commit behavior. Neither
 operation propagates deletions or synchronizes, and import never checkpoints.
 
-Keep the codec under `lib/library/transfer/`, local merge and attachment writes
+Keep the codec under `lib/project/`, local merge and attachment writes
 in `LibraryController`, session and transfer locking in `Workspace`, and GitHub
 networking in the GitHub feature. The existing `CanvasProjectFiles` single-file
 boundary handles `.canvas.json` and ZIP files; a ZIP adapter implements

@@ -17,26 +17,26 @@ integration and verification.
 
 | Area | Source behavior at baseline `1c4839a` | Evidence |
 | --- | --- | --- |
-| Canvas project | `document.json` plus root `attachments/...` in a single-canvas ZIP; export and import call `validateCanvasAttachment`, and import requires every referenced attachment. | Historical path: `lib/library/transfer/canvas_project.dart`; [`canvas_project_files.dart`](../../lib/library/transfer/canvas_project_files.dart) |
+| Canvas project | `document.json` plus root `attachments/...` in a single-canvas ZIP; export and import call `validateCanvasAttachment`, and import requires every referenced attachment. | Historical path: `lib/library/transfer/canvas_project.dart`; [`canvas_project_files.dart`](../../lib/project/canvas_project_files.dart) |
 | Library archive | Wrapper JSON at `library/<encoded name>.json`, root-level attachments, and whole-library replacement on restore. | Historical path: `lib/library/transfer/canvas_library_archive.dart` |
 | GitHub canvas | A separate `.canvas` document codec, stricter complete-attachment validation, and one-canvas import/commit workflow. | Historical path: `lib/library/transfer/canvas_remote_transfer.dart`; [`github_api.dart`](../../lib/github/github_api.dart), `github_workspace_panel.dart` at the recorded revision |
 | GitHub tracking | Per-canvas confirmed baseline, attachment-name mapping, and pending-write guard live in library metadata. | [`github_metadata.dart`](../../lib/library/github_metadata.dart), [`canvas_library.dart`](../../lib/library/canvas_library.dart) |
 | Attachment storage | ADR 0006 implements full root-relative keys, `resolveAttachmentPath`, and path validation. At this baseline, rendering, editing, transfer, and `_stage` callers still use root-level keys, including nested explorer canvases. | [`attachment_store.dart`](../../lib/attachments/attachment_store.dart), [ADR 0006](../adr/0006-path-aware-attachment-store.md), [accepted attachment path specification](../specs/attachment-paths.md) |
 | Library staging and save | `LibraryController._stage` reserves fresh root-level UUID keys, writes them, persists metadata, and attempts to delete its attempted keys on failure. `LibraryStore.save` promises the prior whole-library snapshot remains on save failure. | [`library_controller.dart`](../../lib/library/library_controller.dart), [`library_store.dart`](../../lib/library/library_store.dart) |
 | Library hierarchy changes | `rename` and `move` run through the controller queue and persist hierarchy metadata; neither copies image bytes. `CanvasLibrary.move` rejects cycles and exact sibling-name conflicts. | [`library_controller.dart`](../../lib/library/library_controller.dart), [`canvas_library.dart`](../../lib/library/canvas_library.dart) |
-| Internal clipboard | `CanvasClipboard` version 3 encodes `format`, `version`, and `elements`; its decoder rejects unknown keys. The baseline payload has no source-directory context, and editor image paste writes a root-level key. | [`canvas_clipboard.dart`](../../lib/canvas/editor/canvas_clipboard.dart) |
+| Internal clipboard | `CanvasClipboard` version 3 encodes `format`, `version`, and `elements`; its decoder rejects unknown keys. The baseline payload has no source-directory context, and editor image paste writes a root-level key. | [`canvas_clipboard.dart`](../../lib/canvas/view/canvas_clipboard.dart) |
 
 These rows snapshot source behavior at pre-implementation baseline `1c4839a`,
 not the accepted target or current implementation. Parent-aware caller adoption
 and shared transfer integration are implemented. Current transfer sources
-include the [shared codec](../../lib/library/transfer/canvas_transfer.dart),
-[ZIP adapter](../../lib/library/transfer/canvas_transfer_zip.dart), and
-[attachment discovery](../../lib/canvas/attachment_references.dart).
+include the [shared codec](../../lib/project/canvas_transfer.dart),
+[ZIP adapter](../../lib/project/canvas_transfer_zip.dart), and
+[attachment discovery](../../lib/canvas/document/attachment_references.dart).
 
 ## Ownership and dependencies
 
 Place the shared codec and its transfer types under
-`lib/library/transfer/`. It owns path validation, tree discovery, document
+`lib/project/`. It owns path validation, tree discovery, document
 decoding, image path and byte-size checks, archive integrity checks, and
 conversion between captured library values and portable paths. It does not
 decode image content. Its I/O dependencies are the `TransferSource` contract,
@@ -737,7 +737,7 @@ transfers hold their files in memory.
 
 ## Platform boundary and settled product rules
 
-The existing [`CanvasProjectFiles`](../../lib/library/transfer/canvas_project_files.dart)
+The existing [`CanvasProjectFiles`](../../lib/project/canvas_project_files.dart)
 boundary uses the installed `file_selector` to open one file and save output; on
 web, save downloads the file. Use it for standalone `.canvas.json` and ZIP
 input. The document decoder reads a standalone `.canvas.json` as a root canvas;

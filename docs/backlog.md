@@ -19,7 +19,7 @@ confirmed behavior.
 - **Reproduced — controls act after an interrupted press:** The Delete, Lock and
   Arrange buttons beside an object act on release even if their press was
   interrupted, or if the element was removed and restored in between. Their
-  callbacks in `_buildControlsPortal` in `lib/canvas/editor/canvas_view.dart`
+  callbacks in `_buildControlsPortal` in `lib/canvas/view/canvas_view.dart`
   don't check the press they belong to. Pressing Escape while holding Delete also
   still deletes on release; Undo restores it. Seen in a widget test and in the web
   build.
@@ -42,7 +42,7 @@ confirmed behavior.
   [interaction model](specs/interaction-model.md) says Escape closes one level.
 - **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
   only canvases in an old format skips them, but still creates their empty folders.
-  See `lib/library/library_controller.dart` and `lib/library/transfer/canvas_transfer.dart`.
+  See `lib/library/library_controller.dart` and `lib/project/canvas_transfer.dart`.
 - **Seen in code — custom colors need a mouse:** The color square and the hue and alpha
   tracks in `lib/ui/common/color_picker.dart` cannot be used from the keyboard. Only the
   color code field can.
@@ -56,7 +56,7 @@ confirmed behavior.
 
 - **Accepted, not planned — slow paste ends a drag:** If a paste is still loading
   when a drag starts and lands before release, `_operationFinished` in
-  `lib/canvas/editor/canvas_input.dart` ends the drag early. The object stays
+  `lib/canvas/input/canvas_input.dart` ends the drag early. The object stays
   where it was at that moment, and the rest of that press is ignored. Seen in
   code, not reproduced. It is rare, so don't add waiting or cancellation for it
   unless people run into it.

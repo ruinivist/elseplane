@@ -16,7 +16,7 @@ reader keeps navigation and zoom inside the top-right corner as pages scroll.
 
 ## Rendering and storage
 
-[Media](../../lib/canvas/editor/elements/media/pdf_reader.dart) uses the MIT-licensed
+[Media](../../lib/canvas/elements/media/pdf_reader.dart) uses the MIT-licensed
 `pdfrx` package (3.9.1) to render local bytes with PDFium. The web build ships
 the worker and WebAssembly module with the app. Linux bundles the native
 library. Deploy the full build output on each platform. Reading needs no

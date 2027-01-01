@@ -42,7 +42,7 @@ Recognize a bare hostname with a numeric port before scheme detection, including
 localhost, IPv4, and bracketed IPv6. Unsupported schemes, unparseable values,
 missing hosts, and invalid ports remain unresolved and are never requested or
 opened. This resolver is presentation/runtime logic in
-`editor/media_source.dart`, not a document or transfer trust boundary.
+`canvas/document/media_source.dart`, not a document or transfer trust boundary.
 
 An empty or unresolved source keeps the URL panel visible. Plain-text canvas
 paste uses a small link-like heuristic for HTTP(S), protocol-relative addresses,

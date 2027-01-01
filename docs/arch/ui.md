@@ -5,8 +5,9 @@ widget to use.
 
 ## Ownership
 
-- App-wide Flutter primitives live in `lib/ui/common/`; canvas-specific widgets
-  live in `lib/canvas/editor/widgets/`. Feature widgets stay with their owning
+- App-wide Flutter primitives live in `lib/ui/common/`, including the canvas
+  title. Canvas controls that elements and the view share live in
+  `lib/canvas/widgets/`, and the page with its chrome in `lib/app/`. Feature widgets stay with their owning
   feature.
 - `ui/common` depends on Flutter and theme, never on a feature. The theme owns
   the color roles, the list of named themes, text styles, syntax colors and
@@ -48,7 +49,7 @@ it reserves no viewport clearance. GitHub supplies notification copy and its
   arrangement calculation there; commit its result through editor operations.
 - Use the `flutter_markdown_plus` fork's exposed styling API first. Modify the
   fork when its rendering mechanics cannot achieve required styling.
-- `lib/canvas/editor/elements/media/media_element_view.dart` owns one private
+- `lib/canvas/elements/media/media_element_view.dart` owns one private
   `_MediaBody` for shared tap, drag, cancellation, device filtering, sizing, and
   resize animation. Image content keeps its image clip and selection border;
   `MediaLinkCard` remains the link content, with only the keyboard and semantics
@@ -65,8 +66,8 @@ it reserves no viewport clearance. GitHub supplies notification copy and its
 ## Previews and tests
 
 Reusable UI widgets have annotated previews. Shared primitive and preview tests
-belong under `test/ui/`; canvas-specific controls and tests belong to the canvas
-editor widgets owner. Verify behavior and failure boundaries, not theme-token
+belong under `test/ui/`; canvas-specific controls are tested
+under the `test/canvas/` folder that mirrors theirs. Verify behavior and failure boundaries, not theme-token
 values. Mirror behavior tests with their owner, check import boundaries, and
 verify web only at this stage. Keep the interaction model current;
 implementation shortcuts do not silently redefine it.

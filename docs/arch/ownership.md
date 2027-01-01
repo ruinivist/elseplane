@@ -8,41 +8,28 @@ lib/
   app/
     app.dart                         # Compose dependencies, theme, and root UI
     workspace.dart                   # Connect editor, library, settings lifetimes
+    canvas_page.dart                 # Compose the canvas, title, controls and dialogs
+    canvas_chrome.dart               # Place the floating controls
   github/                             # GitHub UI, API, session, and browser boundary
   canvas/
-    attachment_references.dart       # Discover local references in canvas elements
-    document/
-      canvas_document.dart           # Immutable ordered document
-      canvas_color.dart              # Preset name or exact color saved with an element
-      canvas_element.dart             # Sealed element values and saved enums
-      document_codec.dart             # Encoding, decoding, boundary validation
+    document/                        # Saved values, JSON, links, attachment discovery
     geometry/                        # Paths, bounds, hit tests, transforms
-    editor/
-      editor_session.dart            # Document writes and interaction state
-      editor_history.dart            # Completed documents and operation grouping
-      canvas_input.dart              # Choose, start, end and cancel gestures
-      canvas_input_viewport.dart     # What input may ask of the measured view
-      canvas_shortcuts.dart          # Focus-aware keyboard actions
-      canvas_clipboard.dart          # Clipboard interpretation and edit workflow
-      media_source.dart              # Runtime media URI resolution and classification
-      canvas_page.dart               # Compose canvas and controls
-      canvas_view.dart               # Project document into infinite_lazy_grid
-      canvas_actions.dart            # What page controls may ask of the view
-      canvas_colors.dart             # Resolve saved colors and labels against the theme
-      canvas_tool_options.dart       # Choose the option panel and guard its edits
-      canvas_draft_layers.dart       # Unfinished drawings, marquee and tool cursors
-      element_resources.dart         # Resources retained by element identity, opening and closing fields
+    session/                         # Document writes, interaction state, undo
+    search/                          # Find's text index and its worker
+    input/                           # Choose, start, end and cancel gestures; keys
       gestures/                      # One class per canvas drag, plus double-clicks
-      elements/                      # text/, code/, media/, shape/, pen/, arrow/, frame/
-      widgets/                       # Shared canvas chrome and controls
-      previews/                      # Canvas component previews
+    widgets/                         # Controls and colors elements and the view share
+    elements/                        # What all types share, then one folder per type
+      markdown/                      # The field Text blocks and shape labels share
+      previews/                      # Previews of element options and cards
+    view/                            # Grid, toolbar, menus, outline, clipboard, Find dialog
+  project/                           # Portable file tree: path rules, JSON, ZIP, demo
   library/
     canvas_library.dart               # File/folder values and hierarchy rules
     github_metadata.dart              # Local GitHub destination and baselines
     library_controller.dart           # Library operations and save queue
     library_store.dart                # Storage contract and implementation
     library_store_native.dart         # SQLite library records
-    transfer/                         # Shared tree codec and ZIP transport
     widgets/                          # File picker and file tree
     previews/
   attachments/
@@ -54,13 +41,18 @@ lib/
   settings/                          # Appearance controller and settings UI
   theme/                             # Semantic theme, concrete styles, font resources
   ui/
-    common/                          # App-wide Flutter primitives
+    common/                          # App-wide Flutter primitives and the canvas title
     previews/                        # Previews of those primitives
 test/                                # Mirrors the owner of each behavior
 ```
 
 Create a file or folder when it has a responsibility; this tree does not require
 empty scaffolding.
+
+Code folders carry a short `README.md` that says what belongs there and what
+goes elsewhere. Keep file lists and allowed imports out of it. The
+[import test](../../test/architecture/import_boundaries_test.dart) holds the
+exact imports and the remaining exceptions.
 
 ## Allowed dependencies
 
@@ -69,13 +61,18 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | Owner | May depend on | Boundary |
 | --- | --- | --- |
 | `app` | All feature entry points | Constructs dependencies and connects lifetimes. |
-| `document` | Value types, pure attachment reference validation and serialization support | No widgets, theme lookup, loading, storage, or browser APIs. |
-| `geometry` | Document values and graphics/math primitives | Computes geometry without application state or I/O. |
-| Attachment discovery | Document values, Markdown and LaTeX parsers, attachment reference predicate | Reads element content only. No byte I/O, path resolution, or editor dependencies. |
-| Editor logic | Document, geometry, attachment discovery, narrow I/O contracts, Flutter input/notifier primitives | No widget construction or concrete storage implementations. |
-| Editor presentation | Editor logic, Flutter, theme, shared UI, grid | Requests edits; never writes document fields. Title and Settings receive generic content and callbacks. |
-| `library` | Document, attachment discovery, attachments, GitHub destination values, shared transfer contracts, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
-| `github` | GitHub/mediator HTTP and browser APIs, library and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
+| `canvas/document` | Value types, pure attachment reference validation and serialization support | No widgets, theme lookup, loading, storage, or browser APIs. |
+| Attachment discovery, in `canvas/document` | Document values, Markdown and LaTeX parsers, attachment reference predicate | Reads element content only. No byte I/O, path resolution, or editor dependencies. |
+| `canvas/geometry` | Document values and graphics/math primitives | Computes geometry without application state or I/O. |
+| `canvas/session` | Document, geometry, Flutter's `foundation` | The only writer of the open document. No widgets or I/O. |
+| `canvas/search` | Document, geometry, session | The worker service imports no app code. |
+| `canvas/input` | Document, geometry, session, Flutter input/notifier primitives | No widget construction. |
+| `canvas/widgets` | The canvas folders above except `search`, Flutter, theme, shared UI | Controls shared by elements and the view. |
+| `canvas/elements` | The same, `canvas/widgets`, attachments | Requests edits; never writes document fields. Element types never import each other. |
+| `canvas/view` | Every canvas folder, attachments, Flutter, theme, shared UI, grid | Requests edits; never writes document fields. The clipboard constructs no widgets. |
+| `project` | Document, attachment discovery, attachment contracts | The portable tree. No networking. |
+| `library` | Document, attachment discovery, attachments, GitHub destination values, `project`, platform storage in concrete stores | No editor or GitHub networking imports; widgets additionally use Flutter, theme, and shared UI. |
+| `github` | GitHub/mediator HTTP and browser APIs, library, `project` and attachment contracts, Flutter/theme/shared UI | Owns GitHub UI, session controller, transport orchestration, and browser boundary; Workspace supplies library/editor state and shared-import callbacks. |
 | `settings` | Flutter, theme, shared UI, canvas background values | Owns the appearance controller and Settings UI. Receives sync content and transfer callbacks. |
 | `attachments` | Byte, image and PDF primitives and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter, theme and `provider` | Never imports a feature. |
@@ -93,9 +90,9 @@ the two while painting. The shared color picker stays generic, so it never impor
 the document. Saved enums belong to the
 document; background builders and syntax-highlighting mappings belong to
 presentation. Font-download availability does not determine document validity.
-`MediaElementData.url` stores raw user content. The editor owns its pure,
-use-time URI resolver and media classification in `editor/media_source.dart`;
-it never rewrites saved values. Canvas clipboard, project, and library transfer
+`MediaElementData.url` stores raw user content. The pure, use-time URI resolver
+and media classification live in `canvas/document/media_source.dart` and never
+rewrite saved values. Canvas clipboard, project, and library transfer
 code preserve source strings while retaining structural and attachment
 validation. The library does not import the editor.
 

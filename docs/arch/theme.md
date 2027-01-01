@@ -200,7 +200,7 @@ them colors, corners or text styles. The rest live in `lib/ui/common`.
 | An error or note inside a panel | `InlineStatus` |
 | News or a problem from the workspace or canvas | `NotificationController` |
 
-These live in `lib/canvas/editor/widgets`:
+These are for the canvas. They live in `lib/canvas/widgets`, and the last one in `lib/canvas/view`:
 
 | You need | Use |
 | --- | --- |

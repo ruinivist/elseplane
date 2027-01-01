@@ -193,7 +193,7 @@ at the first step where they can pass completely.
   - Search `lib/` for `active`, `activate` and `keepActive`, and remove leftovers
     of the old state.
   - Update [the architecture map](../architecture.md) and the
-    [gesture guide](../../lib/canvas/editor/gestures/AGENTS.md), which describe
+    [gesture guide](../../lib/canvas/input/gestures/AGENTS.md), which describe
     the old press rules.
   - Recheck the backlog entries on interrupted presses, rotated text, off-screen
     link drafts, image click-to-delete and drag selection. Remove those now fixed.

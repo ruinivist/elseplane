@@ -175,7 +175,7 @@ completion leaves the matching release consumed; root up arriving first retains
 the captured route for the accepted callback. Root up alone must not activate or
 open an object. Completing an action twice can split an undo step or repeat a
 tap; never completing it can merge undo steps.
-`test/canvas/editor/canvas_editing_test.dart` covers both orders when a field
+`test/canvas/view/canvas_editing_test.dart` covers both orders when a field
 closes. Native fields retain Flutter input, and media launch stays
 synchronous in its trusted callback with the existing launch guards.
 
