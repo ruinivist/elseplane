@@ -84,6 +84,9 @@ class ContextMenu extends StatefulWidget {
 class _ContextMenuState extends State<ContextMenu> {
   final _firstItemFocus = FocusNode(debugLabel: 'Context menu first action');
 
+  /// The open menus, innermost last.
+  final _levels = <BuildContext>[];
+
   ContextMenuAction? get _firstAction => widget.groups
       .expand((group) => group)
       .where((action) => action.onPressed != null || action.groups.isNotEmpty)
@@ -103,7 +106,35 @@ class _ContextMenuState extends State<ContextMenu> {
     });
   }
 
+  // ---------- Escape ----------
+
+  void _levelOpened(BuildContext level) {
+    if (_levels.isEmpty) FocusManager.instance.addEarlyKeyEventHandler(_handleKey);
+    _levels.add(level);
+  }
+
+  void _levelClosed(BuildContext level) {
+    _levels.remove(level);
+    if (_levels.isEmpty) FocusManager.instance.removeEarlyKeyEventHandler(_handleKey);
+  }
+
+  /// Flutter closes every level at once, and only while the menu has focus.
+  KeyEventResult _handleKey(KeyEvent event) {
+    if (!const SingleActivator(LogicalKeyboardKey.escape).accepts(event, HardwareKeyboard.instance)) {
+      return KeyEventResult.ignored;
+    }
+    // Holding the key closes one level.
+    if (event is KeyDownEvent) MenuController.maybeOf(_levels.last)!.close();
+    return KeyEventResult.handled;
+  }
+
   // ---------- Composition ----------
+
+  Widget _level(List<Widget> children) => _MenuLevel(
+    onOpen: _levelOpened,
+    onClose: _levelClosed,
+    child: MenuSurface(children: children),
+  );
 
   Widget _item(BuildContext context, ContextMenuAction action, double width) {
     final focusNode = action.focusNode ?? (identical(action, _firstAction) ? _firstItemFocus : null);
@@ -131,7 +162,7 @@ class _ContextMenuState extends State<ContextMenu> {
             menuStyle: menuShellStyle(),
             submenuIcon: const WidgetStatePropertyAll(Icon(LucideIcons.chevronRight, size: BSizes.iconSmall)),
             leadingIcon: icon,
-            menuChildren: [MenuSurface(children: _items(context, action.groups))],
+            menuChildren: [_level(_items(context, action.groups))],
             child: label,
           )
         : MenuItemButton(
@@ -171,16 +202,14 @@ class _ContextMenuState extends State<ContextMenu> {
       onOpen: widget.controller == null ? _focusFirstAction : null,
       onClose: widget.onClose,
       menuChildren: [
-        MenuSurface(
-          children: [
-            if (widget.title case final title?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: Text(title, style: theme.typo.label.copyWith(color: theme.colors.secondary)),
-              ),
-            ..._items(context, widget.groups),
-          ],
-        ),
+        _level([
+          if (widget.title case final title?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: Text(title, style: theme.typo.label.copyWith(color: theme.colors.secondary)),
+            ),
+          ..._items(context, widget.groups),
+        ]),
       ],
       builder: (context, menuController, child) => widget.controller != null
           ? child!
@@ -209,6 +238,35 @@ class _ContextMenuState extends State<ContextMenu> {
       child: DefaultTextEditingShortcuts(child: widget.child),
     );
   }
+}
+
+/// Reports a menu or submenu while it is open. Flutter mounts its content only then.
+class _MenuLevel extends StatefulWidget {
+  const _MenuLevel({required this.onOpen, required this.onClose, required this.child});
+
+  final ValueChanged<BuildContext> onOpen;
+  final ValueChanged<BuildContext> onClose;
+  final Widget child;
+
+  @override
+  State<_MenuLevel> createState() => _MenuLevelState();
+}
+
+class _MenuLevelState extends State<_MenuLevel> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onOpen(context);
+  }
+
+  @override
+  void dispose() {
+    widget.onClose(context);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 // ---------- Row width ----------

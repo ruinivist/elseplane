@@ -317,7 +317,6 @@ class _CanvasViewState extends State<CanvasView> implements CanvasInputViewport,
           if (_canPasteDirectly) unawaited(_pasteSelection(null, position: position));
         });
       },
-      closeMenu: _closeContextMenu,
       escape: () {
         if (CanvasOutlinePanel.hasPanelFocus) return;
         // The options stay open, and one of their fields would keep the keyboard.

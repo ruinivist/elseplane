@@ -966,6 +966,56 @@ void main() {
     expect(_models(tester)['c']!.selected, isTrue);
   });
 
+  testWidgets('Escape closes one menu level at a time', (tester) async {
+    final document = _document().withElements(
+      (elements) => elements.insert(
+        0,
+        const FrameElementData(
+          id: 'f',
+          position: Offset(600, 100),
+          size: Size(160, 120),
+          color: ExactColor(0xff000000),
+          name: 'Section',
+        ),
+      ),
+    );
+    await pumpCanvas(tester, TestLibraryStore(document));
+    Future<void> escape() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    }
+
+    await _open(tester, const Offset(305, 305));
+    await _openArrange(tester);
+    // The focused command becomes unavailable, which leaves no row focused.
+    Focus.of(tester.element(find.text('Bring to Front'))).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(_button(tester, 'Bring to Front').onPressed, isNull);
+    await escape();
+    expect(find.text('Bring to Front'), findsNothing);
+    expect(find.text('Arrange'), findsOneWidget);
+
+    for (final label in ['Frame', 'Move to']) {
+      Focus.of(tester.element(find.text(label))).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+    }
+    Finder item(String label) => find.widgetWithText(MenuItemButton, label);
+    expect(item('Section'), findsOneWidget);
+    await escape();
+    expect(item('Section'), findsNothing);
+    expect(Focus.of(tester.element(find.text('Move to'))).hasFocus, isTrue);
+    await escape();
+    expect(find.text('Move to'), findsNothing);
+    expect(find.text('Arrange'), findsOneWidget);
+    await escape();
+    expect(find.byType(MenuSurface), findsNothing);
+    expect(canvasSession(tester).selectedIds, {'a'});
+  });
+
   // Every pair of editor kind, menu target and selection size appears once.
   for (final (kind, sameObject, multiple) in [
     ('text', false, false),
@@ -1678,8 +1728,10 @@ Future<void> _open(WidgetTester tester, Offset position, {Offset jitter = Offset
 }
 
 Future<void> _dismissMenu(WidgetTester tester) async {
-  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-  await tester.pumpAndSettle();
+  for (var levels = find.byType(MenuSurface).evaluate().length; levels > 0; levels--) {
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+  }
   expect(find.byType(MenuSurface), findsNothing);
 }
 

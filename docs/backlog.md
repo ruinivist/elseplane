@@ -38,8 +38,6 @@ confirmed behavior.
 - **Reproduced — dragging a closed code block's scrollbar also moves the block:** It
   scrolls the code and moves the block at once. While the block is open for typing, it
   only scrolls.
-- **Reproduced — Escape in the Arrange submenu closes the whole menu:** The
-  [interaction model](specs/interaction-model.md) says Escape closes one level.
 - **Seen in code — skipped canvases still create folders:** Importing a ZIP that holds
   only canvases in an old format skips them, but still creates their empty folders.
   See `lib/library/library_controller.dart` and `lib/project/canvas_transfer.dart`.

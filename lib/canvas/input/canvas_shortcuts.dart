@@ -27,7 +27,6 @@ class CanvasShortcuts {
     required this.openFind,
     required this.copy,
     required this.paste,
-    required this.closeMenu,
     required this.escape,
     required this.selectAll,
   });
@@ -45,7 +44,6 @@ class CanvasShortcuts {
   final bool Function() openFind;
   final void Function({required bool cut}) copy;
   final VoidCallback paste;
-  final VoidCallback closeMenu;
   final VoidCallback escape;
   final VoidCallback selectAll;
 
@@ -116,7 +114,6 @@ class CanvasShortcuts {
         input.runCommand(() => session.delete(session.selectedIds));
         return true;
       }
-      if (plain && event.logicalKey == CanvasKeys.cancel) closeMenu();
       return false;
     }
     if (plain && event.logicalKey == CanvasKeys.cancel) {
