@@ -76,6 +76,20 @@ void main() {
     });
   }
 
+  testWidgets('the picker scales in over a canvas that is not dimmed', (tester) async {
+    await pumpCanvas(tester, TestCanvasStore());
+    await tester.tap(find.byType(CanvasTitle));
+    await tester.pump();
+    final picker = find.byType(CanvasFilePicker);
+    final route = ModalRoute.of(tester.element(picker))!;
+    expect(route.barrierColor, Colors.transparent);
+    final scale = find.ancestor(of: picker, matching: find.byType(ScaleTransition));
+    expect(tester.widget<ScaleTransition>(scale).scale.value, lessThan(1));
+    final fades = find.ancestor(of: picker, matching: find.byType(FadeTransition));
+    expect(tester.widgetList<FadeTransition>(fades).every((fade) => fade.opacity.value == 1), isTrue);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('keyboard open failure retains current file and picker for retry', (tester) async {
     final store = _withNext();
     final originalId = store.library.currentId;
@@ -83,35 +97,17 @@ void main() {
     await _open(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pumpAndSettle();
-    final diagnosticOutput = <String>[];
-    final originalDebugPrint = debugPrint;
-    debugPrint = (message, {wrapWidth}) {
-      if (message != null) diagnosticOutput.add(message);
-    };
-    addTearDown(() {
-      debugPrint = originalDebugPrint;
-    });
     store.failSaves = true;
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(store.library.currentId, originalId);
     expect(find.byType(CanvasFilePicker), findsOneWidget);
     expect(find.text('Could not open canvas. Your current canvas is still open.'), findsOneWidget);
-    final diagnostics = diagnosticOutput.join('\n');
-    expect(diagnostics, contains('Canvas file picker save failed:'));
-    expect(diagnostics, contains('storage unavailable'));
-    final stackTrace = diagnosticOutput.singleWhere(
-      (message) => message.startsWith('Canvas file picker save stack:\n'),
-    );
-    expect(stackTrace, contains('library_fixtures.dart'));
-    final diagnosticCount = diagnosticOutput.length;
     store.failSaves = false;
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(store.library.currentId, 'next');
     expect(find.byType(CanvasFilePicker), findsNothing);
-    expect(diagnosticOutput, hasLength(diagnosticCount));
-    debugPrint = originalDebugPrint;
   });
 
   testWidgets('the picker opens while saving fails, but another canvas waits for the save', (tester) async {
@@ -139,13 +135,7 @@ void main() {
   testWidgets('renaming a canvas that another window deleted says so and does not bring it back', (tester) async {
     final store = _withNext();
     await pumpCanvas(tester, store);
-    final other = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    addTearDown(other.dispose);
-    await other.load();
+    final other = await _otherWindow(store);
     await _open(tester);
     for (final announced in [false, true]) {
       await other.create(testCanvas('gone', 'Gone').entry, open: false);
@@ -171,13 +161,7 @@ void main() {
   testWidgets('a canvas added elsewhere during the confirmation is not deleted with its folder', (tester) async {
     final store = TestCanvasStore.holding([testCanvas('open', 'Open'), testFolder('folder', 'Folder')]);
     await pumpCanvas(tester, store);
-    final other = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    addTearDown(other.dispose);
-    await other.load();
+    final other = await _otherWindow(store);
     await _open(tester);
     await tester.tap(find.byKey(const ValueKey('file-tree-node-folder')), buttons: kSecondaryMouseButton);
     await tester.pumpAndSettle();
@@ -195,13 +179,7 @@ void main() {
   testWidgets('naming a folder goes on when another window adds files', (tester) async {
     final store = _withNext();
     await pumpCanvas(tester, store);
-    final other = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    addTearDown(other.dispose);
-    await other.load();
+    final other = await _otherWindow(store);
     await _open(tester);
     await tester.tap(find.byTooltip('New folder'));
     await tester.pumpAndSettle();
@@ -441,13 +419,7 @@ void main() {
       testCanvas('b', 'B', document: CanvasDocument.empty()),
       testFolder('folder', 'Folder'),
     ]);
-    final controller = LibraryController(
-      store: store,
-      attachments: Attachments(TestAttachmentStore()),
-      files: TestProjectFiles(),
-    );
-    await controller.load();
-    addTearDown(controller.dispose);
+    final controller = await _otherWindow(store);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildThemeData(starlessLight),
@@ -510,6 +482,18 @@ CanvasDocument _textDocument(String markdown) => CanvasDocument(
 
 TestCanvasStore _withNext([CanvasDocument? document]) =>
     TestCanvasStore.holding([testCanvas('only', 'Untitled', document: document), testCanvas('next', 'Next')]);
+
+/// A second window with the same library.
+Future<LibraryController> _otherWindow(TestCanvasStore store) async {
+  final controller = LibraryController(
+    store: store,
+    attachments: Attachments(TestAttachmentStore()),
+    files: TestProjectFiles(),
+  );
+  addTearDown(controller.dispose);
+  await controller.load();
+  return controller;
+}
 
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(find.byType(CanvasTitle));

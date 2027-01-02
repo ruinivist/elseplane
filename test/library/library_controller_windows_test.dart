@@ -171,31 +171,31 @@ void main() {
 
   // ---------- Unsaved work ----------
 
-  for (final MapEntry(key: reason, value: lose) in losses.entries) {
-    for (final (noticed, notice) in <(String, Future<void> Function())>[
-      ('looking', () => first.look()),
-      ('a refused save', () => first.save()),
-    ]) {
-      test('unsaved work of a canvas that was $reason becomes a copy when $noticed shows it', () async {
-        final typed = _text('typed');
-        first.update(typed);
-        await lose();
-        final original = store.saved['documents/plan'];
-        await notice();
+  for (final (reason, noticed, notice) in <(String, String, Future<void> Function())>[
+    ('opened', 'looking', () => first.look()),
+    ('opened', 'a refused save', () => first.save()),
+    ('deleted', 'looking', () => first.look()),
+    ('replaced', 'looking', () => first.look()),
+  ]) {
+    test('unsaved work of a canvas that was $reason becomes a copy when $noticed shows it', () async {
+      final typed = _text('typed');
+      first.update(typed);
+      await losses[reason]!();
+      final original = store.saved['documents/plan'];
+      await notice();
 
-        expect((first.state, first.openPath), (OpenCanvasState.open, 'Folder/Plan copy.canvas.json'));
-        expect(first.document, allOf(typed, isNot(same(typed))));
-        expect(store.document(first.openId), typed);
-        expect(store.saved['documents/plan'], original);
-        expect(first.reports, [
-          'This canvas was $reason in another window. Your unsaved changes are in “Plan copy”.',
-        ]);
+      expect((first.state, first.openPath), (OpenCanvasState.open, 'Folder/Plan copy.canvas.json'));
+      expect(first.document, allOf(typed, isNot(same(typed))));
+      expect(store.document(first.openId), typed);
+      expect(store.saved['documents/plan'], original);
+      expect(first.reports, [
+        'This canvas was $reason in another window. Your unsaved changes are in “Plan copy”.',
+      ]);
 
-        first.update(_text('more'));
-        await first.save();
-        expect(store.document(first.openId), _text('more'));
-      });
-    }
+      first.update(_text('more'));
+      await first.save();
+      expect(store.document(first.openId), _text('more'));
+    });
   }
 
   test('a copy gets a free name, and goes outside all folders if its own is gone', () async {

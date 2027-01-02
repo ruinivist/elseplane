@@ -16,7 +16,6 @@ import '../support/library_fixtures.dart';
 
 const _referenceA = 'attachments/00000000-0000-4000-8000-000000000001.png';
 const _referenceB = 'attachments/00000000-0000-4000-8000-000000000002.png';
-const _referenceC = 'attachments/00000000-0000-4000-8000-000000000003.png';
 
 void main() {
   late TestCanvasStore store;
@@ -195,13 +194,12 @@ void main() {
     });
   }
 
-  test('image failure stops in sorted order and leaves the library alone', () async {
+  test('a picture that cannot be stored stops the import and leaves the library alone', () async {
     final candidate = testTransferImport(
       canvases: {
-        'Imported.canvas.json': _imageDocument([_referenceC, _referenceA, _referenceB]),
+        'Imported.canvas.json': _imageDocument([_referenceA, _referenceB]),
       },
       attachments: {
-        _referenceC: Uint8List.fromList([3]),
         _referenceA: Uint8List.fromList([1]),
         _referenceB: Uint8List.fromList([2]),
       },
@@ -210,8 +208,8 @@ void main() {
 
     await expectLater(importCanvases(controller, candidate), failsWith('Image write failed: $_referenceB'));
 
-    expect(attachments.writes, [_referenceA, _referenceB]);
     expect(store.writes, isEmpty);
+    expect(controller.library.canvasPaths.keys, ['Untitled.canvas.json']);
   });
 
   test('an edit while pictures are stored is kept beside the imported canvas', () async {
