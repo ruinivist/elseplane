@@ -246,7 +246,7 @@ const _advice = '''
 Move the code to the folder it belongs to, or pass in what it needs. Never loosen the tables to make this pass.
 Only the owner loosens them, adds a folder or accepts an exception. If you think one is right, for example because new
 code has a responsibility that no folder has, suggest it with the reason and wait for a clear yes.
-See "Exceptions" in docs/arch/ownership.md.''';
+See "Where code belongs" in AGENTS.md and "Exceptions" in docs/arch/ownership.md.''';
 
 // ---------- Circles ----------
 

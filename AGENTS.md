@@ -10,12 +10,8 @@
   [architecture overview](docs/arch/README.md) for system context and read other
   architecture documents when the task touches their responsibilities. Plans,
   research, and archived notes do not override the accepted contracts.
-- The tests in `test/architecture` check who may import what. If one fails, move
-  the code. Only the owner may loosen its table or accept an exception, so
-  suggest it with the reason and wait. Existing exceptions are not precedents.
-  See [exceptions](docs/arch/ownership.md#exceptions). If a test on stored data
-  fails (`test/support/stored_data.dart`), the stored format changed, so stop
-  and ask.
+- If a test on stored data fails (`test/support/stored_data.dart`), the stored
+  format changed. People have real canvases in it, so stop and ask.
 - Prefer coherent root-cause changes over local patches. Validate input at
   trust boundaries and preserve error handling that prevents data loss.
 - Before adding or changing anything visible, read the
@@ -50,6 +46,21 @@
   the negative set can otherwise be infinite), never preserve known bugs as
   expected outcomes. Otherwise, future agents may mistake the broken behavior
   for intended behavior and preserve the bug. Deferred bugs belong in the backlog.
+
+## Where code belongs
+
+Before adding an import between folders or a new folder, check the folder's
+`README.md`, [ownership](docs/arch/ownership.md), the
+[architecture](docs/arch/README.md) and the [decisions](docs/adr/).
+
+- Put code with whoever already owns that data or rule. Don't copy the rule.
+- If a folder would learn about something it didn't need before, pass it in from
+  above instead.
+- If `test/architecture` fails, move the code. Never loosen or work around the
+  test.
+- If the boundary itself seems wrong, suggest a change with your reasons and
+  wait for the owner's yes. [Existing exceptions](docs/arch/ownership.md#exceptions)
+  don't justify new ones.
 
 ## Commit messages
 
