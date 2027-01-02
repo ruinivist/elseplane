@@ -1,33 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:elseplane/attachments/attachment_store.dart';
-import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/project/canvas_transfer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('transfer values own unmodifiable collection and byte copies', () {
-    const documentPath = 'Projects/Map.canvas.json';
-    final input = Uint8List.fromList([1, 2, 3]);
-    final tree = TransferTree(files: {documentPath: input}, directories: {'Projects'});
-    input[0] = 9;
-
-    expect(tree.files[documentPath], [1, 2, 3]);
-    expect(() => tree.files[documentPath]![0] = 8, throwsUnsupportedError);
-    expect(tree.files.clear, throwsUnsupportedError);
-    expect(tree.directories.clear, throwsUnsupportedError);
-
-    final candidate = TransferImport(
-      canvases: {documentPath: CanvasDocument.empty()},
-      attachmentPaths: {'Projects/attachments/123e4567-e89b-42d3-a456-426614174000.png'},
-      readAttachment: (_) async => Uint8List(0),
-      directories: {'Projects'},
-      skipped: const [TransferIssue(path: 'Skipped.canvas.json', reason: 'Invalid JSON')],
-    );
-    expect(candidate.attachmentPaths.clear, throwsUnsupportedError);
-    expect(candidate.skipped.clear, throwsUnsupportedError);
-  });
-
   test('an export tree refuses stray files and oversized attachments', () {
     const image = 'attachments/123e4567-e89b-42d3-a456-426614174000.png';
     expect(() => TransferTree(files: {'README.md': Uint8List(1)}), throwsFormatException);

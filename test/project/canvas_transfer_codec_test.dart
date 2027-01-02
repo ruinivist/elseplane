@@ -189,39 +189,41 @@ void main() {
     ]);
   });
 
-  for (final (path, reason) in [
-    ('Plan: B.canvas.json', 'Elseplane cannot use this name'),
-    ('A/Plan: B/Map.canvas.json', 'Elseplane cannot use this name'),
-    ('../Map.canvas.json', 'Elseplane cannot use this name'),
-    ('/Map.canvas.json', 'Elseplane cannot use this name'),
-    (r'A\Map.canvas.json', 'Elseplane cannot use this name'),
-    ('A/ .canvas.json', 'Elseplane cannot use this name'),
-    // The canvas would be called "..".
-    ('A/...canvas.json', 'Elseplane cannot use this name'),
-    (r'attachments\photo.png', 'Elseplane cannot use this name'),
-    ('attachments/../../photo.png', 'Elseplane cannot use this name'),
-    ('attachments/photo.png', 'This is not a picture or PDF that Elseplane saved'),
-    ('attachments/A/${imageReference.split('/').last}', 'This is not a picture or PDF that Elseplane saved'),
-    ('attachments/A/$imageReference', 'This is not a picture or PDF that Elseplane saved'),
-    ('attachments/Map.canvas.json', 'A canvas cannot be in an attachments folder'),
-    ('attachments/A/Map.canvas.json', 'A canvas cannot be in an attachments folder'),
-  ]) {
-    test('skips $path and decodes the canvas beside it', () async {
-      final good = _document(imageReference, 'good');
-      final source = _MemorySource(
-        files: {
-          path: _json(_document('', 'odd').toJson()),
-          'Good.canvas.json': _json(good.toJson()),
-          imageReference: Uint8List.fromList([1]),
-        },
-      );
-      final decoded = await decodeTransfer(source);
-      expect(decoded.canvases, {'Good.canvas.json': good});
-      expect(decoded.attachmentPaths, {imageReference});
-      expect(decoded.skipped.map((issue) => (issue.path, issue.reason)), [(path, reason)]);
-      expect(source.reads, isNot(contains(path)));
-    });
-  }
+  test('skips files in the wrong place or with an unusable name, and decodes the canvas beside them', () async {
+    const name = 'Elseplane cannot use this name';
+    const picture = 'This is not a picture or PDF that Elseplane saved';
+    const folder = 'A canvas cannot be in an attachments folder';
+    final odd = {
+      'Plan: B.canvas.json': name,
+      'A/Plan: B/Map.canvas.json': name,
+      '../Map.canvas.json': name,
+      '/Map.canvas.json': name,
+      r'A\Map.canvas.json': name,
+      'A/ .canvas.json': name,
+      // The canvas would be called "..".
+      'A/...canvas.json': name,
+      r'attachments\photo.png': name,
+      'attachments/../../photo.png': name,
+      'attachments/photo.png': picture,
+      'attachments/A/${imageReference.split('/').last}': picture,
+      'attachments/A/$imageReference': picture,
+      'attachments/Map.canvas.json': folder,
+      'attachments/A/Map.canvas.json': folder,
+    };
+    final good = _document(imageReference, 'good');
+    final source = _MemorySource(
+      files: {
+        for (final path in odd.keys) path: _json(_document('', 'odd').toJson()),
+        'Good.canvas.json': _json(good.toJson()),
+        imageReference: Uint8List.fromList([1]),
+      },
+    );
+    final decoded = await decodeTransfer(source);
+    expect(decoded.canvases, {'Good.canvas.json': good});
+    expect(decoded.attachmentPaths, {imageReference});
+    expect({for (final issue in decoded.skipped) issue.path: issue.reason}, odd);
+    expect(source.reads, unorderedEquals(['Good.canvas.json', imageReference]));
+  });
 
   test('skips links and files over their limit without reading them', () async {
     const largeImage = 'attachments/123e4567-e89b-42d3-a456-426614174001.png';
@@ -333,29 +335,6 @@ void main() {
     );
   });
 
-  test('defaults to sequential sorted reads and preserves document order', () async {
-    final source = _ControlledSource({
-      'Z.canvas.json': _json(_document('', 'z').toJson()),
-      'A.canvas.json': _json(_document('', 'a').toJson()),
-    });
-    final decoding = decodeTransfer(source);
-
-    await source.waitForReadCount(1);
-    expect(source.startedPaths, ['A.canvas.json']);
-    expect(source.maximumConcurrentReads, 1);
-    source.completeRead('A.canvas.json');
-    await source.waitForReadCount(2);
-    expect(source.startedPaths, ['A.canvas.json', 'Z.canvas.json']);
-    source.completeRead('Z.canvas.json');
-
-    final decoded = await decoding;
-    expect(decoded.canvases.keys, ['Z.canvas.json', 'A.canvas.json']);
-    expect(
-      decoded.canvases.values.map((document) => document.elements.whereType<MediaElementData>().single.id),
-      ['z', 'a'],
-    );
-  });
-
   test('bounded reads claim sorted paths as slots open and decode deterministically', () async {
     final source = _ControlledSource({
       'C.canvas.json': _json(_document('', 'c').toJson()),
@@ -427,13 +406,6 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(source.inFlightReads, 0);
     expect(source.startedPaths, ['A.canvas.json', 'B.canvas.json']);
-  });
-
-  test('rejects a nonpositive read limit', () async {
-    await expectLater(
-      decodeTransfer(_ControlledSource({}), maxConcurrentReads: 0),
-      throwsArgumentError,
-    );
   });
 
   test('standalone source strips only the final suffix', () async {

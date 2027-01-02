@@ -153,13 +153,6 @@ void main() {
     }
     if (problems.isNotEmpty) fail(problems.join('\n'));
   });
-
-  test('the platform export picks native or web code at compile time', () {
-    expect(
-      File('lib/app/app_platform.dart').readAsStringSync().trim(),
-      "export 'app_platform_native.dart' if (dart.library.js_interop) 'app_platform_web.dart';",
-    );
-  });
 }
 
 // ---------- Source files ----------

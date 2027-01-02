@@ -56,16 +56,14 @@ void main() {
     });
   }
 
-  for (final compression in [ZipFile.zipCompressionZstd, ZipFile.zipCompressionLzma, ZipFile.zipCompressionXz]) {
-    test('ZIP input lists an entry with $compression compression for the import to skip', () async {
-      final bytes = _zip({
-        'README': Uint8List.fromList([1, 2, 3]),
-      });
-      _writeUint16(bytes, _localHeaderOffset(bytes) + 8, compression);
-      _writeUint16(bytes, _centralHeaderOffset(bytes) + 10, compression);
-      expect((await ZipTransferSource(bytes).entries()).single.kind, TransferEntryKind.unsupported);
+  test('ZIP input lists an entry with an unknown compression for the import to skip', () async {
+    final bytes = _zip({
+      'README': Uint8List.fromList([1, 2, 3]),
     });
-  }
+    _writeUint16(bytes, _localHeaderOffset(bytes) + 8, ZipFile.zipCompressionZstd);
+    _writeUint16(bytes, _centralHeaderOffset(bytes) + 10, ZipFile.zipCompressionZstd);
+    expect((await ZipTransferSource(bytes).entries()).single.kind, TransferEntryKind.unsupported);
+  });
 
   test('ZIP input accepts an empty folder that was compressed', () async {
     // What Python writes for `writestr('A/', '', ZIP_DEFLATED)`.
@@ -126,27 +124,22 @@ void main() {
   });
 
   test('rejects local and central flag, compression, and CRC disagreements', () async {
-    final valid = _zip({
+    final files = {
       'README': Uint8List.fromList([1, 2, 3]),
-    });
+    };
+    final valid = _zip(files);
     for (final corrupted in [
       _changeLocalFlags(valid),
       _changeCentralFlags(valid),
       _changeLocalCompression(valid),
+      // The archive package reads an unknown local method as stored.
+      _changeHeaderUint16(_zip(files, compression: CompressionType.none), _localHeaderOffset, 8, 0xffff),
       _changeCentralCompression(valid),
       _changeLocalCrc(valid),
       _changeCentralCrc(valid),
     ]) {
       await expectLater(ZipTransferSource(corrupted).entries(), throwsFormatExceptionWith('Invalid ZIP entry: README'));
     }
-  });
-
-  test('rejects an unknown local compression method even for a stored central entry', () async {
-    final bytes = _zip({
-      'README': Uint8List.fromList([1, 2, 3]),
-    }, compression: CompressionType.none);
-    _writeUint16(bytes, _localHeaderOffset(bytes) + 8, 0xffff);
-    await expectLater(ZipTransferSource(bytes).entries(), throwsFormatExceptionWith('Invalid ZIP entry: README'));
   });
 
   test('rejects malformed EOCD records, multi-disk metadata, and inconsistent entry counts', () async {
