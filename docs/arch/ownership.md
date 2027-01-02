@@ -136,10 +136,12 @@ they exist, the sync and the share link that the app was opened with. Tests buil
 Workspace holds at most one [`Sync`](../../lib/sync/sync.dart) and doesn't know which one.
 It creates and starts it after the library has loaded, and keeps it across Settings opens and
 canvas switches. If that fails, a notification says so and the canvas opens anyway. A sync
-may use only what `SyncHost` lends it, and it follows the open canvas through
-`LibraryController`. In each folder a setup file joins the workflow with its settings widget,
-so the workflow never imports that widget. The folder mirror gets its dialogs from the widget as
-callbacks. GitHub opens its commit dialog itself, which is an [accepted exception](#exceptions).
+may use only what `SyncHost` lends it. It follows the open canvas through `SyncedLibrary`, the
+part of `LibraryController` that offers no way to edit, rename, delete or replace a canvas.
+
+In each folder a setup file joins the workflow with its settings widget, so the workflow never
+imports that widget. The folder mirror gets its dialogs from the widget as callbacks. GitHub
+opens its commit dialog itself, which is an [accepted exception](#exceptions).
 
 - **Linux** uses the folder mirror, bound to the private support directory. There is no
   native GitHub client or share route.

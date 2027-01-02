@@ -26,7 +26,7 @@ class NativePublisher extends ChangeNotifier {
   }
 
   final String supportPath;
-  final LibraryController library;
+  final SyncedLibrary library;
   final ValueChanged<String> report;
 
   /// Keeps the app open while an action runs.

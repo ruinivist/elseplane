@@ -29,8 +29,28 @@ enum OpenCanvasState {
 /// What a person looks at while agreeing to delete or replace something.
 typedef SeenLibrary = ({CanvasLibrary library, StoredCanvases? stored, Claim? claim});
 
+/// The library as a sync may use it: read, save and remember what GitHub has. It offers no way to edit, rename, delete
+/// or replace a canvas, because only people do that.
+abstract interface class SyncedLibrary implements Listenable {
+  CanvasLibrary get library;
+  String get openId;
+  String get openPath;
+  CanvasDocument get document;
+  CanvasDocument? get committed;
+  OpenCanvasState get state;
+  Claim? get claim;
+  Stream<void> get edits;
+  Stream<void> get contentSaved;
+  CanvasDocument captureDocument();
+  Future<StoredCanvases?> readStored();
+  Future<bool> look();
+  Future<void> save();
+  Future<void> setGitHubDestination(GitHubDestination destination);
+  Future<void> saveGitHubBaseline(String id, GitHubBaseline baseline, CanvasDocument document);
+}
+
 /// The open canvas is the only thing that may be unsaved. The store decides whether this window may still save it.
-class LibraryController extends ChangeNotifier {
+class LibraryController extends ChangeNotifier implements SyncedLibrary {
   LibraryController({
     required this._store,
     required this.attachments,
@@ -65,6 +85,7 @@ class LibraryController extends ChangeNotifier {
 
   /// The canvas that this window opened last. The open canvas is another one until it is stored for the first time.
   Claim? _claim;
+  @override
   Claim? get claim => _claim;
   bool get _isStored => _claim?.canvasId == _openId;
   OpenCanvasState _state = OpenCanvasState.open;
@@ -77,31 +98,40 @@ class LibraryController extends ChangeNotifier {
   final _contentSaved = StreamController<void>.broadcast(sync: true);
 
   /// The list as this window last read it, which holds the open canvas even before that is stored.
+  @override
   CanvasLibrary get library => _library;
+  @override
   String get openId => _openId;
 
   /// Where an export holds the open canvas.
+  @override
   String get openPath => _openPath;
 
   /// The open canvas with everything that is not saved yet.
+  @override
   CanvasDocument get document => _document;
 
   /// Once the canvas is taken or deleted, it holds no unsaved work and ignores edits.
+  @override
   OpenCanvasState get state => _state;
 
   /// The open canvas as GitHub has it. Null without a GitHub baseline.
+  @override
   CanvasDocument? get committed => _committed;
 
   /// Set while the open canvas cannot be saved in the background.
   Object? get saveError => _saveError;
 
   /// Fires on every edit of the open canvas, many times while something is dragged. Everything else notifies listeners.
+  @override
   Stream<void> get edits => _edits.stream;
 
   /// Fires after canvases or folders were stored, but not when another canvas opens.
+  @override
   Stream<void> get contentSaved => _contentSaved.stream;
 
   /// Every canvas as stored, without unsaved work. Null if nothing is saved yet.
+  @override
   Future<StoredCanvases?> readStored() => _store.readAll();
 
   /// What [delete] and an import need. Call it before asking, because another window may save newer work meanwhile.
@@ -183,6 +213,7 @@ class LibraryController extends ChangeNotifier {
 
   /// Reads the list again and checks whether this window still has its canvas. Returns false if that fails. The next
   /// look or save then shows what changed.
+  @override
   Future<bool> look() async {
     var seen = true;
     try {
@@ -293,6 +324,7 @@ class LibraryController extends ChangeNotifier {
   }
 
   /// The open canvas with what the open field still held back, which ends the field.
+  @override
   CanvasDocument captureDocument() {
     _endField?.call();
     return _document;
@@ -310,6 +342,7 @@ class LibraryController extends ChangeNotifier {
 
   /// Ends the open field and returns when nothing is unsaved, including edits made meanwhile. After a failure, tries
   /// again in 5 seconds.
+  @override
   Future<void> save() {
     _endField?.call();
     return _inTurn(_saveAll);
@@ -429,10 +462,12 @@ class LibraryController extends ChangeNotifier {
     if (error != null) throw FormatException(error);
   }
 
+  @override
   Future<void> setGitHubDestination(GitHubDestination destination) =>
       change((library) => LibraryChange(library.copyWith(githubDestination: destination)));
 
   /// Records that GitHub has [document]. Does nothing if the canvas was deleted meanwhile.
+  @override
   Future<void> saveGitHubBaseline(String id, GitHubBaseline baseline, CanvasDocument document) => change((library) {
     if (!library.hasCanvas(id)) return LibraryChange(library);
     return LibraryChange(

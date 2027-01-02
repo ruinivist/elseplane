@@ -35,7 +35,7 @@ class GitHubSync extends ChangeNotifier {
   }
 
   final SyncHost host;
-  LibraryController get library => host.library;
+  SyncedLibrary get library => host.library;
   final GitHubController session;
   late final StreamSubscription<void> _edits;
   final Uri installUri;

@@ -51,7 +51,7 @@ final class SyncHost {
     required this.showImport,
   });
 
-  final LibraryController library;
+  final SyncedLibrary library;
   final Attachments attachments;
   final NotificationController notifications;
 
