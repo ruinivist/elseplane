@@ -2,6 +2,7 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/view/selection_popup.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,39 +38,69 @@ void main() {
     setViewSize(tester, const Size(1200, 800));
     await pumpCanvas(tester, TestCanvasStore(_document), writeClipboardText: (_) async {});
     final session = canvasSession(tester);
-    for (final (name, ids, act) in <(String, Set<String>, _Act)>[
-      ('Delete in the menu', {'b'}, menu('Delete')),
-      ('Delete key', {'b'}, (tester) => tester.sendKeyEvent(LogicalKeyboardKey.delete)),
-      ('Delete in the popup', {'b', 'c'}, popup('Delete')),
-      ('Delete button', {'b'}, button('shape-block-delete-control')),
-      ('Arrange in the menu', {'b'}, menu('Bring to Front', path: ['Arrange'])),
-      ('Auto in the Arrange menu', {'b'}, menu('Auto', path: ['Arrange'])),
-      ('Arrange keys', {'b'}, keys(LogicalKeyboardKey.bracketRight, shift: true)),
-      ('Lock in the menu', {'b'}, menu('Lock')),
-      ('Lock keys', {'b'}, keys(LogicalKeyboardKey.keyL, shift: true)),
-      ('Lock in the popup', {'b', 'c'}, popup('Lock')),
-      ('Lock button', {'b'}, button('shape-block-lock-control')),
-      ('Frame selection in the menu', {'b'}, menu('Frame selection')),
-      ('Frame selection keys', {'b'}, keys(LogicalKeyboardKey.keyG)),
-      ('Frame selection in the popup', {'b', 'c'}, popup('Frame selection')),
-      ('Ungroup in the menu', {'f'}, menu('Ungroup', at: border)),
-      ('Ungroup keys', {'f'}, keys(LogicalKeyboardKey.keyG, shift: true)),
-      ('Move to in the menu', {'b'}, menu('Section', path: ['Frame', 'Move to'])),
-      ('Remove from frame in the menu', {'a'}, menu('Remove from frame', at: inFrame, path: ['Frame'])),
-      ('Auto in the Frame menu', {'a'}, menu('Auto', at: inFrame, path: ['Frame'])),
-      ('Fit in the menu', {'f'}, menu('Fit to contents', at: border)),
-      ('Fit in the options', {'f'}, (tester) => tester.tap(find.text('Fit to contents'))),
-      ('Convert in the menu', {'t'}, menu('Convert to code', at: text)),
-      ('Duplicate keys', {'b'}, keys(LogicalKeyboardKey.keyD)),
-      ('Duplicate in the popup', {'b', 'c'}, popup('Duplicate')),
-      ('Cut in the menu', {'f'}, menu('Cut', at: border)),
-      ('Cut keys', {'f'}, keys(LogicalKeyboardKey.keyX)),
+    CanvasElementData? element(String id) => session.element(id);
+    FrameMemberData member(String id) => element(id)! as FrameMemberData;
+    Set<String> added() => {for (final e in session.document.elements) e.id}.difference(_ids);
+    Set<String> removed() => _ids.difference({for (final e in session.document.elements) e.id});
+    bool deleted() => setEquals(removed(), {'b'});
+    bool locked() => element('b')!.locked && !element('a')!.locked;
+    bool framed() => added().length == 1 && member('b').frameId == added().single;
+    bool ungrouped() => setEquals(removed(), {'f'}) && member('a').frameId == null;
+    bool fitted() => (element('f')! as FrameElementData).size.width < 300;
+    bool cut() => setEquals(removed(), {'f', 'a'});
+    for (final (name, ids, act, done) in <(String, Set<String>, _Act, bool Function())>[
+      ('Delete in the menu', {'b'}, menu('Delete'), deleted),
+      ('Delete key', {'b'}, (tester) => tester.sendKeyEvent(LogicalKeyboardKey.delete), deleted),
+      ('Delete in the popup', {'b', 'c'}, popup('Delete'), () => setEquals(removed(), {'b', 'c'})),
+      ('Delete button', {'b'}, button('shape-block-delete-control'), deleted),
+      (
+        'Arrange in the menu',
+        {'b'},
+        menu('Bring to Front', path: ['Arrange']),
+        () => session.document.elements.last.id == 'b',
+      ),
+      ('Auto in the Arrange menu', {'b'}, menu('Auto', path: ['Arrange']), () => element('b')!.autoArrange),
+      (
+        'Arrange keys',
+        {'b'},
+        keys(LogicalKeyboardKey.bracketRight, shift: true),
+        () => session.document.elements.last.id == 'b',
+      ),
+      ('Lock in the menu', {'b'}, menu('Lock'), locked),
+      ('Lock keys', {'b'}, keys(LogicalKeyboardKey.keyL, shift: true), locked),
+      ('Lock in the popup', {'b', 'c'}, popup('Lock'), () => locked() && element('c')!.locked),
+      ('Lock button', {'b'}, button('shape-block-lock-control'), locked),
+      ('Frame selection in the menu', {'b'}, menu('Frame selection'), framed),
+      ('Frame selection keys', {'b'}, keys(LogicalKeyboardKey.keyG), framed),
+      (
+        'Frame selection in the popup',
+        {'b', 'c'},
+        popup('Frame selection'),
+        () => framed() && member('c').frameId == member('b').frameId,
+      ),
+      ('Ungroup in the menu', {'f'}, menu('Ungroup', at: border), ungrouped),
+      ('Ungroup keys', {'f'}, keys(LogicalKeyboardKey.keyG, shift: true), ungrouped),
+      ('Move to in the menu', {'b'}, menu('Section', path: ['Frame', 'Move to']), () => member('b').frameId == 'f'),
+      (
+        'Remove from frame in the menu',
+        {'a'},
+        menu('Remove from frame', at: inFrame, path: ['Frame']),
+        () => member('a').frameId == null,
+      ),
+      ('Auto in the Frame menu', {'a'}, menu('Auto', at: inFrame, path: ['Frame']), () => member('a').autoFrame),
+      ('Fit in the menu', {'f'}, menu('Fit to contents', at: border), fitted),
+      ('Fit in the options', {'f'}, (tester) => tester.tap(find.text('Fit to contents')), fitted),
+      ('Convert in the menu', {'t'}, menu('Convert to code', at: text), () => element('t') is CodeElementData),
+      ('Duplicate keys', {'b'}, keys(LogicalKeyboardKey.keyD), () => added().length == 1 && removed().isEmpty),
+      ('Duplicate in the popup', {'b', 'c'}, popup('Duplicate'), () => added().length == 2 && removed().isEmpty),
+      ('Cut in the menu', {'f'}, menu('Cut', at: border), cut),
+      ('Cut keys', {'f'}, keys(LogicalKeyboardKey.keyX), cut),
     ]) {
       session.setSelection(ids);
       await tester.pumpAndSettle();
       await act(tester);
       await tester.pumpAndSettle();
-      expect(session.document.elements, isNot(_document.elements), reason: name);
+      expect(done(), isTrue, reason: name);
       session.undo();
       await tester.pumpAndSettle();
       expect(session.document.elements, _document.elements, reason: name);
@@ -118,6 +149,8 @@ ShapeElementData _shape(String id, Offset position, {String? frameId}) => ShapeE
   frameId: frameId,
   autoFrame: false,
 );
+
+final Set<String> _ids = {for (final element in _document.elements) element.id};
 
 final _document = CanvasDocument(
   background: CanvasBackgroundKind.plain,
