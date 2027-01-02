@@ -41,7 +41,7 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 
 | Owner | May depend on | Boundary |
 | --- | --- | --- |
-| `app` | All feature entry points | Constructs dependencies and connects lifetimes. |
+| `app` | All feature entry points | Constructs dependencies and connects lifetimes. Only its platform files open the stores. Only they and `shared_canvas.dart` know which sync there is. |
 | `canvas/document` | Value types, pure attachment reference validation and serialization support | No widgets, theme lookup, loading, storage, or browser APIs. |
 | Attachment discovery, in `canvas/document` | Document values, Markdown and LaTeX parsers, attachment reference predicate | Reads element content only. No byte I/O, path resolution, or editor dependencies. |
 | `canvas/geometry` | Document values and graphics/math primitives | Computes geometry without application state or I/O. |
@@ -60,6 +60,19 @@ Use [Squadron](../adr/0011-use-squadron-for-background-workers.md) for work that
 | `attachments` | Byte, image and PDF primitives, the system clipboard and platform storage | Browser imports stay in the browser implementation. |
 | `ui/common` | Flutter, theme and `provider` | Never imports a feature. |
 | `theme` | Flutter, font and highlighting dependencies | Never imports features or app composition. |
+
+### Exceptions
+
+The goal is code that is easy to maintain, not perfect layers. A small, direct shortcut can be
+better than another layer, but **only the owner decides that**. If you think an exception is
+right, stop. Suggest it with the reason and the clean alternative, and wait for a clear yes. An
+accepted exception is never a reason for another one. Never loosen the import table, or work
+around it, to make a change pass.
+
+Accepted exceptions:
+
+- `sync/github/github_sync.dart` opens its commit dialog directly. The commit checks right after
+  the dialog that the canvas is still the same, so one function shows the whole order.
 
 ## Document ownership
 
@@ -125,7 +138,8 @@ It creates and starts it after the library has loaded, and keeps it across Setti
 canvas switches. If that fails, a notification says so and the canvas opens anyway. A sync
 may use only what `SyncHost` lends it, and it follows the open canvas through
 `LibraryController`. In each folder a setup file joins the workflow with its settings widget,
-so the workflow never imports its UI.
+so the workflow never imports that widget. The folder mirror gets its dialogs from the widget as
+callbacks. GitHub opens its commit dialog itself, which is an [accepted exception](#exceptions).
 
 - **Linux** uses the folder mirror, bound to the private support directory. There is no
   native GitHub client or share route.

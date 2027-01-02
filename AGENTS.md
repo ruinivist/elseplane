@@ -10,6 +10,12 @@
   [architecture overview](docs/arch/README.md) for system context and read other
   architecture documents when the task touches their responsibilities. Plans,
   research, and archived notes do not override the accepted contracts.
+- The tests in `test/architecture` check who may import what. If one fails, move
+  the code. Only the owner may loosen its table or accept an exception, so
+  suggest it with the reason and wait. Existing exceptions are not precedents.
+  See [exceptions](docs/arch/ownership.md#exceptions). If a test on stored data
+  fails (`test/support/stored_data.dart`), the stored format changed, so stop
+  and ask.
 - Prefer coherent root-cause changes over local patches. Validate input at
   trust boundaries and preserve error handling that prevents data loss.
 - Before adding or changing anything visible, read the
