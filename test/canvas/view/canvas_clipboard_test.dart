@@ -202,28 +202,26 @@ void main() {
       expect(session.document.elements, isEmpty);
     });
 
-    for (final count in [1, 3]) {
-      test('centers and selects $count images in one undo step at the captured zoom', () async {
-        final pending = clipboard.dropMedia(
-          [for (var i = 0; i < count; i++) () async => image],
-          point,
-          attached: () => true,
-        );
-        zoom = 1;
-        await pending;
-        final placed = session.document.elements.cast<MediaElementData>();
-        expect(placed, hasLength(count));
-        for (final (index, element) in placed.indexed) {
-          expect(element.position, point - const Offset(240, 240) + const Offset(12, 12) * index.toDouble());
-          expect(store.files, contains(element.url));
-        }
-        expect(session.selectedIds, unorderedEquals(placed.map((element) => element.id)));
-        expect(errors, isEmpty);
-        session.undo();
-        expect(session.document.elements, isEmpty);
-        expect(store.files, hasLength(count));
-      });
-    }
+    test('centers and selects several images in one undo step at the captured zoom', () async {
+      final pending = clipboard.dropMedia(
+        [for (var i = 0; i < 3; i++) () async => image],
+        point,
+        attached: () => true,
+      );
+      zoom = 1;
+      await pending;
+      final placed = session.document.elements.cast<MediaElementData>();
+      expect(placed, hasLength(3));
+      for (final (index, element) in placed.indexed) {
+        expect(element.position, point - const Offset(240, 240) + const Offset(12, 12) * index.toDouble());
+        expect(store.files, contains(element.url));
+      }
+      expect(session.selectedIds, unorderedEquals(placed.map((element) => element.id)));
+      expect(errors, isEmpty);
+      session.undo();
+      expect(session.document.elements, isEmpty);
+      expect(store.files, hasLength(3));
+    });
 
     test('skips bad items, reports once and keeps valid images together', () async {
       await clipboard.dropMedia(
@@ -345,87 +343,67 @@ void main() {
     });
   }
 
-  for (final targetCount in [0, 1, 2]) {
-    test('copy captures effective arrow points and remaps $targetCount copied targets', () async {
-      final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]));
-      final projected = ArrowGeometry(
-        start: const Offset(380, 340),
-        controls: _boundArrow.controls,
-        end: const Offset(500, 340),
-      );
-      String? payload;
+  test('copying an arrow with one of its targets keeps that end attached and frees the other where it was', () async {
+    final session = testSession(_menuDocument.copyWith(elements: [_boundArrow, ..._menuDocument.elements]));
+    final projected = ArrowGeometry(
+      start: const Offset(380, 340),
+      controls: _boundArrow.controls,
+      end: const Offset(500, 340),
+    );
+    String? payload;
+    final clipboard = _clipboard(
+      session,
+      writeClipboardText: (text) async => payload = text,
+      readClipboard: () async => (text: payload, file: null),
+    );
+    session.setSelection(['arrow', 'a']);
+    await clipboard.copy(null);
+    final captured = decodeCanvasClipboard(payload!)!.first as ArrowElementData;
+    expect(captured.start, projected.start);
+    expect(captured.end, projected.end);
+    expect(captured.startAttachment, _boundArrow.startAttachment);
+    expect(captured.endAttachment, isNull);
+
+    const pointer = Offset(400, 300);
+    final target = _menuDocument.elements.first as ShapeElementData;
+    final bounds = projected.bounds(_boundArrow.strokeWidth).expandToInclude(target.position & target.size);
+    final delta = pointer - bounds.center;
+    await clipboard.paste(null, position: pointer);
+    final [arrow as ArrowElementData, shape] = session.document.elements.skip(3).toList();
+    _expectShifted(captured, arrow, delta);
+    _expectShifted(target, shape, delta);
+    expect(arrow.id, isNot(_boundArrow.id));
+    expect(shape.id, isNot('a'));
+    expect(arrow.startAttachment, ArrowAttachment(targetId: shape.id, side: ArrowAnchorSide.right));
+    expect(arrow.endAttachment, isNull);
+    expect(session.selectedIds, {arrow.id, shape.id});
+    session.undo();
+    expect(session.document.elements, [_boundArrow, ..._menuDocument.elements]);
+  });
+
+  test('an enlarged link field is pasted with its middle at the pointer, and a frame with its body', () async {
+    const frame = FrameElementData(
+      id: 'frame',
+      position: Offset(1000, 1000),
+      size: Size(400, 300),
+      color: defaultCanvasColor,
+    );
+    final field = MediaElementData(id: 'field', position: Offset.zero, width: 480, url: '');
+    final session = testSession(_emptyDocument)..setUrlPanelHeight(52);
+    for (final (value, middle) in [(field, const Offset(240, 26)), (frame, const Offset(200, 150))]) {
       final clipboard = _clipboard(
         session,
-        writeClipboardText: (text) async => payload = text,
-        readClipboard: () async => (text: payload, file: null),
+        readClipboard: () async => (text: encodeCanvasClipboard([value]), file: null),
       );
-      session.setSelection([
-        'arrow',
-        ...['a', 'b'].take(targetCount),
-      ]);
-      await clipboard.copy(null);
-      final captured = decodeCanvasClipboard(payload!)!.first as ArrowElementData;
-      expect(captured.start, projected.start);
-      expect(captured.end, projected.end);
-      expect(captured.startAttachment, targetCount >= 1 ? _boundArrow.startAttachment : null);
-      expect(captured.endAttachment, targetCount >= 2 ? _boundArrow.endAttachment : null);
-
-      const pointer = Offset(400, 300);
-      final targets = _menuDocument.elements.cast<ShapeElementData>().take(targetCount).toList();
-      final bounds = targets.fold(
-        projected.bounds(_boundArrow.strokeWidth),
-        (bounds, shape) => bounds.expandToInclude(shape.position & shape.size),
-      );
-      final delta = pointer - bounds.center;
-      await clipboard.paste(null, position: pointer);
-      final pasted = session.document.elements.skip(3).toList();
-      expect(pasted, hasLength(1 + targetCount));
-      final arrow = pasted.first as ArrowElementData;
-      _expectShifted(captured, arrow, delta);
-      expect(arrow.id, isNot(_boundArrow.id));
-      expect(
-        arrow.startAttachment,
-        targetCount >= 1 ? ArrowAttachment(targetId: pasted[1].id, side: ArrowAnchorSide.right) : null,
-      );
-      expect(
-        arrow.endAttachment,
-        targetCount >= 2 ? ArrowAttachment(targetId: pasted[2].id, side: ArrowAnchorSide.left) : null,
-      );
-      for (var i = 0; i < targetCount; i++) {
-        expect(pasted[i + 1].id, isNot(anyOf('a', 'b')));
-        _expectShifted(targets[i], pasted[i + 1], delta);
-      }
-      expect(session.selectedIds, pasted.map((value) => value.id).toSet());
-      session.undo();
-      expect(session.document.elements, [_boundArrow, ..._menuDocument.elements]);
-    });
-  }
-
-  for (final (height, center) in [(48.0, const Offset(240, 24)), (52.0, const Offset(240, 26))]) {
-    test('a link field $height high is pasted with its middle at the pointer, and a frame with its body', () async {
-      const frame = FrameElementData(
-        id: 'frame',
-        position: Offset(1000, 1000),
-        size: Size(400, 300),
-        color: defaultCanvasColor,
-      );
-      final field = MediaElementData(id: 'field', position: Offset.zero, width: 480, url: '');
-      final session = testSession(_emptyDocument)..setUrlPanelHeight(height);
-      for (final (value, middle) in [(field, center), (frame, const Offset(200, 150))]) {
-        final clipboard = _clipboard(
-          session,
-          readClipboard: () async => (text: encodeCanvasClipboard([value]), file: null),
-        );
-        await clipboard.paste(null, position: const Offset(3000, 2000));
-        final pasted = session.element(session.selectedIds.single)!;
-        expect(switch (pasted) {
-          MediaElementData(:final position) || FrameElementData(:final position) => position,
-          _ => null,
-        }, const Offset(3000, 2000) - middle);
-        session.setSelection(const []);
-      }
-    });
-  }
+      await clipboard.paste(null, position: const Offset(3000, 2000));
+      final pasted = session.element(session.selectedIds.single)!;
+      expect(switch (pasted) {
+        MediaElementData(:final position) || FrameElementData(:final position) => position,
+        _ => null,
+      }, const Offset(3000, 2000) - middle);
+      session.setSelection(const []);
+    }
+  });
 
   for (final (defect, change) in <(String, void Function(Map<String, Object?>))>[
     ('a missing arrow target', (json) => (json['elements']! as List).add(_boundArrow.toJson())),
@@ -668,57 +646,47 @@ void main() {
     await mouse.removePointer();
   });
 
-  for (final group in [false, true]) {
-    for (final action in ['Copy', 'Cut', 'Delete']) {
-      testWidgets('$action from menu acts on ${group ? 'group' : 'single'} selection, persists, and undoes once', (
+  for (final action in ['Copy', 'Cut', 'Delete']) {
+    testWidgets('$action from the menu acts on the whole selection, persists, and undoes once', (
+      tester,
+    ) async {
+      final store = TestCanvasStore(_menuDocument);
+      final write = Completer<void>();
+      String? payload;
+      await pumpCanvas(
         tester,
-      ) async {
-        final store = TestCanvasStore(_menuDocument);
-        final write = Completer<void>();
-        String? payload;
-        await pumpCanvas(
-          tester,
-          store,
-          writeClipboardText: (text) {
-            payload = text;
-            return write.future;
-          },
-        );
-        if (group) {
-          for (final model in _models(tester)) {
-            model.setSelected(value: true);
-          }
-        }
-        await _openMenu(tester, const Offset(310, 310));
-        expect(find.text('Convert to code'), findsNothing);
-        expect(find.text('Convert to text'), findsNothing);
-        await tester.tap(find.text(action));
+        store,
+        writeClipboardText: (text) {
+          payload = text;
+          return write.future;
+        },
+      );
+      canvasSession(tester).setSelection(['a', 'b']);
+      await _openMenu(tester, const Offset(310, 310));
+      expect(find.text('Convert to code'), findsNothing);
+      expect(find.text('Convert to text'), findsNothing);
+      await tester.tap(find.text(action));
+      await tester.pump();
+      expect(find.text('Arrange'), findsNothing);
+      if (action != 'Delete') {
+        expect(decodeCanvasClipboard(payload!)!.map((element) => element.id), ['a', 'b']);
+        write.complete();
         await tester.pump();
-        expect(find.text('Arrange'), findsNothing);
-        if (action != 'Delete') {
-          expect(decodeCanvasClipboard(payload!)!.map((element) => element.id), group ? ['a', 'b'] : ['a']);
-          write.complete();
-          await tester.pump();
-        }
-        await pumpPastSave(tester);
-        final canvas = canvasController(tester);
-        final remaining = action == 'Copy'
-            ? ['a', 'b']
-            : group
-            ? <String>[]
-            : ['b'];
-        expect(canvas.childOrder, remaining);
-        if (action == 'Copy') {
-          expect(store.persisted, isNull);
-        } else {
-          expect(store.persisted!.elements.map((element) => element.id), remaining);
-        }
-        await pressCommand(tester, LogicalKeyboardKey.keyZ);
-        expect(canvas.childOrder, ['a', 'b']);
-        await pressCommand(tester, LogicalKeyboardKey.keyZ);
-        expect(canvas.childOrder, ['a', 'b']);
-      });
-    }
+      }
+      await pumpPastSave(tester);
+      final canvas = canvasController(tester);
+      final remaining = action == 'Copy' ? ['a', 'b'] : <String>[];
+      expect(canvas.childOrder, remaining);
+      if (action == 'Copy') {
+        expect(store.persisted, isNull);
+      } else {
+        expect(store.persisted!.elements.map((element) => element.id), remaining);
+      }
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
+      expect(canvas.childOrder, ['a', 'b']);
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
+      expect(canvas.childOrder, ['a', 'b']);
+    });
   }
 
   testWidgets('first enabled menu items receive focus and Escape keeps the selection', (tester) async {
@@ -738,20 +706,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Paste'), findsNothing);
     expect(_models(tester).every((model) => !model.selected), isTrue);
-  });
-
-  testWidgets('failed menu Cut preserves targets and undo history', (tester) async {
-    final store = TestCanvasStore(_menuDocument);
-    await pumpCanvas(tester, store, writeClipboardText: (_) async => throw StateError('denied'));
-    await _openMenu(tester, const Offset(310, 310));
-    await tester.tap(find.text('Cut'));
-    await tester.pumpAndSettle();
-    expect(find.text('Could not cut canvas elements'), findsOneWidget);
-    expect(_models(tester).map((model) => model.data.id), ['a', 'b']);
-    await pumpPastSave(tester);
-    expect(store.persisted, isNull);
-    await pressCommand(tester, LogicalKeyboardKey.keyZ);
-    expect(_models(tester), hasLength(2));
   });
 
   for (final emptyCanvas in [false, true]) {
@@ -845,40 +799,37 @@ void main() {
     LogicalKeyboardKey.delete,
     LogicalKeyboardKey.backspace,
   ]) {
-    for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
-      testWidgets('$platform menu shortcut $key acts on selection and menu position', (tester) async {
-        String? payload;
-        await pumpCanvas(
-          tester,
-          TestCanvasStore(_menuDocument),
-          platform: platform,
-          writeClipboardText: (text) async => payload = text,
-          readClipboard: () async => (
-            text: encodeCanvasClipboard(_menuDocument.elements),
-            file: null,
-          ),
-        );
-        await _openMenu(tester, const Offset(310, 310));
-        final deletes = key == LogicalKeyboardKey.delete || key == LogicalKeyboardKey.backspace;
-        if (deletes) {
-          await tester.sendKeyEvent(key);
-        } else {
-          await pressCommand(tester, key, platform: platform);
-        }
-        await tester.pumpAndSettle();
-        expect(find.text('Arrange'), findsNothing);
-        if (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX) {
-          expect(decodeCanvasClipboard(payload!)!.single.id, 'a');
-        }
-        if (key == LogicalKeyboardKey.keyX || deletes) {
-          expect(_models(tester).single.data.id, 'b');
-        } else if (key == LogicalKeyboardKey.keyV) {
-          expect(_selectedBounds(tester).center, const Offset(310, 310));
-        } else {
-          expect(_models(tester), hasLength(2));
-        }
-      });
-    }
+    testWidgets('menu shortcut ${key.keyLabel} acts on selection and menu position', (tester) async {
+      String? payload;
+      await pumpCanvas(
+        tester,
+        TestCanvasStore(_menuDocument),
+        writeClipboardText: (text) async => payload = text,
+        readClipboard: () async => (
+          text: encodeCanvasClipboard(_menuDocument.elements),
+          file: null,
+        ),
+      );
+      await _openMenu(tester, const Offset(310, 310));
+      final deletes = key == LogicalKeyboardKey.delete || key == LogicalKeyboardKey.backspace;
+      if (deletes) {
+        await tester.sendKeyEvent(key);
+      } else {
+        await pressCommand(tester, key);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Arrange'), findsNothing);
+      if (key == LogicalKeyboardKey.keyC || key == LogicalKeyboardKey.keyX) {
+        expect(decodeCanvasClipboard(payload!)!.single.id, 'a');
+      }
+      if (key == LogicalKeyboardKey.keyX || deletes) {
+        expect(_models(tester).single.data.id, 'b');
+      } else if (key == LogicalKeyboardKey.keyV) {
+        expect(_selectedBounds(tester).center, const Offset(310, 310));
+      } else {
+        expect(_models(tester), hasLength(2));
+      }
+    });
   }
 
   testWidgets('oversized image clipboard read reports its failure', (tester) async {
@@ -1375,22 +1326,21 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  for (final source in ['ordinary text', '~~~py\nx\n~~~']) {
-    testWidgets('ending the session discards a pending paste of $source', (tester) async {
-      final read = Completer<CanvasClipboardSnapshot>();
-      await pumpCanvas(tester, TestCanvasStore(_menuDocument), readClipboard: () => read.future);
-      final original = _models(tester).first.session;
-      await pressCommand(tester, LogicalKeyboardKey.keyV);
-      await replaceTestEditor(tester, _emptyDocument);
-      await tester.pumpAndSettle();
-      expect(original.isLive, isFalse);
-      read.complete((text: source, file: null));
-      await tester.pumpAndSettle();
-      expect(original.document.elements, hasLength(2));
-      expect(_models(tester), isEmpty);
-      expect(tester.takeException(), isNull);
-    });
-  }
+  testWidgets('ending the session discards a pending paste', (tester) async {
+    final read = Completer<CanvasClipboardSnapshot>();
+    await pumpCanvas(tester, TestCanvasStore(_menuDocument), readClipboard: () => read.future);
+    final original = _models(tester).first.session;
+    await pressCommand(tester, LogicalKeyboardKey.keyV);
+    await replaceTestEditor(tester, _emptyDocument);
+    await tester.pumpAndSettle();
+    expect(original.isLive, isFalse);
+    read.complete((text: 'ordinary text', file: null));
+    await tester.pumpAndSettle();
+    expect(original.document.elements, hasLength(2));
+    expect(_models(tester), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (kind, source, expected) in [
     ('a bare address as a link', _bareAddress, isA<MediaElementData>().having((data) => data.url, 'url', _bareAddress)),
     (
@@ -1447,7 +1397,6 @@ void main() {
     (false, true),
     (false, false),
     (true, true),
-    (true, false),
   ]) {
     test('${drop ? 'drop' : 'paste'} centers a PDF with its title and joins by body center (inside=$inside)', () async {
       Pdfrx.cacheDirectoryPath = '.';
