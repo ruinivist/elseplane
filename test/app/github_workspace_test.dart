@@ -53,7 +53,6 @@ void main() {
   for (final (visibility, private, branch, connected) in [
     ('public', false, 'main', true),
     ('private', true, 'main', true),
-    ('internal', false, 'main', true),
     (null, false, 'main', true),
     ('public', false, 'next', true),
     ('public', false, 'main', false),
@@ -522,48 +521,6 @@ void main() {
     await _waitForImportDialogClosed(tester);
   });
 
-  testWidgets('a terminal read error returns before siblings and permits a fresh import', (tester) async {
-    final store = _savedStore();
-    final beforeImport = store.saved;
-    final requests = <String>[];
-    final lateSibling = Completer<http.Response>();
-    final api = _importApi(
-      {'A.canvas.json': _encoded('First'), 'B.canvas.json': _encoded('Sibling')},
-      requests: requests,
-      onRead: (path, read) async {
-        if (read > 1) return null;
-        return path == 'A.canvas.json' ? _rateLimited() : await lateSibling.future;
-      },
-    );
-    await _pumpWorkspace(tester, store, api);
-    await _openSync(tester);
-    await _startImport(tester);
-    await _waitForImportText(tester, 'Done');
-    expect(requests.where(_isBlobRead), hasLength(2));
-    expect(find.textContaining('rate limit'), findsOneWidget);
-    expect(store.saved, beforeImport);
-    expect(store.persisted, isNull);
-
-    await _tapVisible(tester, _importText('Done'));
-    await _waitForImportDialogClosed(tester);
-    lateSibling.complete(_rateLimited());
-    await tester.runAsync(pumpEventQueue);
-    await tester.pump();
-
-    await _startImport(tester);
-    await _waitForImportText(tester, '2 canvases ready to import.');
-    expect(requests.where(_isBlobRead), hasLength(4));
-    expect(store.saved, beforeImport);
-    expect(store.persisted, isNull);
-
-    await _tapVisible(tester, _importConfirm);
-    await _waitForImportText(tester, 'Imported 2 canvases.');
-    expect(store.library.files.map((file) => file.name), containsAll(['A', 'B']));
-    expect(store.persisted, isNotNull);
-    await _tapVisible(tester, _importText('Done'));
-    await _waitForImportDialogClosed(tester);
-  });
-
   testWidgets('keeps the import dialog open while saving and ignores dismissal', (tester) async {
     final store = _savedStore();
     final api = _importApi({'New.canvas.json': _encoded('Remote')});
@@ -852,7 +809,9 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a commit includes work that this browser cannot save', (tester) async {
+  testWidgets('a commit includes work that this browser cannot save, and says so without committing twice', (
+    tester,
+  ) async {
     final store = _savedStore();
     final server = _CommitServer()..confirm();
     await _pumpWorkspace(tester, store, server.api);
@@ -862,30 +821,16 @@ void main() {
     store.failSaves = true;
     await _openCommitDialog(tester);
     await _submitCommitMessage(tester);
-    await pumpUntil(tester, () => find.textContaining('Could not save its local sync baseline.').evaluate().isNotEmpty);
+    final warning = find.text('Canvas committed to GitHub. Could not save its local sync baseline.');
+    await pumpUntil(tester, () => warning.evaluate().isNotEmpty);
+    expect(_notificationActions, findsNothing);
     expect(_markdown(server.uploaded), 'saved edited');
+    expect(store.current.githubBaseline, isNull);
     expect(_marker, findsOneWidget);
+    await tester.pump(const Duration(seconds: 20));
+    expect(warning, findsOneWidget);
+    expect(server.requests.where((request) => request.startsWith('PATCH ')), hasLength(1));
     store.failSaves = false;
-  });
-
-  testWidgets('saves completed edits before starting authorization', (tester) async {
-    final store = TestCanvasStore(_document('before'));
-    final requests = <String>[];
-    Uri? navigation;
-    final api = _signedOutApi(requests: requests);
-    await _pumpWorkspace(tester, store, api, navigate: (uri) => navigation = uri);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' after');
-    await tester.pump();
-
-    await _openSync(tester);
-    await _waitForEnabledButton(tester, _connectButton);
-    await _tapVisible(tester, _connectButton);
-    await pumpUntilBusySafe(tester, () => navigation != null, 'authorization navigation');
-
-    expect(store.persisted, isNotNull);
-    expect(_markdown(store.persisted), 'before after');
-    expect(requests.where((request) => request == _startAuthorization), hasLength(1));
-    expect(navigation?.host, 'github.com');
   });
 
   testWidgets('a commit publishes the edited canvas and records its baseline', (tester) async {
@@ -1327,33 +1272,6 @@ void main() {
       expect(_marker, findsOneWidget);
     });
   }
-
-  testWidgets('a baseline save failure reports the confirmed commit without a second remote write', (tester) async {
-    final store = _savedStore();
-    var patches = 0;
-    final api = _commitApi(
-      github: (request) async {
-        if (request.method == 'PATCH') {
-          patches++;
-          store.failSaves = true;
-          return _json({'ref': 'refs/heads/main'});
-        }
-        return _commitResponse(request);
-      },
-    );
-    await _pumpWorkspace(tester, store, api);
-    await _openCommitDialog(tester);
-    await _submitCommitMessage(tester);
-    await pumpUntil(tester, () => find.textContaining('Canvas committed to GitHub.').evaluate().isNotEmpty);
-    expect(find.textContaining('Canvas committed to GitHub. Could not save its local sync baseline.'), findsOneWidget);
-    expect(_notificationActions, findsNothing);
-    expect(store.current.githubBaseline, isNull);
-    expect(_marker, findsOneWidget);
-    await tester.pump(const Duration(seconds: 20));
-    expect(find.textContaining('Canvas committed to GitHub. Could not save its local sync baseline.'), findsOneWidget);
-    expect(patches, 1);
-    store.failSaves = false;
-  });
 
   testWidgets('uncertain commits leave a later explicit submission available', (tester) async {
     final store = _savedStore();

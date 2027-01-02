@@ -218,59 +218,58 @@ void main() {
     await pumpPastSave(tester);
   });
 
-  for (final (id, panel) in [
-    ('text', TextToolSettings),
-    ('code', CodeToolSettings),
-    ('shape', ShapeToolSettings),
-    ('arrow', ArrowToolSettings),
-    ('frame', FrameToolSettings),
+  for (final (id, panel, replaced) in [
+    ('text', TextToolSettings, false),
+    ('text', TextToolSettings, true),
+    ('code', CodeToolSettings, false),
+    ('shape', ShapeToolSettings, false),
+    ('arrow', ArrowToolSettings, false),
+    ('frame', FrameToolSettings, false),
   ]) {
-    for (final replaced in [false, true]) {
-      testWidgets('outgoing $id options keep their look after the ${replaced ? 'canvas' : 'element'} goes', (
-        tester,
-      ) async {
-        setViewSize(tester, const Size(1400, 900));
-        final session = testSession(_document())..setSelection([id]);
-        await tester.pumpWidget(_page(session));
-        await tester.pumpAndSettle();
-        final outgoing = find.byType(panel);
-        final texts = find.descendant(of: outgoing, matching: find.byType(Text));
-        List<String?> look() => [for (final text in tester.widgetList<Text>(texts)) text.data];
-        final size = tester.getSize(outgoing);
-        final before = look();
-        expect(before, isNotEmpty);
+    testWidgets('outgoing $id options keep their look after the ${replaced ? 'canvas' : 'element'} goes', (
+      tester,
+    ) async {
+      setViewSize(tester, const Size(1400, 900));
+      final session = testSession(_document())..setSelection([id]);
+      await tester.pumpWidget(_page(session));
+      await tester.pumpAndSettle();
+      final outgoing = find.byType(panel);
+      final texts = find.descendant(of: outgoing, matching: find.byType(Text));
+      List<String?> look() => [for (final text in tester.widgetList<Text>(texts)) text.data];
+      final size = tester.getSize(outgoing);
+      final before = look();
+      expect(before, isNotEmpty);
 
-        var current = session;
-        if (replaced) {
-          // Its elements share their ids with the first canvas, but the options were not opened for them.
-          current = testSession(_document());
-          session.endLifetime();
-          await tester.pumpWidget(_page(current));
-        } else {
-          session.delete([id]);
-          await tester.pump();
-        }
-        final remaining = current.document;
-        await tester.pump(const Duration(milliseconds: 20));
-        expect(look(), before);
-        expect(tester.getSize(outgoing), size);
-        for (final toggle in tester.widgetList<LabeledSwitch>(find.byType(LabeledSwitch))) {
-          toggle.onChanged!(!toggle.value);
-        }
-        switch (tester.widget(outgoing)) {
-          case final ArrowToolSettings arrow:
-            arrow.onStrokeWidthChanged(2.5);
-          case final ShapeToolSettings shape:
-            shape.onStrokeWidthChanged(3);
-          default:
-            break;
-        }
-        expect(current.document, same(remaining));
-        await tester.pumpAndSettle();
-        expect(outgoing, findsNothing);
-        expect(tester.takeException(), isNull);
-      });
-    }
+      var current = session;
+      if (replaced) {
+        // Its elements share their ids with the first canvas, but the options were not opened for them.
+        current = testSession(_document());
+        session.endLifetime();
+        await tester.pumpWidget(_page(current));
+      } else {
+        session.delete([id]);
+        await tester.pump();
+      }
+      final remaining = current.document;
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(look(), before);
+      expect(tester.getSize(outgoing), size);
+      for (final toggle in tester.widgetList<LabeledSwitch>(find.byType(LabeledSwitch))) {
+        toggle.onChanged!(!toggle.value);
+      }
+      switch (tester.widget(outgoing)) {
+        case final ArrowToolSettings arrow:
+          arrow.onStrokeWidthChanged(2.5);
+        case final ShapeToolSettings shape:
+          shape.onStrokeWidthChanged(3);
+        default:
+          break;
+      }
+      expect(current.document, same(remaining));
+      await tester.pumpAndSettle();
+      expect(outgoing, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('the outline is unavailable under a dialog and until an interrupted press ends', (tester) async {

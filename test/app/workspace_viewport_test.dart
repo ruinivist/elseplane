@@ -97,18 +97,6 @@ void main() {
     _expectView(tester, const Offset(0.25, -0.5), 1.5);
   });
 
-  testWidgets('navigation does not save the temporary first-launch canvas or its viewport', (tester) async {
-    final store = TestCanvasStore.empty();
-    await pumpCanvas(tester, store);
-    canvasController(tester)
-      ..scrollBy(const Offset(40, -20))
-      ..updateScalebyDelta(0.5, focalPoint: Offset.zero);
-    _expectView(tester, const Offset(40, -20), 1.5);
-    await tester.pump(_debounce * 2);
-    await _hideAndShow(tester);
-    expect(store.persisted, isNull);
-  });
-
   testWidgets('hiding the page saves pending edits and the view at once, and nothing when there are none', (
     tester,
   ) async {

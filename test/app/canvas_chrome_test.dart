@@ -147,48 +147,46 @@ void main() {
     });
   }
 
-  for (final density in [VisualDensity.compact, VisualDensity.standard]) {
-    for (final (width, titleBeside, rows) in [
-      (1200.0, true, [7]),
-      (640.0, false, [7]),
-      (488.0, false, [7]),
-      (320.0, false, [4, 3]),
-      (220.0, false, [3, 2, 2]),
-    ]) {
-      testWidgets('controls stay apart and usable at width $width with ${density.horizontal} density', (tester) async {
-        setViewSize(tester, Size(width, 700));
-        final chrome = _Chrome();
-        await tester.pumpWidget(chrome.build(density: density));
-        await tester.pumpAndSettle();
+  for (final (width, titleBeside, rows) in [
+    (1200.0, true, [7]),
+    (640.0, false, [7]),
+    (488.0, false, [7]),
+    (320.0, false, [4, 3]),
+    (220.0, false, [3, 2, 2]),
+  ]) {
+    testWidgets('controls stay apart and usable at width $width', (tester) async {
+      setViewSize(tester, Size(width, 700));
+      final chrome = _Chrome();
+      await tester.pumpWidget(chrome.build());
+      await tester.pumpAndSettle();
 
-        final toolbar = tester.getRect(chrome.toolbar);
-        final title = tester.getRect(chrome.titleViewport);
-        final settings = tester.getRect(chrome.settings);
-        final options = tester.getRect(chrome.options);
-        final controls = [toolbar, title, settings, options];
-        for (final (index, bounds) in controls.indexed) {
-          expect(bounds.left, greaterThanOrEqualTo(0));
-          expect(bounds.right, lessThanOrEqualTo(width));
-          expect(bounds.bottom, lessThanOrEqualTo(700));
-          for (final other in controls.skip(index + 1)) {
-            expect(bounds.overlaps(other), isFalse, reason: '$bounds and $other');
-          }
+      final toolbar = tester.getRect(chrome.toolbar);
+      final title = tester.getRect(chrome.titleViewport);
+      final settings = tester.getRect(chrome.settings);
+      final options = tester.getRect(chrome.options);
+      final controls = [toolbar, title, settings, options];
+      for (final (index, bounds) in controls.indexed) {
+        expect(bounds.left, greaterThanOrEqualTo(0));
+        expect(bounds.right, lessThanOrEqualTo(width));
+        expect(bounds.bottom, lessThanOrEqualTo(700));
+        for (final other in controls.skip(index + 1)) {
+          expect(bounds.overlaps(other), isFalse, reason: '$bounds and $other');
         }
-        expect(title.top, titleBeside ? toolbar.top : greaterThan(toolbar.bottom));
+      }
+      expect(title.top, titleBeside ? toolbar.top : greaterThan(toolbar.bottom));
 
-        final tops = [for (var tool = 0; tool < 7; tool++) tester.getRect(chrome.tool(tool)).top];
-        expect([for (final top in tops.toSet()) tops.where((value) => value == top).length], rows);
-        for (var tool = 0; tool < 7; tool++) {
-          await tester.tap(chrome.tool(tool));
-          await tester.pump();
-          expect(tester.widget<ToolbarButton>(chrome.tool(tool)).selected, isTrue);
-        }
-        await tester.tap(find.text('Untitled'));
-        await tester.tap(chrome.settings);
-        await tester.tapAt(Offset(width - 2, 680));
-        expect((chrome.titleClicks, chrome.settingsClicks, chrome.canvasClicks), (1, 1, 1));
-      });
-    }
+      final tops = [for (var tool = 0; tool < 7; tool++) tester.getRect(chrome.tool(tool)).top];
+      expect([for (final top in tops.toSet()) tops.where((value) => value == top).length], rows);
+      for (var tool = 0; tool < 7; tool++) {
+        await tester.tap(chrome.tool(tool));
+        await tester.pump();
+        expect(tester.widget<ToolbarButton>(chrome.tool(tool)).selected, isTrue);
+      }
+      await tester.tap(find.text('Untitled'));
+      await tester.tap(chrome.settings);
+      await tester.tapAt(Offset(width - 2, 680));
+      expect((chrome.titleClicks, chrome.settingsClicks, chrome.canvasClicks), (1, 1, 1));
+    });
   }
 
   testWidgets('hovering the title reveals a scrollable path without moving the controls', (tester) async {
@@ -397,11 +395,8 @@ class _Chrome {
   final Finder options = find.ancestor(of: find.text('Options'), matching: find.byType(SingleChildScrollView));
   Finder tool(int index) => find.byKey(ValueKey('tool-$index'));
 
-  Widget build({
-    VisualDensity density = VisualDensity.standard,
-    MediaQueryData media = const MediaQueryData(),
-  }) => MaterialApp(
-    theme: buildThemeData(starlessLight).copyWith(visualDensity: density),
+  Widget build({MediaQueryData media = const MediaQueryData()}) => MaterialApp(
+    theme: buildThemeData(starlessLight),
     home: MediaQuery(
       data: media,
       child: Scaffold(

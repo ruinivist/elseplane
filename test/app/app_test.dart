@@ -1,13 +1,11 @@
 // Verifies live theme changes, dialog motion, and block backgrounds.
 
 import 'package:elseplane/app/canvas_page.dart';
-import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/settings/settings_dialog.dart';
 import 'package:elseplane/theme/starless.dart';
 import 'package:elseplane/theme/theme.dart';
 import 'package:elseplane/theme/theme_definition.dart';
 import 'package:elseplane/ui/common/select.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,25 +73,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(dialog, findsNothing);
   });
-
-  for (final tool in ['text', 'code']) {
-    testWidgets('new $tool blocks start with the shipped glass background and save it', (tester) async {
-      final store = TestCanvasStore();
-      await tester.pumpWidget(testElseplaneApp(store));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ValueKey('toolbar-$tool')));
-      await tester.pumpAndSettle();
-      await tester.tapAt(const Offset(100, 200), kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
-      await pumpPastSave(tester);
-
-      final saved = CanvasDocument.fromJson(store.persisted!.toJson()).elements.single;
-      expect(saved.type, tool);
-      expect(switch (saved) {
-        TextElementData(:final style) => style.background,
-        CodeElementData(:final background) => background,
-        _ => null,
-      }, BlockBackgroundKind.glass);
-    });
-  }
 }

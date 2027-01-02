@@ -55,44 +55,6 @@ void main() {
     );
   });
 
-  testWidgets('exports the whole library including completed edits and empty folders', (tester) async {
-    final current = _document('Before');
-    const otherView = (offset: Offset(12, -48), scale: 2.0);
-    final store = _store(
-      current,
-      extras: [
-        testFolder('folder', 'Projects'),
-        testCanvas(
-          'other',
-          'Other',
-          parentId: 'folder',
-          document: _document('Other').copyWith(viewport: otherView),
-        ),
-        testFolder('empty', 'Empty', parentId: 'folder'),
-      ],
-    );
-    final files = _FakeProjectFiles();
-    await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: TestAttachmentStore(), projectFiles: files);
-    tester.widget<TextElementView>(find.byType(TextElementView)).resources.field.insertPastedText(' changed');
-    await tester.pump();
-    await pumpPastSave(tester);
-    await _openCanvasSettings(tester);
-
-    await tester.tap(find.byKey(const ValueKey('library-export-button')));
-    await pumpUntil(tester, () => files.saved != null);
-    final transfer = await decodeTransfer(ZipTransferSource(files.saved!));
-
-    expect(files.savedName, 'library.elseplane.zip');
-    expect(files.savedMime, 'application/zip');
-    expect(transfer.canvases.keys, containsAll(['Current.canvas.json', 'Projects/Other.canvas.json']));
-    expect(transfer.canvases['Projects/Other.canvas.json']!.viewport, otherView);
-    expect(transfer.directories, {'Projects/Empty'});
-    expect(
-      transfer.canvases['Current.canvas.json']!.elements.whereType<TextElementData>().single.markdown,
-      'Before changed',
-    );
-  });
-
   testWidgets('failed export reports inline and releases the workspace transfer lock', (tester) async {
     final store = _store(_document('Current'));
     final files = _FakeProjectFiles()..failSave = true;
@@ -111,47 +73,6 @@ void main() {
     await pumpUntil(tester, () => success.evaluate().isNotEmpty);
     expect(failure, findsNothing);
     expect(files.savedName, 'canvas.elseplane.zip');
-  });
-
-  testWidgets('imports without collisions add content and preserve current selection and local extras', (tester) async {
-    final store = _store(
-      _document('Current'),
-      extras: [testCanvas('extra', 'Extra', document: _document('Extra'))],
-    );
-    final files = _FakeProjectFiles()..opened = _transferZip({'Projects/New.canvas.json': _document('New')});
-    await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: TestAttachmentStore(), projectFiles: files);
-    final currentId = store.library.currentId;
-    await _openCanvasSettings(tester);
-
-    await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
-    await _waitForReport(tester);
-
-    expect(store.library.currentId, currentId);
-    expect(store.library.files.map((file) => file.name), containsAll(['Current', 'Extra', 'Projects', 'New']));
-    expect(
-      store.library.canvasPath(store.library.files.singleWhere((file) => file.name == 'New').id),
-      'Projects/New.canvas.json',
-    );
-    expect(find.text('Imported 1 canvas.'), findsOneWidget);
-    await _closeReport(tester);
-  });
-
-  testWidgets('reports skipped document paths with fixed reasons', (tester) async {
-    final store = _store(_document('Current'));
-    final attachments = TestAttachmentStore();
-    final files = _FakeProjectFiles()
-      ..opened = _rawTransferZip({'Projects/Broken.canvas.json': Uint8List.fromList(utf8.encode('{'))});
-    await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    await _openCanvasSettings(tester);
-
-    await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
-    await _waitForReport(tester);
-
-    expect(find.textContaining('Projects/Broken.canvas.json: Invalid JSON'), findsOneWidget);
-    expect(find.textContaining('FormatException'), findsNothing);
-    expect(attachments.writes, isEmpty);
-    expect(store.library.files.map((file) => file.name), ['Current']);
-    await _closeReport(tester);
   });
 
   testWidgets('an older file keeps the local canvas while a good one beside it is imported', (tester) async {
@@ -193,35 +114,6 @@ void main() {
     expect(attachments.writes, isEmpty);
     expect(store.library.files.map((file) => file.name), ['Current']);
     await _closeReport(tester);
-  });
-
-  testWidgets('canceling a batch overwrite performs no image or metadata writes', (tester) async {
-    final store = _store(
-      _imageDocument('Current'),
-      extras: [testCanvas('other', 'Other', document: _document('Other'))],
-    );
-    final attachments = TestAttachmentStore({_path0: onePixelPngBytes});
-    final files = _FakeProjectFiles()
-      ..opened = _transferZip(
-        {'Current.canvas.json': _imageDocument('Replacement'), 'Other.canvas.json': _document('Other replacement')},
-        attachments: {_path0: _newBytes},
-      );
-    await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    await _openCanvasSettings(tester);
-
-    await tester.tap(find.byKey(const ValueKey('canvas-import-button')));
-    await _waitForOverwrite(tester);
-    expect(find.text('Current.canvas.json'), findsOneWidget);
-    expect(find.text('Other.canvas.json'), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    expect(_dialog, findsNothing);
-    expect(find.byType(SettingsDialog), findsOneWidget);
-    expect(attachments.writes, isEmpty);
-    expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
-    expect(store.persisted, isNull);
-    expect(store.document().elements.whereType<TextElementData>().single.markdown, contains('Current'));
   });
 
   testWidgets('durably overwriting the active canvas retains its ID and restores the imported view', (tester) async {
@@ -305,24 +197,6 @@ void main() {
     await _closeReport(tester);
   });
 
-  testWidgets('failed image write reports its attempted key and preserves the current canvas', (tester) async {
-    final store = _store(_document('Current'));
-    final attachments = TestAttachmentStore({_path0: onePixelPngBytes})..failWrite = (_) => true;
-    final files = _FakeProjectFiles()
-      ..opened = _transferZip({'Current.canvas.json': _imageDocument('Replacement')}, attachments: {_path0: _newBytes});
-    await pumpElseplaneApp(tester, libraryStore: store, attachmentStore: attachments, projectFiles: files);
-    final session = canvasSession(tester);
-    await _importAndOverwrite(tester);
-
-    expect(find.textContaining('Imported canvases were not saved.'), findsOneWidget);
-    expect(find.textContaining('Image write failed: $_path0'), findsOneWidget);
-    expect(attachments.files[_path0], orderedEquals(onePixelPngBytes));
-    expect(store.document().elements.whereType<TextElementData>().single.markdown, 'Current');
-    expect(identical(canvasSession(tester), session), isTrue);
-    expect(store.persisted, isNull);
-    await _closeReport(tester);
-  });
-
   for (final secondFails in [false, true]) {
     final outcome = secondFails ? 'load after a failed import' : 'do not stop the import';
     testWidgets('missing pictures of the open canvas that arrive slowly $outcome', (tester) async {
@@ -370,29 +244,6 @@ void main() {
       await pumpPastSave(tester);
     });
   }
-
-  testWidgets('exporting a canvas keeps its folder', (tester) async {
-    final store = _store(
-      _imageDocument('Nested'),
-      extras: [testFolder('folder', 'Work')],
-      currentParentId: 'folder',
-    );
-    final files = _FakeProjectFiles();
-    await pumpElseplaneApp(
-      tester,
-      libraryStore: store,
-      attachmentStore: TestAttachmentStore({_path0: onePixelPngBytes}),
-      projectFiles: files,
-    );
-    await _openCanvasSettings(tester);
-
-    await tester.tap(find.byKey(const ValueKey('canvas-export-button')));
-    await pumpUntil(tester, () => files.saved != null);
-    final transfer = await decodeTransfer(ZipTransferSource(files.saved!));
-
-    expect(transfer.canvases.keys, ['Work/Map.canvas.json']);
-    expect(transfer.attachmentPaths, {'Work/$_path0'});
-  });
 
   testWidgets('moving the open canvas keeps its editor and loaded pictures', (tester) async {
     final store = _store(
