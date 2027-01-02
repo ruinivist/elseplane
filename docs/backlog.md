@@ -6,8 +6,24 @@ Validate each reported problem and intended behavior before implementation.
 Order is by likely user impact, with unverified reports kept distinct from
 confirmed behavior.
 
+An entry can start with a priority: P1 is up next, P2 comes after that and P3 can
+wait. Entries without one have not been prioritized yet.
+
 ## Bugs
 
+- **P1 · Reproduced — an arrow's bend stays behind when its frame moves:** Connect two
+  shapes with a curved arrow, drag the shapes into a frame, then move the frame. The
+  arrow's ends follow the shapes, but its bend stays where it was. Dropping shapes into
+  a frame does not recheck the arrows attached to them (`drop` in
+  `lib/canvas/session/editor_session.dart`), so the arrow never joins the frame, against
+  the [frame rules](specs/frames.md). It is also missing when the frame is copied. Next:
+  recheck attached arrows when their shapes join or leave a frame.
+  - **To be discussed — moving both shapes without the arrow:** Select only the two
+    shapes and drag them. The bend stays behind here too, in a frame or not. The
+    [arrow rules](specs/arrow-attachments.md) say that moving a block leaves the bend
+    in place, but the result looks wrong. We have not decided what should happen, also
+    when only one of the shapes moves. One option is to move the bend whenever both
+    attached shapes move together.
 - **Reproduced — Shift+Tab from the canvas gets stuck:** In the web build, draw a
   shape and an arrow, then press Shift+Tab. Focus leaves the app for Flutter's hidden
   accessibility control, which turns on the accessibility layer. After that, Tab and

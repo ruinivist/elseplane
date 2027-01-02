@@ -264,7 +264,8 @@ Reviewed: <date or revision>
 Keep three sections in `backlog.md`: `Bugs` for broken behavior, `Improvements`
 for proposed features, UX changes, refactoring, and maintenance, and
 `Verification` for specific unanswered questions or outstanding checks. Order
-entries by priority within each section. Bugs must distinguish `reported` from
+entries by priority within each section. Start the title with `P1` (up next), `P2`
+or `P3` (can wait) once the priority is decided, and leave it out until then. Bugs must distinguish `reported` from
 `confirmed`; confirmation requires reproducible evidence against the accepted
 contract. Improvements are proposals, not requirements. Verification entries
 state what to check and what resolves the question.
