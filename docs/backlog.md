@@ -23,6 +23,9 @@ confirmed behavior.
 - **Reproduced — dragging a closed code block's scrollbar also moves the block:** It
   scrolls the code and moves the block at once. While the block is open for typing, it
   only scrolls.
+- **Reproduced — dragging a closed code block flashes a selection:** On desktop, code is
+  briefly highlighted while the block moves. The code editor sets its selection after the
+  app clears it. The highlight is gone once the drag ends.
 - **Reproduced — a typed link is lost on reload:** Type an address into the link field
   of a picture or web page and reload without pressing Enter or clicking elsewhere. The
   field saves only when it ends, and hiding the page leaves it open so that typing can go
