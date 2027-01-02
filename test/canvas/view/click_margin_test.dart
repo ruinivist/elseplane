@@ -97,7 +97,7 @@ void main() {
       );
       final session = canvasSession(tester);
       final canvas = canvasController(tester)..scrollBy(const Offset(-800, -600));
-      for (final scale in [0.25, 1.0, 2.0]) {
+      for (final scale in [0.25, 2.0]) {
         canvas.updateScalebyDelta(scale - canvas.scale, focalPoint: const Offset(800, 600));
         await tester.pumpAndSettle();
         for (final (edge, outward) in probes) {

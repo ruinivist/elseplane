@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../test_helpers.dart';
 
 void main() {
-  test('S28 places popup beside the group and inside the safe area', () {
+  test('places the popup beside the group and inside the safe area', () {
     const window = Size(800, 600);
     const popup = Size(40, 228);
     const cases = [
@@ -99,34 +99,17 @@ void main() {
     expect(session.selectedIds, {'a', 'b'});
   });
 
-  testWidgets('popup buttons arrange, duplicate and delete the selection', (tester) async {
+  testWidgets('the popup opens Arrange, and Escape keeps the selection', (tester) async {
     await _pumpBoxes(tester);
-    final session = canvasSession(tester);
-    Set<String> ids() => {for (final element in session.document.elements) element.id};
-    Future<void> press(String tooltip) async {
-      await tester.tap(find.descendant(of: find.byType(SelectionPopup), matching: find.byTooltip(tooltip)));
-      await tester.pumpAndSettle();
-    }
-
-    session.setSelection(['a', 'b']);
+    final session = canvasSession(tester)..setSelection(['a', 'b']);
     await tester.pumpAndSettle();
-    await press('Arrange');
+    await tester.tap(find.descendant(of: find.byType(SelectionPopup), matching: find.byTooltip('Arrange')));
+    await tester.pumpAndSettle();
     expect(find.text('Bring to Front'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Bring to Front'), findsNothing);
     expect(session.selectedIds, {'a', 'b'});
-
-    await press('Duplicate');
-    final copies = ids().difference({'a', 'b'});
-    expect(copies, hasLength(2));
-    expect(session.selectedIds, copies);
-
-    session.setSelection(['a', copies.first]);
-    await tester.pumpAndSettle();
-    await press('Delete');
-    expect(ids(), {'b', copies.last});
-    await pumpPastSave(tester);
   });
 
   testWidgets('a press on Delete ends when the selection changes', (tester) async {

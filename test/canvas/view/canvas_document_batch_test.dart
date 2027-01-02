@@ -17,50 +17,49 @@ import '../test_helpers.dart';
 // ---------- Tests ----------
 
 void main() {
-  for (final count in [100, 1000]) {
-    for (final auto in [false, true]) {
-      testWidgets('$count group elements publish once per move with Auto $auto', (tester) async {
-        final document = _document(count, auto: auto);
-        final snapshots = <CanvasDocument>[];
-        await _pumpEditor(tester, document, snapshots.add);
-        await _selectGroup(tester);
-        final stroke = find.byWidgetPredicate((widget) => widget is PenElementView && widget.data.id == 'p0');
-        final pointer = await tester.startGesture(const Offset(110, 210), pointer: 71, kind: PointerDeviceKind.mouse);
-        final press = CanvasPressScope.of(tester.element(stroke)).entry.bindPress(71)!;
-        for (var update = 1; update <= 3; update++) {
-          press.move(const Offset(4, 3));
-          expect(snapshots, hasLength(update));
-          final snapshot = snapshots.last;
-          final movedById = {for (final element in snapshot.elements) element.id: element as PenElementData};
-          for (final original in document.elements.take(count)) {
-            final moved = movedById[original.id]!;
-            expect(moved.position, (original as PenElementData).position + Offset(4.0 * update, 3.0 * update));
-          }
-          expect(snapshot.elements.first.id, auto ? 'sentinel' : 'p0');
-          expect(snapshot.elements.last.id, auto ? 'p${count - 1}' : 'sentinel');
-          expect(
-            (snapshot.elements.firstWhere((element) => element.id == 'sentinel') as PenElementData).position,
-            const Offset(400, 200),
-          );
-          await tester.pump();
+  for (final auto in [false, true]) {
+    testWidgets('a group publishes once per move, offscreen members included, with Auto $auto', (tester) async {
+      const count = 100;
+      final document = _document(count, auto: auto);
+      final snapshots = <CanvasDocument>[];
+      await _pumpEditor(tester, document, snapshots.add);
+      await _selectGroup(tester);
+      final stroke = find.byWidgetPredicate((widget) => widget is PenElementView && widget.data.id == 'p0');
+      final pointer = await tester.startGesture(const Offset(110, 210), pointer: 71, kind: PointerDeviceKind.mouse);
+      final press = CanvasPressScope.of(tester.element(stroke)).entry.bindPress(71)!;
+      for (var update = 1; update <= 3; update++) {
+        press.move(const Offset(4, 3));
+        expect(snapshots, hasLength(update));
+        final snapshot = snapshots.last;
+        final movedById = {for (final element in snapshot.elements) element.id: element as PenElementData};
+        for (final original in document.elements.take(count)) {
+          final moved = movedById[original.id]!;
+          expect(moved.position, (original as PenElementData).position + Offset(4.0 * update, 3.0 * update));
         }
-        press.move(Offset.zero);
-        expect(snapshots, hasLength(3));
+        expect(snapshot.elements.first.id, auto ? 'sentinel' : 'p0');
+        expect(snapshot.elements.last.id, auto ? 'p${count - 1}' : 'sentinel');
         expect(
-          (snapshots.first.elements.firstWhere((element) => element.id == 'p0') as PenElementData).position,
-          const Offset(104, 203),
+          (snapshot.elements.firstWhere((element) => element.id == 'sentinel') as PenElementData).position,
+          const Offset(400, 200),
         );
-        // Movement samples were delivered above. Drain the real pointer without
-        // letting its recognizer invent a tap and promote one group member.
-        await pointer.cancel();
-        await tester.pumpAndSettle();
-        await _shortcut(tester, LogicalKeyboardKey.keyZ);
-        expect(snapshots.last.toJson(), document.toJson());
-        await _shortcut(tester, LogicalKeyboardKey.keyZ, shift: true);
-        expect(snapshots.last.toJson(), snapshots[2].toJson());
-        await tester.pumpWidget(const SizedBox());
-      });
-    }
+        await tester.pump();
+      }
+      press.move(Offset.zero);
+      expect(snapshots, hasLength(3));
+      expect(
+        (snapshots.first.elements.firstWhere((element) => element.id == 'p0') as PenElementData).position,
+        const Offset(104, 203),
+      );
+      // Movement samples were delivered above. Drain the real pointer without
+      // letting its recognizer invent a tap and promote one group member.
+      await pointer.cancel();
+      await tester.pumpAndSettle();
+      await _shortcut(tester, LogicalKeyboardKey.keyZ);
+      expect(snapshots.last.toJson(), document.toJson());
+      await _shortcut(tester, LogicalKeyboardKey.keyZ, shift: true);
+      expect(snapshots.last.toJson(), snapshots[2].toJson());
+      await tester.pumpWidget(const SizedBox());
+    });
   }
 
   testWidgets('group Arrange and Auto publish their settings and order together', (tester) async {

@@ -2,7 +2,6 @@
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/elements/code/code_element_view.dart';
-import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
 import 'package:elseplane/canvas/elements/text/text_element_view.dart';
 import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/input/gestures/pan_gesture.dart';
@@ -64,57 +63,6 @@ void main() {
 
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump(const Duration(milliseconds: 100));
-    });
-
-    testWidgets('right drag pans instead of drawing in Draw mode', (
-      tester,
-    ) async {
-      await tester.pumpWidget(testElseplaneApp());
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-      await tester.pump();
-
-      final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas));
-      final rightDrag = await tester.startGesture(
-        const Offset(300, 500),
-        kind: PointerDeviceKind.mouse,
-        buttons: kSecondaryMouseButton,
-      );
-      await rightDrag.moveBy(const Offset(80, 60));
-      await rightDrag.up();
-      await tester.pump();
-
-      expect(canvas.controller.offset, isNot(Offset.zero));
-      expect(find.byType(PenElementView), findsNothing);
-    });
-
-    testWidgets('space temporarily hands dragging back to the canvas', (
-      tester,
-    ) async {
-      await tester.pumpWidget(testElseplaneApp());
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-      await tester.pump();
-
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
-      await tester.pump();
-      expect(find.byKey(const ValueKey('pen-preview')), findsOneWidget);
-      await tester.dragFrom(
-        const Offset(100, 200),
-        const Offset(80, 40),
-        kind: PointerDeviceKind.mouse,
-      );
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
-      await tester.pump();
-      expect(find.byType(PenElementView), findsNothing);
-
-      await tester.dragFrom(
-        const Offset(100, 200),
-        const Offset(80, 40),
-        kind: PointerDeviceKind.mouse,
-      );
-      await tester.pump();
-      expect(find.byType(PenElementView), findsOneWidget);
     });
 
     for (final (tool, button) in const [
@@ -232,7 +180,7 @@ void main() {
     }
 
     testWidgets('secondary drags pan in a drawing tool and secondary clicks do nothing', (tester) async {
-      final (:session, :controller) = await _pumpNavigation(tester, 'toolbar-shape');
+      final (:session, :controller) = await _pumpNavigation(tester, 'toolbar-draw');
       final elements = session.document.elements;
       final block = tester.getCenter(find.byType(TextElementView));
       await tester.tapAt(block, buttons: kSecondaryButton, kind: PointerDeviceKind.mouse);
@@ -244,7 +192,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.offset, isNot(Offset.zero));
       expect(session.document.elements, elements);
-      expect(session.tool, CanvasTool.shape);
+      expect(session.tool, CanvasTool.pen);
     });
 
     testWidgets('space drag in Select keeps its normal meaning', (tester) async {

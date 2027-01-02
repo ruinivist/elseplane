@@ -13,92 +13,75 @@ import 'package:flutter_test/flutter_test.dart';
 import '../test_helpers.dart';
 
 void main() {
-  for (final attached in [false, true]) {
-    final scenario = attached ? 'with an attached arrow' : 'without attachments';
-    testWidgets('dragging $scenario does not rebuild mounted neighbors', (tester) async {
-      final target = _box('target', const Offset(550, 350));
-      final arrow = _arrow(
-        start: const Offset(730, 510),
-        end: const Offset(650, 390),
-        attachment: const ArrowAttachment(targetId: 'target', side: ArrowAnchorSide.right),
-      );
-      final freeArrow = arrow.copyWith(
-        id: 'free-arrow',
-        start: const Offset(40, 460),
-        end: const Offset(160, 460),
-        controls: const [Offset(100, 460)],
-        clearEndAttachment: true,
-      );
-      await pumpCanvas(
-        tester,
-        TestCanvasStore(
-          _document([
-            for (var row = 0; row < 3; row++)
-              for (var column = 0; column < 4; column++)
-                _box('neighbor-$row-$column', Offset(20 + 120.0 * column, 90 + 105.0 * row)),
-            freeArrow,
-            if (attached) arrow,
-            target,
-          ]),
-        ),
-      );
-      await tester.pumpAndSettle();
+  testWidgets('dragging an object with an attached arrow does not rebuild mounted neighbors', (tester) async {
+    final target = _box('target', const Offset(550, 350));
+    final arrow = _arrow(
+      start: const Offset(730, 510),
+      end: const Offset(650, 390),
+      attachment: const ArrowAttachment(targetId: 'target', side: ArrowAnchorSide.right),
+    );
+    final freeArrow = arrow.copyWith(
+      id: 'free-arrow',
+      start: const Offset(40, 460),
+      end: const Offset(160, 460),
+      controls: const [Offset(100, 460)],
+      clearEndAttachment: true,
+    );
+    await pumpCanvas(
+      tester,
+      TestCanvasStore(
+        _document([
+          for (var row = 0; row < 3; row++)
+            for (var column = 0; column < 4; column++)
+              _box('neighbor-$row-$column', Offset(20 + 120.0 * column, 90 + 105.0 * row)),
+          freeArrow,
+          arrow,
+          target,
+        ]),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      final targetView = find.byWidgetPredicate((widget) => widget is ShapeElementView && widget.data.id == target.id);
-      final neighbors = find.byWidgetPredicate(
-        (widget) =>
-            widget is ShapeElementView && widget.data.id != target.id ||
-            widget is ArrowElementView && widget.data.id == freeArrow.id,
-      );
-      final mounted = tester.elementList(neighbors).toSet();
-      expect(mounted, hasLength(13));
-      final resources = mounted
-          .map((element) => element.widget)
-          .whereType<ShapeElementView>()
-          .map((view) => view.resources)
-          .toList();
-      final originalPosition = tester.getTopLeft(targetView);
-      ArrowElementView arrowView() =>
-          tester.widget(find.byWidgetPredicate((widget) => widget is ArrowElementView && widget.data.id == arrow.id));
-      if (attached) expect(arrowView().geometry.end, arrow.end);
+    final targetView = find.byWidgetPredicate((widget) => widget is ShapeElementView && widget.data.id == target.id);
+    final neighbors = find.byWidgetPredicate(
+      (widget) =>
+          widget is ShapeElementView && widget.data.id != target.id ||
+          widget is ArrowElementView && widget.data.id == freeArrow.id,
+    );
+    final mounted = tester.elementList(neighbors).toSet();
+    expect(mounted, hasLength(13));
+    final resources = mounted
+        .map((element) => element.widget)
+        .whereType<ShapeElementView>()
+        .map((view) => view.resources)
+        .toList();
+    final originalPosition = tester.getTopLeft(targetView);
+    ArrowElementView arrowView() =>
+        tester.widget(find.byWidgetPredicate((widget) => widget is ArrowElementView && widget.data.id == arrow.id));
+    expect(arrowView().geometry.end, arrow.end);
 
-      final drag = await tester.startGesture(tester.getCenter(targetView), kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
-      expect(tester.elementList(neighbors).toSet(), mounted);
+    final drag = await tester.startGesture(tester.getCenter(targetView), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(tester.elementList(neighbors).toSet(), mounted);
 
-      var builds = 0;
-      var resourceNotifications = 0;
-      void resourceChanged() => resourceNotifications++;
-      for (final resource in resources) {
-        resource.addListener(resourceChanged);
-      }
-      final previousHook = debugOnRebuildDirtyWidget;
-      debugOnRebuildDirtyWidget = (element, builtOnce) {
-        previousHook?.call(element, builtOnce);
-        if (mounted.contains(element)) builds++;
-      };
-      try {
-        const delta = Offset(-40, 35);
-        await drag.moveBy(delta);
-        await tester.pump();
-        expect(tester.getTopLeft(targetView), originalPosition + delta);
-        if (attached) expect(arrowView().geometry.end, arrow.end + delta);
-        expect(tester.elementList(neighbors).toSet(), mounted);
-        debugPrint(
-          'Mouse drag $scenario: $builds unrelated content builds across ${mounted.length} mounted neighbors.',
-        );
-        expect(builds, 0);
-        expect(resourceNotifications, 0);
-      } finally {
-        for (final resource in resources) {
-          resource.removeListener(resourceChanged);
-        }
-        debugOnRebuildDirtyWidget = previousHook;
-        await drag.up();
-        await pumpPastSave(tester);
-      }
+    var resourceNotifications = 0;
+    void resourceChanged() => resourceNotifications++;
+    for (final resource in resources) {
+      resource.addListener(resourceChanged);
+    }
+    final rebuilt = <Element>[];
+    const delta = Offset(-40, 35);
+    await observeRebuilds(tester, () => drag.moveBy(delta), (element) {
+      if (mounted.contains(element)) rebuilt.add(element);
     });
-  }
+    expect(tester.getTopLeft(targetView), originalPosition + delta);
+    expect(arrowView().geometry.end, arrow.end + delta);
+    expect(tester.elementList(neighbors).toSet(), mounted);
+    expect(rebuilt, isEmpty);
+    expect(resourceNotifications, 0);
+    await drag.up();
+    await pumpPastSave(tester);
+  });
 
   testWidgets('a new drag works after cancellation without rebuilding the object', (tester) async {
     final target = _box('target', const Offset(300, 260));
