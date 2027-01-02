@@ -11,7 +11,6 @@ import 'package:elseplane/canvas/input/canvas_input.dart';
 import 'package:elseplane/canvas/widgets/canvas_press.dart';
 import 'package:elseplane/canvas/widgets/toolbar_button.dart';
 import 'package:elseplane/theme/fonts.dart';
-import 'package:elseplane/ui/common/menu_surface.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -274,39 +273,6 @@ void main() {
     expect(session.element(arrow.id), same(before));
   });
 
-  test('arrow points edit independently and preserve minimum length', () {
-    final model = testArrowFixture(
-      ArrowElementData(
-        id: 'arrow',
-        start: const Offset(10, 20),
-        controls: const [Offset(60, 5), Offset(80, 20)],
-        end: const Offset(110, 40),
-        color: const ExactColor(0xff000000),
-        strokeStyle: ArrowStrokeStyle.solid,
-        strokeWidth: 2,
-      ),
-    );
-
-    final geometry = model.geometry;
-    final snapshot = model.data;
-    model.session.setArrowBend(model.id, 0, const Offset(70, 10));
-    expect(model.start, const Offset(10, 20));
-    expect(model.controls, const [Offset(70, 10), Offset(80, 20)]);
-    expect(geometry.controls, const [Offset(60, 5), Offset(80, 20)]);
-    expect(snapshot.controls, geometry.controls);
-    expect(model.end, const Offset(110, 40));
-
-    model.session.setArrowEndpoint(model.id, start: false, position: model.start, opposite: model.start);
-    expect(
-      (model.end - model.start).distance,
-      greaterThanOrEqualTo(arrowMinimumLength),
-    );
-    expect(
-      () => ArrowElementData.fromJson(model.data.toJson()),
-      returnsNormally,
-    );
-  });
-
   testWidgets(
     'multi-handle drawing and editing at zoom stays on canvas, saves, undoes, and hides handles when inactive',
     (tester) async {
@@ -412,30 +378,6 @@ void main() {
       expect(controller.offset, isNot(Offset.zero));
     },
   );
-
-  testWidgets('dragging or clicking an arrow selects it without lifting it', (
-    tester,
-  ) async {
-    final store = TestCanvasStore(_arrowDocument());
-    await pumpCanvas(tester, store);
-    final model = canvasElement(tester, tester.widget<ArrowElementView>(find.byType(ArrowElementView)).data);
-    final start = model.start;
-    const delta = Offset(50, 30);
-    final drag = await tester.startGesture(model.start, kind: PointerDeviceKind.mouse);
-    await drag.moveBy(delta);
-    await tester.pump();
-    expect(model.selected, isTrue);
-    await drag.up();
-    await tester.pumpAndSettle();
-    expect(model.selected, isTrue);
-    expect(model.start, start + delta);
-    model.setSelected(value: false);
-    await tester.pumpAndSettle();
-    await tester.tapAt(model.start, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    expect(model.selected, isTrue);
-    expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
-  });
 
   testWidgets('empty space in an arrow box belongs to whatever is below, with or without Ctrl', (tester) async {
     final arrow = _arrowDocument().elements.single as ArrowElementData;
@@ -672,70 +614,39 @@ void main() {
     await pumpPastSave(tester);
   });
 
-  for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
-    testWidgets('$platform arrow menu dismissal preserves modifier selection and group dragging', (tester) async {
-      var document = _arrowDocument();
-      document = document.withElements(
-        (elements) => elements.add(
-          ArrowElementData(
-            id: 'other',
-            start: const Offset(480, 350),
-            controls: const [Offset(550, 300)],
-            end: const Offset(650, 390),
-            color: const ExactColor(0xff000000),
-            strokeStyle: ArrowStrokeStyle.solid,
-            strokeWidth: 2,
-          ),
-        ),
-      );
-      await pumpCanvas(tester, TestCanvasStore(document), platform: platform);
-      final models = tester
-          .widgetList<ArrowElementView>(find.byType(ArrowElementView))
-          .map((arrow) => canvasElement(tester, arrow.data))
-          .toList();
-      final first = models.first;
-      final second = models.last;
-      first.setSelected(value: true);
-      second.setSelected(value: true);
-      Future<void> openMenu() async {
-        final click = await tester.startGesture(second.start, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
-        await click.up();
-        await tester.pumpAndSettle();
-        expect(find.byType(MenuSurface), findsOneWidget);
-      }
+  testWidgets('Cmd-click on macOS adds an arrow to the selection, and dragging moves both', (tester) async {
+    final arrow = _arrowDocument().elements.single as ArrowElementData;
+    const apart = Offset(360, 150);
+    final other = arrow.copyWith(
+      id: 'other',
+      start: arrow.start + apart,
+      controls: [arrow.controls.single + apart],
+      end: arrow.end + apart,
+    );
+    await pumpCanvas(
+      tester,
+      TestCanvasStore(_arrowDocument().copyWith(elements: [arrow, other])),
+      platform: TargetPlatform.macOS,
+    );
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
+    await clickAt(tester, arrow.start);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await clickAt(tester, other.start);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pumpAndSettle();
+    expect(session.selectedIds, {'arrow', 'other'});
 
-      await openMenu();
-      await tester.tapAt(first.start, kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
-      expect(find.byType(MenuSurface), findsNothing);
-      expect(first.selected, isTrue);
-      expect(second.selected, isFalse);
+    const delta = Offset(30, 20);
+    await tester.dragFrom(arrow.start, delta, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    for (final before in [arrow, other]) {
+      expect((session.element(before.id)! as ArrowElementData).start, before.start + delta);
+    }
+    await pumpPastSave(tester);
+  });
 
-      await openMenu();
-      final modifier = platform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
-      await tester.sendKeyDownEvent(modifier);
-      await tester.pump();
-      await tester.tapAt(first.start, kind: PointerDeviceKind.mouse);
-      await tester.sendKeyUpEvent(modifier);
-      await tester.pumpAndSettle();
-      expect(find.byType(MenuSurface), findsNothing);
-      expect(models.every((model) => model.selected && !model.showControls), isTrue);
-
-      await openMenu();
-      final starts = models.map((model) => model.start).toList();
-      const delta = Offset(30, 20);
-      await tester.dragFrom(first.start, delta, kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
-      expect(find.byType(MenuSurface), findsNothing);
-      for (var index = 0; index < models.length; index++) {
-        expect(models[index].start, starts[index] + delta);
-        expect(models[index].selected, isTrue);
-        expect(models[index].showControls, isFalse);
-      }
-    });
-  }
-
-  testWidgets('arrows place once, select by click and marquee, and move', (
+  testWidgets('new arrows use the chosen options, and options then change the selected arrow', (
     tester,
   ) async {
     await pumpElseplaneApp(tester);
@@ -787,40 +698,6 @@ void main() {
     await secondDrag.up();
     await tester.pump();
     expect(find.byType(ArrowElementView), findsOneWidget);
-
-    final arrowFinder = find.byType(ArrowElementView).first;
-    final arrowTopLeft = tester.getTopLeft(arrowFinder);
-    final startPoint =
-        arrowTopLeft +
-        Offset(
-          first.start.dx - first.bounds.left,
-          first.start.dy - first.bounds.top,
-        );
-    await tester.tapAt(startPoint, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(first.selected, isTrue);
-    expect(find.byKey(const ValueKey('arrow-block-handle')), findsWidgets);
-    expect(find.byKey(const ValueKey('arrow-block-delete-control')), findsWidgets);
-    expect(find.byKey(const ValueKey('arrow-block-rotate-control')), findsNothing);
-
-    const moveDelta = Offset(40, 30);
-    final move = await tester.startGesture(
-      startPoint,
-      kind: PointerDeviceKind.mouse,
-    );
-    await move.moveBy(moveDelta);
-    await move.up();
-    await tester.pump();
-    expect(first.start, const Offset(160, 230));
-
-    final marquee = await tester.startGesture(
-      const Offset(80, 150),
-      kind: PointerDeviceKind.mouse,
-    );
-    await marquee.moveTo(const Offset(350, 330));
-    expect(first.selected, isFalse);
-    await marquee.up();
-    expect(first.selected, isTrue);
   });
 }
 

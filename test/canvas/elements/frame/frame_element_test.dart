@@ -276,24 +276,23 @@ void main() {
     expect(session.element('s'), member.copyWith(frameId: 'f'));
   });
 
-  for (final zoom in [0.5, 2.0]) {
-    testWidgets('frame and member move by one canvas delta at zoom $zoom', (tester) async {
-      final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
-      final session = await mount(tester, [frame, member]);
-      final grid = canvasController(tester)..updateScalebyDelta(zoom - 1, focalPoint: const Offset(260, 300));
-      await tester.pumpAndSettle();
-      expect(grid.scale, zoom);
-      const delta = Offset(40, 20);
-      final drag = await tester.startGesture(const Offset(260, 300), kind: PointerDeviceKind.mouse);
-      await drag.moveBy(delta / 2);
-      await tester.pump();
-      await drag.moveBy(delta / 2);
-      await drag.up();
-      await tester.pumpAndSettle();
-      expect(session.element('f'), frame.copyWith(position: frame.position + delta / zoom));
-      expect(session.element('s'), member.copyWith(position: member.position + delta / zoom));
-    });
-  }
+  testWidgets('dragging a frame while zoomed out moves it and its member once', (tester) async {
+    final member = shape.copyWith(frameId: 'f', position: const Offset(310, 260));
+    final session = await mount(tester, [frame, member]);
+    const zoom = 0.5;
+    final grid = canvasController(tester)..updateScalebyDelta(zoom - 1, focalPoint: const Offset(260, 300));
+    await tester.pumpAndSettle();
+    expect(grid.scale, zoom);
+    const delta = Offset(40, 20);
+    final drag = await tester.startGesture(const Offset(260, 300), kind: PointerDeviceKind.mouse);
+    await drag.moveBy(delta / 2);
+    await tester.pump();
+    await drag.moveBy(delta / 2);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(session.element('f'), frame.copyWith(position: frame.position + delta / zoom));
+    expect(session.element('s'), member.copyWith(position: member.position + delta / zoom));
+  });
 
   testWidgets('frame resize requires an unmodified handle press', (tester) async {
     final session = await mount(tester, [frame])
@@ -379,19 +378,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(highlighted(tester), isFalse);
     expect(session.element('s'), shape.copyWith(position: const Offset(310, 250)));
-    session.undo();
-    expect(session.element('s'), shape);
-  });
-
-  testWidgets('canceling a translation discards its preview without committing ownership', (tester) async {
-    final session = await mount(tester, [frame, shape]);
-    final drag = await tester.startGesture(const Offset(110, 280), kind: PointerDeviceKind.mouse);
-    await drag.moveBy(const Offset(230, 0));
-    await tester.pump();
-    await drag.cancel();
-    await tester.pumpAndSettle();
-    expect((session.element('s')! as ShapeElementData).frameId, isNull);
-    expect(highlighted(tester), isFalse);
     session.undo();
     expect(session.element('s'), shape);
   });

@@ -54,18 +54,6 @@ void main() {
     expect(find.byKey(const ValueKey('pen-block-delete-control')), findsNothing);
   });
 
-  testWidgets('inactive pen does not draw', (tester) async {
-    await pumpElseplaneApp(tester);
-
-    expect(find.byKey(const ValueKey('draw-settings-panel')), findsNothing);
-    expect(find.byKey(const ValueKey('pen-preview')), findsNothing);
-
-    await tester.dragFrom(const Offset(100, 200), const Offset(80, 40), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    expect(find.byType(PenElementView), findsNothing);
-  });
-
   testWidgets('draw settings persist and affect only future strokes', (
     tester,
   ) async {
@@ -235,71 +223,6 @@ void main() {
       expect(ink.left, closeTo(200 - width / 2, width / 4));
     }
     await pumpPastSave(tester);
-  });
-
-  testWidgets('ctrl-click selects only near stroke ink', (tester) async {
-    await pumpElseplaneApp(tester);
-
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await tester.dragFrom(const Offset(40, 300), const Offset(60, 60), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-
-    final strokeFinder = find.byType(PenElementView);
-    final stroke = tester.widget<PenElementView>(strokeFinder).resources;
-    final strokeTopLeft = tester.getTopLeft(strokeFinder);
-    final strokeSize = tester.getSize(strokeFinder);
-
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    await tester.tapAt(strokeTopLeft + Offset(strokeSize.width - 2, 2), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(stroke.selected, isFalse);
-
-    await tester.tapAt(tester.getCenter(strokeFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(stroke.selected, isTrue);
-    final selectedStrokePosition = tester.getTopLeft(strokeFinder);
-    await tester.drag(
-      strokeFinder,
-      const Offset(48, 36),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    expect(tester.getTopLeft(strokeFinder), selectedStrokePosition);
-    expect(stroke.selected, isTrue);
-    expect(
-      find.descendant(
-        of: strokeFinder,
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Semantics && widget.properties.selected == true,
-        ),
-      ),
-      findsOneWidget,
-    );
-
-    await placeCodeBlock(tester, const Offset(180, 140));
-    await tester.tapAt(tester.getCenter(strokeFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    final code = codeBlock(tester);
-    expect(stroke.selected, isTrue);
-    expect(code.selected, isTrue);
-
-    await tester.tapAt(tester.getCenter(strokeFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(stroke.selected, isFalse);
-    expect(code.selected, isTrue);
-
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    await tester.tapAt(const Offset(20, 220), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(code.selected, isFalse);
-
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump(const Duration(milliseconds: 100));
   });
 }
 

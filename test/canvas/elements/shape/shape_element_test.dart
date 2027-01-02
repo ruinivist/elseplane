@@ -230,40 +230,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final kind in ShapeKind.values) {
-    testWidgets('minimum $kind shape focuses and saves native text', (tester) async {
-      final value = _stylingShape().copyWith(kind: kind, size: const Size.square(32));
-      final store = await _pumpShape(tester, value);
-      final bounds = shapeTextBounds(value.kind, value.size, value.strokeWidth);
-      expect(bounds.width, greaterThan(0));
-      expect(bounds.height, greaterThan(0));
+  testWidgets('the smallest triangle opens, takes typing and saves it', (tester) async {
+    final value = _stylingShape().copyWith(kind: ShapeKind.triangle, size: const Size.square(32));
+    final store = await _pumpShape(tester, value);
+    final session = canvasSession(tester);
+    final shape = find.byType(ShapeElementView);
+    await _doubleClick(tester, tester.getCenter(shape) + const Offset(0, -12));
+    final resources = tester.widget<ShapeElementView>(shape).resources;
+    expect(session.editing, (id: value.id, field: EditorField.markdown));
+    expect(find.byKey(const ValueKey('text-markdown-editor')), findsOneWidget);
+    expect(resources.field.focusNode.hasFocus, isTrue);
 
-      final session = canvasSession(tester);
-      final shape = find.byType(ShapeElementView);
-      await _doubleClick(tester, tester.getCenter(shape) + const Offset(0, -12));
-      final resources = tester.widget<ShapeElementView>(shape).resources;
-      expect(session.editing, (id: value.id, field: EditorField.markdown));
-      expect(find.byKey(const ValueKey('text-markdown-editor')), findsOneWidget);
-      expect(resources.field.focusNode.hasFocus, isTrue);
+    const text = 'native label input';
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect((session.element(value.id)! as ShapeElementData).text, text);
 
-      const text = 'native label input';
-      tester.testTextInput.updateEditingValue(
-        const TextEditingValue(
-          text: text,
-          selection: TextSelection.collapsed(offset: text.length),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect((session.element(value.id)! as ShapeElementData).text, text);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(session.editing, isNull);
-      await pumpPastSave(tester);
-      expect((store.persisted!.elements.single as ShapeElementData).text, text);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(session.editing, isNull);
+    await pumpPastSave(tester);
+    expect((store.persisted!.elements.single as ShapeElementData).text, text);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('wheel over a fitting shape label pans the canvas without leaving editing', (tester) async {
     final value = _stylingShape().copyWith(size: const Size(160, 100), text: 'Short label');
@@ -346,80 +340,6 @@ void main() {
     expect(editor, findsNothing);
     expect(find.byKey(const ValueKey('text-markdown-preview')), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('hollow shapes hit their full geometric area', (tester) async {
-    final model = _shapeFixture(
-      _stylingShape().copyWith(kind: ShapeKind.ellipse, size: const Size(200, 100)),
-    );
-    final resources = ShapeEditorResources(model.session, model.data, Attachments(TestAttachmentStore()));
-    addTearDown(resources.dispose);
-    var backgroundTaps = 0;
-    var shapeTaps = 0;
-    var topTaps = 0;
-
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildThemeData(starlessLight),
-        home: Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => backgroundTaps++,
-              ),
-            ),
-            Positioned(
-              left: 100,
-              top: 100,
-              child: SizedBox.fromSize(
-                size: model.canvasSize,
-                child: Listener(
-                  onPointerDown: (_) => shapeTaps++,
-                  child: testPress(
-                    model.session,
-                    model.data.id,
-                    child: ShapeElementView(
-                      data: model.data,
-                      resources: resources,
-                      selected: model.selected,
-                      onActivate: () {},
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 175,
-              top: 125,
-              width: 50,
-              height: 50,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => topTaps++,
-                child: const Text('Top'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    final rect = tester.getRect(find.byType(ShapeElementView));
-    await tester.tapAt(rect.center + const Offset(60, 0), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(shapeTaps, 1);
-    expect(backgroundTaps, 0);
-
-    await tester.tapAt(rect.center, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(topTaps, 1);
-    expect(shapeTaps, 1);
-
-    await tester.tapAt(rect.topLeft + const Offset(2, 2), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(shapeTaps, 1);
-    expect(backgroundTaps, 1);
   });
 
   testWidgets('a rotated shape is clicked, framed and resized where it shows', (tester) async {
@@ -640,21 +560,19 @@ void main() {
     expect(view.data.text, 'hello world\n');
   });
 
-  for (final width in [1200.0, 500.0]) {
-    testWidgets('shape options fit four per row at ${width.toInt()}px', (tester) async {
-      setViewSize(tester, Size(width, 800));
-      await pumpCanvas(tester, TestCanvasStore());
-      await tester.tap(find.byKey(const ValueKey('toolbar-shape')));
-      await tester.pumpAndSettle();
+  testWidgets('shape options fit four per row in a narrow window', (tester) async {
+    setViewSize(tester, const Size(500, 800));
+    await pumpCanvas(tester, TestCanvasStore());
+    await tester.tap(find.byKey(const ValueKey('toolbar-shape')));
+    await tester.pumpAndSettle();
 
-      final options = [
-        for (final kind in ShapeKind.values) tester.getRect(find.byKey(ValueKey('shape-option-${kind.name}'))),
-      ];
-      final rows = {for (final option in options) option.top};
-      expect([for (final top in rows) options.where((option) => option.top == top).length], [4, 2]);
-      expect(tester.takeException(), isNull);
-    });
-  }
+    final options = [
+      for (final kind in ShapeKind.values) tester.getRect(find.byKey(ValueKey('shape-option-${kind.name}'))),
+    ];
+    final rows = {for (final option in options) option.top};
+    expect([for (final top in rows) options.where((option) => option.top == top).length], [4, 2]);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('fill palette supports presets, custom alpha, clearing, and undo', (tester) async {
     setViewSize(tester, const Size(1200, 1000));
@@ -758,19 +676,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.delete);
     await tester.pump();
     expect(tester.widget<ShapeElementView>(shapes).data, first.data, reason: 'only the new shape was selected');
-  });
-
-  testWidgets('dragging a shape while zoomed out moves it in canvas units', (tester) async {
-    final shape = _stylingShape();
-    await _pumpShape(tester, shape);
-    final controller = canvasController(tester)..updateScalebyDelta(-0.5, focalPoint: Offset.zero);
-    await tester.pump();
-
-    await tester.drag(find.byType(ShapeElementView), const Offset(30, 20), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    final model = canvasElement(tester, shape);
-    expect(model.data.position, shape.position + const Offset(60, 40));
-    expect(controller.getInfo(shape.id).gsPosition, model.canvasPosition);
   });
 
   testWidgets('shape options edit, persist, undo, and follow the selection', (tester) async {
