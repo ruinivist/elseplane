@@ -50,6 +50,7 @@ void main() {
 
   test('current and library exports use one root-relative transfer ZIP', () async {
     await controller.create(testFolder('projects', 'Projects').entry);
+    await controller.create(testFolder('empty', 'Empty', parentId: 'projects').entry);
     await createCanvas(controller, 'map', 'Map', parentId: 'projects', document: _imageDocument([_referenceA]));
     attachments.files[_referenceA] = Uint8List.fromList([7]);
 
@@ -65,6 +66,7 @@ void main() {
     final whole = await decodeTransfer(ZipTransferSource(files.saved!.bytes));
     expect(whole.canvases.keys.toSet(), {'Untitled.canvas.json', 'Projects/Map.canvas.json'});
     expect(whole.attachmentPaths, {'Projects/$_referenceA'});
+    expect(whole.directories, {'Projects/Empty'});
   });
 }
 

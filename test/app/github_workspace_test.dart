@@ -822,12 +822,15 @@ void main() {
     await _openCommitDialog(tester);
     await _submitCommitMessage(tester);
     final warning = find.text('Canvas committed to GitHub. Could not save its local sync baseline.');
-    await pumpUntil(tester, () => warning.evaluate().isNotEmpty);
+    // Keep the notification's expiry timer on the widget test clock.
+    await tester.pumpAndSettle();
+    expect(warning, findsOneWidget);
     expect(_notificationActions, findsNothing);
     expect(_markdown(server.uploaded), 'saved edited');
     expect(store.current.githubBaseline, isNull);
     expect(_marker, findsOneWidget);
     await tester.pump(const Duration(seconds: 20));
+    await tester.pumpAndSettle();
     expect(warning, findsOneWidget);
     expect(server.requests.where((request) => request.startsWith('PATCH ')), hasLength(1));
     store.failSaves = false;
