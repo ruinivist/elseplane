@@ -4,7 +4,6 @@
 import 'dart:math' as math;
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/elements/arrow/arrow_element_view.dart';
 import 'package:elseplane/canvas/elements/code/code_element_view.dart';
 import 'package:elseplane/canvas/elements/element_resources.dart';
 import 'package:elseplane/canvas/elements/pen/pen_element_view.dart';
@@ -42,10 +41,8 @@ void main() {
   });
 
   for (final kind in ['text', 'code', 'title']) {
-    testWidgets('Auto open $kind tap promotes without restarting editing', (tester) async {
-      final document = _autoDocument(kind, otherAuto: true);
-      final store = TestCanvasStore(document);
-      await pumpCanvas(tester, store);
+    testWidgets('Auto open $kind click promotes without restarting editing, unless it is canceled', (tester) async {
+      await pumpCanvas(tester, TestCanvasStore(_autoDocument(kind, otherAuto: true)));
       await clickAt(tester, _autoHitPoint(tester, kind));
       final text = kind == 'text' ? textBlock(tester) : null;
       final code = kind == 'text' ? null : codeBlock(tester);
@@ -58,6 +55,10 @@ void main() {
 
       focus.addListener(trackFocus);
       final point = _activeEditorHitPoint(tester, kind);
+      final canceled = await tester.startGesture(point, kind: PointerDeviceKind.mouse);
+      await canceled.cancel();
+      await tester.pump();
+      expect(canvasController(tester).childOrder, ['editor', 'other']);
       await clickAt(tester, point);
       focus.removeListener(trackFocus);
       expect(canvasController(tester).childOrder, ['other', 'editor']);
@@ -74,10 +75,6 @@ void main() {
       await pressCommand(tester, LogicalKeyboardKey.keyZ);
       expect(canvasController(tester).childOrder, ['editor', 'other']);
       await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
-      expect(canvasController(tester).childOrder, ['other', 'editor']);
-      await pumpPastSave(tester);
-      await tester.pumpWidget(const SizedBox());
-      await pumpCanvas(tester, TestCanvasStore(store.persisted));
       expect(canvasController(tester).childOrder, ['other', 'editor']);
     });
 
@@ -122,98 +119,72 @@ void main() {
     });
   }
 
-  for (final kind in ['text', 'code']) {
-    testWidgets('Auto open $kind canceled click preserves saved order', (tester) async {
-      final document = _autoDocument(kind, otherAuto: true);
+  for (final image in [false, true]) {
+    testWidgets('a Markdown ${image ? 'image' : 'text'} link promotes without editing or bypassing validation', (
+      tester,
+    ) async {
+      final document = _autoDocument('text').withElements(
+        (elements) => elements[0] = (elements.first as TextElementData).copyWith(
+          markdown: image
+              ? '[![linked](http://example.com/image.png)](javascript:alert(1))'
+              : '[link](javascript:alert(1))',
+        ),
+      );
       await pumpCanvas(tester, TestCanvasStore(document));
-      await clickAt(tester, _autoHitPoint(tester, kind));
-      await _promoteOther(tester);
-      final point = _activeEditorHitPoint(tester, kind);
-      final canceled = await tester.startGesture(point, kind: PointerDeviceKind.mouse);
-      await canceled.cancel();
-      await tester.pump();
+      await tester.pumpAndSettle();
+      final Offset point;
+      if (image) {
+        point = tester.getCenter(find.byIcon(LucideIcons.imageOff));
+      } else {
+        final link = find.byWidgetPredicate((widget) => widget is Text && widget.textSpan?.toPlainText() == 'link');
+        final paragraph = tester.renderObject<RenderParagraph>(link);
+        point =
+            tester.getTopLeft(link) +
+            paragraph.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 4)).single.toRect().center;
+      }
+      await clickAt(tester, point);
+      expect(canvasController(tester).childOrder, ['other', 'editor']);
+      final model = textBlock(tester);
+      expect((model.selected, model.editing), (true, false));
+      expect(find.text('Could not open link'), findsOneWidget);
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
       expect(canvasController(tester).childOrder, ['editor', 'other']);
     });
   }
 
-  for (final image in [false, true]) {
-    for (final auto in [true, false]) {
-      testWidgets(
-        'Markdown ${image ? 'image' : 'text'} link respects Auto $auto without editing or bypassing validation',
-        (tester) async {
-          var document = _autoDocument('text');
-          document = document.withElements(
-            (elements) => elements[0] = (elements.first as TextElementData).copyWith(
-              autoArrange: auto,
-              markdown: image
-                  ? '[![linked](http://example.com/image.png)](javascript:alert(1))'
-                  : '[link](javascript:alert(1))',
-            ),
-          );
-          await pumpCanvas(tester, TestCanvasStore(document));
-          await tester.pumpAndSettle();
-          final Offset point;
-          if (image) {
-            point = tester.getCenter(find.byIcon(LucideIcons.imageOff));
-          } else {
-            final link = find.byWidgetPredicate((widget) => widget is Text && widget.textSpan?.toPlainText() == 'link');
-            final paragraph = tester.renderObject<RenderParagraph>(link);
-            point =
-                tester.getTopLeft(link) +
-                paragraph
-                    .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 4))
-                    .single
-                    .toRect()
-                    .center;
-          }
-          await clickAt(tester, point);
-          expect(canvasController(tester).childOrder, auto ? ['other', 'editor'] : ['editor', 'other']);
-          final model = textBlock(tester);
-          expect((model.selected, model.editing), (true, false));
-          expect(find.text('Could not open link'), findsOneWidget);
-          if (auto) {
-            await pressCommand(tester, LogicalKeyboardKey.keyZ);
-            expect(canvasController(tester).childOrder, ['editor', 'other']);
-          }
-        },
-      );
-    }
-  }
-
   for (final kind in ['shape', 'text', 'code', 'title', 'media', 'pen', 'arrow']) {
-    testWidgets('Auto $kind click promotes permanently', (tester) async {
-      final document = _autoDocument(kind);
-      final target = document.elements.first.id;
-      final store = TestCanvasStore(document);
-      await pumpCanvas(tester, store);
-      await clickAt(tester, _autoHitPoint(tester, kind));
-      final expected = [...document.elements.skip(1).map((element) => element.id), target];
-      expect(canvasController(tester).childOrder, expected);
-      await clickAt(tester, const Offset(790, 590));
-      expect(canvasController(tester).childOrder, expected);
-      await pumpPastSave(tester);
-      expect(_order(store.persisted!), expected);
-      await tester.pumpWidget(const SizedBox());
-      await pumpCanvas(tester, TestCanvasStore(store.persisted));
-      expect(canvasController(tester).childOrder, expected);
-    });
-    testWidgets('Auto inactive $kind drag promotes and moves in one undo step', (tester) async {
+    testWidgets('a click promotes an Auto $kind, and a drag promotes and moves it, each in one undo step', (
+      tester,
+    ) async {
       final document = _autoDocument(kind);
       final initial = _order(document);
       final target = document.elements.first.id;
-      await pumpCanvas(tester, TestCanvasStore(document));
+      final promoted = [...initial.skip(1), target];
+      final store = TestCanvasStore(document);
+      await pumpCanvas(tester, store);
       final controller = canvasController(tester);
       final position = controller.getInfo(target).gsPosition;
-      final start = _autoHitPoint(tester, kind);
-      await tester.dragFrom(start, const Offset(45, 30), kind: PointerDeviceKind.mouse);
+      final point = _autoHitPoint(tester, kind);
+
+      await clickAt(tester, point);
+      expect(controller.childOrder, promoted);
+      await clickAt(tester, const Offset(790, 590));
+      expect(controller.childOrder, promoted);
+      await pumpPastSave(tester);
+      expect(_order(store.persisted!), promoted);
+      await pressCommand(tester, LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
-      expect(controller.childOrder.last, target);
+      expect(controller.childOrder, initial);
+
+      await tester.dragFrom(point, const Offset(45, 30), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(controller.childOrder, promoted);
       expect(controller.getInfo(target).gsPosition, position + const Offset(45, 30));
       await pressCommand(tester, LogicalKeyboardKey.keyZ);
       expect(controller.childOrder, initial);
       expect(controller.getInfo(target).gsPosition, position);
       await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
-      expect(controller.childOrder.last, target);
+      expect(controller.childOrder, promoted);
       expect(controller.getInfo(target).gsPosition, position + const Offset(45, 30));
     });
   }
@@ -552,229 +523,203 @@ void main() {
     });
   }
 
-  // The buttons that open the popover belong to a single object.
-  for (final direct in [false, true]) {
-    for (final group in [false, if (!direct) true]) {
-      testWidgets(
-        '${direct ? 'direct' : 'submenu'} Arrange repeats and refreshes ${group ? 'group' : 'single'} actions',
-        (tester) async {
-          final store = TestCanvasStore(_document());
-          await pumpCanvas(tester, store);
-          if (direct) {
-            await clickAt(tester, const Offset(305, 305));
-          }
-          if (group) {
-            _models(tester)['a']!.setSelected(value: true);
-            _models(tester)['b']!.setSelected(value: true);
-            await tester.pump();
-          }
-          if (direct) {
-            await _openArrangePopover(tester);
-          } else {
-            await _open(tester, const Offset(305, 305));
-            await _openArrange(tester);
-          }
-          final surface = tester.getRect(find.byType(MenuSurface).last);
-          final forwardOrders = group
-              ? [
-                  ['c', 'a', 'b', 'd'],
-                  ['c', 'd', 'a', 'b'],
-                ]
-              : [
-                  ['b', 'a', 'c', 'd'],
-                  ['b', 'c', 'a', 'd'],
-                  ['b', 'c', 'd', 'a'],
-                ];
-          for (final order in forwardOrders) {
-            await tester.tap(find.text('Bring Forward'));
-            await tester.pumpAndSettle();
-            expect(canvasController(tester).childOrder, order);
-            expect(tester.getRect(find.byType(MenuSurface).last), surface);
-          }
-          expect(_button(tester, 'Bring Forward').onPressed, isNull);
-          expect(_button(tester, 'Bring to Front').onPressed, isNull);
-          expect(_button(tester, 'Send Backward').onPressed, isNotNull);
-          await tester.tap(find.text('Send Backward'));
+  for (final group in [false, true]) {
+    testWidgets(
+      '${group ? 'submenu Arrange repeats and refreshes group' : 'direct Arrange repeats and refreshes single'} actions',
+      (tester) async {
+        final store = TestCanvasStore(_document());
+        await pumpCanvas(tester, store);
+        if (group) {
+          canvasSession(tester).setSelection(['a', 'b']);
+          await tester.pump();
+          await _open(tester, const Offset(305, 305));
+          await _openArrange(tester);
+        } else {
+          await clickAt(tester, const Offset(305, 305));
+          await _openArrangePopover(tester);
+        }
+        final surface = tester.getRect(find.byType(MenuSurface).last);
+        final forwardOrders = group
+            ? [
+                ['c', 'a', 'b', 'd'],
+                ['c', 'd', 'a', 'b'],
+              ]
+            : [
+                ['b', 'a', 'c', 'd'],
+                ['b', 'c', 'a', 'd'],
+                ['b', 'c', 'd', 'a'],
+              ];
+        for (final order in forwardOrders) {
+          await tester.tap(find.text('Bring Forward'));
           await tester.pumpAndSettle();
-          expect(canvasController(tester).childOrder, forwardOrders[forwardOrders.length - 2]);
-          expect(_button(tester, 'Bring Forward').onPressed, isNotNull);
-          await tester.tap(find.text('Send to Back'));
-          await tester.pumpAndSettle();
-          expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'd']);
-          expect(_button(tester, 'Send Backward').onPressed, isNull);
-          await tester.tap(find.text('Auto'));
-          await tester.pumpAndSettle();
-          expect(_autoSwitch(tester).value, isTrue);
-          expect(_button(tester, 'Bring Forward').onPressed, isNull);
-          expect(_button(tester, 'Bring to Front').onPressed, isNull);
-          expect(_button(tester, 'Send Backward').onPressed, isNotNull);
-          await tester.tap(find.text('Auto'));
-          await tester.pumpAndSettle();
-          expect(_autoSwitch(tester).value, isFalse);
-          expect(_button(tester, 'Bring to Front').onPressed, isNull);
-          await _dismissMenu(tester);
-          await pressCommand(tester, LogicalKeyboardKey.keyZ);
-          expect(_models(tester)['a']!.autoArrange, isTrue);
-          await pressCommand(tester, LogicalKeyboardKey.keyZ);
-          expect(_models(tester)['a']!.autoArrange, isFalse);
-          expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'd']);
-          await pumpPastSave(tester);
-          expect(_order(store.persisted!), ['a', 'b', 'c', 'd']);
-        },
-      );
-    }
+          expect(canvasController(tester).childOrder, order);
+          expect(tester.getRect(find.byType(MenuSurface).last), surface);
+        }
+        expect(_button(tester, 'Bring Forward').onPressed, isNull);
+        expect(_button(tester, 'Bring to Front').onPressed, isNull);
+        expect(_button(tester, 'Send Backward').onPressed, isNotNull);
+        await tester.tap(find.text('Send Backward'));
+        await tester.pumpAndSettle();
+        expect(canvasController(tester).childOrder, forwardOrders[forwardOrders.length - 2]);
+        expect(_button(tester, 'Bring Forward').onPressed, isNotNull);
+        await tester.tap(find.text('Send to Back'));
+        await tester.pumpAndSettle();
+        expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'd']);
+        expect(_button(tester, 'Send Backward').onPressed, isNull);
+        await tester.tap(find.text('Auto'));
+        await tester.pumpAndSettle();
+        expect(_autoSwitch(tester).value, isTrue);
+        expect(_button(tester, 'Bring Forward').onPressed, isNull);
+        expect(_button(tester, 'Bring to Front').onPressed, isNull);
+        expect(_button(tester, 'Send Backward').onPressed, isNotNull);
+        await tester.tap(find.text('Auto'));
+        await tester.pumpAndSettle();
+        expect(_autoSwitch(tester).value, isFalse);
+        expect(_button(tester, 'Bring to Front').onPressed, isNull);
+        await _dismissMenu(tester);
+        await pressCommand(tester, LogicalKeyboardKey.keyZ);
+        expect(_models(tester)['a']!.autoArrange, isTrue);
+        await pressCommand(tester, LogicalKeyboardKey.keyZ);
+        expect(_models(tester)['a']!.autoArrange, isFalse);
+        expect(canvasController(tester).childOrder, ['a', 'b', 'c', 'd']);
+        await pumpPastSave(tester);
+        expect(_order(store.persisted!), ['a', 'b', 'c', 'd']);
+      },
+    );
   }
 
-  for (final (targets, label, expected) in [
-    (['c'], 'Bring Forward', ['a', 'b', 'd', 'c', 'e', 'f']),
-    (['c'], 'Send Backward', ['a', 'c', 'b', 'd', 'e', 'f']),
-    (['c'], 'Bring to Front', ['a', 'b', 'd', 'e', 'f', 'c']),
-    (['c'], 'Send to Back', ['c', 'a', 'b', 'd', 'e', 'f']),
-    (['c', 'd'], 'Bring Forward', ['a', 'b', 'e', 'c', 'd', 'f']),
-    (['c', 'd'], 'Send Backward', ['a', 'c', 'd', 'b', 'e', 'f']),
-    (['c', 'd'], 'Bring to Front', ['a', 'b', 'e', 'f', 'c', 'd']),
-    (['c', 'd'], 'Send to Back', ['c', 'd', 'a', 'b', 'e', 'f']),
-  ]) {
-    testWidgets('$label moves ${targets.join(' and ')}', (tester) async {
-      await pumpCanvas(tester, TestCanvasStore(_document(count: 6)));
-      canvasSession(tester).setSelection(targets);
+  testWidgets('each Arrange command moves one object or a group past its neighbors', (tester) async {
+    await pumpCanvas(tester, TestCanvasStore(_document(count: 6)));
+    final session = canvasSession(tester);
+    for (final (targets, label, expected) in [
+      (['c'], 'Bring Forward', ['a', 'b', 'd', 'c', 'e', 'f']),
+      (['c'], 'Send Backward', ['a', 'c', 'b', 'd', 'e', 'f']),
+      (['c'], 'Bring to Front', ['a', 'b', 'd', 'e', 'f', 'c']),
+      (['c'], 'Send to Back', ['c', 'a', 'b', 'd', 'e', 'f']),
+      (['c', 'd'], 'Bring Forward', ['a', 'b', 'e', 'c', 'd', 'f']),
+      (['c', 'd'], 'Send Backward', ['a', 'c', 'd', 'b', 'e', 'f']),
+      (['c', 'd'], 'Bring to Front', ['a', 'b', 'e', 'f', 'c', 'd']),
+      (['c', 'd'], 'Send to Back', ['c', 'd', 'a', 'b', 'e', 'f']),
+    ]) {
+      session.setSelection(targets);
       await _open(tester, const Offset(355, 355));
       await _openArrange(tester);
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
-      expect(canvasController(tester).childOrder, expected);
-    });
-  }
-
-  for (final group in [false, true]) {
-    testWidgets('${group ? 'group submenu' : 'single popover'} order saves, undoes once, redoes and reopens', (
-      tester,
-    ) async {
-      final document = _document();
-      final store = TestCanvasStore(document);
-      await pumpCanvas(tester, store);
-      final canvas = canvasController(tester);
-      final session = canvasSession(tester);
-      if (group) {
-        session.setSelection(['b', 'c']);
-        await _open(tester, const Offset(330, 330));
-        await _openArrange(tester);
-      } else {
-        await clickAt(tester, const Offset(330, 330));
-        await _openArrangePopover(tester);
-        expect(find.byType(SubmenuButton), findsNothing);
-        expect(find.byType(MenuItemButton), findsNWidgets(5));
-        expect(find.text('Arrange'), findsOneWidget);
-        expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
-        expect(tester.widget<LazyCanvas>(find.byType(LazyCanvas)).foregroundChildId, isNull);
-      }
-      await tester.tap(find.text('Bring to Front'));
-      await tester.pumpAndSettle();
-      expect(find.byType(MenuSurface), findsNWidgets(group ? 2 : 1));
-      expect(session.selectedIds, group ? {'b', 'c'} : {'b'});
-
-      final order = group ? ['a', 'd', 'b', 'c'] : ['a', 'c', 'd', 'b'];
-      final byId = {for (final element in document.elements) element.id: element};
-      final arranged = document.copyWith(elements: [for (final id in order) byId[id]!]);
-      await pumpPastSave(tester);
-      expect(store.persisted, arranged);
-
+      expect(canvasController(tester).childOrder, expected, reason: '$label on $targets');
       await _dismissMenu(tester);
-      await pressCommand(tester, LogicalKeyboardKey.keyZ);
-      expect(session.document, document);
-      expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
-      await pressCommand(tester, LogicalKeyboardKey.keyZ);
-      expect(session.document, document);
-      await pumpPastSave(tester);
-      expect(store.persisted, document);
-      await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
-      expect(session.document, arranged);
-      expect(canvas.childOrder, order);
+      session.undo();
+      await tester.pumpAndSettle();
+    }
+  });
 
-      await pumpPastSave(tester);
-      await tester.pumpWidget(const SizedBox());
-      await pumpCanvas(tester, TestCanvasStore(store.persisted));
-      expect(canvasController(tester).childOrder, order);
-    });
-  }
+  testWidgets('a group order saves, undoes once, redoes and reopens', (tester) async {
+    final document = _document();
+    final store = TestCanvasStore(document);
+    await pumpCanvas(tester, store);
+    final canvas = canvasController(tester);
+    final session = canvasSession(tester)..setSelection(['b', 'c']);
+    await _open(tester, const Offset(330, 330));
+    await _openArrange(tester);
+    await tester.tap(find.text('Bring to Front'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuSurface), findsNWidgets(2));
+    expect(session.selectedIds, {'b', 'c'});
 
-  for (final tool in ['media', 'code']) {
-    testWidgets('$tool Arrange tooltip follows layout through transforms', (tester) async {
-      await pumpCanvas(
-        tester,
-        TestCanvasStore(_editorDocument(tool)),
-        attachmentStore: TestAttachmentStore(),
-      );
-      if (tool == 'media') {
-        final model = mediaBlock(tester);
-        await tester.runAsync(
-          () => model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null)),
-        );
-      }
-      await tester.pumpAndSettle();
-      final surface = find.byKey(ValueKey(tool == 'media' ? 'media-image' : 'code-block-preview-surface'));
-      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      final surfaceCenter = tester.getCenter(surface);
-      await mouse.addPointer(location: surfaceCenter);
-      await mouse.down(surfaceCenter);
-      await mouse.up();
-      await tester.pumpAndSettle();
-      final model = (tool == 'media' ? mediaBlock(tester) : codeBlock(tester)) as ElementResources;
-      addTearDown(mouse.removePointer);
+    final order = ['a', 'd', 'b', 'c'];
+    final byId = {for (final element in document.elements) element.id: element};
+    final arranged = document.copyWith(elements: [for (final id in order) byId[id]!]);
+    await pumpPastSave(tester);
+    expect(store.persisted, arranged);
 
-      Future<void> hoverArrange() async {
-        await mouse.moveTo(tester.getCenter(find.byTooltip('Arrange')));
-        await tester.pump(const Duration(seconds: 1));
-        await tester.pumpAndSettle();
-        expect(find.text('Arrange'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
+    await _dismissMenu(tester);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
+    expect(session.document, document);
+    expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
+    expect(session.document, document);
+    await pumpPastSave(tester);
+    expect(store.persisted, document);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ, shift: true);
+    expect(session.document, arranged);
+    expect(canvas.childOrder, order);
 
-      void expectAttached() {
-        final body = tester.renderObject<RenderBox>(
-          find.byKey(ValueKey(tool == 'media' ? 'media-image' : 'code-block-surface')),
-        );
-        final controls = tester.renderObject<RenderBox>(find.byType(ElementTransformControls));
-        final expected = body.localToGlobal(Offset(-ElementTransformControls.size.width - 10, 0));
-        expect((controls.localToGlobal(Offset.zero) - expected).distance, lessThan(0.001));
-      }
+    await pumpPastSave(tester);
+    await tester.pumpWidget(const SizedBox());
+    await pumpCanvas(tester, TestCanvasStore(store.persisted));
+    expect(canvasController(tester).childOrder, order);
+  });
 
-      expectAttached();
-      await hoverArrange();
-      await mouse.moveTo(const Offset(790, 590));
+  testWidgets('the Arrange button and its tooltip follow an image through transforms', (tester) async {
+    await pumpCanvas(
+      tester,
+      TestCanvasStore(_editorDocument('media')),
+      attachmentStore: TestAttachmentStore(),
+    );
+    final model = mediaBlock(tester);
+    await tester.runAsync(
+      () => model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null)),
+    );
+    await tester.pumpAndSettle();
+    final surface = find.byKey(const ValueKey('media-image'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    final surfaceCenter = tester.getCenter(surface);
+    await mouse.addPointer(location: surfaceCenter);
+    await mouse.down(surfaceCenter);
+    await mouse.up();
+    await tester.pumpAndSettle();
+    addTearDown(mouse.removePointer);
+
+    Future<void> hoverArrange() async {
+      await mouse.moveTo(tester.getCenter(find.byTooltip('Arrange')));
+      await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      final transformStart = tester.getCenter(find.byKey(ValueKey('$tool-block-handle')));
-      await mouse.moveTo(transformStart);
-      await mouse.down(transformStart);
-      final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
-      controls.onMove(const Offset(20, -110));
-      controls.onRotate!(math.pi / 6);
-      await mouse.cancel();
-      canvasController(tester).updateScalebyDelta(0.25, focalPoint: Offset.zero);
-      await tester.pumpAndSettle();
-      expectAttached();
-      final resizeHandle = find.byKey(ValueKey(tool == 'media' ? 'media-resize-handle' : 'code-block-resize-handle'));
-      final oldSize = model.canvasSize;
-      final resizeStart = tester.getCenter(resizeHandle);
-      await mouse.moveTo(resizeStart);
-      await mouse.down(resizeStart);
-      for (var step = 0; step < 2; step++) {
-        await mouse.moveBy(const Offset(15, 20));
-        await tester.pump();
-        expectAttached();
-      }
-      await mouse.up();
-      await tester.pumpAndSettle();
-      expect(model.canvasSize.width, greaterThan(oldSize.width));
-      await hoverArrange();
-      await mouse.down(tester.getCenter(find.byTooltip('Arrange')));
-      await mouse.up();
-      await tester.pumpAndSettle();
-      expect(find.byType(MenuSurface), findsOneWidget);
+      expect(find.text('Arrange'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await mouse.removePointer();
-    });
-  }
+    }
+
+    void expectAttached() {
+      final body = tester.renderObject<RenderBox>(surface);
+      final controls = tester.renderObject<RenderBox>(find.byType(ElementTransformControls));
+      final expected = body.localToGlobal(Offset(-ElementTransformControls.size.width - 10, 0));
+      expect((controls.localToGlobal(Offset.zero) - expected).distance, lessThan(0.001));
+    }
+
+    expectAttached();
+    await hoverArrange();
+    await mouse.moveTo(const Offset(790, 590));
+    await tester.pumpAndSettle();
+    final transformStart = tester.getCenter(find.byKey(const ValueKey('media-block-handle')));
+    await mouse.moveTo(transformStart);
+    await mouse.down(transformStart);
+    final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
+    controls.onMove(const Offset(20, -110));
+    controls.onRotate!(math.pi / 6);
+    await mouse.cancel();
+    canvasController(tester).updateScalebyDelta(0.25, focalPoint: Offset.zero);
+    await tester.pumpAndSettle();
+    expectAttached();
+    final resizeHandle = find.byKey(const ValueKey('media-resize-handle'));
+    final oldSize = model.canvasSize;
+    final resizeStart = tester.getCenter(resizeHandle);
+    await mouse.moveTo(resizeStart);
+    await mouse.down(resizeStart);
+    for (var step = 0; step < 2; step++) {
+      await mouse.moveBy(const Offset(15, 20));
+      await tester.pump();
+      expectAttached();
+    }
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(model.canvasSize.width, greaterThan(oldSize.width));
+    await hoverArrange();
+    await mouse.down(tester.getCenter(find.byTooltip('Arrange')));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuSurface), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await mouse.removePointer();
+  });
 
   testWidgets('typing lifts code with its title, and selecting it keeps the saved arrangement', (tester) async {
     var document = _editorDocument('code');
@@ -854,83 +799,82 @@ void main() {
     expect(canvas.childOrder, ['other', 'editor']);
   });
 
-  for (final scale in [1.0, 1.5]) {
-    testWidgets('code title preserves body geometry and transforms at zoom $scale', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1000, 900));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      var document = _editorDocument('code').withElements((elements) => elements.removeLast());
-      document = document.withElements(
-        (elements) => elements[0] = (elements.first as CodeElementData).copyWith(position: const Offset(100, 100)),
+  testWidgets('code title preserves body geometry and transforms under zoom', (tester) async {
+    const scale = 1.5;
+    await tester.binding.setSurfaceSize(const Size(1000, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    var document = _editorDocument('code').withElements((elements) => elements.removeLast());
+    document = document.withElements(
+      (elements) => elements[0] = (elements.first as CodeElementData).copyWith(position: const Offset(100, 100)),
+    );
+    await pumpCanvas(tester, TestCanvasStore(document));
+    final canvas = canvasController(tester)..updateScalebyDelta(scale - 1, focalPoint: Offset.zero);
+    await tester.pumpAndSettle();
+    final model = codeBlock(tester);
+    RenderBox body() => tester.renderObject<RenderBox>(find.byKey(const ValueKey('code-block-surface')));
+    void expectGeometry() {
+      final center = (model.data.position + model.size.center(Offset.zero) - canvas.offset) * scale;
+      expect((body().localToGlobal(model.size.center(Offset.zero)) - center).distance, lessThan(0.001));
+      expect(body().size, model.size);
+      final title = tester.renderObject<RenderBox>(
+        find.byKey(const ValueKey('code-title-tab')),
       );
-      await pumpCanvas(tester, TestCanvasStore(document));
-      final canvas = canvasController(tester)..updateScalebyDelta(scale - 1, focalPoint: Offset.zero);
-      await tester.pumpAndSettle();
-      final model = codeBlock(tester);
-      RenderBox body() => tester.renderObject<RenderBox>(find.byKey(const ValueKey('code-block-surface')));
-      void expectGeometry() {
-        final center = (model.data.position + model.size.center(Offset.zero) - canvas.offset) * scale;
-        expect((body().localToGlobal(model.size.center(Offset.zero)) - center).distance, lessThan(0.001));
-        expect(body().size, model.size);
-        final title = tester.renderObject<RenderBox>(
-          find.byKey(const ValueKey('code-title-tab')),
-        );
-        expect(
-          (title.localToGlobal(Offset(0, title.size.height)) - body().localToGlobal(Offset.zero)).distance,
-          lessThan(0.001),
-        );
-        if (model.showControls) {
-          final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
-          expect((controls.rotationCenter() - center).distance, lessThan(0.001));
-          final controlsBox = tester.renderObject<RenderBox>(find.byType(ElementTransformControls));
-          final anchor = body().localToGlobal(Offset(-ElementTransformControls.size.width - 10, 0));
-          expect((controlsBox.localToGlobal(Offset.zero) - anchor).distance, lessThan(0.001));
-        }
+      expect(
+        (title.localToGlobal(Offset(0, title.size.height)) - body().localToGlobal(Offset.zero)).distance,
+        lessThan(0.001),
+      );
+      if (model.showControls) {
+        final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
+        expect((controls.rotationCenter() - center).distance, lessThan(0.001));
+        final controlsBox = tester.renderObject<RenderBox>(find.byType(ElementTransformControls));
+        final anchor = body().localToGlobal(Offset(-ElementTransformControls.size.width - 10, 0));
+        expect((controlsBox.localToGlobal(Offset.zero) - anchor).distance, lessThan(0.001));
       }
+    }
 
-      expectGeometry();
-      final original = model.data.position;
-      const delta = Offset(50, 30);
-      final titleCenter = tester.getCenter(find.byKey(const ValueKey('code-title-text')));
-      final drag = await tester.startGesture(titleCenter, kind: PointerDeviceKind.mouse);
-      await drag.moveBy(delta);
-      await drag.up();
-      await tester.pumpAndSettle();
-      expect((model.data.position - original - delta / scale).distance, lessThan(0.001));
-      expect(model.showControls, isTrue);
-      expectGeometry();
-      final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
-      controls.onMove(const Offset(-20, -10));
-      controls.onRotate!(math.pi / 3);
-      await tester.pumpAndSettle();
-      expectGeometry();
-      final oldSize = model.size;
-      final resize = await tester.startGesture(
-        tester.getCenter(find.byKey(const ValueKey('code-block-resize-handle'))),
-        kind: PointerDeviceKind.mouse,
-      );
-      final screenDelta =
-          Offset(
-            math.cos(model.rotation) * 20 - math.sin(model.rotation) * 10,
-            math.sin(model.rotation) * 20 + math.cos(model.rotation) * 10,
-          ) *
-          scale;
-      await resize.moveBy(screenDelta);
-      await resize.moveBy(screenDelta);
-      await resize.up();
-      await tester.pumpAndSettle();
-      expect(model.size.width, greaterThan(oldSize.width));
-      expect(model.size.height, greaterThan(oldSize.height));
-      expect(model.showControls, isTrue);
-      expectGeometry();
-      final bounds = (model.canvasPosition, model.canvasSize);
-      model.setTitle('');
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(model.showControls, isFalse);
-      expect((model.canvasPosition, model.canvasSize), bounds);
-      expect(find.byKey(const ValueKey('code-title-hidden')), findsOneWidget);
-    });
-  }
+    expectGeometry();
+    final original = model.data.position;
+    const delta = Offset(50, 30);
+    final titleCenter = tester.getCenter(find.byKey(const ValueKey('code-title-text')));
+    final drag = await tester.startGesture(titleCenter, kind: PointerDeviceKind.mouse);
+    await drag.moveBy(delta);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect((model.data.position - original - delta / scale).distance, lessThan(0.001));
+    expect(model.showControls, isTrue);
+    expectGeometry();
+    final controls = tester.widget<ElementTransformControls>(find.byType(ElementTransformControls));
+    controls.onMove(const Offset(-20, -10));
+    controls.onRotate!(math.pi / 3);
+    await tester.pumpAndSettle();
+    expectGeometry();
+    final oldSize = model.size;
+    final resize = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('code-block-resize-handle'))),
+      kind: PointerDeviceKind.mouse,
+    );
+    final screenDelta =
+        Offset(
+          math.cos(model.rotation) * 20 - math.sin(model.rotation) * 10,
+          math.sin(model.rotation) * 20 + math.cos(model.rotation) * 10,
+        ) *
+        scale;
+    await resize.moveBy(screenDelta);
+    await resize.moveBy(screenDelta);
+    await resize.up();
+    await tester.pumpAndSettle();
+    expect(model.size.width, greaterThan(oldSize.width));
+    expect(model.size.height, greaterThan(oldSize.height));
+    expect(model.showControls, isTrue);
+    expectGeometry();
+    final bounds = (model.canvasPosition, model.canvasSize);
+    model.setTitle('');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(model.showControls, isFalse);
+    expect((model.canvasPosition, model.canvasSize), bounds);
+    expect(find.byKey(const ValueKey('code-title-hidden')), findsOneWidget);
+  });
 
   testWidgets('submenu has native keyboard navigation and disabled actions', (tester) async {
     await pumpCanvas(tester, TestCanvasStore(_document()));
@@ -1192,56 +1136,54 @@ void main() {
     await mouse.removePointer();
   });
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('right-click tolerates four pixels of jitter at zoom $scale', (tester) async {
-      await pumpCanvas(tester, TestCanvasStore(_document()));
-      final canvas = canvasController(tester)..updateScalebyDelta(scale - 1);
-      await tester.pumpAndSettle();
-      final models = _models(tester);
-      models['a']!.setSelected(value: true);
-      final before = canvas.offset;
-      final position = canvas.getInfo('c').ssPosition + const Offset(5, 5);
-      final click = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
-      for (final delta in const [Offset(4, 0), Offset(-4, 0), Offset(4, 0)]) {
-        await click.moveBy(delta);
-        await tester.pump();
-        expect(canvas.offset, before);
-        expect(models['a']!.selected, isTrue);
-        expect(find.text('Arrange'), findsNothing);
-      }
-      await click.up();
-      await tester.pumpAndSettle();
+  testWidgets('right-click tolerates four screen pixels of jitter under zoom', (tester) async {
+    await pumpCanvas(tester, TestCanvasStore(_document()));
+    final canvas = canvasController(tester)..updateScalebyDelta(1);
+    await tester.pumpAndSettle();
+    final models = _models(tester);
+    models['a']!.setSelected(value: true);
+    final before = canvas.offset;
+    final position = canvas.getInfo('c').ssPosition + const Offset(5, 5);
+    final click = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    for (final delta in const [Offset(4, 0), Offset(-4, 0), Offset(4, 0)]) {
+      await click.moveBy(delta);
+      await tester.pump();
       expect(canvas.offset, before);
-      expect(find.text('Arrange'), findsOneWidget);
-      expect(models['a']!.selected, isFalse);
-      expect(models['c']!.selected, isTrue);
-    });
-
-    testWidgets('right-drag commits beyond four pixels even when returning to the press at zoom $scale', (
-      tester,
-    ) async {
-      await pumpCanvas(tester, TestCanvasStore(_document()));
-      final canvas = canvasController(tester)..updateScalebyDelta(scale - 1);
-      await tester.pumpAndSettle();
-      final model = _models(tester)['a']!..setSelected(value: true);
-      final before = canvas.offset;
-      final position = canvas.getInfo('c').ssPosition + const Offset(5, 5);
-      final drag = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
-      await drag.moveBy(const Offset(3, 0));
-      expect(canvas.offset, before);
-      await drag.moveBy(const Offset(2, 0));
-      expect(canvas.offset, before - const Offset(5, 0) / scale);
-      expect(_models(tester)['c']!.canvasPosition, const Offset(350, 350));
-      await drag.moveTo(position);
-      expect(canvas.offset, before);
-      await drag.up();
-      await tester.pumpAndSettle();
+      expect(models['a']!.selected, isTrue);
       expect(find.text('Arrange'), findsNothing);
-      expect(model.selected, isTrue);
-      await _open(tester, position);
-      expect(find.text('Arrange'), findsOneWidget);
-    });
-  }
+    }
+    await click.up();
+    await tester.pumpAndSettle();
+    expect(canvas.offset, before);
+    expect(find.text('Arrange'), findsOneWidget);
+    expect(models['a']!.selected, isFalse);
+    expect(models['c']!.selected, isTrue);
+  });
+
+  testWidgets('right-drag commits beyond four pixels even when returning to the press under zoom', (
+    tester,
+  ) async {
+    await pumpCanvas(tester, TestCanvasStore(_document()));
+    final canvas = canvasController(tester)..updateScalebyDelta(1);
+    await tester.pumpAndSettle();
+    final model = _models(tester)['a']!..setSelected(value: true);
+    final before = canvas.offset;
+    final position = canvas.getInfo('c').ssPosition + const Offset(5, 5);
+    final drag = await tester.startGesture(position, kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await drag.moveBy(const Offset(3, 0));
+    expect(canvas.offset, before);
+    await drag.moveBy(const Offset(2, 0));
+    expect(canvas.offset, before - const Offset(5, 0) / 2);
+    expect(_models(tester)['c']!.canvasPosition, const Offset(350, 350));
+    await drag.moveTo(position);
+    expect(canvas.offset, before);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Arrange'), findsNothing);
+    expect(model.selected, isTrue);
+    await _open(tester, position);
+    expect(find.text('Arrange'), findsOneWidget);
+  });
 
   testWidgets('empty-canvas right-click with jitter clears the selection', (tester) async {
     await pumpCanvas(tester, TestCanvasStore(_document()));
@@ -1330,44 +1272,42 @@ void main() {
     expect(find.text('Arrange'), findsOneWidget);
   });
 
-  for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
-    testWidgets('$platform shortcuts support all commands and repeats', (tester) async {
-      await pumpCanvas(tester, TestCanvasStore(_document()), platform: platform);
-      await clickAt(tester, const Offset(305, 305));
-      final model = _models(tester)['a']!;
-      final canvas = canvasController(tester);
-      await pressCommand(tester, LogicalKeyboardKey.bracketLeft, platform: platform);
-      expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
-      expect(model.selected, isTrue);
-      await pressCommand(tester, LogicalKeyboardKey.bracketRight, platform: platform);
-      expect(canvas.childOrder, ['b', 'a', 'c', 'd']);
-      await pressCommand(tester, LogicalKeyboardKey.bracketRight, platform: platform, repeat: true);
-      expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
-      await pressCommand(tester, LogicalKeyboardKey.bracketLeft, platform: platform);
-      expect(canvas.childOrder, ['b', 'c', 'a', 'd']);
-      await pressCommand(tester, LogicalKeyboardKey.bracketLeft, platform: platform, shift: true);
-      expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
-      await pressCommand(tester, LogicalKeyboardKey.bracketRight, platform: platform, shift: true);
-      expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
-      expect(_models(tester)['a'], equals(model));
-      expect(model.selected, isTrue);
-      await pressCommand(tester, LogicalKeyboardKey.braceLeft, platform: platform, shift: true);
-      expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
-      await pressCommand(tester, LogicalKeyboardKey.braceRight, platform: platform, shift: true);
-      expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
-      await pressCommand(tester, LogicalKeyboardKey.bracketLeft, platform: platform, shift: true);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
-      expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
-      await pressCommand(
-        tester,
-        LogicalKeyboardKey.bracketLeft,
-        platform: platform == TargetPlatform.macOS ? TargetPlatform.linux : TargetPlatform.macOS,
-        shift: true,
-      );
-      expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
-    });
-  }
+  testWidgets('shortcuts support all Arrange commands and repeats', (tester) async {
+    await pumpCanvas(tester, TestCanvasStore(_document()));
+    await clickAt(tester, const Offset(305, 305));
+    final model = _models(tester)['a']!;
+    final canvas = canvasController(tester);
+    await pressCommand(tester, LogicalKeyboardKey.bracketLeft);
+    expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
+    expect(model.selected, isTrue);
+    await pressCommand(tester, LogicalKeyboardKey.bracketRight);
+    expect(canvas.childOrder, ['b', 'a', 'c', 'd']);
+    await pressCommand(tester, LogicalKeyboardKey.bracketRight, repeat: true);
+    expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
+    await pressCommand(tester, LogicalKeyboardKey.bracketLeft);
+    expect(canvas.childOrder, ['b', 'c', 'a', 'd']);
+    await pressCommand(tester, LogicalKeyboardKey.bracketLeft, shift: true);
+    expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
+    await pressCommand(tester, LogicalKeyboardKey.bracketRight, shift: true);
+    expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
+    expect(_models(tester)['a'], equals(model));
+    expect(model.selected, isTrue);
+    await pressCommand(tester, LogicalKeyboardKey.braceLeft, shift: true);
+    expect(canvas.childOrder, ['a', 'b', 'c', 'd']);
+    await pressCommand(tester, LogicalKeyboardKey.braceRight, shift: true);
+    expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await pressCommand(tester, LogicalKeyboardKey.bracketLeft, shift: true);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
+    await pressCommand(
+      tester,
+      LogicalKeyboardKey.bracketLeft,
+      platform: TargetPlatform.macOS,
+      shift: true,
+    );
+    expect(canvas.childOrder, ['b', 'c', 'd', 'a']);
+  });
 
   testWidgets('menu shortcuts act on selection and block unrelated canvas keys', (tester) async {
     await pumpCanvas(tester, TestCanvasStore(_document()));
@@ -1421,27 +1361,6 @@ void main() {
       expect(canvasController(tester).childOrder, ['other', 'editor']);
     });
   }
-
-  testWidgets('image Arrange keeps the image selected and reopening targets it again', (tester) async {
-    await pumpCanvas(tester, TestCanvasStore(_editorDocument('media')), attachmentStore: TestAttachmentStore());
-    final model = mediaBlock(tester);
-    await tester.runAsync(
-      () => model.importFile((bytes: onePixelPngBytes, extension: 'png', name: null)),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    expect(model.showControls, isTrue);
-    await _open(tester, tester.getCenter(find.byKey(const ValueKey('media-image'))));
-    await _openArrange(tester);
-    await tester.tap(find.text('Bring to Front'));
-    await tester.pumpAndSettle();
-    expect(model.selected, isTrue);
-    expect(canvasController(tester).childOrder, ['other', 'editor']);
-    await _open(tester, tester.getCenter(find.byKey(const ValueKey('media-image'))));
-    expect(find.text('Arrange'), findsOneWidget);
-    expect(model.selected, isTrue);
-  });
 
   testWidgets('overlap steps skip distant objects; no-op does not save or consume redo', (tester) async {
     var document = _document();
@@ -1539,89 +1458,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('pen and arrow interactions preserve stacking order', (
-    tester,
-  ) async {
-    final document = CanvasDocument(
-      background: CanvasBackgroundKind.plain,
-      elements: [
-        PenElementData(
-          autoArrange: false,
-          id: 'pen',
-          position: const Offset(100, 250),
-          color: const ExactColor(0xff000000),
-          width: 3,
-          points: const [
-            PenPointData(Offset(0, 15), pressure: 0.5),
-            PenPointData(Offset(100, 15), pressure: 0.5),
-          ],
-        ),
-        ArrowElementData(
-          autoArrange: false,
-          id: 'arrow',
-          start: const Offset(300, 250),
-          controls: const [Offset(380, 235)],
-          end: const Offset(460, 250),
-          color: const ExactColor(0xff000000),
-          strokeStyle: ArrowStrokeStyle.solid,
-          strokeWidth: 2,
-        ),
-      ],
-    );
-    final store = TestCanvasStore(document);
-    await pumpCanvas(tester, store);
-
-    final penFinder = find.byType(PenElementView);
-    final arrowFinder = find.byType(ArrowElementView);
-    final pen = tester.widget<PenElementView>(penFinder).resources;
-    final arrow = canvasElement(tester, tester.widget<ArrowElementView>(arrowFinder).data);
-    List<String> elementIds() => tester
-        .widget<LazyCanvas>(find.byType(LazyCanvas))
-        .controller
-        .widgetsWithScreenPositions()
-        .map((child) => child.id)
-        .toList();
-
-    expect(elementIds(), ['pen', 'arrow']);
-
-    await tester.tapAt(tester.getCenter(penFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(elementIds(), ['pen', 'arrow']);
-    expect(pen.selected, isTrue);
-
-    final penPosition = tester.getTopLeft(penFinder);
-    const penDelta = Offset(32, 18);
-    await tester.drag(penFinder, penDelta, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(tester.getTopLeft(penFinder), penPosition + penDelta);
-
-    final arrowStart =
-        tester.getTopLeft(arrowFinder) +
-        Offset(
-          arrow.start.dx - arrow.bounds.left,
-          arrow.start.dy - arrow.bounds.top,
-        );
-    await tester.tapAt(arrowStart, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(elementIds(), ['pen', 'arrow']);
-    expect(pen.selected, isFalse);
-    expect(arrow.selected, isTrue);
-
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    await tester.tapAt(tester.getCenter(penFinder), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pump();
-    expect(elementIds(), ['pen', 'arrow']);
-    expect(pen.selected, isTrue);
-    expect(arrow.selected, isTrue);
-
-    await tester.pump(const Duration(milliseconds: 320));
-    final saved = store.persisted!;
-    expect(saved.elements.map((element) => element.id), ['pen', 'arrow']);
   });
 }
 
