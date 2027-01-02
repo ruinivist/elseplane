@@ -57,6 +57,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('dragging a closed code block moves it and leaves no code selected', (tester) async {
+    await pumpElseplaneApp(tester);
+    await placeCodeBlock(tester, const Offset(300, 200));
+    final model = codeBlock(tester)..controller.text = 'native code';
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 100));
+    final position = model.data.position;
+
+    final drag = await tester.startGesture(
+      tester.getTopLeft(find.byType(CodeEditor)) + const Offset(60, 18),
+      kind: PointerDeviceKind.mouse,
+    );
+    for (var step = 0; step < 3; step++) {
+      await drag.moveBy(const Offset(30, 0));
+      await tester.pump();
+    }
+    await drag.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(model.controller.selection.isCollapsed, isTrue);
+    expect(model.data.position, position + const Offset(90, 0));
+    expect(model.editing, isFalse);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('dragging in the source selects code, and double-clicking the title switches fields', (tester) async {
     await pumpElseplaneApp(tester);
     await placeCodeBlock(tester, const Offset(300, 200));
