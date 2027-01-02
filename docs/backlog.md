@@ -28,10 +28,10 @@ wait. Entries without one have not been prioritized yet.
   adds the `*` to its title. Open the commit dialog and close it without committing, and
   the `*` is gone. Panning alone must not show the
   [marker](specs/github-sync-ux.md#uncommitted-changes), and closing the dialog must not
-  change it. Not reproduced yet, and it is not known whether it happens before or after
-  the January 2027 rewrite. The marker already ignores the saved view, so panning may
-  change something else, or the copy to compare with may be out of date. Next: reproduce
-  it with a signed-in account and compare the two documents.
+  change it. Seen on the live site on 2 January 2027, before the version with the new
+  storage was deployed, and not reproduced yet. The marker already ignores the saved view, so panning may
+  change something else, or the copy to compare with may be out of date. Next: check whether
+  the new version still does it, with a signed-in account, and compare the two documents.
 - **Reproduced — Shift+Tab from the canvas gets stuck:** In the web build, draw a
   shape and an arrow, then press Shift+Tab. Focus leaves the app for Flutter's hidden
   accessibility control, which turns on the accessibility layer. After that, Tab and
