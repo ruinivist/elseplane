@@ -40,8 +40,6 @@ class NotificationController extends ChangeNotifier {
         ),
   ];
 
-  bool get hasVisibleCards => _visibleItems.isNotEmpty;
-
   NotificationOperation begin(String message) {
     if (_disposed) return NotificationOperation._(this, -1);
     final event = _NotificationEvent(

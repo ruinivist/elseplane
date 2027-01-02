@@ -251,12 +251,12 @@ void main() {
     await tester.tap(find.byTooltip('Dismiss notification'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 180));
-    expect(notifications.hasVisibleCards, isFalse);
+    expect(find.byTooltip('Dismiss notification'), findsNothing);
 
     operation.complete('Canvas saved.');
     await tester.pump();
     expect(find.text('Canvas saved.'), findsNothing);
-    expect(notifications.hasVisibleCards, isFalse);
+    expect(find.byTooltip('Dismiss notification'), findsNothing);
     notifications.dispose();
   });
 
@@ -274,7 +274,6 @@ void main() {
     operation.complete('Could not save canvas', severity: NotificationSeverity.error);
     await tester.pump();
     expect(find.text('Could not save canvas'), findsOneWidget);
-    expect(notifications.hasVisibleCards, isTrue);
     notifications.dispose();
   });
 
