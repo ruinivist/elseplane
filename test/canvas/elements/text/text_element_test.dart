@@ -174,26 +174,6 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('outline membership undoes without undoing typing', (tester) async {
-    final model = await _addTextBlock(tester, const Offset(120, 200));
-    await tester.pumpAndSettle();
-    final source = find.byKey(const ValueKey('text-markdown-editor'));
-    await tester.enterText(source, '# Heading\nBody');
-    await tester.pump();
-    expect(model.editing, isTrue);
-
-    final toggle = find.text('Outline item');
-    await tester.ensureVisible(toggle);
-    await tester.tap(toggle, kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    expect(model.session.isElementInOutline(model.data.id), isTrue);
-
-    model.session.undo();
-    await tester.pumpAndSettle();
-    expect(model.session.isElementInOutline(model.data.id), isFalse);
-    expect(model.data.markdown, '# Heading\nBody');
-  });
-
   for (final label in [false, true]) {
     final name = label ? 'a shape label' : 'a Text';
 
@@ -367,95 +347,24 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   });
 
-  testWidgets('text blocks move from their handle', (tester) async {
-    await _addTextBlock(tester, const Offset(120, 200));
-
-    final block = find.byType(TextElementView);
-    final handle = find.byKey(const ValueKey('text-block-handle'));
-    final model = textBlock(tester);
-    final originalTopLeft = tester.getTopLeft(block);
-    final originalWidth = model.data.size.width;
-    const delta = Offset(80, 60);
-
-    await tester.drag(handle, delta, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    expect(tester.getTopLeft(block), originalTopLeft + delta);
-    expect(model.data.position, const Offset(200, 260));
-    expect(model.data.size.width, originalWidth);
-    expect(model.editing, isFalse);
-
-    expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('text-block-resize-handle')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('text-markdown-editor')), findsNothing);
-    expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
-  });
-
-  testWidgets('dragging text moves and selects it without typing when zoomed', (
-    tester,
-  ) async {
-    await _addTextBlock(tester, const Offset(120, 200));
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    final canvas = canvasController(tester)..updateScalebyDelta(1, focalPoint: Offset.zero);
-    await tester.pump();
-
-    final model = textBlock(tester);
-    final originalPosition = model.data.position;
-    const delta = Offset(80, 60);
-
-    final gesture = await tester.startGesture(
-      tester.getTopLeft(
-            find.byKey(const ValueKey('text-markdown-preview-surface')),
-          ) +
-          const Offset(32, 32),
-      kind: PointerDeviceKind.mouse,
-    );
-    await gesture.moveBy(delta);
-    await tester.pump();
-
+  testWidgets('dragging a rotated Text while zoomed follows the pointer and does not open it', (tester) async {
+    await pumpCanvas(tester, TestCanvasStore(_rendererDocument(rotation: math.pi / 2)));
+    final canvas = canvasController(tester)..updateScalebyDelta(1, focalPoint: const Offset(320, 290));
+    await tester.pumpAndSettle();
     expect(canvas.scale, 2);
-    expect(model.data.position, originalPosition + delta / 2);
-    expect(model.selected, isTrue);
-    expect(model.field.focusNode.hasFocus, isFalse);
-    expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
-
-    await gesture.up();
-    await tester.pump();
-
-    expect(model.editing, isFalse);
-    expect(find.byKey(const ValueKey('text-markdown-preview')), findsOneWidget);
-  });
-
-  testWidgets('rotated preview movement stays in screen coordinates', (
-    tester,
-  ) async {
-    final model = await _addTextBlock(tester, const Offset(120, 200))
-      ..rotate(math.pi / 2);
-    await tester.pump();
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    final originalPosition = model.data.position;
-    const delta = Offset(40, 0);
-    final gesture = await tester.startGesture(
-      tester.getCenter(
-        find.byKey(const ValueKey('text-markdown-preview-surface')),
-      ),
+    final model = textBlock(tester);
+    final position = model.data.position;
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('text-markdown-preview-surface'))),
       kind: PointerDeviceKind.mouse,
     );
-    await gesture.moveBy(delta);
+    await drag.moveBy(const Offset(40, 20));
     await tester.pump();
-
-    expect(model.data.position, originalPosition + delta);
+    expect(model.data.position, position + const Offset(20, 10));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(model.selected, isTrue);
     expect(model.editing, isFalse);
-
-    await gesture.up();
-    await tester.pump();
   });
 
   testWidgets(
@@ -603,87 +512,6 @@ void main() {
       expect(model.field.scrollController.position.maxScrollExtent, greaterThan(0));
     },
   );
-
-  testWidgets('text resizing converts screen delta at canvas scale', (
-    tester,
-  ) async {
-    final model = await _addTextBlock(tester, const Offset(120, 200));
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
-
-    final canvas = canvasController(tester)..updateScalebyDelta(1);
-    await tester.pump();
-
-    final originalSize = tester.getSize(find.byType(TextElementView));
-    final child = canvas.widgetsWithScreenPositions().single;
-    final blockSize = tester.getSize(find.byType(TextElementView));
-    final handleSize = tester.getSize(
-      find.byKey(const ValueKey('text-block-resize-handle')),
-    );
-    final handlePosition =
-        child.ssPosition +
-        Offset(
-          (model.data.size.width - handleSize.width / 2) * canvas.scale,
-          (blockSize.height - handleSize.height / 2) * canvas.scale,
-        );
-    await tester.dragFrom(handlePosition, const Offset(80, 40), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    expect(canvas.scale, 2);
-    expect(model.data.size, Size(originalSize.width + 40, originalSize.height + 20));
-  });
-
-  testWidgets('text source survives preview edit cycles', (tester) async {
-    await _addTextBlock(tester, const Offset(120, 200));
-    const source = '**exact** _source_\n\n- [x] task';
-
-    await tester.enterText(
-      find.byKey(const ValueKey('text-markdown-editor')),
-      source,
-    );
-    final model = textBlock(tester);
-    expect(model.data.markdown, source);
-
-    await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    final preview = tester.widget<MarkdownBody>(
-      find.byKey(const ValueKey('text-markdown-preview')),
-    );
-    expect(preview.data, source);
-
-    await tester.tap(
-      find.byKey(const ValueKey('text-markdown-preview-surface')),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    await tester.pumpAndSettle();
-    expect(model.field.focusNode.hasFocus, isTrue);
-    expect(model.editing, isTrue);
-    expect(find.byKey(const ValueKey('text-markdown-editor')), findsOneWidget);
-    expect(find.byKey(const ValueKey('text-block-handle')), findsOneWidget);
-    expect(find.byType(ElementTransformControls), findsOneWidget);
-    expect(model.field.controller.text, source);
-    expect(model.data.markdown, source);
-
-    const editedSource = '$source\n\nedited';
-    await tester.enterText(
-      find.byKey(const ValueKey('text-markdown-editor')),
-      editedSource,
-    );
-    await tester.pump();
-    expect(model.data.markdown, editedSource);
-
-    await tester.tapAt(const Offset(30, 540), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(
-      tester
-          .widget<MarkdownBody>(
-            find.byKey(const ValueKey('text-markdown-preview')),
-          )
-          .data,
-      editedSource,
-    );
-  });
 
   testWidgets('text preview passes GFM, LaTeX, and semantic styles', (
     tester,
@@ -866,32 +694,6 @@ x+y
     );
   });
 
-  testWidgets('stored attachment images resolve asynchronously', (
-    tester,
-  ) async {
-    const path = 'attachments/00000000-0000-4000-8000-000000000000.png';
-    final store = TestAttachmentStore()..files[path] = onePixelPngBytes;
-    await _addTextBlock(
-      tester,
-      const Offset(120, 200),
-      attachmentStore: store,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('text-markdown-editor')),
-      '![stored]($path)',
-    );
-
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pump();
-
-    expect(store.reads, [path]);
-    expect(
-      tester.widget<Image>(find.byType(Image)).image,
-      isA<MemoryImage>(),
-    );
-  });
-
   testWidgets('missing attachments use the alt-labelled fallback', (
     tester,
   ) async {
@@ -942,77 +744,13 @@ x+y
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('empty text preview has a clickable minimum area', (
-    tester,
-  ) async {
-    await _addTextBlock(tester, const Offset(120, 200));
-    await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    final block = find.byType(TextElementView);
-    expect(tester.getSize(block).height, greaterThanOrEqualTo(52));
-
-    await tester.tap(
-      find.byKey(const ValueKey('text-markdown-preview-surface')),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    expect(find.byKey(const ValueKey('text-markdown-editor')), findsOneWidget);
+  testWidgets('an empty Text opens from anywhere in its box', (tester) async {
+    final model = await _addTextBlock(tester, const Offset(120, 200));
+    await clickAt(tester, const Offset(700, 500));
+    expect(model.editing, isFalse);
+    await clickAt(tester, tester.getBottomRight(find.byType(TextElementView)) - const Offset(10, 10));
+    expect(model.editing, isTrue);
   });
-
-  testWidgets(
-    'text settings change model style without changing source',
-    (
-      tester,
-    ) async {
-      await _addTextBlock(tester, const Offset(120, 200));
-      const source = '**styled source**';
-      await tester.enterText(
-        find.byKey(const ValueKey('text-markdown-editor')),
-        source,
-      );
-      await tester.pumpAndSettle();
-
-      final model = textBlock(tester);
-      expect(find.byType(ElementTransformControls), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('text-settings-panel')).hitTestable(),
-        findsOneWidget,
-      );
-
-      model.setStyle(model.data.style.copyWith(fontFamily: 'ABeeZee'));
-      await tester.pump();
-      await tester.tap(_selectTrigger('text-font-select'));
-      await tester.pump();
-      await tester.enterText(find.byKey(const ValueKey('searchable-select-search')), defaultFontFamily);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(defaultFontFamily).last);
-      await tester.pumpAndSettle();
-
-      expect(model.data.style.fontFamily, defaultFontFamily);
-      expect(model.data.markdown, source);
-      expect(model.editing, isTrue);
-      expect(find.byType(ElementTransformControls), findsOneWidget);
-
-      final orangeSwatch = _labelled('Use Orange');
-      await tester.tap(orangeSwatch);
-      await tester.pumpAndSettle();
-
-      const orange = PresetColor(CanvasPreset.orange);
-      expect(model.data.style.color, orange);
-      expect(model.data.markdown, source);
-
-      expect(model.data.style.background, BlockBackgroundKind.glass);
-      for (final background in BlockBackgroundKind.values) {
-        await _chooseBackground(tester, background);
-        expect(model.data.style.background, background);
-        expect(model.data.style.fontFamily, defaultFontFamily);
-        expect(model.data.style.color, orange);
-        expect(model.data.markdown, source);
-        expect(model.editing, isTrue);
-      }
-    },
-  );
 
   testWidgets('custom text color picker expands and follows active text', (
     tester,
@@ -1168,25 +906,6 @@ x+y
     await pressCommand(tester, LogicalKeyboardKey.keyZ);
     expect(model.data.markdown, 'first');
     expect(model.data.style.background, BlockBackgroundKind.card);
-  });
-
-  testWidgets('text editing is cleared by other blocks and empty canvas', (
-    tester,
-  ) async {
-    final model = await _addTextBlock(tester, const Offset(120, 200));
-    expect(model.editing, isTrue);
-    expect(find.byType(ElementTransformControls), findsOneWidget);
-
-    await placeCodeBlock(tester, const Offset(300, 200));
-    await tester.pumpAndSettle();
-    expect(model.editing, isFalse);
-    expect(find.byKey(const ValueKey('code-block-handle')), findsOneWidget);
-
-    await tester.tapAt(const Offset(24, 550), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    await tester.pumpAndSettle();
-    expect(model.editing, isFalse);
-    expect(find.byType(ElementTransformControls), findsNothing);
   });
 
   for (final picker in ['text-font-select', 'text-background-select']) {

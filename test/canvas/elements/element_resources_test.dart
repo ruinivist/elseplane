@@ -260,7 +260,7 @@ void main() {
     expect(attachments.reads, hasLength(2));
   });
 
-  testWidgets('Markdown image read failures remain stable until the source is removed', (tester) async {
+  testWidgets('a missing Markdown image is not read again on every build', (tester) async {
     const path = 'attachments/11111111-1111-4111-8111-111111111111.png';
     final attachments = TestAttachmentStore();
     final text = testTextModel(

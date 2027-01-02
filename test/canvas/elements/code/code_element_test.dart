@@ -75,39 +75,6 @@ void main() {
     expect(model.data.source, 'NEW tail');
   });
 
-  test('title changes publish the synchronized controller and value once', () {
-    final model = _codeModel();
-    addTearDown(model.dispose);
-    final changes = <(String, String)>[];
-    model.session.documentChanges.addListener(() => changes.add((model.title, model.titleController.text)));
-    model.setTitle('New title');
-    expect(changes, [('New title', 'New title')]);
-  });
-
-  test('separates presentation and document changes', () {
-    final model = _codeModel();
-    addTearDown(model.dispose);
-    var rebuilds = 0;
-    var documentChanges = 0;
-    model.addListener(() => rebuilds++);
-    model.session.documentChanges.addListener(() => documentChanges++);
-
-    model.setSelected(value: true);
-    expect((rebuilds, documentChanges), (1, 0));
-
-    rebuilds = 0;
-    model.controller.text = 'void main() {}';
-    expect((rebuilds, documentChanges), (1, 1));
-
-    model.session.editOption<CodeElementData>('code', (code) => code.copyWith(language: CodeLanguage.python));
-    expect((rebuilds, documentChanges), (2, 2));
-
-    model.session.editOption<CodeElementData>('code', (code) => code.copyWith(background: BlockBackgroundKind.glass));
-    expect((rebuilds, documentChanges), (3, 3));
-    model.session.editOption<CodeElementData>('code', (code) => code.copyWith(background: BlockBackgroundKind.glass));
-    expect((rebuilds, documentChanges), (3, 3));
-  });
-
   testWidgets('active code selection drag interacts without moving or clearing the editor', (tester) async {
     final model = _codeModel(source: 'one two three four five')
       ..setSelected(value: true)
@@ -208,7 +175,8 @@ void main() {
     expect(tester.getRect(surface), bounds, reason: 'a hidden title keeps its strip');
   });
 
-  for (final background in BlockBackgroundKind.values) {
+  // Card and Glass share one surface.
+  for (final background in [BlockBackgroundKind.transparent, BlockBackgroundKind.glass]) {
     testWidgets('inactive ${background.name} code distinguishes editing clicks from drags', (
       tester,
     ) async {

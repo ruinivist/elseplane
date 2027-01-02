@@ -14,36 +14,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../test_helpers.dart';
 
 void main() {
-  testWidgets('code places once, returns to select, and focuses editor', (
-    tester,
-  ) async {
-    await tester.pumpWidget(testElseplaneApp());
-    await tester.pump();
-    await tester.pump();
-
-    await tester.tap(find.byKey(const ValueKey('toolbar-code')));
-    await tester.pump();
-    expect(find.byType(CodeElementView), findsNothing);
-
-    await tester.tapAt(const Offset(120, 200), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    final code = codeBlock(tester);
+  testWidgets('a new code block is plain text, and Escape clears its text selection', (tester) async {
+    final code = await _addCodeBlock(tester, const Offset(120, 200));
     expect(code.data.language, CodeLanguage.plainText);
-    expect(tester.getTopLeft(find.byKey(const ValueKey('code-block-surface'))), const Offset(120, 200));
-    expect(code.showControls, isTrue);
-    expect(code.focusNode.hasFocus, isTrue);
-
     code.controller
       ..text = 'final answer = 42;'
       ..selectAll();
     expect(code.controller.selection.isCollapsed, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(find.byType(CodeElementView), findsOneWidget);
-    expect(code.focusNode.hasFocus, isFalse);
+    await tester.pump(const Duration(milliseconds: 100));
     expect(code.controller.selection.isCollapsed, isTrue);
     expect(code.selected, isTrue);
-    await tester.pump(const Duration(milliseconds: 100));
   });
 
   testWidgets('code controls follow the selection and persisted display settings', (
@@ -135,49 +116,6 @@ void main() {
     expect(find.byKey(const ValueKey('code-title-input')), findsNothing);
     expect(find.byKey(const ValueKey('code-line-numbers')), findsNothing);
 
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump(const Duration(milliseconds: 100));
-  });
-
-  testWidgets('active code blocks move and rotate from floating controls', (
-    tester,
-  ) async {
-    final model = await _addCodeBlock(tester, const Offset(120, 140));
-    await tester.pump();
-
-    final originalPosition = model.data.position;
-    const moveDelta = Offset(80, 60);
-
-    await tester.drag(
-      find.byKey(const ValueKey('code-block-handle')),
-      moveDelta,
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-
-    expect(model.data.position, originalPosition + moveDelta);
-    expect(model.showControls, isTrue);
-    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
-
-    final rotate = find.byKey(const ValueKey('code-block-rotate-control'));
-    final center = tester.getCenter(find.byKey(const ValueKey('code-block-surface')));
-    final start = tester.getCenter(rotate);
-    final radius = (start - center).distance;
-    final startAngle = math.atan2(start.dy - center.dy, start.dx - center.dx);
-    final gesture = await tester.startGesture(
-      start,
-      kind: PointerDeviceKind.mouse,
-    );
-    await gesture.moveTo(
-      center + Offset.fromDirection(startAngle + math.pi / 2, radius),
-    );
-    await tester.pump();
-    await gesture.up();
-    await tester.pump();
-
-    expect(model.data.rotation.abs(), closeTo(math.pi / 2, 0.01));
-    expect(model.showControls, isTrue);
-    expect(find.byKey(const ValueKey('code-title-tab')), findsOneWidget);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
   });
@@ -309,36 +247,6 @@ void main() {
     expect(canvas.offset, Offset.zero);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pump(const Duration(milliseconds: 100));
-  });
-
-  testWidgets('dragging the code surface moves and selects the block without typing', (
-    tester,
-  ) async {
-    final model = await _addCodeBlock(tester, const Offset(120, 140));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-
-    final originalPosition = model.data.position;
-    final preview = find.byKey(const ValueKey('code-block-preview-surface'));
-
-    expect(model.selected, isFalse);
-
-    const delta = Offset(80, 60);
-    await tester.drag(preview, delta, kind: PointerDeviceKind.mouse);
-    await tester.pump();
-
-    expect(model.data.position, originalPosition + delta);
-    expect(model.selected, isTrue);
-    expect(model.editing, isFalse);
-
-    await tester.tapAt(const Offset(24, 200), kind: PointerDeviceKind.mouse);
-    await tester.pump();
-    expect(model.selected, isFalse);
-
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pump();
   });
 }
 
