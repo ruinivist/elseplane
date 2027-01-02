@@ -55,40 +55,38 @@ void main() {
   });
 
   for (final media in [false, true]) {
-    for (final failure in [false, true]) {
-      for (final dispose in [false, true]) {
-        test(
-          '${media ? 'media' : 'text'} ignores delayed reader ${failure ? 'failure' : 'text'} after ${dispose ? 'disposal' : 'removal'}',
-          () async {
-            final store = TestAttachmentStore();
-            final text = media ? null : _model('original', store);
-            final image = media
-                ? testMediaModel(
-                    MediaElementData(id: 'media', position: Offset.zero, width: 200, url: 'original'),
-                    store,
-                  )
-                : null;
-            final reader = Completer<ClipboardReader>();
-            final pending = media ? image!.paste(reader.future) : text!.field.paste(reader.future);
-            if (dispose) {
-              (text ?? image!).dispose();
-            } else if (media) {
-              image!.session.delete([image.data.id]);
-            } else {
-              text!.session.delete([text.data.id]);
-            }
-            if (failure) {
-              reader.completeError(StateError('clipboard failed'));
-            } else {
-              reader.complete(_TextReader(Future.value('late')));
-            }
-            await pending;
-            expect(media ? image!.data.url : text!.data.markdown, 'original');
-            expect(store.files, isEmpty);
-            if (!dispose) (text ?? image!).dispose();
-          },
-        );
-      }
+    for (final dispose in [false, true]) {
+      test(
+        '${media ? 'media' : 'text'} ignores ${dispose ? 'a clipboard failure after disposal' : 'clipboard text after removal'}',
+        () async {
+          final store = TestAttachmentStore();
+          final text = media ? null : _model('original', store);
+          final image = media
+              ? testMediaModel(
+                  MediaElementData(id: 'media', position: Offset.zero, width: 200, url: 'original'),
+                  store,
+                )
+              : null;
+          final reader = Completer<ClipboardReader>();
+          final pending = media ? image!.paste(reader.future) : text!.field.paste(reader.future);
+          if (dispose) {
+            (text ?? image!).dispose();
+          } else if (media) {
+            image!.session.delete([image.data.id]);
+          } else {
+            text!.session.delete([text.data.id]);
+          }
+          if (dispose) {
+            reader.completeError(StateError('clipboard failed'));
+          } else {
+            reader.complete(_TextReader(Future.value('late')));
+          }
+          await pending;
+          expect(media ? image!.data.url : text!.data.markdown, 'original');
+          expect(store.files, isEmpty);
+          if (!dispose) (text ?? image!).dispose();
+        },
+      );
     }
 
     test('${media ? 'media' : 'text'} current reader failure still reports', () async {

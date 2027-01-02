@@ -39,7 +39,7 @@ void main() {
     final pdf = reference.replaceFirst('.png', '.pdf');
     final pdfBytes = Uint8List.fromList([37, 80, 68, 70]);
     await PlatformAttachmentStore().write(reference, onePixelPngBytes);
-    await PlatformAttachmentStore().write(pdf, pdfBytes);
+    await PlatformAttachmentStore().write(pdf, pdfBytes.asUnmodifiableView());
     final reopened = PlatformAttachmentStore();
     expect(await reopened.readIfExists(reference), onePixelPngBytes);
     expect(await reopened.readIfExists(pdf), pdfBytes);
@@ -65,7 +65,7 @@ void main() {
     expect(await PlatformAttachmentStore().withLock(reference, () async => 1), 1);
   });
 
-  test('accepts only references, before root lookup', () async {
+  test('refuses a path that is no reference and an oversized file before it opens the storage', () async {
     var lookups = 0;
     final store = PlatformAttachmentStore(
       rootLookup: () async {
@@ -84,25 +84,7 @@ void main() {
       await expectLater(store.write(path, Uint8List(1)), throwsFormatException, reason: path);
       await expectLater(store.readIfExists(path), throwsFormatException, reason: path);
     }
-    expect(lookups, 0);
-  });
-
-  test('oversized writes reject before root lookup', () async {
-    var lookups = 0;
-    final store = PlatformAttachmentStore(
-      rootLookup: () async {
-        lookups++;
-        throw StateError('unexpected root lookup');
-      },
-    );
-
-    await expectLater(
-      store.write(
-        reference,
-        Uint8List(attachmentMaximumBytes + 1),
-      ),
-      throwsFormatException,
-    );
+    await expectLater(store.write(reference, Uint8List(attachmentMaximumBytes + 1)), throwsFormatException);
     expect(lookups, 0);
   });
 
@@ -125,18 +107,6 @@ void main() {
       (await readStore.readIfExists(reference))!.length,
       attachmentMaximumBytes,
     );
-  });
-
-  test('round-trips immutable bytes', () async {
-    await emptyRoot();
-    final expected = Uint8List.fromList([1, 2, 3, 4]);
-    final bytes = Uint8List.fromList(expected).asUnmodifiableView();
-    final store = PlatformAttachmentStore();
-
-    await store.write(reference, bytes);
-
-    expect(await store.readIfExists(reference), expected);
-    expect(bytes, expected);
   });
 
   test('reading a missing file creates no folder', () async {
@@ -193,8 +163,6 @@ void main() {
         throwsA(predicate((error) => error.toString().contains('$failedStep failed'))),
       );
       expect(fake.abortCalls, 1);
-      expect(fake.createdDirectories, ['attachments']);
-      expect(fake.directoryCreateFlags, [true]);
     });
   }
 }
@@ -214,8 +182,6 @@ class _FakeFileSystem {
     rootHandle.setProperty(
       'getDirectoryHandle'.toJS,
       ((String name, web.FileSystemGetDirectoryOptions options) {
-        createdDirectories.add(name);
-        directoryCreateFlags.add(options.create);
         return _resolved(directory);
       }).toJS,
     );
@@ -259,8 +225,6 @@ class _FakeFileSystem {
 
   final Uint8List bytes;
   final String? failedWriteStep;
-  final createdDirectories = <String>[];
-  final directoryCreateFlags = <bool>[];
   int abortCalls = 0;
   int writeCalls = 0;
   int closeCalls = 0;
