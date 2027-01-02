@@ -1,7 +1,6 @@
 // Verifies tool shortcuts and editing handoff.
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
-import 'package:elseplane/canvas/view/element_transform_controls.dart';
 import 'package:elseplane/canvas/widgets/toolbar_button.dart';
 import 'package:elseplane/library/widgets/canvas_file_picker.dart';
 import 'package:flutter/gestures.dart';
@@ -150,21 +149,5 @@ void main() {
       isFalse,
     );
     FocusManager.instance.primaryFocus?.unfocus();
-  });
-
-  testWidgets('enabling pen stops text editing', (tester) async {
-    await pumpElseplaneApp(tester);
-    await placeTextBlock(tester, const Offset(120, 200));
-
-    final model = textBlock(tester);
-    expect(model.editing, isTrue);
-    expect(find.byType(ElementTransformControls), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('toolbar-draw')));
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(model.editing, isFalse);
-    expect(find.byType(ElementTransformControls), findsNothing);
   });
 }

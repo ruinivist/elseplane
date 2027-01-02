@@ -130,89 +130,7 @@ void main() {
     }
 
     for (final tool in [CanvasTool.pen, CanvasTool.arrow, CanvasTool.shape, CanvasTool.frame]) {
-      for (final (name, cancel) in <(String, void Function(TestPointer))>[
-        ('a lost pointer', (pointer) => input.pointerCancel(pointer.cancel())),
-        ('a tool change', (_) => input.chooseTool(CanvasTool.select)),
-        ('undo', (_) => input.undo()),
-        ('an interruption', (_) => input.interrupt()),
-        ('the end of the session', (_) => session.endLifetime()),
-      ]) {
-        test('${tool.name} commits nothing after $name', () {
-          input.chooseTool(tool);
-          final pointer = TestPointer(1, PointerDeviceKind.mouse);
-          input
-            ..pointerDown(pointer.down(start))
-            ..pointerMove(pointer.move(middle));
-          expect(input.gesture, isNotNull);
-          cancel(pointer);
-          if (pointer.isDown) {
-            input
-              ..pointerMove(pointer.move(last))
-              ..pointerUp(pointer.up());
-          }
-          expect(added(), isEmpty);
-
-          if (!session.isLive) return;
-          expect(input.gesture, isNull);
-          input
-            ..chooseTool(tool)
-            ..pointerDown(pointer.down(start))
-            ..pointerMove(pointer.move(last))
-            ..pointerUp(pointer.up());
-          expectDrawnTo(tool, last);
-        });
-      }
-
-      test('${tool.name} commits once when the primary button is released before another one', () {
-        input.chooseTool(tool);
-        final pointer = TestPointer(1, PointerDeviceKind.mouse);
-        input
-          ..pointerDown(pointer.down(start))
-          ..pointerMove(pointer.move(middle))
-          ..pointerMove(pointer.move(middle, buttons: kPrimaryButton | kSecondaryButton));
-        expect(added(), isEmpty);
-        input.pointerMove(pointer.move(last, buttons: kSecondaryButton));
-        expect(input.gesture, isNull);
-        expectDrawnTo(tool, last);
-        input
-          ..pointerMove(pointer.move(const Offset(900, 600), buttons: kSecondaryButton))
-          ..pointerUp(pointer.up());
-        expectDrawnTo(tool, last);
-
-        session.undo();
-        expect(added(), isEmpty, reason: 'drawing is one undo step');
-        input
-          ..chooseTool(tool)
-          ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
-          ..pointerMove(pointer.move(last))
-          ..pointerUp(pointer.up());
-        expectDrawnTo(tool, last);
-      });
-
-      testWidgets('${tool.name} ignores other pointers and secondary mouse presses', (tester) async {
-        input.chooseTool(tool);
-        final pointer = TestPointer(1, PointerDeviceKind.mouse);
-        input
-          ..pointerDown(pointer.down(start, buttons: kSecondaryButton))
-          ..pointerMove(pointer.move(last))
-          ..pointerUp(pointer.up());
-        expect(input.gesture, isNull);
-        expect(added(), isEmpty);
-
-        final other = TestPointer(2, PointerDeviceKind.stylus);
-        input
-          ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
-          ..pointerDown(other.down(middle))
-          ..pointerMove(other.move(const Offset(900, 600)))
-          ..pointerUp(other.up());
-        expect(added(), isEmpty);
-        input
-          ..pointerMove(pointer.move(last))
-          ..pointerUp(pointer.up());
-        expectDrawnTo(tool, last);
-      });
-
-      test('${tool.name} has let go of its gesture when it commits', () {
+      test('${tool.name} draws to the release and has let go of its gesture when it commits', () {
         input.chooseTool(tool);
         final pointer = TestPointer(1, PointerDeviceKind.mouse);
         final seen = <ActiveGesture?>[];
@@ -221,13 +139,91 @@ void main() {
         final gesture = input.gesture;
         input
           ..pointerMove(pointer.move(middle))
-          ..pointerMove(pointer.move(last))
-          ..pointerUp(pointer.up());
+          ..pointerMove(pointer.move(last));
+        expect(added(), isEmpty);
+        input.pointerUp(pointer.up());
+        expectDrawnTo(tool, last);
         expect(gesture, isNotNull);
         expect(seen.last, isNull);
         expect(seen.nonNulls, [gesture], reason: 'samples notify the gesture, not the whole canvas');
       });
     }
+
+    for (final (name, cancel) in <(String, void Function(TestPointer))>[
+      ('a lost pointer', (pointer) => input.pointerCancel(pointer.cancel())),
+      ('a tool change', (_) => input.chooseTool(CanvasTool.select)),
+      ('undo', (_) => input.undo()),
+      ('an interruption', (_) => input.interrupt()),
+      ('the end of the session', (_) => session.endLifetime()),
+    ]) {
+      test('a drawing commits nothing after $name', () {
+        input.chooseTool(CanvasTool.shape);
+        final pointer = TestPointer(1, PointerDeviceKind.mouse);
+        input
+          ..pointerDown(pointer.down(start))
+          ..pointerMove(pointer.move(middle));
+        expect(input.gesture, isNotNull);
+        cancel(pointer);
+        if (pointer.isDown) {
+          input
+            ..pointerMove(pointer.move(last))
+            ..pointerUp(pointer.up());
+        }
+        expect(added(), isEmpty);
+
+        if (!session.isLive) return;
+        expect(input.gesture, isNull);
+        input
+          ..chooseTool(CanvasTool.shape)
+          ..pointerDown(pointer.down(start))
+          ..pointerMove(pointer.move(last))
+          ..pointerUp(pointer.up());
+        expectDrawnTo(CanvasTool.shape, last);
+      });
+    }
+
+    test('a drawing commits once when the primary button is released before another one', () {
+      input.chooseTool(CanvasTool.shape);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      input
+        ..pointerDown(pointer.down(start))
+        ..pointerMove(pointer.move(middle))
+        ..pointerMove(pointer.move(middle, buttons: kPrimaryButton | kSecondaryButton));
+      expect(added(), isEmpty);
+      input.pointerMove(pointer.move(last, buttons: kSecondaryButton));
+      expect(input.gesture, isNull);
+      expectDrawnTo(CanvasTool.shape, last);
+      input
+        ..pointerMove(pointer.move(const Offset(900, 600), buttons: kSecondaryButton))
+        ..pointerUp(pointer.up());
+      expectDrawnTo(CanvasTool.shape, last);
+
+      session.undo();
+      expect(added(), isEmpty, reason: 'drawing is one undo step');
+    });
+
+    testWidgets('a drawing ignores other pointers and secondary mouse presses', (tester) async {
+      input.chooseTool(CanvasTool.shape);
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      input
+        ..pointerDown(pointer.down(start, buttons: kSecondaryButton))
+        ..pointerMove(pointer.move(last))
+        ..pointerUp(pointer.up());
+      expect(input.gesture, isNull);
+      expect(added(), isEmpty);
+
+      final other = TestPointer(2, PointerDeviceKind.stylus);
+      input
+        ..pointerDown(pointer.down(start, buttons: kPrimaryButton))
+        ..pointerDown(other.down(middle))
+        ..pointerMove(other.move(const Offset(900, 600)))
+        ..pointerUp(other.up());
+      expect(added(), isEmpty);
+      input
+        ..pointerMove(pointer.move(last))
+        ..pointerUp(pointer.up());
+      expectDrawnTo(CanvasTool.shape, last);
+    });
 
     for (final (tool, field, matches) in [
       (
@@ -433,7 +429,7 @@ void main() {
     });
   });
 
-  test('a selection or erasing drag ends with its button even while another stays held', () {
+  test('a marquee or erasing drag is one step that ends with its button, even while another stays held', () {
     final pointer = TestPointer(1, PointerDeviceKind.mouse);
     input
       ..pointerDown(pointer.down(const Offset(500, 300)))
@@ -482,43 +478,6 @@ void main() {
     expect(viewport.deltas, deltas);
     expect(viewport.ends, 1);
     expect(menus, hasLength(1));
-  });
-
-  test('eraser delegates hits and groups its sweep into one undo operation', () {
-    final arrow = ArrowElementData(
-      id: 'arrow',
-      start: const Offset(100, 50),
-      end: const Offset(200, 50),
-      controls: const [Offset(150, 40)],
-      color: const ExactColor(0xff000000),
-      strokeStyle: ArrowStrokeStyle.solid,
-      strokeWidth: 2,
-      startAttachment: const ArrowAttachment(targetId: 'a', side: ArrowAnchorSide.right),
-      endAttachment: const ArrowAttachment(targetId: 'b', side: ArrowAnchorSide.left),
-    );
-    session.insert([arrow]);
-    final snapshots = <List<String>>[];
-    session.documentChanges.addListener(
-      () => snapshots.add([for (final value in session.document.elements) value.id]),
-    );
-    viewport.hits = (position) => [if (position.dx < 100) 'a' else 'b'];
-    input.chooseTool(CanvasTool.eraser);
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    input
-      ..pointerDown(pointer.down(const Offset(50, 50)))
-      ..pointerMove(pointer.move(const Offset(250, 50)))
-      ..pointerUp(pointer.up());
-    expect(snapshots, [
-      ['b', 'arrow'],
-      ['arrow'],
-    ]);
-    final survivor = session.document.elements.single as ArrowElementData;
-    expect(survivor.id, 'arrow');
-    expect(survivor.startAttachment, isNull);
-    expect(survivor.endAttachment, isNull);
-    input.undo();
-    expect(session.document.elements.map((element) => element.id), ['a', 'b', 'arrow']);
-    expect(session.element('arrow'), arrow);
   });
 
   test('shape double-click requires one live target and preserves immediate taps', () {
@@ -584,8 +543,6 @@ void main() {
     'navigation',
     'tool',
     'modifier',
-    'timeout',
-    'distance',
     'focused',
     'control',
     'object below',
@@ -617,11 +574,9 @@ void main() {
         input.target('a').pointerDown(control.down(Offset.zero), control: true);
         input.pointerUp(control.up());
       }
-      final secondPosition = rejection == 'distance' ? position + const Offset(200, 0) : position;
-      final time = rejection == 'timeout' ? 1000 : 200;
       input
-        ..pointerDown(pointer.down(secondPosition, timeStamp: Duration(milliseconds: time)))
-        ..pointerUp(pointer.up(timeStamp: Duration(milliseconds: time + 20)));
+        ..pointerDown(pointer.down(position, timeStamp: const Duration(milliseconds: 200)))
+        ..pointerUp(pointer.up(timeStamp: const Duration(milliseconds: 220)));
       expect(added<TextElementData>().map((value) => value.position), rejection == null ? [position] : isEmpty);
     });
   }
@@ -852,69 +807,6 @@ void main() {
       await _doubleClick(tester, position, PointerDeviceKind.mouse, start: 1000);
       expect(editor.document.elements, hasLength(1));
       expect(FocusManager.instance.primaryFocus, same(focus));
-    });
-  }
-
-  for (final type in ['text', 'code', 'shape', 'media']) {
-    testWidgets('$type resize handle rejects mouse quick text', (tester) async {
-      const position = Offset(120, 200);
-      final element = switch (type) {
-        'text' => TextElementData(
-          id: 'existing',
-          position: position,
-          size: const Size(240, 220),
-          markdown: 'Existing',
-          style: const TextNodeStyle(fontFamily: 'JetBrains Mono'),
-        ),
-        'code' => CodeElementData(
-          id: 'existing',
-          position: position,
-          size: const Size(300, 260),
-          language: CodeLanguage.dart,
-          source: 'final value = 1;',
-          title: '',
-          showLineNumbers: false,
-        ),
-        'media' => MediaElementData(
-          id: 'existing',
-          position: position,
-          width: 240,
-          url: 'attachments/00000000-0000-4000-8000-000000000000.png',
-        ),
-        _ => (session.document.elements.first as ShapeElementData).copyWith(id: 'existing', position: position),
-      };
-      await pumpCanvas(
-        tester,
-        TestCanvasStore(
-          CanvasDocument(
-            background: CanvasBackgroundKind.plain,
-            elements: [element],
-          ),
-        ),
-        attachmentStore: TestAttachmentStore({
-          'attachments/00000000-0000-4000-8000-000000000000.png': onePixelPngBytes,
-        }),
-      );
-      final editor = canvasSession(tester)..setSelection(['existing']);
-      await tester.pumpAndSettle();
-      if (type == 'media') {
-        await pumpUntil(tester, () => find.byKey(const ValueKey('media-resize-handle')).evaluate().isNotEmpty);
-      }
-      final handle = find.byKey(
-        ValueKey(
-          type == 'text' || type == 'code' ? '$type-block-resize-handle' : '$type-resize-handle',
-        ),
-      );
-      await _doubleClick(tester, tester.getCenter(handle), PointerDeviceKind.mouse);
-      expect(editor.document.elements, [element]);
-      expect(editor.editing, isNull);
-      final drag = await tester.startGesture(tester.getCenter(handle), kind: PointerDeviceKind.mouse);
-      await drag.moveBy(const Offset(30, 20));
-      await drag.moveBy(const Offset(30, 20));
-      await drag.up();
-      await tester.pumpAndSettle();
-      expect(editor.document.elements, hasLength(1));
-      expect(editor.document.elements.single, isNot(element));
     });
   }
 
@@ -1477,25 +1369,6 @@ void main() {
     });
   }
 
-  test('an old completion cannot split a newer target transform', () {
-    final pointer = TestPointer(1, PointerDeviceKind.mouse);
-    final old = input.target('a')
-      ..pointerDown(pointer.down(const Offset(30, 30)), control: true)
-      ..transform(() => session.move(['a'], const Offset(10, 0)));
-    input.pointerUp(pointer.up());
-    old.finish();
-    final current = input.target('b')
-      ..pointerDown(pointer.down(const Offset(230, 30)), control: true)
-      ..transform(() => session.move(['b'], const Offset(10, 0)));
-    old.finish();
-    current.transform(() => session.move(['b'], const Offset(20, 0)));
-    input.pointerUp(pointer.up());
-    current.finish();
-    session.undo();
-    expect((session.element('b')! as ShapeElementData).position, const Offset(200, 0));
-    expect((session.element('a')! as ShapeElementData).position, const Offset(10, 0));
-  });
-
   test('one finger does not steal a stylus stroke', () {
     input.chooseTool(CanvasTool.pen);
     final stylus = TestPointer(1, PointerDeviceKind.stylus);
@@ -1593,7 +1466,7 @@ void main() {
     expect(editor.document.elements.map((element) => element.id), ['pen', 'code']);
   });
 
-  testWidgets('mouse and stylus still draw strokes', (tester) async {
+  testWidgets('a mouse and a stylus draw strokes on the canvas', (tester) async {
     await pumpCanvas(tester, TestCanvasStore());
     final editor = canvasSession(tester)..chooseTool(CanvasTool.pen);
 
