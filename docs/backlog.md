@@ -72,6 +72,9 @@ confirmed behavior.
   If a drag or typing starts elsewhere while the pasted image is still being saved,
   Escape or Undo for that edit also takes the image out of the text. It takes
   unlucky timing within a fraction of a second, and the image can be pasted again.
+- **Accepted, not planned — clearing site data while a canvas is open:** Work stays on
+  screen but can no longer be saved, so it is lost once the window closes. This takes a
+  deliberate clearing of the browser's data during editing.
 - **Accepted, not planned — crash near an enormous frame:** Clicking near the border
   of a frame about 1.2 million units wide overflows the stack in `pathLines` in
   `lib/canvas/geometry/hit_test.dart`. Reproduced in a test. Nobody draws frames that
