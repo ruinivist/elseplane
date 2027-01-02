@@ -534,78 +534,37 @@ void main() {
       expect(hosts, _twoAttempts);
     });
 
-    test('403 with exhausted rate limit uses reset timing', () async {
-      final api = _api(
-        github: (_) async => _json(
-          {'message': 'rate limited'},
-          status: 403,
-          headers: {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': _resetAfter(const Duration(seconds: 30))},
+    test('a rate limit says when to try again and does not hold back a later request', () async {
+      for (final (status, headers, wait) in [
+        (429, {'retry-after': '60'}, ' in 60 seconds'),
+        (429, {'retry-after': '0'}, ''),
+        (429, <String, String>{}, ' in a minute'),
+        (
+          403,
+          {'x-ratelimit-remaining': '0', 'x-ratelimit-reset': _resetAfter(const Duration(seconds: 30))},
+          ' in 30 seconds',
         ),
-        now: () => _start,
-      );
+      ]) {
+        final hosts = <String>[];
+        final api = _api(
+          hosts: hosts,
+          github: (_) async =>
+              hosts.length > 2 ? _user() : _json({'message': 'rate limited'}, status: status, headers: headers),
+          now: () => _start,
+        );
 
-      await expectLater(
-        api.session(),
-        throwsA(
-          isA<GitHubApiException>()
-              .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.toString(), 'message', contains('Try again in 30 seconds')),
-        ),
-      );
-    });
-
-    test('a later explicit request reaches GitHub after a rate limit', () async {
-      final hosts = <String>[];
-      final api = _api(
-        hosts: hosts,
-        github: (_) async => hosts.length > 2
-            ? _user()
-            : _json({'message': 'rate limited'}, status: 429, headers: {'retry-after': '60'}),
-      );
-
-      await expectLater(
-        api.session(),
-        throwsA(
-          isA<GitHubApiException>()
-              .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.message, 'message', contains('Try again in 60 seconds')),
-        ),
-      );
-      expect((await api.session()).account.id, 1);
-      expect(hosts, _twoAttempts);
-    });
-
-    test('uses a 60-second default when rate-limit timing is absent', () async {
-      final api = _api(github: (_) async => _json({'message': 'rate limited'}, status: 429));
-
-      await expectLater(
-        api.session(),
-        throwsA(
-          isA<GitHubApiException>()
-              .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.message, 'message', contains('Try again in a minute')),
-        ),
-      );
-    });
-
-    test('allows a manual request after retry-after zero', () async {
-      final hosts = <String>[];
-      final api = _api(
-        hosts: hosts,
-        github: (_) async =>
-            hosts.length > 2 ? _user() : _json({'message': 'rate limited'}, status: 429, headers: {'retry-after': '0'}),
-      );
-
-      await expectLater(
-        api.session(),
-        throwsA(
-          isA<GitHubApiException>()
-              .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
-              .having((error) => error.message, 'message', 'GitHub rate limit reached. Try again.'),
-        ),
-      );
-      expect((await api.session()).account.id, 1);
-      expect(hosts, _twoAttempts);
+        await expectLater(
+          api.session(),
+          throwsA(
+            isA<GitHubApiException>()
+                .having((error) => error.kind, 'kind', GitHubErrorKind.rateLimited)
+                .having((error) => error.message, 'message', 'GitHub rate limit reached. Try again$wait.'),
+          ),
+          reason: '$status $headers',
+        );
+        expect((await api.session()).account.id, 1);
+        expect(hosts, _twoAttempts);
+      }
     });
   });
 }

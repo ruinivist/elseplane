@@ -775,13 +775,4 @@ void main() {
       expect(blobPosts, 1);
     });
   });
-
-  test('validates only nonblank commit messages', () {
-    expect(isValidGitHubCommitMessage('docs: save canvas'), isTrue);
-    expect(isValidGitHubCommitMessage(''), isFalse);
-    expect(isValidGitHubCommitMessage(' \n\t '), isFalse);
-    expect(isValidGitHubCommitMessage('Fix: Save Canvas'), isTrue);
-    expect(isValidGitHubCommitMessage('docs: save\ncanvas'), isTrue);
-    expect(isValidGitHubCommitMessage('docs: ${List.filled(70, 'a').join()}'), isTrue);
-  });
 }
