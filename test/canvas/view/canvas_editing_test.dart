@@ -236,13 +236,14 @@ void main() {
   // ---------- Handles ----------
 
   for (final field in _fields) {
-    for (final (action, handle) in field.handles) {
-      // Only Markdown changes size when it closes, so only there a frame during the drag matters.
-      for (final frame in [if (field.field == EditorField.markdown) true, false]) {
-        testWidgets('$action from ${field.name} leaves the field and drags, with a frame between $frame', (
-          tester,
-        ) async {
-          final editor = await _pump(tester);
+    testWidgets('dragging a handle from ${field.name} leaves the field and transforms in its own undo step', (
+      tester,
+    ) async {
+      final editor = await _pump(tester);
+      for (final (action, handle) in field.handles) {
+        // Only Markdown changes size when it closes, so only there a frame during the drag matters.
+        for (final frame in [if (field.field == EditorField.markdown) true, false]) {
+          final reason = '$action, with a frame between $frame';
           final original = editor.element(field.id)!;
           await field.open(tester);
           await field.type?.call(tester);
@@ -251,10 +252,10 @@ void main() {
           final start = tester.getCenter(finder);
           final drag = await tester.startGesture(start, kind: PointerDeviceKind.mouse);
           await tester.pumpAndSettle();
-          expect(editor.editing, (id: field.id, field: field.field));
+          expect(editor.editing, (id: field.id, field: field.field), reason: reason);
           final center = _bodyCenter(tester, editor, field.id);
           await drag.moveBy(const Offset(30, 20));
-          expect(editor.selectedIds, {field.id});
+          expect(editor.selectedIds, {field.id}, reason: reason);
           if (frame) await tester.pumpAndSettle();
           final settled = _bodyCenter(tester, editor, field.id);
           await drag.moveBy(const Offset(10, 20));
@@ -265,12 +266,16 @@ void main() {
           final dragged = editor.element(field.id)!;
           switch (action) {
             case 'moving':
-              expect(dragged, moveElement(typed, delta));
-              expect(tester.getCenter(finder), offsetMoreOrLessEquals(start + delta, epsilon: 0.01));
+              expect(dragged, moveElement(typed, delta), reason: reason);
+              expect(tester.getCenter(finder), offsetMoreOrLessEquals(start + delta, epsilon: 0.01), reason: reason);
             case 'resizing' when field.id == 'link':
-              expect((dragged as MediaElementData).width, greaterThan((typed as MediaElementData).width));
+              expect(
+                (dragged as MediaElementData).width,
+                greaterThan((typed as MediaElementData).width),
+                reason: reason,
+              );
             case 'resizing':
-              expect(tester.getCenter(finder), offsetMoreOrLessEquals(start + delta, epsilon: 0.01));
+              expect(tester.getCenter(finder), offsetMoreOrLessEquals(start + delta, epsilon: 0.01), reason: reason);
             default:
               const first = Offset(30, 20);
               final angle =
@@ -278,17 +283,26 @@ void main() {
                   (start - center).direction +
                   (start + delta - settled).direction -
                   (start + first - settled).direction;
-              expect(math.cos((dragged as RotatingMemberData).rotation - angle), moreOrLessEquals(1, epsilon: 1e-8));
+              expect(
+                math.cos((dragged as RotatingMemberData).rotation - angle),
+                moreOrLessEquals(1, epsilon: 1e-8),
+                reason: reason,
+              );
           }
-          expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNull);
-          expect(editor.selectedIds, {field.id});
+          expect(
+            FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(),
+            isNull,
+            reason: reason,
+          );
+          expect(editor.selectedIds, {field.id}, reason: reason);
           editor.undo();
-          expect(editor.element(field.id), typed);
-          expect(_undoAll(editor), field.type == null ? 0 : 1);
-          expect(editor.element(field.id), original);
-        });
+          expect(editor.element(field.id), typed, reason: reason);
+          expect(_undoAll(editor), field.type == null ? 0 : 1, reason: reason);
+          expect(editor.element(field.id), original, reason: reason);
+          await tester.pumpAndSettle();
+        }
       }
-    }
+    });
   }
 
   testWidgets('code stays visible after a handle click ends typing, and a click resumes it', (tester) async {

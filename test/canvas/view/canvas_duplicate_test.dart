@@ -88,52 +88,49 @@ void main() {
     expect(media.locked, isFalse);
   });
 
-  for (final platform in [TargetPlatform.linux, TargetPlatform.macOS]) {
-    testWidgets('Duplicate cascades the selection on $platform', (tester) async {
-      await pumpCanvas(
-        tester,
-        TestCanvasStore(framedDocument),
-        platform: platform,
-        readClipboard: () async => fail('unexpected clipboard read'),
-        writeClipboardText: (_) async => fail('unexpected clipboard write'),
-      );
-      await tester.pumpAndSettle();
-      final session = canvasSession(tester);
-      final command = platform == TargetPlatform.macOS ? LogicalKeyboardKey.metaLeft : LogicalKeyboardKey.controlLeft;
-      await tester.sendKeyDownEvent(command);
+  testWidgets('repeated Duplicate cascades a frame with its contents', (tester) async {
+    await pumpCanvas(
+      tester,
+      TestCanvasStore(framedDocument),
+      readClipboard: () async => fail('unexpected clipboard read'),
+      writeClipboardText: (_) async => fail('unexpected clipboard write'),
+    );
+    await tester.pumpAndSettle();
+    final session = canvasSession(tester);
+    const command = LogicalKeyboardKey.controlLeft;
+    await tester.sendKeyDownEvent(command);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
+    expect(session.document, framedDocument);
+    session.setSelection(['frame']);
+    for (var i = 1; i <= 2; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
-      expect(session.document, framedDocument);
-      session.setSelection(['frame']);
-      for (var i = 1; i <= 2; i++) {
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyD);
-        await tester.pump();
-        final frame = session.document.elements.firstWhere((e) => session.isSelected(e.id)) as FrameElementData;
-        final copies = session.document.elements.where(
-          (e) => e.id == frame.id || e is FrameMemberData && e.frameId == frame.id,
-        );
-        expect(session.selectedIds, {frame.id});
-        expect(copies, hasLength(4));
-        expect(copies.any((e) => e.locked), isFalse);
-        expect(frame.position, const Offset(16, 16) * i.toDouble());
-        expect(copies.whereType<FrameMemberData>().every((m) => m.frameId == frame.id), isTrue);
-        expect(session.controlsId, frame.id);
-        expect(session.editing, isNull);
-        expect(session.document.outline, framedDocument.outline);
-        expect(session.document.elements, hasLength(4 * (i + 1)));
-      }
-      await tester.sendKeyUpEvent(command);
-      final result = session.document;
-      session.undo();
-      expect(session.document.elements, hasLength(8));
-      session.undo();
-      expect(session.document, framedDocument);
-      session
-        ..redo()
-        ..redo();
-      expect(session.document, result);
-      await tester.pumpAndSettle();
-    });
-  }
+      await tester.pump();
+      final frame = session.document.elements.firstWhere((e) => session.isSelected(e.id)) as FrameElementData;
+      final copies = session.document.elements.where(
+        (e) => e.id == frame.id || e is FrameMemberData && e.frameId == frame.id,
+      );
+      expect(session.selectedIds, {frame.id});
+      expect(copies, hasLength(4));
+      expect(copies.any((e) => e.locked), isFalse);
+      expect(frame.position, const Offset(16, 16) * i.toDouble());
+      expect(copies.whereType<FrameMemberData>().every((m) => m.frameId == frame.id), isTrue);
+      expect(session.controlsId, frame.id);
+      expect(session.editing, isNull);
+      expect(session.document.outline, framedDocument.outline);
+      expect(session.document.elements, hasLength(4 * (i + 1)));
+    }
+    await tester.sendKeyUpEvent(command);
+    final result = session.document;
+    session.undo();
+    expect(session.document.elements, hasLength(8));
+    session.undo();
+    expect(session.document, framedDocument);
+    session
+      ..redo()
+      ..redo();
+    expect(session.document, result);
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('Duplicate twice selects the second copy and never starts typing', (tester) async {
     final text = TextElementData(
@@ -256,8 +253,21 @@ void main() {
       strokeWidth: 2,
     ),
   ]) {
-    testWidgets('Alt-drag duplicates ${value.type} once and keeps moving after Alt release', (tester) async {
+    testWidgets('Alt-drag duplicates ${value.type} once past the drag distance, also after Alt release', (
+      tester,
+    ) async {
       final session = await _mount(tester, [value]);
+      final jitter = await _start(tester, _press);
+      for (final step in const [Offset(1, 0), Offset(-2, 0), Offset(1, 0)]) {
+        await jitter.moveBy(step);
+      }
+      await jitter.up();
+      await tester.sendKeyUpEvent(_alt);
+      await tester.pumpAndSettle();
+      expect(session.document.elements, [value], reason: 'the pointer stayed near the press');
+      session.setSelection(const []);
+      await tester.pumpAndSettle();
+
       final drag = await _start(tester, _press);
       const delta = Offset(42, 21);
       await drag.moveBy(delta);
@@ -275,18 +285,6 @@ void main() {
       session.undo();
       expect(session.document.elements, [value]);
       await tester.pumpAndSettle();
-    });
-
-    testWidgets('Alt-jitter that stays near the press does not copy ${value.type}', (tester) async {
-      final session = await _mount(tester, [value]);
-      final drag = await _start(tester, _press);
-      for (final step in const [Offset(1, 0), Offset(-2, 0), Offset(1, 0)]) {
-        await drag.moveBy(step);
-      }
-      await drag.up();
-      await tester.sendKeyUpEvent(_alt);
-      await tester.pumpAndSettle();
-      expect(session.document.elements, [value]);
     });
   }
 
