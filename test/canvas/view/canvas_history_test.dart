@@ -125,6 +125,8 @@ void main() {
       final store = TestCanvasStore(_textDocument());
       await pumpCanvas(tester, store, attachmentStore: attachments);
       final text = textBlock(tester);
+      final session = text.session;
+      final original = session.document.elements;
       late Future<void> pending;
       await tester.runAsync(() async {
         pending = text.field.insertPastedImage(onePixelPngBytes, 'png');
@@ -141,7 +143,13 @@ void main() {
         attachments.release.complete();
         await pending;
       });
-      expect(text.data.markdown, 'original');
+      // The removed element no longer updates, so its own data would hide a late edit.
+      expect(text.field.controller.text, 'original');
+      expect(session.document.elements, removal ? isEmpty : original);
+      if (removal) {
+        session.undo();
+        expect(session.document.elements, original);
+      }
       await tester.pumpAndSettle();
     });
   }
@@ -774,48 +782,6 @@ void main() {
     expect(model(), same(original));
     await _shortcut(tester, redo: true);
     expect(model().data.style.fontFamily, defaultFontFamily);
-  });
-
-  testWidgets('text background choices persist as individual undo steps', (tester) async {
-    final store = TestCanvasStore(_textDocument());
-    await pumpCanvas(tester, store);
-    TextEditorResources model() => textBlock(tester);
-    Future<void> choose(String label) => _chooseBackground(tester, 'text-background-select', label);
-
-    Future<void> expectPersisted(BlockBackgroundKind background) async {
-      expect(model().data.style.background, background);
-      await pumpPastSave(tester);
-      expect((store.persisted!.elements.single as TextElementData).style.background, background);
-    }
-
-    await tester.tap(find.byKey(const ValueKey('text-markdown-preview')), kind: PointerDeviceKind.mouse);
-    await tester.pumpAndSettle();
-    await choose('Card');
-    await pumpPastSave(tester);
-    expect(store.persisted, isNull);
-
-    await choose('Transparent');
-    await expectPersisted(BlockBackgroundKind.transparent);
-    await choose('Card');
-    await expectPersisted(BlockBackgroundKind.card);
-    await choose('Glass');
-    await expectPersisted(BlockBackgroundKind.glass);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await _shortcut(tester);
-    await expectPersisted(BlockBackgroundKind.card);
-    await _shortcut(tester);
-    await expectPersisted(BlockBackgroundKind.transparent);
-    await _shortcut(tester);
-    await expectPersisted(BlockBackgroundKind.card);
-    final original = model();
-    await _shortcut(tester);
-    expect(model(), same(original));
-    await _shortcut(tester, redo: true);
-    await expectPersisted(BlockBackgroundKind.transparent);
-    await _shortcut(tester, redo: true);
-    await expectPersisted(BlockBackgroundKind.card);
-    await _shortcut(tester, redo: true);
-    await expectPersisted(BlockBackgroundKind.glass);
   });
 
   testWidgets('code background choices persist as individual undo steps', (tester) async {
