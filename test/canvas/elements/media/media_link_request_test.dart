@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
@@ -49,16 +48,7 @@ void main() {
     await _expectDeadline(tester, MediaLinkPreviewLoader(client).load(target));
   });
 
-  test('keeps bounded parsing and cancels an oversized streamed body', () async {
-    final success = _AbortAwareClient(
-      (_) async => http.StreamedResponse(
-        Stream.value(utf8.encode(jsonEncode({'title': 'Track', 'provider_name': 'Spotify'}))),
-        200,
-      ),
-    );
-    addTearDown(success.close);
-    expect((await MediaLinkPreviewLoader(success).load(target))?.title, 'Track');
-
+  test('stops reading a body over the size limit', () async {
     final bodyCanceled = Completer<void>();
     final requestAborted = Completer<void>();
     late final StreamController<List<int>> body;

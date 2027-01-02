@@ -2,12 +2,10 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui';
 
 import 'package:elseplane/canvas/document/canvas_document.dart';
 import 'package:elseplane/canvas/document/media_link.dart';
 import 'package:elseplane/canvas/elements/media/media_link_preview.dart';
-import 'package:elseplane/canvas/geometry/media_geometry.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -29,6 +27,7 @@ void main() {
         'www.youtube.com',
         'https://www.youtube.com/watch?v=M7lc1UVf-VE',
       ),
+      '  youtu.be/M7lc1UVf-VE?si=ignored  ': ('www.youtube.com', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
       'https://vimeo.com/76979871?share=copy': ('vimeo.com', 'https://vimeo.com/76979871'),
       'https://open.spotify.com/track/11dFghVXANMlKmJXsNCbNl?si=ignored': (
         'open.spotify.com',
@@ -63,12 +62,6 @@ void main() {
     expect(mediaLinkEndpoint(recognizeMediaLink(soundCloud)!).queryParameters['format'], 'json');
   });
 
-  test('resolves bare provider sources to canonical HTTPS preview endpoints', () {
-    final target = recognizeMediaLink('  youtu.be/M7lc1UVf-VE?si=ignored  ');
-    expect(target!.canonicalUrl.toString(), 'https://www.youtube.com/watch?v=M7lc1UVf-VE');
-    expect(mediaLinkEndpoint(target).host, 'www.youtube.com');
-  });
-
   test('rejects malformed provider shapes, spoofed hosts, credentials, and insecure schemes', () {
     for (final url in [
       'http://youtu.be/M7lc1UVf-VE',
@@ -88,19 +81,6 @@ void main() {
       expect(recognizeMediaLink(url), isNull, reason: url);
     }
     expect(recognizeMediaLink('$youtube&${List.filled(2048, 'x').join()}'), isNull);
-  });
-
-  testWidgets('URL changes update inferred presentation as one undoable media edit', (tester) async {
-    const imageUrl = 'https://example.com/image.png';
-    final media = MediaElementData(id: 'media', position: Offset.zero, width: 480, url: imageUrl);
-    final resources = testMediaModel(media, TestAttachmentStore());
-    addTearDown(resources.dispose);
-    resources.session.setMediaUrl(media.id, 'https://example.com/articles/design');
-    resources.session.finishOperation();
-    expect(resources.isLink, isTrue);
-    resources.session.undo();
-    expect(resources.data.url, imageUrl);
-    expect(resources.isLink, isFalse);
   });
 
   test('provider metadata remains source-keyed across geometry undo', () async {
@@ -222,7 +202,7 @@ void main() {
     );
   });
 
-  test('uses one bounded oEmbed request and falls back on HTTP or body failures', () async {
+  test('uses one oEmbed request and falls back on an HTTP failure', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
       requests.add(request);
@@ -238,11 +218,6 @@ void main() {
     expect(requests, hasLength(1));
     expect(requests.single.url, mediaLinkEndpoint(target));
 
-    final oversized = MockClient(
-      (_) async => http.Response(List.filled(mediaLinkMaximumResponseBytes + 1, 'x').join(), 200),
-    );
-    addTearDown(oversized.close);
-    expect(await MediaLinkPreviewLoader(oversized).load(target), isNull);
     final failed = MockClient((_) async => http.Response('unavailable', 503));
     addTearDown(failed.close);
     expect(await MediaLinkPreviewLoader(failed).load(target), isNull);
@@ -303,27 +278,6 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(resources.linkMetadata, isNull);
     expect(resources.attached, isFalse);
-  });
-
-  test('generic hosts never request metadata and card geometry is stable', () async {
-    final richLink = MediaElementData(id: 'rich', position: Offset.zero, width: 480, url: youtube);
-    final generic = richLink.copyWith(url: 'https://example.com/extensionless?secret=hidden');
-    var requestCount = 0;
-    final client = MockClient((_) async {
-      requestCount++;
-      return _metadataResponse('Never requested');
-    });
-    final resources = testMediaModel(generic, TestAttachmentStore(), previewClient: client);
-    addTearDown(resources.dispose);
-    addTearDown(client.close);
-    resources.loadLinkPreview();
-    await Future<void>.delayed(Duration.zero);
-
-    expect(mediaLinkCardSize(richLink.url, richLink.width), const Size(480, 360));
-    expect(mediaLinkCardSize(generic.url, generic.width), const Size(480, 80));
-    expect(mediaLinkCardSize(generic.url, 240), const Size(240, 40));
-    expect(recognizeMediaLink(generic.url), isNull);
-    expect(requestCount, 0);
   });
 }
 

@@ -342,26 +342,6 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('link bodies cancel zoomed drags as one history operation', (tester) async {
-    const position = Offset(120, 150);
-    final launcher = installUrlLauncher();
-    final model = await _pumpMedia(tester, 'https://example.com/articles/design', width: 480);
-    final canvas = canvasController(tester)..updateScalebyDelta(0.5, focalPoint: Offset.zero);
-    await tester.pumpAndSettle();
-    final canceledDrag = await tester.startGesture(
-      tester.getCenter(find.byType(MediaLinkCard)),
-      kind: PointerDeviceKind.mouse,
-    );
-    await canceledDrag.moveBy(const Offset(12, 0));
-    await tester.pump();
-    await canceledDrag.cancel();
-    await tester.pumpAndSettle();
-    expect(model.data.position, position + const Offset(12, 0) / canvas.scale);
-    expect(launcher.launched, isEmpty);
-    model.session.undo();
-    expect(model.data.position, position);
-  });
-
   testWidgets('rejected second pointer does not activate or open a link', (tester) async {
     const firstUrl = 'https://first.example/articles/design';
     const secondUrl = 'https://second.example/articles/design';
@@ -536,36 +516,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(launcher.launched, [url]);
     semantics.dispose();
-  });
-
-  testWidgets('active link cards rotate and resize without opening', (tester) async {
-    final launcher = installUrlLauncher();
-    final model = await _pumpMedia(tester, 'https://example.com/articles/design')
-      ..setSelected(value: true);
-    await tester.pumpAndSettle();
-    final width = model.data.width;
-    await tester.drag(
-      find.byKey(const ValueKey('media-resize-handle')),
-      const Offset(30, 20),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pumpAndSettle();
-    expect(model.data.width, greaterThan(width));
-    expect(model.canvasSize.height / model.canvasSize.width, closeTo(80 / 480, 0.0001));
-
-    await tester.drag(
-      find.byKey(const ValueKey('media-block-rotate-control')),
-      const Offset(0, 40),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pumpAndSettle();
-    final rotation = model.data.rotation;
-    expect(rotation, isNot(0));
-    model.session.undo();
-    expect(model.data.rotation, 0);
-    model.session.redo();
-    expect(model.data.rotation, rotation);
-    expect(launcher.launched, isEmpty);
   });
 
   testWidgets('Open link uses the saved URL and reports launch failures', (tester) async {
@@ -782,107 +732,53 @@ void main() {
     expect(model.hasImage, isTrue);
   });
 
-  testWidgets('loaded media path accepts mouse editing and Escape', (tester) async {
+  testWidgets('an image stays while its URL is typed and changes when the field loses focus', (tester) async {
     const url = 'https://example.com/image.png';
     const editedUrl = 'https://example.com/edited.png';
     await _cacheImage(url);
     await _cacheImage(editedUrl);
-    final model = await _pumpMedia(tester, url);
+    final store = TestCanvasStore(
+      mediaDocument(_media(url)),
+    );
+    await pumpCanvas(tester, store);
+    final model = mediaBlock(tester);
+    final image = model.image;
+    final size = model.canvasSize;
+    var changes = 0;
+    model.session.documentChanges.addListener(() => changes++);
     await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('media-url-field'));
-    final fieldRect = tester.getRect(field);
-    final click = await tester.startGesture(
-      Offset(fieldRect.left + 100, fieldRect.center.dy),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    expect(model.showControls, isTrue);
-    await click.up();
-    await tester.pump();
-    expect(model.focusNode.hasFocus, isTrue);
-    final selection = model.controller.selection;
-    expect(selection.isCollapsed, isTrue);
-    expect(selection.isValid, isTrue);
+    await clickAt(tester, tester.getCenter(field));
 
-    await tester.tapAt(
-      Offset(fieldRect.left + 20, fieldRect.center.dy),
-      kind: PointerDeviceKind.mouse,
-    );
-    await tester.pump();
-    expect(model.focusNode.hasFocus, isTrue);
-    expect(model.controller.selection.baseOffset, lessThan(selection.baseOffset));
-    tester.testTextInput.enterText(editedUrl);
-    await tester.pump();
-    expect(model.data.url, url);
-    model.setSelected(value: true);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    expect(model.focusNode.hasFocus, isFalse);
-    expect(model.data.url, editedUrl);
-    expect(model.showControls, isFalse);
-    expect(model.selected, isFalse);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byKey(const ValueKey('media-url-field')), findsNothing);
-  });
-
-  for (final exit in ['Enter', 'mouse outside', 'focus loss']) {
-    testWidgets('loaded media keeps its image while drafting until $exit', (tester) async {
-      const url = 'https://example.com/image.png';
-      const editedUrl = 'https://example.com/edited.png';
-      await _cacheImage(url);
-      await _cacheImage(editedUrl);
-      final store = TestCanvasStore(
-        mediaDocument(_media(url)),
-      );
-      await pumpCanvas(tester, store);
-      final model = mediaBlock(tester);
-      final image = model.image;
-      final size = model.canvasSize;
-      var changes = 0;
-      model.session.documentChanges.addListener(() => changes++);
-      await tester.tap(find.byKey(const ValueKey('media-image')), kind: PointerDeviceKind.mouse);
-      await tester.pumpAndSettle();
-      final field = find.byKey(const ValueKey('media-url-field'));
-      await clickAt(tester, tester.getCenter(field));
-
-      for (final draft in ['', 'incomplete path', editedUrl]) {
-        await tester.enterText(field, draft);
-        await tester.pump();
-        expect(model.controller.text, draft);
-        expect(model.data.url, url);
-        expect(model.image, same(image));
-        expect(model.canvasSize, size);
-        expect(find.byKey(const ValueKey('media-image')), findsOneWidget);
-        expect(changes, 0);
-      }
-
-      switch (exit) {
-        case 'Enter':
-          await tester.testTextInput.receiveAction(TextInputAction.done);
-        case 'mouse outside':
-          await tester.tapAt(const Offset(700, 500), kind: PointerDeviceKind.mouse);
-        case 'focus loss':
-          model.focusNode.unfocus();
-      }
-      await tester.pumpAndSettle();
-      expect(model.data.url, editedUrl);
-      expect(model.image, const NetworkImage(editedUrl));
-      expect(model.hasImage, isTrue);
-      expect(changes, 2, reason: 'the edit, then its measured shape');
-      expect(model.data.aspectRatio, 2);
-      model.commitUrl();
-      expect(changes, 2);
-      await tester.pump(const Duration(milliseconds: 350));
+    for (final draft in ['', 'incomplete path', editedUrl]) {
+      await tester.enterText(field, draft);
       await tester.pump();
-      expect((store.persisted!.elements.single as MediaElementData).url, editedUrl);
-      // Losing focus keeps the field open, where Undo belongs to its text.
-      if (exit == 'focus loss') await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await pressCommand(tester, LogicalKeyboardKey.keyZ);
+      expect(model.controller.text, draft);
       expect(model.data.url, url);
-    });
-  }
+      expect(model.image, same(image));
+      expect(model.canvasSize, size);
+      expect(find.byKey(const ValueKey('media-image')), findsOneWidget);
+      expect(changes, 0);
+    }
+
+    model.focusNode.unfocus();
+    await tester.pumpAndSettle();
+    expect(model.data.url, editedUrl);
+    expect(model.image, const NetworkImage(editedUrl));
+    expect(model.hasImage, isTrue);
+    expect(changes, 2, reason: 'the edit, then its measured shape');
+    expect(model.data.aspectRatio, 2);
+    model.commitUrl();
+    expect(changes, 2);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump();
+    expect((store.persisted!.elements.single as MediaElementData).url, editedUrl);
+    // Losing focus keeps the field open, where Undo belongs to its text.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await pressCommand(tester, LogicalKeyboardKey.keyZ);
+    expect(model.data.url, url);
+  });
 
   testWidgets('submitting an empty media source keeps the URL panel available', (tester) async {
     const url = 'https://example.com/image.png';

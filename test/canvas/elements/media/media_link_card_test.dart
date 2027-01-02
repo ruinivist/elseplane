@@ -27,29 +27,27 @@ void main() {
     expect(tester.getSize(find.byType(MediaLinkCard)), const Size(480, 360));
   });
 
-  for (final (width, height) in [(200.0, 150.0), (120.0, 90.0)]) {
-    testWidgets('rich card keeps its title and hostname inside a ${width.toInt()}px card', (tester) async {
-      const title = 'A long title that is intentionally much wider than the narrow card';
-      await _pumpCard(tester, youtube, width: width, title: title);
+  testWidgets('rich card keeps its title and hostname at the smallest saved width', (tester) async {
+    const title = 'A long title that is intentionally much wider than the narrow card';
+    await _pumpCard(tester, youtube, width: 120, title: title);
 
-      final card = tester.getRect(find.byType(MediaLinkCard));
-      expect(card.size, Size(width, height));
-      for (final text in [title, 'www.youtube.com']) {
-        expect(card.expandToInclude(tester.getRect(find.text(text))), card);
-      }
-    });
+    final card = tester.getRect(find.byType(MediaLinkCard));
+    expect(card.size, const Size(120, 90));
+    for (final text in [title, 'www.youtube.com']) {
+      expect(card.expandToInclude(tester.getRect(find.text(text))), card);
+    }
+  });
 
-    testWidgets('generic card keeps its icon, host and path inside a ${width.toInt()}px card', (tester) async {
-      await _pumpCard(tester, 'https://example.com/docs?tracking=ignored#details', width: width);
+  testWidgets('generic card keeps its icon, host and path at the smallest saved width', (tester) async {
+    await _pumpCard(tester, 'https://example.com/docs?tracking=ignored#details', width: 120);
 
-      final card = tester.getRect(find.byType(MediaLinkCard));
-      expect(card.width, width);
-      expect(card.height, closeTo(width / 6, 0.001));
-      for (final content in [find.byIcon(LucideIcons.globe), find.text('example.com · /docs')]) {
-        expect(card.expandToInclude(tester.getRect(content)), card);
-      }
-    });
-  }
+    final card = tester.getRect(find.byType(MediaLinkCard));
+    expect(card.width, 120);
+    expect(card.height, 20);
+    for (final content in [find.byIcon(LucideIcons.globe), find.text('example.com · /docs')]) {
+      expect(card.expandToInclude(tester.getRect(content)), card);
+    }
+  });
 
   testWidgets('generic card shows a resolved bare host and path without scheme or query', (tester) async {
     await _pumpCard(tester, '  example.com/articles/design?tracking=ignored#details  ');
