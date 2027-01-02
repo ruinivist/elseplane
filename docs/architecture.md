@@ -260,7 +260,7 @@ classDiagram
 
 ## 4. Inside the canvas
 
-Solid arrows are imports. Dashed red arrows point back up: callbacks that
+Solid arrows are imports. Dashed grey arrows point back up: callbacks that
 `CanvasView` passes down, so the logic can ask the view to do things. To keep the
 lines readable, arrows that skip a layer are left out: `canvas_view.dart` also
 imports the input, session, search, geometry and document files directly.
@@ -334,7 +334,7 @@ flowchart TB
   input -.->|"7 callbacks"| view
   clip -.->|"10 callbacks"| view
 
-  linkStyle 31,32,33 stroke:#dc2626,stroke-width:2px
+  linkStyle 31,32,33 stroke:#6b7280,stroke-width:2px
   classDef app fill:#ede9fe,stroke:#7c3aed,color:#1f1147
   classDef view fill:#dbeafe,stroke:#2563eb,color:#0b1f4d
   classDef logic fill:#dcfce7,stroke:#16a34a,color:#052e16
