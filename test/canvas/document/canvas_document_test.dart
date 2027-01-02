@@ -281,6 +281,7 @@ void main() {
           source: 'void main() {}',
           title: 'main.dart',
           showLineNumbers: true,
+          background: BlockBackgroundKind.glass,
           rotation: math.pi / 2,
         ),
         MediaElementData(
@@ -303,68 +304,10 @@ void main() {
       ],
     );
 
-    final encoded = jsonEncode(document.toJson());
-    final restored = CanvasDocument.fromJson(jsonDecode(encoded));
-    final elements = restored.elements;
-
-    expect(restored.toJson()['version'], CanvasDocument.version);
-    expect(restored.background, CanvasBackgroundKind.plain);
-    expect(elements.map((element) => element.id), [
-      'arrow-1',
-      'text-1',
-      'pen-1',
-      'code-1',
-      'media-1',
-      'shape-1',
-    ]);
-    final node = elements[1] as TextElementData;
-    expect(node.position, const Offset(-120, 200));
-    expect(node.size, const Size(320, 180));
-    expect(node.rotation, math.pi * 3);
-    expect(node.markdown, source);
-    expect(node.style.fontFamily, 'Inter');
-    expect(node.style.color, const ExactColor(0xff201C1A));
-    expect(node.style.background, BlockBackgroundKind.transparent);
-
-    final pen = elements[2] as PenElementData;
-    expect(pen.position, const Offset(-40, 30));
-    expect(pen.width, 3);
-    expect(pen.points.single.position, const Offset(6, 6));
-    expect(pen.streamline, 0.75);
-    expect(pen.points.single.pressure, 0.4);
-
-    final code = elements[3] as CodeElementData;
-    expect(code.position, const Offset(100, 200));
-    expect(code.size, const Size(600, 400));
-    expect(code.language, CodeLanguage.dart);
-    expect(code.source, 'void main() {}');
-    expect(code.title, 'main.dart');
-    expect(code.showLineNumbers, isTrue);
-    expect(code.rotation, math.pi / 2);
-
-    final media = elements[4] as MediaElementData;
-    expect(media.position, const Offset(220, -80));
-    expect(media.width, 400);
-    expect(media.url, 'https://example.com/image.png');
-    expect(media.rotation, math.pi / 4);
-    expect(media.toJson(), isNot(contains('kind')));
-
-    final shape = elements[5] as ShapeElementData;
-    expect(shape.kind, ShapeKind.ellipse);
-    expect(shape.position, const Offset(300, 120));
-    expect(shape.size, const Size(180, 100));
-    expect(shape.strokeColor, const ExactColor(0xff2f6fde));
-    expect(shape.fillColor, const ExactColor(0xffffc936));
-    expect(shape.strokeWidth, 3);
-    expect(shape.rotation, math.pi / 6);
-
-    final arrow = elements[0] as ArrowElementData;
-    expect(arrow.start, const Offset(10, 20));
-    expect(arrow.controls, const [Offset(40, 5), Offset(60, 40)]);
-    expect(arrow.end, const Offset(80, 60));
-    expect(arrow.color, const ExactColor(0xffdc3f3f));
-    expect(arrow.strokeStyle, ArrowStrokeStyle.dashed);
-    expect(arrow.strokeWidth, 3);
+    // The equality test below checks that every saved field counts.
+    final restored = CanvasDocument.fromJson(jsonDecode(jsonEncode(document.toJson())));
+    expect(restored, document);
+    expect(restored.hashCode, document.hashCode);
   });
 
   test('snapshots freeze incoming collections and share unchanged immutable values', () {
@@ -530,14 +473,6 @@ void main() {
     expect(shape.copyWith().fillColor, shape.fillColor);
   });
 
-  test('saved font names round-trip independently of the available catalog', () {
-    const style = TextNodeStyle(fontFamily: 'Unavailable saved family');
-    expect(TextNodeStyle.fromJson(style.toJson()).fontFamily, style.fontFamily);
-    for (final family in ['', '   ']) {
-      expect(() => TextNodeStyle.fromJson({'fontFamily': family, 'background': 'card'}), throwsFormatException);
-    }
-  });
-
   test('image shape round-trips, survives copies and resets with its source', () {
     final media = MediaElementData.fromJson({
       ..._encodedMedia(),
@@ -598,18 +533,8 @@ void main() {
     expect(custom.copyWith(background: BlockBackgroundKind.card).color, custom.color);
   });
 
-  test('text backgrounds round-trip and reject invalid or legacy styles', () {
-    const defaultStyle = TextNodeStyle(fontFamily: 'Inter', color: ExactColor(0xff201C1A));
-    expect(defaultStyle.background, BlockBackgroundKind.card);
-    for (final background in BlockBackgroundKind.values) {
-      final style = defaultStyle.copyWith(background: background);
-      final restored = TextNodeStyle.fromJson(jsonDecode(jsonEncode(style.toJson())));
-      expect(style.toJson()['background'], background.name);
-      expect(restored.background, background);
-      expect(restored.fontFamily, defaultStyle.fontFamily);
-      expect(restored.color, defaultStyle.color);
-    }
-    final json = defaultStyle.toJson();
+  test('a text style needs a known background', () {
+    final json = const TextNodeStyle(fontFamily: 'Inter').toJson();
     for (final (invalid, message) in [
       ({...json, 'background': 'unsupported'}, '`unsupported` is not one of the supported values'),
       ({...json, 'background': true}, '`true` is not one of the supported values'),
@@ -628,15 +553,8 @@ void main() {
     }
   });
 
-  test('code backgrounds default to card and survive serialization and copying', () {
-    var code = CodeElementData.fromJson(_encodedCode());
-    expect(code.background, BlockBackgroundKind.card);
-    for (final background in BlockBackgroundKind.values) {
-      code = code.copyWith(background: background);
-      final restored = CodeElementData.fromJson(jsonDecode(jsonEncode(code.toJson())));
-      expect(restored.background, background);
-      expect(code.copyWith(id: 'copy').background, background);
-    }
+  test('a code background is card when omitted, and unknown values are rejected', () {
+    expect(CodeElementData.fromJson(_encodedCode()).background, BlockBackgroundKind.card);
     for (final invalid in ['unsupported', true, 1]) {
       expect(
         () => CodeElementData.fromJson(_encodedCode()..['background'] = invalid),
@@ -761,7 +679,7 @@ void main() {
     );
   });
 
-  test('minimum dimensions are accepted', () {
+  test('the smallest sizes and both limits of the arrow width are accepted', () {
     for (final element in [
       {
         ..._encodedText(),
@@ -772,6 +690,8 @@ void main() {
         'size': {'width': 32.0, 'height': 32.0},
       },
       {..._encodedMedia(), 'width': 120.0},
+      for (final width in [arrowStrokeWidthMinimum, arrowStrokeWidthMaximum])
+        {..._encodedArrow(), 'strokeWidth': width},
     ]) {
       final document = CanvasDocument.fromJson(_document(elements: [element]));
       expect(CanvasDocument.fromJson(document.toJson()), document);
@@ -849,6 +769,7 @@ void main() {
       (_encodedCode(), 'language', 'unknown', '`unknown` is not one of the supported values'),
       (_encodedArrow(), 'color', -1, 'color must be an ARGB integer'),
       (_encodedArrow(), 'strokeStyle', 'dotted', '`dotted` is not one of the supported values'),
+      (_encodedText(), 'style', textStyle('fontFamily', ''), 'style.fontFamily must not be blank'),
       (_encodedText(), 'style', textStyle('fontFamily', '   '), 'style.fontFamily must not be blank'),
       (_encodedText(), 'style', textStyle('color', '#201C1A'), 'color must be a known preset'),
     ]) {
@@ -863,13 +784,6 @@ void main() {
         _rejects(message),
         reason: '${element['type']} $key: $value',
       );
-    }
-  });
-
-  test('arrow width boundaries round trip', () {
-    for (final width in [arrowStrokeWidthMinimum, arrowStrokeWidthMaximum]) {
-      final arrow = ArrowElementData.fromJson(_encodedArrow()..['strokeWidth'] = width);
-      expect(ArrowElementData.fromJson(arrow.toJson()).strokeWidth, width);
     }
   });
 

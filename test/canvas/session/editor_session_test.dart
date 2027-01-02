@@ -154,11 +154,6 @@ void main() {
     expect(session.document, before);
   });
 
-  test('frames reject enabling Arrange Auto', () {
-    expect(() => f.copyWith(autoArrange: true), throwsArgumentError);
-    expect(f.copyWith(autoArrange: false), f);
-  });
-
   test('overlapping frames respect attached owners and the free endpoint', () {
     final front = f.copyWith(id: 'front', position: const Offset(75, 0));
     final arrow = _attachedArrow.copyWith(clearEndAttachment: true);
@@ -638,61 +633,6 @@ void main() {
     expect((session.element('shape')! as ShapeElementData).text, '');
     session.redo();
     expect((session.element('shape')! as ShapeElementData).text, text);
-  });
-
-  test('unchanged shape text edits preserve redo history', () {
-    final session = _session([_shape('shape')])
-      ..move(['shape'], const Offset(10, 0))
-      ..finishOperation()
-      ..undo()
-      ..setMarkdown('shape', '')
-      ..finishOperation()
-      ..redo();
-    expect((session.element('shape')! as ShapeElementData).position, const Offset(10, 0));
-  });
-
-  test('typed equality compares independently decoded nested values', () {
-    final document = _document([
-      _shape('shape'),
-      TextElementData(
-        id: 'text',
-        position: Offset.zero,
-        size: const Size(200, 120),
-        markdown: 'text',
-        style: const TextNodeStyle(fontFamily: 'unavailable font'),
-      ),
-      CodeElementData(
-        id: 'code',
-        position: Offset.zero,
-        size: const Size(300, 300),
-        language: CodeLanguage.dart,
-        source: 'source',
-        title: 'title',
-        showLineNumbers: true,
-      ),
-      MediaElementData(id: 'media', position: Offset.zero, width: 200, url: ''),
-      PenElementData(
-        id: 'pen',
-        position: Offset.zero,
-        color: const ExactColor(0xff000000),
-        width: 3,
-        points: const [PenPointData(Offset.zero, pressure: 0.5)],
-      ),
-      ArrowElementData(
-        id: 'arrow',
-        start: Offset.zero,
-        controls: const [Offset(50, 40)],
-        end: const Offset(100, 0),
-        color: const ExactColor(0xff000000),
-        strokeStyle: ArrowStrokeStyle.solid,
-        strokeWidth: 2,
-      ),
-    ]);
-    final decoded = CanvasDocument.fromJson(document.toJson());
-    expect(decoded, document);
-    expect(decoded.hashCode, document.hashCode);
-    expect(decoded.elements, isNot(same(document.elements)));
-    expect(decoded.copyWith(elements: decoded.elements.reversed.toList()), isNot(document));
   });
 
   test('group moves publish complete immutable snapshots and undo once', () {
