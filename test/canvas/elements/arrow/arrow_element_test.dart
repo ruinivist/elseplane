@@ -614,7 +614,9 @@ void main() {
     await pumpPastSave(tester);
   });
 
-  testWidgets('Cmd-click on macOS adds an arrow to the selection, and dragging moves both', (tester) async {
+  testWidgets('arrows are selected by click, Cmd-click on macOS and marquee, and dragging moves all of them', (
+    tester,
+  ) async {
     final arrow = _arrowDocument().elements.single as ArrowElementData;
     const apart = Offset(360, 150);
     final other = arrow.copyWith(
@@ -631,6 +633,9 @@ void main() {
     await tester.pumpAndSettle();
     final session = canvasSession(tester);
     await clickAt(tester, arrow.start);
+    expect(session.selectedIds, {'arrow'});
+    final canvas = tester.widget<LazyCanvas>(find.byType(LazyCanvas));
+    expect(canvas.foregroundChildId, isNull, reason: 'a selected arrow stays below what covers it');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
     await clickAt(tester, other.start);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
@@ -643,6 +648,12 @@ void main() {
     for (final before in [arrow, other]) {
       expect((session.element(before.id)! as ArrowElementData).start, before.start + delta);
     }
+
+    session.setSelection([]);
+    final around = Rect.fromPoints(other.start, other.end).shift(delta).inflate(60);
+    await tester.dragFrom(around.topLeft, around.size.bottomRight(Offset.zero), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(session.selectedIds, {'other'});
     await pumpPastSave(tester);
   });
 

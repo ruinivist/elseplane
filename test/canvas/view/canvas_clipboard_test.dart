@@ -379,6 +379,14 @@ void main() {
     expect(session.selectedIds, {arrow.id, shape.id});
     session.undo();
     expect(session.document.elements, [_boundArrow, ..._menuDocument.elements]);
+
+    // Without any of its targets, both ends are free.
+    session.setSelection(['arrow']);
+    await clipboard.copy(null);
+    await clipboard.paste(null, position: pointer);
+    final alone = session.document.elements.skip(3).single as ArrowElementData;
+    expect((alone.startAttachment, alone.endAttachment), (null, null));
+    _expectShifted(captured, alone, pointer - projected.bounds(_boundArrow.strokeWidth).center);
   });
 
   test('an enlarged link field is pasted with its middle at the pointer, and a frame with its body', () async {
