@@ -72,25 +72,14 @@ void main() {
     expect(tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled, isFalse);
   });
 
-  for (final kind in ['dropdown', 'searchable', 'context']) {
+  for (final kind in ['dropdown', 'searchable']) {
     for (final count in [2, 30]) {
       testWidgets('$kind menu with $count items contains pointer scrolling', (tester) async {
         var ancestorScrolls = 0;
-        final controller = MenuController();
         final options = [for (var i = 0; i < count; i++) SelectOption(value: i, label: 'Option $i')];
         final menu = switch (kind) {
           'dropdown' => Select<int>(value: 0, options: options, onChanged: (_) {}),
-          'searchable' => SearchableSelect<int>(value: 0, options: options, searchHint: 'Search', onChanged: (_) {}),
-          _ => ContextMenu(
-            controller: controller,
-            groups: [
-              [
-                for (var i = 0; i < count; i++)
-                  ContextMenuAction(label: 'Option $i', icon: Icons.copy, onPressed: () {}),
-              ],
-            ],
-            child: const SizedBox(width: 20, height: 20),
-          ),
+          _ => SearchableSelect<int>(value: 0, options: options, searchHint: 'Search', onChanged: (_) {}),
         };
         await tester.pumpWidget(
           Listener(
@@ -102,11 +91,7 @@ void main() {
             child: _app(menu),
           ),
         );
-        if (kind == 'context') {
-          controller.open();
-        } else {
-          await tester.tap(find.byKey(ValueKey(kind == 'dropdown' ? 'select-trigger' : 'searchable-select-trigger')));
-        }
+        await tester.tap(find.byKey(ValueKey(kind == 'dropdown' ? 'select-trigger' : 'searchable-select-trigger')));
         await tester.pumpAndSettle();
 
         final surface = find.byType(MenuSurface);

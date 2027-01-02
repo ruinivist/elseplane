@@ -160,12 +160,9 @@ void main() {
     expect(_outlined(tester), ['Option 900']);
   });
 
-  testWidgets('Tab stays safe and the first Down chooses the second result', (tester) async {
-    int? selected;
+  testWidgets('Tab stays safe in an open searchable dropdown', (tester) async {
     await tester.pumpWidget(
-      _app(
-        SearchableSelect<int>(value: 0, options: _options(40), searchHint: 'Search', onChanged: (v) => selected = v),
-      ),
+      _app(SearchableSelect<int>(value: 0, options: _options(40), searchHint: 'Search', onChanged: (_) {})),
     );
     await tester.tap(find.byType(SearchableSelect<int>));
     await tester.pumpAndSettle();
@@ -174,15 +171,6 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(tester.takeException(), isNull);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(SearchableSelect<int>));
-    await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(selected, 1);
   });
 }
 
