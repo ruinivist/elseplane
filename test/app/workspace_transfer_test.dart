@@ -55,6 +55,23 @@ void main() {
     );
   });
 
+  testWidgets('the library button exports every canvas', (tester) async {
+    final store = _store(
+      _document('Current'),
+      extras: [testCanvas('other', 'Other', document: _document('Other'))],
+    );
+    final files = _FakeProjectFiles();
+    await pumpElseplaneApp(tester, libraryStore: store, projectFiles: files);
+    await _openCanvasSettings(tester);
+
+    await tester.tap(find.byKey(const ValueKey('library-export-button')));
+    await pumpUntil(tester, () => files.saved != null);
+    final transfer = await decodeTransfer(ZipTransferSource(files.saved!));
+
+    expect(files.savedName, 'library.elseplane.zip');
+    expect(transfer.canvases.keys, unorderedEquals(['Current.canvas.json', 'Other.canvas.json']));
+  });
+
   testWidgets('failed export reports inline and releases the workspace transfer lock', (tester) async {
     final store = _store(_document('Current'));
     final files = _FakeProjectFiles()..failSave = true;

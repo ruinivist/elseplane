@@ -55,9 +55,9 @@ void main() {
   });
 
   for (final media in [false, true]) {
-    for (final dispose in [false, true]) {
+    for (final (dispose, failure) in [(false, false), (false, true), (true, true)]) {
       test(
-        '${media ? 'media' : 'text'} ignores ${dispose ? 'a clipboard failure after disposal' : 'clipboard text after removal'}',
+        '${media ? 'media' : 'text'} ignores ${failure ? 'a clipboard failure' : 'clipboard text'} after ${dispose ? 'disposal' : 'removal'}',
         () async {
           final store = TestAttachmentStore();
           final text = media ? null : _model('original', store);
@@ -76,7 +76,7 @@ void main() {
           } else {
             text!.session.delete([text.data.id]);
           }
-          if (dispose) {
+          if (failure) {
             reader.completeError(StateError('clipboard failed'));
           } else {
             reader.complete(_TextReader(Future.value('late')));

@@ -114,6 +114,36 @@ void main() {
     expect(controller.error, isNull);
   });
 
+  test('keeps a verified account on discovery failure and refreshes the complete list', () async {
+    var failDiscovery = true;
+    final mediator = MockClient((request) async {
+      if (request.url.path == '/oauth/github/token') return _json({'access_token': 'test-token'});
+      return _json({'error': 'not found'}, status: 404);
+    });
+    final github = MockClient((request) async {
+      if (request.url.path == '/user') return _json({'id': 17, 'login': 'canvas-user'});
+      if (request.url.path == '/user/installations') {
+        if (failDiscovery) return _json({'message': 'failed'}, status: 500);
+        return _json({'total_count': 0, 'installations': <Object?>[]});
+      }
+      fail('Unexpected request ${request.url}');
+    });
+    final controller = _controller(mediator, github);
+    addTearDown(controller.dispose);
+
+    await controller.restoreSession();
+    expect(controller.account?.id, 17);
+    expect(controller.discoveryError, isNotNull);
+    expect(controller.discoveryLoading, isFalse);
+    expect(controller.repositories, isEmpty);
+
+    failDiscovery = false;
+    await controller.refreshRepositories();
+    expect(controller.account?.id, 17);
+    expect(controller.discoveryError, isNull);
+    expect(controller.installations, isEmpty);
+  });
+
   test('preserves last complete discovery on refresh failure but clears on reconnect', () async {
     var discoveryMode = 'complete';
     final mediator = MockClient((request) async {
