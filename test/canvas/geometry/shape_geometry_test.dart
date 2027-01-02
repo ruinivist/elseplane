@@ -14,9 +14,9 @@ void main() {
       final bounds = shapeTextBounds(kind, size, strokeWidth);
       expect(bounds.center.dx, closeTo(size.width / 2, 1e-9), reason: '$kind center x');
       expect(bounds.center.dy, closeTo(size.height / 2, 1e-9), reason: '$kind center y');
-      expect(bounds.width, greaterThanOrEqualTo(0), reason: '$kind width');
-      expect(bounds.height, greaterThanOrEqualTo(0), reason: '$kind height');
-      expect(bounds.left.isFinite && bounds.top.isFinite, isTrue, reason: '$kind finite');
+      // A triangle leaves the least room: about a quarter of the width and half of the height.
+      expect(bounds.width, greaterThan(size.width / 5), reason: '$kind leaves room for text');
+      expect(bounds.height, greaterThan(size.height / 3), reason: '$kind leaves room for text');
 
       final path = shapePath(kind, Offset.zero & size);
       for (final corner in [
